@@ -21,7 +21,7 @@ import { listTrash, restoreTrash, purgeTrash } from './lib/trash.js'
 import { saveProvider, deleteProvider } from './lib/providers.js'
 import { createRun, reply, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
-import { serialPorts } from './lib/embedded.js'
+import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
 import { workspace, suggest, scanComputer, importProjects, system, knownProjects, pinProject, hideProject, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
 import { startProc, stopProc, inputProc, removeProc, listProcs, getProc, stopAll, cleanupOrphans } from './lib/procs.js'
 import { burn } from './lib/burn.js'
@@ -178,6 +178,14 @@ route('DELETE', '/api/workspace/command', ({ body }) => deleteCustomCommand(body
 route('POST', '/api/workspace/open', ({ body }) => openProject(body.project, body.app))
 route('GET', '/api/flutter/devices', () => devices())
 route('GET', '/api/serial/ports', () => serialPorts())
+route('GET', '/api/serial/info', () => serialInfo())
+route('GET', '/api/serial', () => listSerial())
+route('POST', '/api/serial', ({ body }) => openSerial(body))
+route('GET', '/api/serial/:id', ({ params }) => serialLog(params.id))
+route('POST', '/api/serial/:id/write', ({ params, body }) => writeSerial(params.id, body))
+route('POST', '/api/serial/:id/close', ({ params }) => closeSerial(params.id))
+route('POST', '/api/serial/:id/reset', ({ params }) => resetBoard(params.id))
+route('DELETE', '/api/serial/:id', ({ params }) => removeSerial(params.id))
 route('GET', '/api/procs', () => listProcs())
 route('POST', '/api/procs', ({ body }) => startProc(body))
 route('GET', '/api/procs/:id', ({ params }) => getProc(params.id))
@@ -284,6 +292,7 @@ await cleanupOrphans()
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     stopAll()
+    closeAllSerial()
     setTimeout(() => process.exit(0), 300)
   })
 }
