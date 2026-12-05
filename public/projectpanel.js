@@ -10,10 +10,12 @@ import { attachButton, attachList, bindAttach } from './attach.js'
 import { md } from './md.js'
 import { uartTab, leaveUart, FIRMWARE } from './uart.js'
 import { openDiffView, openResolver } from './diffview.js'
+import { mountMedia, mediaPathFor } from './media.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
-const STUDY_TAB = ['study', 'book', 'Study']
+const STUDY_TAB = ['study', 'book', 'Learn']
 const UART_TAB = ['uart', 'plug', 'UART']
+const MEDIA_TAB = ['media', 'grid', 'Media']
 const STUDY_ACTIONS = [
   ['organize', 'in', 'Organize inbox', 'Organize the inbox following AGENTS.md: make a source card for each item, move originals to sources/files, update notes, glossary, open questions and INDEX.md.'],
   ['find', 'globe', 'Find sources', 'Search the web for 3 to 5 trusted sources on this topic that are not in sources/ yet. Add a source card for each following AGENTS.md and update INDEX.md.'],
@@ -22,7 +24,7 @@ const STUDY_ACTIONS = [
   ['gaps', 'target', 'Find gaps', 'Find gaps and weak spots in my notes. Add them as open questions in study/questions.md and as next steps in TASKS.md.'],
   ['quiz', 'sparkles', 'Quiz me', 'Quiz me with 5 questions from my notes and flashcards. Ask one at a time, wait for my answer, then tell me if I am right with a short explanation. Do not edit files.']
 ]
-const tabsFor = p => p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
+const tabsFor = p => p.types.includes('media') ? [MEDIA_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
 const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
@@ -47,6 +49,7 @@ function header(p) {
     ${typeBadge(p.types[0], 'lg')}
     <div class="col" style="flex:1;min-width:0"><b class="ellipsis" style="font-size:15px">${esc(p.name)}</b><span class="row pp-path"><span class="small muted ellipsis mono">${esc(p.path)}</span><button class="pp-copy" data-act="ppCopyPath" title="Copy path">${icon('copy')}</button></span></div>
     <span class="pp-headacts" id="ppheadacts"></span>
+    ${p.types.includes('research') ? `<button class="btn icon" data-act="ppLearnPage" title="Open in Learn page">${icon('expand')}</button>` : ''}
     <button class="btn icon" data-act="homeClose" title="Close">${icon('x')}</button>
   </div>
   ${subHtml(p)}
@@ -462,6 +465,7 @@ async function studyTab(p, body) {
       <div class="col" style="flex:1;min-width:0"><b class="st-topic ellipsis">${esc(s.topic)}</b>${s.goal ? `<span class="small muted ellipsis">${esc(s.goal)}</span>` : ''}</div>
       <div class="st-ring" style="--p:${pct}" title="Study plan ${s.plan.done}/${s.plan.total}"><span>${pct}%</span></div>
     </div>
+    <button class="btn primary st-open" data-act="ppLearnPage">${icon('expand')}Open in Learn page</button>
     <div class="st-tiles">
       ${tile('in', s.inbox.length, 'Inbox', s.inbox.length > 1)}${tile('archive', s.sources.length, 'Sources')}${tile('book', s.notes.length, 'Notes')}
       ${tile('layers', s.flashcards, 'Cards')}${tile('alert', s.questions.open, 'Open Qs')}${tile('list', s.terms, 'Terms')}
@@ -492,6 +496,10 @@ async function startStudyRun(p, prompt) {
   openRunDrawer(out[0].id)
 }
 
+on('ppLearnPage', () => {
+  const p = project()
+  if (p) location.hash = `#/learn/${encodeURIComponent(p.path)}`
+})
 on('ppStudyAct', el => {
   const p = project()
   const a = STUDY_ACTIONS.find(x => x[0] === el.dataset.id)
@@ -543,6 +551,7 @@ function renderBody(p) {
   if (tab === 'uart') uartTab(p, body)
   else leaveUart()
   if (tab === 'study') studyTab(p, body)
+  if (tab === 'media') mountMedia(body, { project: p.path, path: mediaPathFor(p.path) })
   if (tab === 'files') filesTab(p, body)
   if (tab === 'logs') logsTab(p, body)
   if (tab === 'ai') aiTab(p, body)
@@ -824,7 +833,15 @@ async function freeSpace(el) {
     if (s) s.textContent = picked.length ? `${picked.length} selected · ${bytes(picked.reduce((a, t) => a + t.size, 0))}` : 'Nothing selected'
     return picked
   }
-  el.addEventListener('change', sum)
+  el.addEventListener('change', () => {
+    const b = $('#fsclean', el)
+    if (b?.dataset.armed) {
+      delete b.dataset.armed
+      b.classList.replace('danger', 'primary')
+      b.innerHTML = `${icon('broom')}Clean`
+    }
+    sum()
+  })
   sum()
   const btn = $('#fsclean', el)
   if (!btn) return
@@ -832,7 +849,13 @@ async function freeSpace(el) {
     const picked = sum()
     if (!picked.length) return
     const risky = picked.filter(t => t.risk !== 'safe').map(t => t.label)
-    if (!await confirmBox('Free up space', `Clean ${picked.length} item${picked.length > 1 ? 's' : ''} (${bytes(picked.reduce((a, t) => a + t.size, 0))})?${risky.length ? ` ${risky.join(', ')} cannot be restored.` : ''}`, 'Clean')) return
+    if (!btn.dataset.armed) {
+      btn.dataset.armed = '1'
+      btn.classList.replace('primary', 'danger')
+      btn.innerHTML = `${icon('alert')}Confirm clean ${bytes(picked.reduce((a, t) => a + t.size, 0))}`
+      if (risky.length) $('#fssum', el).textContent = `${risky.join(', ')} cannot be restored`
+      return
+    }
     el.innerHTML = busyBox('Cleaning')
     const out = await run(api('/api/cleaner', { method: 'POST', body: { ids: picked.map(t => t.id) } })).catch(() => null)
     if (out) {
@@ -857,8 +880,8 @@ function laptopPanel(panel) {
       </div>` : ''}
       <div class="pp-section"><div class="pp-title">Running servers</div>${ext.map(x => extRow(x, true)).join('')}${procs.length || ext.length ? procs.map(x => `<div class="pp-cmd running"><div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(x.name)} · ${esc(x.label)}</b>${x.urls[0] ? `<a class="small" href="${esc(x.urls[0])}" target="_blank" rel="noopener">${esc(x.urls[0])}</a>` : ''}</div><button class="btn sm danger" data-act="ppStop" data-proc="${x.id}">${icon('stop')}</button></div>`).join('') : '<div class="small muted">None</div>'}</div>
       <div class="pp-section"><div class="pp-title">Agents working</div><div id="ppagents">${activeRunsHtml()}</div></div>
-      <div class="pp-section"><div class="pp-title">Projects on this PC</div><div id="autoscan"><button class="btn sm primary" data-act="ppAutoScan">${icon('search')}Auto scan</button></div></div>
-      <div class="pp-section"><div class="pp-title">Free up space</div><div id="freespace"><button class="btn sm primary" data-act="ppFreeScan">${icon('broom')}Scan caches and temp files</button></div></div>
+      <div class="pp-section"><div class="pp-title">Projects on this PC</div><button class="btn sm primary" data-act="ppAutoScan">${icon('search')}Auto scan</button></div>
+      <div class="pp-section"><div class="pp-title">Free up space</div><button class="btn sm primary" data-act="ppFreeScan">${icon('broom')}Scan caches and temp files</button></div>
       <div class="pp-section row" style="gap:8px"><button class="btn sm primary" data-act="runNew">${icon('play')}New run</button><button class="btn sm" data-act="homeAdd">${icon('plus')}Add project</button></div>
     </div>`
 }
@@ -876,6 +899,7 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   }
   state.ui.panelTab ||= 'run'
   if (current !== p.path) panel.classList.remove('full')
+  if (current !== p.path && p.types.includes('media')) state.ui.panelTab = 'media'
   const tabs = tabsFor(p).map(t => t[0])
   if (!tabs.includes(state.ui.panelTab)) state.ui.panelTab = tabs[0]
   const same = current === p.path && $('#ppbody', panel)
@@ -950,15 +974,16 @@ async function autoScan(el) {
   }
 }
 
-on('ppAutoScan', () => {
-  const el = document.getElementById('autoscan')
-  if (el) autoScan(el)
-})
+const scanDialog = (title, id) => {
+  const existing = document.getElementById(id)
+  if (existing?.isConnected) return existing
+  const m = modal(title, `<div class="scan-dialog" id="${id}"></div>`, '')
+  m.classList.add('wide')
+  return $(`#${id}`, m)
+}
 
-on('ppFreeScan', () => {
-  const el = document.getElementById('freespace')
-  if (el) freeSpace(el)
-})
+on('ppAutoScan', () => autoScan(scanDialog('Projects on this PC', 'autoscan')))
+on('ppFreeScan', () => freeSpace(scanDialog('Free up space', 'freespace')))
 
 on('ppStopExt', async el => {
   if (!await confirmBox('Stop process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside Agent Hub.`, 'Stop')) return
@@ -1313,7 +1338,7 @@ on('ppDeleteFolder', el => {
   const m = modal('Delete project folder', `
     <div class="pp-danger" style="margin-bottom:12px">${icon('alert')}<div class="col" style="min-width:0"><b class="mono ellipsis">${esc(p.path)}</b><span class="small muted">${bytes(Number(el.dataset.size) || 0)}${nested ? ` · ${nested} nested project${nested > 1 ? 's' : ''}` : ''}</span></div></div>
     <label class="row small" style="gap:8px;margin-bottom:12px"><input type="checkbox" id="delforever">Skip trash, delete forever</label>
-    <div class="field"><label>Type <b class="mono">${esc(name)}</b> to confirm</label><input class="input mono" id="delname" autocomplete="off" spellcheck="false"></div>`,
+    <div class="field"><label>Type <b class="mono">${esc(name)}</b> to confirm</label><input class="input mono" id="delname" autocomplete="off" spellcheck="false" data-nodraft></div>`,
   `<button class="btn danger" id="delok" disabled>${icon('trash')}<span id="dellabel">Move to trash</span></button>`)
   const input = $('#delname', m)
   const ok = $('#delok', m)

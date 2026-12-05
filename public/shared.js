@@ -6,11 +6,8 @@ export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
   { id: 'overview', label: 'Overview', icon: 'home' },
   { id: 'projects', label: 'Projects', icon: 'folder' },
-  { id: 'agents', label: 'Agents', icon: 'bot' },
-  { id: 'mcp', label: 'Extensions', icon: 'puzzle' },
-  { id: 'skills', label: 'Skills', icon: 'sparkles' },
-  { id: 'sessions', label: 'History', icon: 'history' },
-  { id: 'insights', label: 'Insights', icon: 'pulse' },
+  { id: 'learn', label: 'Learn', icon: 'book' },
+  { id: 'ai', label: 'AI', icon: 'bot' },
   { id: 'backups', label: 'Backups', icon: 'archive' },
   { id: 'settings', label: 'Settings', icon: 'settings' }
 ]
@@ -40,10 +37,21 @@ export function fillDays(days, count) {
 
 export const chartWidth = () => Math.max(320, ($('#main').clientWidth || 1000) - 100)
 
-const NAV_ALIAS = { context: 'agents', usage: 'overview', tracker: 'projects', plugins: 'mcp', 'mcp-catalog': 'mcp', 'plugin-catalog': 'mcp' }
+const NAV_ALIAS = { media: 'home', context: 'agents', usage: 'overview', tracker: 'projects', plugins: 'mcp', 'mcp-catalog': 'mcp', 'plugin-catalog': 'mcp' }
+
+export const AI_TABS = [['agents', 'bot', 'Agents'], ['mcp', 'puzzle', 'Extensions'], ['skills', 'sparkles', 'Skills'], ['sessions', 'history', 'History'], ['insights', 'pulse', 'Insights']]
+const pageOf = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'
+const aiTabOf = page => AI_TABS.find(t => t[0] === (NAV_ALIAS[page] || page))?.[0]
+export const lastAiTab = () => {
+  try {
+    return localStorage.getItem('hub.aitab') || 'agents'
+  } catch {
+    return 'agents'
+  }
+}
 
 export function renderSide(page) {
-  const active = NAV_ALIAS[page] || page
+  const active = aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
   document.title = `${PAGES.find(p => p.id === active)?.label || 'Home'} · Agent Hub`
   $('#side').innerHTML = `
     <div class="brand"><div class="logo">${icon('zap')}</div>Agent Hub</div>
@@ -59,8 +67,14 @@ export const themeButton = () => {
 }
 
 export function top(title, { search, actions = '' } = {}) {
-  return `<div class="top">
-    <h1>${esc(title)}</h1>
+  const aiTab = aiTabOf(pageOf())
+  if (aiTab) {
+    try {
+      localStorage.setItem('hub.aitab', aiTab)
+    } catch {}
+  }
+  return `<div class="top ${aiTab ? 'ai-top' : ''}">
+    ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `<h1>${esc(title)}</h1>`}
     <div class="sp"></div>
     ${search ? `<div class="search">${icon('search')}<input id="q" placeholder="${esc(search)}" value="${esc(state.ui.q || '')}"></div>` : ''}
     ${actions}

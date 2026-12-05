@@ -13,9 +13,21 @@ const load = () => {
 const prefs = load()
 const keyOf = project => shortPath(String(project || '').trim().replace(/\/+$/, ''))
 
-export const projectAgent = (project, fallback = 'claude') => prefs[keyOf(project)]?.agent || fallback
+let globalAi = { agent: 'claude', providerId: '', model: '', effort: '' }
 
-export const agentPrefs = (project, agent) => ({ agent, ...prefs[keyOf(project)]?.[agent] })
+export const setGlobalAi = ai => {
+  if (ai?.agent) globalAi = ai
+}
+
+export const getGlobalAi = () => globalAi
+
+export const projectAgent = (project, fallback) => prefs[keyOf(project)]?.agent || fallback || globalAi.agent
+
+export function agentPrefs(project, agent) {
+  const own = prefs[keyOf(project)]?.[agent]
+  if (own) return { agent, ...own }
+  return agent === globalAi.agent ? { agent, providerId: globalAi.providerId, model: globalAi.model, effort: globalAi.effort } : { agent }
+}
 
 export const projectPrefs = project => agentPrefs(project, projectAgent(project))
 

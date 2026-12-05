@@ -77,6 +77,8 @@ const PATHS = {
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/>',
   columns: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
   rows: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+  bookmark: '<path d="M6 3h12v18l-6-4.5L6 21z"/>',
   diff: '<path d="M12 3v8M8 7h8M8 17h8"/><rect x="3" y="3" width="18" height="18" rx="3"/>'
 }
 

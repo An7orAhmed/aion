@@ -1,9 +1,11 @@
 import { icon } from './icons.js'
-import { $, toast, api, esc, fmt, usd, run } from './core.js'
+import { $, toast, api, esc, fmt, usd, run, confirmBox } from './core.js'
 import { pages, top, on } from './shared.js'
 import { prefs, setPref } from './prefs.js'
 import { tung, askPermission } from './notify.js'
 import { THEMES, HUD_COLORS, currentTheme, currentHud, setTheme, setHud } from './appearance.js'
+import { setGlobalAi } from './aiprefs.js'
+import { allProcs, allRuns, ACTIVE } from './live.js'
 
 const sw = key => `<button type="button" class="switch ${prefs()[key] ? 'on' : ''}" data-act="prefToggle" data-key="${key}"></button>`
 const chip = (key, ic, label) => `<button type="button" class="chip ${prefs()[key] ? 'on' : ''}" data-act="prefToggle" data-key="${key}">${icon(ic)}${label}</button>`
@@ -18,7 +20,9 @@ function permissionChip() {
 }
 
 const SECTIONS = [
+  ['general', 'settings', 'General'],
   ['appearance', 'palette', 'Appearance'],
+  ['ai', 'sparkles', 'AI'],
   ['notifications', 'bell', 'Notifications'],
   ['toasts', 'msg', 'Toasts'],
   ['runs', 'bot', 'Runs'],
@@ -62,6 +66,78 @@ function toastsHtml(p) {
   </div>`
 }
 
+const ago2 = ms => {
+  const m = Math.floor(ms / 60000)
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`
+}
+
+async function loadGeneral() {
+  const el = $('#genset')
+  const s = await api('/api/service').catch(() => null)
+  if (!el?.isConnected || !s) return
+  el.innerHTML = `<h3>${icon('settings')}General</h3>
+    ${row('pulse', 'Service', `<div class="chips"><span class="chip ${s.managed ? 'ok' : ''}">${icon(s.managed ? 'check' : 'alert')}${s.managed ? 'Background service' : 'Manual'}</span><span class="chip">${icon('clock')}Up ${ago2(Date.now() - s.startedAt)}</span><span class="chip">pid ${s.pid}</span><span class="chip">Node ${esc(s.node.replace(/^v/, ''))}</span></div>`)}
+    ${row('refresh', 'Restart Agent Hub', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the background service"'}>${icon('power')}Restart</button>`)}`
+}
+
+on('svcRestart', async el => {
+  const procs = allProcs().filter(p => p.status === 'running').length
+  const runs = allRuns().filter(r => ACTIVE.has(r.status)).length
+  const ok = await confirmBox('Restart Agent Hub?', procs || runs ? `Stops ${procs} running command${procs === 1 ? '' : 's'} and ${runs} AI run${runs === 1 ? '' : 's'}.` : 'Takes a few seconds.', 'Restart')
+  if (!ok) return
+  const before = await api('/api/service/restart', { method: 'POST' }).catch(e => (toast(e.message, 'bad'), null))
+  if (!before) return
+  el.disabled = true
+  el.innerHTML = '<span class="spin"></span>Restarting'
+  const started = Date.now()
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1000))
+    const now = await api('/api/service').catch(() => null)
+    if (now && now.pid !== before.pid) return location.reload()
+    if (Date.now() - started > 60000) return toast('Service did not come back, check launchctl', 'bad')
+  }
+})
+
+const AGENTS = [['claude', 'Claude Code'], ['codex', 'Codex']]
+
+async function loadAi() {
+  const el = $('#aiset')
+  const [s, o] = await Promise.all([api('/api/settings').catch(() => null), api('/api/runs/options').catch(() => null)])
+  if (!el?.isConnected || !s || !o) return
+  const ai = s.ai
+  const providers = o.providers.filter(p => p.agent === ai.agent)
+  const provider = providers.find(p => p.id === ai.providerId) || providers.find(p => p.builtin && !p.local) || providers[0]
+  const models = provider?.models || []
+  el.innerHTML = `<h3>${icon('sparkles')}Default AI</h3>
+    ${row('bot', 'Agent', `<div class="tabs">${AGENTS.map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-act="aiAgent" data-a="${id}">${label}</button>`).join('')}</div>`)}
+    ${row('plug', 'Provider', `<select id="aiprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`)}
+    ${row('brain', 'Model', `<input class="input mono" id="aimodel" list="aimodels" placeholder="Default" value="${esc(ai.model)}" style="width:220px"><datalist id="aimodels">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`)}
+    ${row('gauge', 'Think level', `<select id="aieffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select>`)}
+    ${row('branch', 'Commit model', `<input class="input mono" id="aicommit" list="aimodels" placeholder="Same as model" value="${esc(ai.commitModel || '')}" style="width:220px">`)}
+    ${row('zap', 'Check', `<button class="btn sm" data-act="aiTest">${icon('play')}Test</button><span class="small muted" id="aitest"></span>`)}
+    <div class="chips"><span class="chip">${icon('book')}Learn</span><span class="chip">${icon('branch')}Commits</span><span class="chip">${icon('play')}New runs</span></div>`
+  const save = patch => run(api('/api/settings', { method: 'PUT', body: { ai: { ...ai, ...patch } } }), 'Saved').then(next => {
+    setGlobalAi(next.ai)
+    loadAi()
+  }).catch(() => {})
+  $('#aiprov', el).addEventListener('change', e => save({ providerId: e.target.value }))
+  $('#aimodel', el).addEventListener('change', e => save({ model: e.target.value.trim() }))
+  $('#aieffort', el).addEventListener('change', e => save({ effort: e.target.value }))
+  $('#aicommit', el).addEventListener('change', e => save({ commitModel: e.target.value.trim() }))
+  el.aiSave = save
+}
+
+on('aiAgent', el => $('#aiset')?.aiSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '', commitModel: '' }))
+on('aiTest', async el => {
+  const out = $('#aitest')
+  el.disabled = true
+  out.textContent = 'Asking…'
+  const r = await api('/api/ai/test', { method: 'POST' }).catch(e => ({ error: e.message }))
+  el.disabled = false
+  if (!out.isConnected) return
+  out.innerHTML = r.error ? `<span style="color:var(--bad)">${esc(r.error)}</span>` : `${icon('check', 'ok')} ${esc(r.text)} · ${(r.ms / 1000).toFixed(1)}s`
+})
+
 const runsHtml = () => `<div class="card" id="runsset"><h3>${icon('bot')}Runs</h3><div class="loading"><div class="spin"></div></div></div>`
 
 async function loadRuns() {
@@ -89,12 +165,14 @@ function bindSection(main) {
     $('#prefmax', main).addEventListener('change', e => setPref('maxToasts', Number(e.target.value)))
   }
   if (section === 'runs') loadRuns()
+  if (section === 'ai') loadAi()
+  if (section === 'general') loadGeneral()
   if (section === 'cache') loadEngine()
 }
 
 function render(main) {
   const p = prefs()
-  const body = { appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
+  const body = { general: () => `<div class="card" id="genset"><h3>${icon('settings')}General</h3><div class="loading"><div class="spin"></div></div></div>`, ai: () => `<div class="card" id="aiset"><h3>${icon('sparkles')}Default AI</h3><div class="loading"><div class="spin"></div></div></div>`, appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
   main.innerHTML = top('Settings') + `
     <div class="set-layout">
       <nav class="set-nav">${SECTIONS.map(([id, ic, label]) => `<a class="set-link ${id === section ? 'on' : ''}" href="#/settings/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>
