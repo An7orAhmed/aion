@@ -120,10 +120,94 @@ function wrapText(text, max = 18) {
   return lines.slice(0, 4)
 }
 
+const FULL = `<button class="btn sm icon lm-full" data-lmfull title="Full screen">${icon('expand')}</button>`
+
+function figureFull(fig) {
+  const layer = document.createElement('div')
+  layer.className = 'lm-fullview'
+  const clone = fig.cloneNode(true)
+  clone.querySelector('.lm-full')?.remove()
+  layer.innerHTML = `<div class="lm-fullbar"><button class="btn sm icon" data-z="out" title="Zoom out (-)">−</button><button class="btn sm" data-z="fit" title="Fit (0)">Fit</button><button class="btn sm icon" data-z="in" title="Zoom in (+)">+</button><span class="sp"></span><button class="btn sm icon" data-z="close" title="Close (Esc)">${icon('x')}</button></div><div class="lm-fullstage"><div class="lm-fullinner"></div></div>`
+  const stage = layer.querySelector('.lm-fullstage')
+  const inner = layer.querySelector('.lm-fullinner')
+  inner.append(clone)
+  const svg = clone.querySelector('svg')
+  svg.removeAttribute('style')
+  document.body.append(layer)
+  const v = { s: 1, x: 0, y: 0 }
+  const apply = () => {
+    inner.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`
+    layer.querySelector('[data-z="fit"]').textContent = v.s === 1 && !v.x && !v.y ? 'Fit' : `${Math.round(v.s * 100)}%`
+  }
+  const zoom = (s, cx = stage.clientWidth / 2, cy = stage.clientHeight / 2) => {
+    s = Math.min(Math.max(s, 0.5), 8)
+    v.x = cx - ((cx - v.x) * s) / v.s
+    v.y = cy - ((cy - v.y) * s) / v.s
+    v.s = s
+    apply()
+  }
+  const fit = () => {
+    Object.assign(v, { s: 1, x: 0, y: 0 })
+    apply()
+  }
+  const close = () => {
+    layer.remove()
+    document.removeEventListener('keydown', key, true)
+  }
+  const key = e => {
+    const act = { Escape: close, '+': () => zoom(v.s * 1.4), '=': () => zoom(v.s * 1.4), '-': () => zoom(v.s / 1.4), 0: fit }[e.key]
+    if (!act) return
+    e.preventDefault()
+    e.stopPropagation()
+    act()
+  }
+  document.addEventListener('keydown', key, true)
+  layer.querySelector('.lm-fullbar').addEventListener('click', e => {
+    const z = e.target.closest('[data-z]')?.dataset.z
+    if (z) ({ in: () => zoom(v.s * 1.4), out: () => zoom(v.s / 1.4), fit, close })[z]()
+  })
+  stage.addEventListener('wheel', e => {
+    e.preventDefault()
+    const r = stage.getBoundingClientRect()
+    const pad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40)
+    if (pad && !e.ctrlKey && !e.metaKey) {
+      v.x -= e.deltaX
+      v.y -= e.deltaY
+      return apply()
+    }
+    zoom(v.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
+  }, { passive: false })
+  stage.addEventListener('dblclick', e => {
+    const r = stage.getBoundingClientRect()
+    v.s === 1 ? zoom(2.5, e.clientX - r.left, e.clientY - r.top) : fit()
+  })
+  stage.addEventListener('pointerdown', e => {
+    if (e.button) return
+    const start = [e.clientX - v.x, e.clientY - v.y]
+    stage.setPointerCapture(e.pointerId)
+    stage.classList.add('panning')
+    const move = m => {
+      v.x = m.clientX - start[0]
+      v.y = m.clientY - start[1]
+      apply()
+    }
+    stage.addEventListener('pointermove', move)
+    stage.addEventListener('pointerup', () => {
+      stage.classList.remove('panning')
+      stage.removeEventListener('pointermove', move)
+    }, { once: true })
+  })
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lmfull]')
+  if (b) figureFull(b.closest('.lm-figure'))
+})
+
 function flowSvg(src) {
-  const { dir, nodes, edges } = parseFlow(src)
+  let { dir, nodes, edges } = parseFlow(src)
   if (!nodes.length) return null
-  const horizontal = dir === 'LR' || dir === 'RL'
+  let horizontal = dir === 'LR' || dir === 'RL'
   const rank = new Map(nodes.map(n => [n.id, 0]))
   const visiting = new Set()
   const done = new Set()
@@ -143,6 +227,10 @@ function flowSvg(src) {
   nodes.filter(n => !targets.has(n.id)).forEach(n => visit(n.id))
   nodes.forEach(n => visit(n.id))
   for (let k = 0; k < nodes.length; k++) for (const e of forward) rank.set(e.to, Math.max(rank.get(e.to), rank.get(e.from) + 1))
+  if (horizontal && Math.max(...rank.values()) >= 5) {
+    horizontal = false
+    dir = dir === 'RL' ? 'BT' : 'TD'
+  }
   const layers = []
   for (const n of nodes) {
     n.lines = wrapText(n.label)
@@ -228,6 +316,15 @@ function flowSvg(src) {
     grow(lane, y1, lane + 12, y2)
     return { d: `M${a.cx + a.w / 2},${y1} H${lane - R} Q${lane},${y1} ${lane},${y1 + s * R} V${y2 - s * R} Q${lane},${y2} ${lane - R},${y2} H${b.cx + b.w / 2}`, lx: lane, ly: (y1 + y2) / 2 }
   }
+  const blocked = (a, b) => {
+    const [x1, y1] = port(a, b)
+    const [x2, y2] = port(b, a)
+    return nodes.some(n => n !== a && n !== b && Array.from({ length: 24 }, (_, i) => i / 23).some(t => {
+      const x = x1 + (x2 - x1) * t
+      const y = y1 + (y2 - y1) * t
+      return Math.abs(x - n.cx) < n.w / 2 + 6 && Math.abs(y - n.cy) < n.h / 2 + 6
+    }))
+  }
   const edgeSvg = edges.map(e => {
     const a = byId.get(e.from)
     const b = byId.get(e.to)
@@ -235,6 +332,7 @@ function flowSvg(src) {
     let lx
     let ly
     if (rank.get(e.to) <= rank.get(e.from) && a !== b) ({ d, lx, ly } = route(a, b))
+    else if (blocked(a, b)) ({ d, lx, ly } = route(a, b))
     else {
       const [x1, y1] = port(a, b)
       const [x2, y2] = port(b, a)
@@ -260,7 +358,7 @@ function flowSvg(src) {
     const t0 = n.cy - (n.lines.length - 1) * 8.5 + 4.5
     return `<g class="fnode s${i % 5}">${shape}${n.lines.map((l, k) => `<text class="ft" x="${n.cx}" y="${t0 + k * 17}">${esc(l)}</text>`).join('')}</g>`
   }).join('')
-  return `<div class="lm-figure lm-flow"><svg viewBox="${box.x0 - PAD} ${box.y0 - PAD} ${W} ${H}" style="max-width:${Math.ceil(W)}px" role="img" overflow="visible"><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="fah"/></marker></defs>${edgeSvg}${nodeSvg}</svg></div>`
+  return `<div class="lm-figure lm-flow">${FULL}<svg viewBox="${box.x0 - PAD} ${box.y0 - PAD} ${W} ${H}" style="max-width:${Math.ceil(W)}px" role="img" overflow="visible"><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="fah"/></marker></defs>${edgeSvg}${nodeSvg}</svg></div>`
 }
 
 const SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', '#a371f7', '#db61a2']
@@ -308,7 +406,7 @@ function chartSvg(src) {
       const [x2, y2] = [100 + 80 * Math.cos(angle), 100 + 80 * Math.sin(angle)]
       return `<path d="M100,100 L${x1},${y1} A80,80 0 ${a > Math.PI ? 1 : 0} 1 ${x2},${y2} Z" style="fill:${SERIES[i % SERIES.length]}"><title>${esc(labels[i])}: ${v} (${Math.round((v / total) * 100)}%)</title></path>`
     }).join('')
-    return `<div class="lm-figure lm-chart">${head}<svg viewBox="0 0 200 200" style="max-width:220px">${arcs}<circle cx="100" cy="100" r="42" class="lm-hole"/></svg>${legend}</div>`
+    return `<div class="lm-figure lm-chart">${FULL}${head}<svg viewBox="0 0 200 200" style="max-width:220px">${arcs}<circle cx="100" cy="100" r="42" class="lm-hole"/></svg>${legend}</div>`
   }
   const W = 560
   const H = 240
@@ -335,7 +433,7 @@ function chartSvg(src) {
       return `<rect x="${x + 1}" y="${Math.min(y(v), y(0))}" width="${bw - 2}" height="${Math.abs(y(0) - y(v))}" rx="3" style="fill:${SERIES[si % SERIES.length]}"><title>${esc(s.name)} · ${esc(labels[i])}: ${v}${esc(conf.unit || '')}</title></rect>`
     }).join('')).join('')
   }
-  return `<div class="lm-figure lm-chart">${head}<svg viewBox="0 0 ${W} ${H}">${grid}${xs}${marks}</svg>${series.length > 1 ? legend : ''}</div>`
+  return `<div class="lm-figure lm-chart">${FULL}${head}<svg viewBox="0 0 ${W} ${H}">${grid}${xs}${marks}</svg>${series.length > 1 ? legend : ''}</div>`
 }
 
 export function parseQuiz(src) {
