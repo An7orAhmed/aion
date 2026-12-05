@@ -167,3 +167,4 @@
 - [x] Lesson selection bar: compact icon bar (Important, Explain, Flashcard | Table, Diagram, Chart); visual actions insert the block after the quoted paragraph
 - [x] Diagrams: long LR flows (6+ steps) turn vertical, edges that would cross a box route around it, full screen view with zoom and pan for diagrams and charts
 - [x] Sidebar: Projects removed; Overview is the first AI tab (default)
+- [x] Wheel only zooms in full screen diagrams and the media viewer; drag pans

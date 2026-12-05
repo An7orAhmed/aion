@@ -134,6 +134,7 @@ function figureFull(fig) {
   const svg = clone.querySelector('svg')
   svg.removeAttribute('style')
   document.body.append(layer)
+  layer.addEventListener('wheel', e => e.preventDefault(), { passive: false })
   const v = { s: 1, x: 0, y: 0 }
   const apply = () => {
     inner.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.s})`
@@ -169,12 +170,7 @@ function figureFull(fig) {
   stage.addEventListener('wheel', e => {
     e.preventDefault()
     const r = stage.getBoundingClientRect()
-    const pad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40)
-    if (pad && !e.ctrlKey && !e.metaKey) {
-      v.x -= e.deltaX
-      v.y -= e.deltaY
-      return apply()
-    }
+    if (!e.deltaY) return
     zoom(v.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
   }, { passive: false })
   stage.addEventListener('dblclick', e => {
