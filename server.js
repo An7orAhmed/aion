@@ -37,6 +37,12 @@ import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestM
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
+import { runCode, installPackage } from './lib/coderun.js'
+import { learnSuggest, learnPlan } from './lib/learnai.js'
+import { askAI } from './lib/askai.js'
+import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './lib/media.js'
+import { pruneThumbs } from './lib/thumbs.js'
+import { learnList, learnOverview, learnMark, learnSyllabus, learnTest, trackList } from './lib/learn.js'
 
 const PORT = Number(process.env.PORT || 9999)
 const HOST = '127.0.0.1'
@@ -108,6 +114,19 @@ route('POST', '/api/projects/followup', ({ body }) => toggleDocFollowup(body.pro
 route('POST', '/api/projects/task', ({ body }) => toggleTask(body.project, body.line, body.done))
 route('GET', '/api/settings', () => getSettings())
 route('PUT', '/api/settings', ({ body }) => setSettings(body))
+const SERVICE_LABEL = 'local.agent-hub'
+const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL
+route('GET', '/api/service', () => ({ managed: managed(), pid: process.pid, startedAt: Date.now() - process.uptime() * 1000, node: process.version, port: PORT }))
+route('POST', '/api/service/restart', () => {
+  if (!managed()) throw httpError(400, 'Not running as the background service')
+  setTimeout(() => process.kill(process.pid, 'SIGTERM'), 300)
+  return { ok: true, pid: process.pid }
+})
+route('POST', '/api/ai/test', async () => {
+  const at = Date.now()
+  const text = await askAI('Reply with the single word OK.', { timeout: 90000 })
+  return { text: text.trim().slice(0, 200), ms: Date.now() - at }
+})
 route('GET', '/api/cache-engine', () => engineStatus())
 route('GET', '/api/prices', () => getPrices())
 route('PUT', '/api/prices', ({ body }) => setPrices(body.custom))
@@ -147,6 +166,16 @@ route('GET', '/api/layouts', () => listLayouts())
 route('POST', '/api/layouts', ({ body }) => saveLayout(body))
 route('DELETE', '/api/layouts/:id', ({ params }) => deleteLayout(params.id))
 route('GET', '/api/study', ({ query }) => studyOverview(query.get('project')))
+route('GET', '/api/learn', () => learnList())
+route('GET', '/api/learn/tracks', () => trackList())
+route('GET', '/api/learn/project', ({ query }) => learnOverview(query.get('project')))
+route('GET', '/api/learn/test', ({ query }) => learnTest(query.get('project'), query.get('module') || 'all'))
+route('POST', '/api/learn/mark', ({ body }) => learnMark(body.project, body))
+route('POST', '/api/learn/run', ({ body }) => runCode(body.project, body))
+route('POST', '/api/learn/pip', ({ body }) => installPackage(body.project, body.name))
+route('POST', '/api/learn/syllabus', ({ body }) => learnSyllabus(body.project, body.track, body.plan))
+route('POST', '/api/learn/suggest', ({ body }) => learnSuggest(body || {}))
+route('POST', '/api/learn/plan', ({ body }) => learnPlan(body || {}))
 route('POST', '/api/listeners/stop', ({ body }) => stopListener(body.pid))
 route('GET', '/api/templates', () => listTemplates())
 route('POST', '/api/templates', ({ body }) => createFromTemplate(body))
@@ -192,6 +221,8 @@ route('GET', '/api/procs/:id', ({ params }) => getProc(params.id))
 route('POST', '/api/procs/:id/stop', ({ params }) => stopProc(params.id))
 route('POST', '/api/procs/:id/input', ({ params, body }) => inputProc(params.id, body.text))
 route('DELETE', '/api/procs/:id', ({ params }) => removeProc(params.id))
+route('GET', '/api/media/list', ({ query }) => mediaList(query.get('project'), query.get('path')))
+route('POST', '/api/media/op', ({ body }) => mediaOp(body))
 route('GET', '/api/fs/list', ({ query }) => listDir(query.get('project'), query.get('path')))
 route('GET', '/api/fs/search', ({ query }) => searchFiles(query.get('project'), query.get('q')))
 route('GET', '/api/fs/read', ({ query }) => readFile(query.get('project'), query.get('path')))
@@ -265,6 +296,10 @@ const server = http.createServer(async (req, res) => {
       if (req.headers['x-agent-hub'] !== '1') throw httpError(403, 'Missing header')
     }
     if (!url.pathname.startsWith('/api/')) return await serveStatic(res, url.pathname)
+    const q = url.searchParams
+    if (url.pathname === '/api/media/raw' && (req.method === 'GET' || req.method === 'HEAD')) return await streamMedia(req, res, q.get('project'), q.get('path'), q.get('dl') === '1')
+    if (url.pathname === '/api/media/thumb' && req.method === 'GET') return await streamThumb(req, res, q.get('project'), q.get('path'), Number(q.get('w')) || 240)
+    if (url.pathname === '/api/media/upload' && req.method === 'POST') return send(res, 200, await uploadMedia(req, q.get('project'), q.get('path'), q.get('name')))
     for (const r of routes) {
       const params = r.method === req.method && match(r.pattern, url.pathname)
       if (!params) continue
@@ -288,6 +323,7 @@ server.on('upgrade', (req, socket) => {
 await initRuns()
 listTemplates().catch(() => {})
 pruneAttachments().catch(() => {})
+pruneThumbs().catch(() => {})
 await cleanupOrphans()
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {

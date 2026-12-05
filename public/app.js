@@ -3,7 +3,7 @@ import { setTheme, nextTheme } from './appearance.js'
 import { icon } from './icons.js'
 import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty, debounce } from './core.js'
 import { stackedBars, hbars } from './charts.js'
-import { PAGES, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
+import { lastAiTab, PAGES, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
 import './tracker.js'
 import './runs.js'
@@ -12,6 +12,9 @@ import './settingspage.js'
 import { connect, subscribe, activeCount } from './live.js'
 import { installBadge, manageTab } from './manage.js'
 import './home.js'
+import './learn.js'
+import './media.js'
+import { setGlobalAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
 
@@ -124,6 +127,8 @@ pages.overview = async (main, arg) => {
   if (arg === 'usage' || arg === 'savers') $(`#${arg}`)?.scrollIntoView({ behavior: 'smooth' })
   startLivePoll(refreshLive)
 }
+
+pages.ai = () => location.replace(`#/${lastAiTab()}`)
 
 pages.usage = (main, arg) => pages.overview(main, arg || 'usage')
 
@@ -669,6 +674,7 @@ async function route() {
   updateRunBadge()
   const main = $('#main')
   main.classList.toggle('canvas-page', page === 'home' || !pages[page])
+  main.classList.toggle('learn-page', (page === 'learn' && Boolean(arg)) || page === 'media')
   try {
     await fn(main, arg && decodeURIComponent(arg))
   } catch (e) {
@@ -723,4 +729,5 @@ subscribe('changed', ({ topic }) => {
 
 connect()
 state.agents = await api('/api/agents')
+setGlobalAi((await api('/api/settings').catch(() => ({}))).ai)
 route()

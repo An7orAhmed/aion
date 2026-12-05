@@ -139,3 +139,29 @@
 - [x] Auto scan and Add project suggestions share one marker check: firmware (PlatformIO, ESP-IDF, Zephyr, Arduino, MPLAB X, STM32Cube, Keil, IAR, Microchip Studio, mikroC, CCS, Proton/Positron Basic, bare .hex) and all EDA files; hardware/pcb subfolders map to the parent project; Project Backups and KiCad version templates skipped; suggestions also look in KiCad, Arduino, PlatformIO, MPLAB X and STM32CubeIDE default folders
 - [x] Vendor firmware: open in MPLAB X or STM32CubeIDE when installed, PICkit 2 flash with pk2cmd (part read from .bas Device line or MPLAB X config), STM32CubeProgrammer SWD flash and probe (lib/vendorfw.js)
 - [ ] Flash and UART check on a real board; Windows serial bridge untested
+
+## Phase 9: Learn page
+- [x] Learn sidebar page: course list, 6 beginner tracks (AI, ML, DL, LLM, DSA, System Design), any topic with AI built syllabus, suggested order diagram
+- [x] Course view: syllabus sidebar with search, filters (to do, saved, important), module progress, fold
+- [x] Lesson reader: done, bookmark, important, prev and next, edit, AI actions (write, write module, simpler, examples, diagram, quiz, cards, rewrite), ask box, select text to save highlight, explain or make a card
+- [x] Rich markdown: mermaid flowchart subset, bar line pie charts, interactive quiz blocks with score saved, TeX lite math, callouts
+- [x] Runnable Python and JS blocks (editable, reset, Cmd+Enter), matplotlib plots shown, one click pip install into .venv; Playground tab
+- [x] Roadmap with progress chart, flashcards flip deck, module and final tests from lesson quizzes, Saved and Library tabs
+- [x] Template renamed to Learn with track; project panel tab renamed Learn with Open in Learn page
+- [x] Browser check on an isolated instance (port 9998, fake HOME)
+- [ ] Check AI lesson writing end to end with a real agent run
+- [x] Learn hub: AI coach (topic, level, goal, time, size, already know) with Suggest paths and Build syllabus; editable plan preview, then Create course; built-in path cards and order diagram removed
+- [x] Settings, AI: global agent, provider, model, think level with Test; used by Learn coach, commit messages and as the default for runs (projects still override)
+- [x] Settings, AI: separate commit message model (blank uses the main model, think level off for it)
+- [x] Settings, General: service info (uptime, pid, Node) and Restart Agent Hub with confirm, waits for the new pid then reloads
+
+## Phase 10: media and AI page
+- [x] Media folders on Home: `media` type (mostly photos, videos, audio, or a media style folder name), quick picks for Pictures, Movies, Music, Downloads, Desktop, Documents in Add project
+- [x] Media tab: breadcrumbs, filters, sort, tile size, folder covers, multi select (Cmd, Shift, Cmd+A), copy, cut, paste, rename (F2), new folder, delete to trash, drag to move (Option copies), drop or paste files to upload with progress, drag a file out to download
+- [x] Previewer: image zoom, video, audio, PDF, text, arrows and Esc; full page mode
+- [x] AI page: Agents, Extensions, Skills, History, Insights as tabs, sidebar remembers the last tab, old links still work
+- [x] Auto scan and Free up space open as centered dialogs; clean asks inside the dialog (Confirm clean)
+- [x] Media speed: server thumbnails (RAW and video too), lazy load by viewport with cancel, content-visibility tiles, fast 1600 preview with full res on zoom, neighbor prefetch
+- [x] Media previewer: opens fitted, zoom by wheel, pinch, +/- buttons and keys, 0 to fit, double click, drag to pan; full res loads on zoom. Toolbar controls all 32px
+- [x] Diagrams: back edges route below (LR) or right (TD) in lanes, viewBox fits every node, edge and label, stadium ([..]) and {{..}} shapes, gap fits labels; charts also accept JSON
+- [x] Lesson selection bar: compact icon bar (Important, Explain, Flashcard | Table, Diagram, Chart); visual actions insert the block after the quoted paragraph

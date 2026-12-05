@@ -675,6 +675,7 @@ on('homeClose', () => closePanel())
 function addFolderTab(m, list) {
   $('#addbody', m).innerHTML = `
     <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/MyWork/..."><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
+    <div class="chips" style="margin:-4px 0 12px">${[['~/Pictures', 'eye', 'Pictures'], ['~/Movies', 'play', 'Movies'], ['~/Music', 'volume', 'Music'], ['~/Downloads', 'download', 'Downloads'], ['~/Desktop', 'laptop', 'Desktop'], ['~/Documents', 'file', 'Documents']].map(([p, ic, label]) => `<button type="button" class="chip" data-pick="${p}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     ${list.length ? `<div class="list" style="max-height:300px;overflow:auto">${list.slice(0, 40).map(s => `<div class="item" data-pick="${esc(s.path)}">${typeBadge(s.types[0], 'sm')}<span class="ellipsis" style="flex:1">${esc(s.path)}</span>${s.hidden ? '<span class="chip">hidden</span>' : ''}</div>`).join('')}</div>` : ''}`
   $('#addok', m).innerHTML = `${icon('plus')}Add`
   $('#pbrowse', m).onclick = () => browse($('#pbrowse', m), $('#ppath', m))
@@ -727,7 +728,7 @@ async function followTemplate(job) {
       await load()
       const pos = positions[job.project]
       if (pos) canvas?.focus(pos.x, pos.y)
-      openPanel(job.project, 'run')
+      openPanel(job.project, job.action === 'create Learn' ? 'study' : 'run')
       return
     }
     await new Promise(r => setTimeout(r, 1000))
