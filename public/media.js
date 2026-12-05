@@ -460,13 +460,7 @@ function viewer(stage, pic, label) {
   ro.observe(stage)
   stage.addEventListener('wheel', e => {
     e.preventDefault()
-    const pad = e.deltaMode === 0 && (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 40)
-    if (pad && !e.ctrlKey && !e.metaKey) {
-      if (v.fitted) return
-      v.x -= e.deltaX
-      v.y -= e.deltaY
-      return apply()
-    }
+    if (!e.deltaY) return
     zoomAt(v.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002)), ...point(e))
   }, { passive: false })
   stage.addEventListener('dblclick', e => (v.fitted ? zoomAt(v.fit * 3, ...point(e)) : fit()))
