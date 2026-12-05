@@ -165,3 +165,5 @@
 - [x] Media previewer: opens fitted, zoom by wheel, pinch, +/- buttons and keys, 0 to fit, double click, drag to pan; full res loads on zoom. Toolbar controls all 32px
 - [x] Diagrams: back edges route below (LR) or right (TD) in lanes, viewBox fits every node, edge and label, stadium ([..]) and {{..}} shapes, gap fits labels; charts also accept JSON
 - [x] Lesson selection bar: compact icon bar (Important, Explain, Flashcard | Table, Diagram, Chart); visual actions insert the block after the quoted paragraph
+- [x] Diagrams: long LR flows (6+ steps) turn vertical, edges that would cross a box route around it, full screen view with zoom and pan for diagrams and charts
+- [x] Sidebar: Projects removed; Overview is the first AI tab (default)

@@ -92,7 +92,7 @@ const aiState = () => (ui().ai ||= { topic: '', known: '', level: 'New', goal: '
 let busyTimer = null
 
 async function hub(main) {
-  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div>${themeButton()}</div>${loading()}`
+  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div><div class="top-end">${themeButton()}</div></div>${loading()}`
   const mine = await api('/api/learn').catch(() => [])
   const a = aiState()
   const course = c => `<a class="card ln-course" href="#/learn/${enc(c.path)}">
@@ -101,7 +101,7 @@ async function hub(main) {
       ${c.streak ? `<span class="chip on" title="Day streak">${icon('flame')}${c.streak}</span>` : ''}
       <span class="small muted">${c.last ? ago(c.last) : ''}</span>
     </a>`
-  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div>${themeButton()}</div>
+  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div><div class="top-end">${themeButton()}</div></div>
     <div class="ln-hub ${mine.length ? '' : 'fresh'}">
     ${mine.length ? `<div class="pp-title">${icon('book')}My courses</div><div class="ln-courses">${mine.map(course).join('')}</div>` : ''}
     <div class="pp-title">${icon('sparkles')}AI coach</div>
@@ -312,10 +312,10 @@ function paintTop() {
   const a = projectPrefs(P())
   $('#lntop').innerHTML = `<div class="tabs ln-views">${VIEWS.map(([id, ic, label]) => `<button class="tab ${v === id ? 'on' : ''}" data-act="lnView" data-v="${id}" title="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>
     <div class="sp"></div>
-    <span id="lnbusy"></span>
+    <div class="top-end"><span id="lnbusy"></span>
     <span class="chip" title="AI used for lessons, set in the project AI tab">${icon('bot')}${esc(a.agent)}${a.model ? ` · ${esc(a.model)}` : ''}</span>
     <button class="btn icon" data-act="lnReload" title="Refresh">${icon('refresh')}</button>
-    ${themeButton()}`
+    ${themeButton()}</div>`
   paintBusy()
 }
 

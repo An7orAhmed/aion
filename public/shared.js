@@ -4,8 +4,6 @@ import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce } from './core.js'
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
-  { id: 'overview', label: 'Overview', icon: 'home' },
-  { id: 'projects', label: 'Projects', icon: 'folder' },
   { id: 'learn', label: 'Learn', icon: 'book' },
   { id: 'ai', label: 'AI', icon: 'bot' },
   { id: 'backups', label: 'Backups', icon: 'archive' },
@@ -37,16 +35,16 @@ export function fillDays(days, count) {
 
 export const chartWidth = () => Math.max(320, ($('#main').clientWidth || 1000) - 100)
 
-const NAV_ALIAS = { media: 'home', context: 'agents', usage: 'overview', tracker: 'projects', plugins: 'mcp', 'mcp-catalog': 'mcp', 'plugin-catalog': 'mcp' }
+const NAV_ALIAS = { media: 'home', context: 'agents', usage: 'overview', tracker: 'home', projects: 'home', plugins: 'mcp', 'mcp-catalog': 'mcp', 'plugin-catalog': 'mcp' }
 
-export const AI_TABS = [['agents', 'bot', 'Agents'], ['mcp', 'puzzle', 'Extensions'], ['skills', 'sparkles', 'Skills'], ['sessions', 'history', 'History'], ['insights', 'pulse', 'Insights']]
+export const AI_TABS = [['overview', 'gauge', 'Overview'], ['agents', 'bot', 'Agents'], ['mcp', 'puzzle', 'Extensions'], ['skills', 'sparkles', 'Skills'], ['sessions', 'history', 'History'], ['insights', 'pulse', 'Insights']]
 const pageOf = () => location.hash.replace(/^#\/?/, '').split('/')[0] || 'home'
 const aiTabOf = page => AI_TABS.find(t => t[0] === (NAV_ALIAS[page] || page))?.[0]
 export const lastAiTab = () => {
   try {
-    return localStorage.getItem('hub.aitab') || 'agents'
+    return localStorage.getItem('hub.aitab') || 'overview'
   } catch {
-    return 'agents'
+    return 'overview'
   }
 }
 
@@ -77,9 +75,11 @@ export function top(title, { search, actions = '' } = {}) {
     ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `<h1>${esc(title)}</h1>`}
     <div class="sp"></div>
     ${search ? `<div class="search">${icon('search')}<input id="q" placeholder="${esc(search)}" value="${esc(state.ui.q || '')}"></div>` : ''}
-    ${actions}
-    <button class="btn icon" data-act="refresh" title="Refresh">${icon('refresh')}</button>
-    ${themeButton()}
+    <div class="top-end">
+      ${actions}
+      <button class="btn icon" data-act="refresh" title="Refresh">${icon('refresh')}</button>
+      ${themeButton()}
+    </div>
   </div>`
 }
 
