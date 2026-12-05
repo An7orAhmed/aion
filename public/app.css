@@ -540,7 +540,11 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .pp-copy svg { width: 13px; height: 13px; }
 .pp-copy:hover { opacity: 1; background: var(--hover); color: var(--text); }
 .pp-copy.done { opacity: 1; color: var(--good); }
-.pp-sub { padding: 0 16px 10px; align-items: center; }
+.pp-sub { padding: 0 16px 10px; align-items: center; flex-wrap: nowrap; }
+.pp-chips { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); }
+.pp-chips::-webkit-scrollbar { display: none; }
+.pp-chips > .chip { flex: none; }
+.pp-apps { display: flex; gap: 4px; flex: none; }
 .pp-tabs { margin: 0 16px; width: auto; }
 .pp-tabs .tab { display: inline-flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
 .pp-tabs .tab svg.i { width: 15px; height: 15px; }
@@ -1268,3 +1272,10 @@ body:has(.dv) .toasts { z-index: 44; }
 .lm-fullinner { position: absolute; inset: 0; transform-origin: 0 0; }
 .lm-fullinner .lm-figure { position: absolute; inset: 24px; margin: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; overflow: visible; }
 .lm-fullinner .lm-figure svg { width: 100%; height: auto; max-width: none; min-width: 0; min-height: 0; flex: 1 1 0; }
+.ctx-menu { position: fixed; z-index: 60; min-width: 180px; padding: 4px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); animation: ctx-in 0.12s ease-out; }
+.ctx-item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ctx-item:hover, .ctx-item:focus-visible { background: var(--panel-2); color: var(--accent); outline: none; }
+.ctx-item svg.i { width: 15px; height: 15px; flex: none; }
+.ctx-item.danger:hover { color: var(--bad); }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+@keyframes ctx-in { from { opacity: 0; transform: scale(0.97); } }

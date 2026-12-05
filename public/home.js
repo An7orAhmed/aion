@@ -542,6 +542,10 @@ pages.home = async main => {
       }
     }
   })
+  vp.addEventListener('contextmenu', e => {
+    e.preventDefault()
+    openMenu(e)
+  })
   $('#homeq').addEventListener('input', e => {
     state.ui.homeQ = e.target.value
     render()
@@ -591,6 +595,89 @@ subscribe('changed', () => {
 })
 document.addEventListener('visibilitychange', () => !document.hidden && onHome() && scheduleRender())
 
+const item = (ic, label, act, attrs = '', cls = '') => `<button class="ctx-item ${cls}" data-act="${act}" ${attrs}>${icon(ic)}<span>${label}</span></button>`
+const SEP = '<div class="ctx-sep"></div>'
+
+function projectMenu(p) {
+  const at = `data-path="${esc(p.path)}"`
+  const serve = primaryServe(p)
+  const serving = serve && projectProcs(p).find(x => x.status === 'running' && x.commandId === serve.id)
+  const tabs = p.types.includes('media') ? [['grid', 'Media', 'media'], ['folder', 'Files', 'files']] : [['folder', 'Files', 'files'], ['branch', 'Git', 'git']]
+  return [
+    item('right', 'Open', 'homeOpen', at),
+    serve ? item(serving ? 'stop' : 'play', serving ? 'Stop' : esc(serve.label), serving ? 'homeStop' : 'homeRun', `${at} data-cmd="${esc(serve.id)}" data-proc="${serving?.id || ''}"`) : '',
+    SEP,
+    ...tabs.map(([ic, label, tab]) => item(ic, label, 'homeOpen', `${at} data-tab="${tab}"`)),
+    item('sparkles', 'Ask AI', 'homeOpen', `${at} data-tab="ai"`),
+    item('terminal', 'Logs', 'homeOpen', `${at} data-tab="logs"`),
+    SEP,
+    item('code', 'VS Code', 'ppOpenApp', `${at} data-app="vscode"`),
+    item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
+    item('terminal', 'Terminal', 'ppOpenApp', `${at} data-app="terminal"`),
+    item('copy', 'Copy path', 'homeCopyPath', at),
+    SEP,
+    item('eye', 'Hide', 'homeHide', at, 'danger')
+  ].join('')
+}
+
+function groupMenu(id) {
+  const open = !collapsed.has(id)
+  return [
+    item(open ? 'shrink' : 'expand', open ? 'Collapse' : 'Expand', 'homeGroup', `data-id="${esc(id)}"`),
+    item('target', 'Focus', 'homeFocus', `data-id="${esc(id)}"`)
+  ].join('')
+}
+
+const canvasMenu = () => [
+  item('plus', 'Add project', 'homeAdd'),
+  SEP,
+  item('target', 'Fit', 'homeFit'),
+  item('layers', 'Saved layouts', 'homeLayouts'),
+  item('grid', 'Reset layout', 'homeLayout')
+].join('')
+
+function closeMenu() {
+  $('#ctxmenu')?.remove()
+}
+
+function openMenu(e) {
+  closeMenu()
+  const id = e.target.closest('[data-node]')?.dataset.node
+  const p = id?.startsWith('p:') && data?.projects.find(x => x.path === id.slice(2))
+  const html = p ? projectMenu(p) : id?.startsWith('g:') ? groupMenu(id) : !id || id === 'center' ? canvasMenu() : ''
+  if (!html) return
+  const m = document.createElement('div')
+  m.id = 'ctxmenu'
+  m.className = 'ctx-menu'
+  m.innerHTML = html
+  document.body.append(m)
+  const r = m.getBoundingClientRect()
+  m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 6)}px`
+  m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 6)}px`
+  m.addEventListener('click', () => setTimeout(closeMenu))
+}
+
+addEventListener('pointerdown', e => !e.target.closest('#ctxmenu') && closeMenu(), true)
+addEventListener('keydown', e => e.key === 'Escape' && closeMenu())
+addEventListener('blur', closeMenu)
+addEventListener('wheel', closeMenu, { passive: true })
+
+on('homeGroup', el => toggleGroup(el.dataset.id))
+on('homeFocus', el => {
+  const pos = positions[el.dataset.id]
+  if (pos) canvas?.focus(pos.x, pos.y)
+})
+on('homeCopyPath', async el => {
+  await navigator.clipboard.writeText(el.dataset.path).catch(() => {})
+  toast('Path copied')
+})
+on('homeHide', async el => {
+  const path = el.dataset.path
+  if (!await confirmBox('Hide from canvas', 'Add it back any time with + Project.', 'Hide')) return
+  await run(api('/api/workspace/hide', { method: 'POST', body: { path, hidden: true } }), 'Hidden')
+  if (state.ui.homeSel === path) closePanel()
+  await load()
+})
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
 on('homeFit', () => data && canvas?.fit(bbox()))
 function applyPositions(next, nextCollapsed = [...collapsed]) {
