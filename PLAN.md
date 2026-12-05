@@ -28,6 +28,9 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/settings.js` | Budgets and live window in `~/.agent-hub/settings.json` |
 | `lib/layouts.js` | Named Home canvas layouts in `~/.agent-hub/layouts.json` |
 | `lib/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
+| `lib/serial.js` `public/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
+| `lib/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
+| `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
 | `lib/study.js` | Study overview for research projects (marker `study.json`) |
 | `public/shared.js` | Shared UI state, helpers, page registry |
 | `public/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |

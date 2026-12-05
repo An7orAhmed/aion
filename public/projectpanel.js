@@ -8,10 +8,12 @@ import { typeBadge } from './types.js'
 import { createEditor, askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { md } from './md.js'
+import { uartTab, leaveUart, FIRMWARE } from './uart.js'
 import { openDiffView, openResolver } from './diffview.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const STUDY_TAB = ['study', 'book', 'Study']
+const UART_TAB = ['uart', 'plug', 'UART']
 const STUDY_ACTIONS = [
   ['organize', 'in', 'Organize inbox', 'Organize the inbox following AGENTS.md: make a source card for each item, move originals to sources/files, update notes, glossary, open questions and INDEX.md.'],
   ['find', 'globe', 'Find sources', 'Search the web for 3 to 5 trusted sources on this topic that are not in sources/ yet. Add a source card for each following AGENTS.md and update INDEX.md.'],
@@ -20,10 +22,10 @@ const STUDY_ACTIONS = [
   ['gaps', 'target', 'Find gaps', 'Find gaps and weak spots in my notes. Add them as open questions in study/questions.md and as next steps in TASKS.md.'],
   ['quiz', 'sparkles', 'Quiz me', 'Quiz me with 5 questions from my notes and flashcards. Ask one at a time, wait for my answer, then tell me if I am right with a short explanation. Do not edit files.']
 ]
-const tabsFor = p => p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : TABS
+const tabsFor = p => p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
-const GROUPS = [['firmware', 'Firmware'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
+const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
 let hooks = {}
 let current = null
 let devicesCache = null
@@ -538,6 +540,8 @@ function renderBody(p) {
     if (p.commands.some(c => c.device) && !devicesCache) loadDevices(p)
     if (p.commands.some(c => c.serial)) loadSerial(p)
   }
+  if (tab === 'uart') uartTab(p, body)
+  else leaveUart()
   if (tab === 'study') studyTab(p, body)
   if (tab === 'files') filesTab(p, body)
   if (tab === 'logs') logsTab(p, body)
