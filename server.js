@@ -21,6 +21,7 @@ import { listTrash, restoreTrash, purgeTrash } from './lib/trash.js'
 import { saveProvider, deleteProvider } from './lib/providers.js'
 import { createRun, reply, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
+import { serialPorts } from './lib/embedded.js'
 import { workspace, suggest, scanComputer, importProjects, system, knownProjects, pinProject, hideProject, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
 import { startProc, stopProc, inputProc, removeProc, listProcs, getProc, stopAll, cleanupOrphans } from './lib/procs.js'
 import { burn } from './lib/burn.js'
@@ -176,6 +177,7 @@ route('POST', '/api/workspace/command', ({ body }) => saveCustomCommand(body.pro
 route('DELETE', '/api/workspace/command', ({ body }) => deleteCustomCommand(body.project, body.label))
 route('POST', '/api/workspace/open', ({ body }) => openProject(body.project, body.app))
 route('GET', '/api/flutter/devices', () => devices())
+route('GET', '/api/serial/ports', () => serialPorts())
 route('GET', '/api/procs', () => listProcs())
 route('POST', '/api/procs', ({ body }) => startProc(body))
 route('GET', '/api/procs/:id', ({ params }) => getProc(params.id))

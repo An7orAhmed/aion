@@ -27,6 +27,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/trash.js` | Restorable trash in `~/.agent-hub/trash` with a manifest per entry |
 | `lib/settings.js` | Budgets and live window in `~/.agent-hub/settings.json` |
 | `lib/layouts.js` | Named Home canvas layouts in `~/.agent-hub/layouts.json` |
+| `lib/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
 | `lib/study.js` | Study overview for research projects (marker `study.json`) |
 | `public/shared.js` | Shared UI state, helpers, page registry |
 | `public/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
