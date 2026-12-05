@@ -168,3 +168,6 @@
 - [x] Diagrams: long LR flows (6+ steps) turn vertical, edges that would cross a box route around it, full screen view with zoom and pan for diagrams and charts
 - [x] Sidebar: Projects removed; Overview is the first AI tab (default)
 - [x] Wheel only zooms in full screen diagrams and the media viewer; drag pans
+- [x] Hide from canvas moved to the panel header (eye icon), so media folders and projects without run commands have it too
+- [x] Canvas right click menu: project (open, run or stop, tabs, VS Code, Finder, Terminal, copy path, hide), group (collapse, focus), empty canvas (add project, fit, layouts, reset)
+- [x] Panel header stays on one line: chips scroll sideways with a fade, app buttons pinned right

@@ -58,17 +58,18 @@ function header(p) {
 
 function subHtml(p) {
   const g = p.git
-  return `<div class="pp-sub chips">
+  return `<div class="pp-sub chips"><div class="pp-chips">
     ${p.types.map(t => `<span class="chip">${esc(t)}</span>`).join('')}
     ${(p.tools || []).filter(t => !p.types.includes(t.name)).map(t => t.missing ? `<span class="chip bad" title="Not installed · needed for ${esc(t.via)}">${icon('alert')}${esc(t.name)}</span>` : `<span class="chip on" title="Detected from ${esc(t.via)}">${icon('wrench')}${esc(t.name)}</span>`).join('')}
     ${g?.branch ? `<span class="chip">${icon('branch')}${esc(g.branch)}${g.ahead ? ` ↑${g.ahead}` : ''}${g.behind ? ` ↓${g.behind}` : ''}</span>` : ''}
     ${g?.changed ? `<span class="chip on">±${g.changed}</span>` : ''}
     ${p.cost ? `<span class="chip">${usd(p.cost)}</span>` : ''}
-    <span class="sp" style="flex:1"></span>
+    </div><div class="pp-apps">
     <button class="btn sm icon" data-act="ppOpenApp" data-app="vscode" title="VS Code">${icon('code')}</button>
     <button class="btn sm icon" data-act="ppOpenApp" data-app="finder" title="Finder">${icon('folder')}</button>
     <button class="btn sm icon" data-act="ppOpenApp" data-app="terminal" title="Terminal">${icon('terminal')}</button>
-  </div>`
+    <button class="btn sm icon" data-act="ppHide" title="Hide from canvas">${icon('eye')}</button>
+  </div></div>`
 }
 
 const webKey = (p, c) => `hub.web.${p.path}|${c.id}`
@@ -139,8 +140,7 @@ function runTab(p) {
         <button class="btn sm">${icon('plus')}</button>
       </form>
     </div>
-    ${g?.last ? `<div class="pp-section"><div class="pp-title">Git</div><div class="small"><b>${esc(g.last.subject)}</b> <span class="muted">· ${ago(g.last.time)}</span></div></div>` : ''}
-    <div class="pp-section row" style="gap:8px"><button class="btn sm" data-act="ppHide">${icon('eye')}Hide from canvas</button></div>`
+    ${g?.last ? `<div class="pp-section"><div class="pp-title">Git</div><div class="small"><b>${esc(g.last.subject)}</b> <span class="muted">· ${ago(g.last.time)}</span></div></div>` : ''}`
 }
 
 async function filesTab(p, body) {
@@ -1255,11 +1255,12 @@ on('ppMore', () => {
   const p = project()
   openNewRun({ project: p.path, prompt: state.ui.ppDraft?.[p.path] || '', files: aiFiles.get(p.path) })
 })
-on('ppOpenApp', el => run(api('/api/workspace/open', { method: 'POST', body: { project: current, app: el.dataset.app } })))
-on('ppHide', async () => {
-  if (!await confirmBox('Hide project', 'Hide it from the canvas? You can add it back with + Project.', 'Hide')) return
-  await run(api('/api/workspace/hide', { method: 'POST', body: { path: current, hidden: true } }), 'Hidden')
-  hooks.close()
+on('ppOpenApp', el => run(api('/api/workspace/open', { method: 'POST', body: { project: el.dataset.path || current, app: el.dataset.app } })))
+on('ppHide', async el => {
+  const target = el.dataset.path || current
+  if (!await confirmBox('Hide from canvas', 'Add it back any time with + Project.', 'Hide')) return
+  await run(api('/api/workspace/hide', { method: 'POST', body: { path: target, hidden: true } }), 'Hidden')
+  if (target === current) hooks.close()
   refresh()
 })
 on('ppCmdDel', async el => {
