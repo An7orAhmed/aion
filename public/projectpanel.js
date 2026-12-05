@@ -23,10 +23,12 @@ const STUDY_ACTIONS = [
 const tabsFor = p => p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : TABS
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
-const GROUPS = [['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
+const GROUPS = [['firmware', 'Firmware'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
 let hooks = {}
 let current = null
 let devicesCache = null
+let serialCache = null
+let serialAt = 0
 let fileEditor = null
 const aiFiles = new Map()
 
@@ -53,7 +55,7 @@ function subHtml(p) {
   const g = p.git
   return `<div class="pp-sub chips">
     ${p.types.map(t => `<span class="chip">${esc(t)}</span>`).join('')}
-    ${(p.tools || []).filter(t => !p.types.includes(t.name)).map(t => `<span class="chip on" title="Detected from ${esc(t.via)}">${icon('wrench')}${esc(t.name)}</span>`).join('')}
+    ${(p.tools || []).filter(t => !p.types.includes(t.name)).map(t => t.missing ? `<span class="chip bad" title="Not installed · needed for ${esc(t.via)}">${icon('alert')}${esc(t.name)}</span>` : `<span class="chip on" title="Detected from ${esc(t.via)}">${icon('wrench')}${esc(t.name)}</span>`).join('')}
     ${g?.branch ? `<span class="chip">${icon('branch')}${esc(g.branch)}${g.ahead ? ` ↑${g.ahead}` : ''}${g.behind ? ` ↓${g.behind}` : ''}</span>` : ''}
     ${g?.changed ? `<span class="chip on">±${g.changed}</span>` : ''}
     ${p.cost ? `<span class="chip">${usd(p.cost)}</span>` : ''}
@@ -91,6 +93,7 @@ function cmdRow(p, c) {
   const last = latestFor(p, c.id)
   const running = last?.status === 'running'
   const devices = c.device ? `<select class="pp-device" data-nodrag>${(devicesCache || []).map(d => `<option value="${esc(d.id)}" ${d.id === state.ui.flutterDevice ? 'selected' : ''}>${esc(d.name)}</option>`).join('') || '<option value="">Loading devices…</option>'}</select>` : ''
+  const serial = c.serial ? `<select class="pp-device pp-serial" data-nodrag title="Serial port"><option value="">Auto port</option>${(serialCache || []).map(d => `<option value="${esc(d.id)}" ${d.id === state.ui.serialPort ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''
   return `<div class="pp-cmd ${running ? 'running' : ''}">
     <div class="col" style="flex:1;min-width:0">
       <div class="row" style="gap:6px"><b>${esc(c.label)}</b>${c.needed ? '<span class="chip bad">needed</span>' : ''}${c.custom ? `<button class="btn sm icon" data-act="ppCmdDel" data-label="${esc(c.label)}" title="Remove">${icon('x')}</button>` : ''}
@@ -98,7 +101,7 @@ function cmdRow(p, c) {
       <span class="small muted mono ellipsis" title="${esc(c.cmd)}">${esc(c.cmd)}</span>
       ${running && (last.urls.length || last.lanUrl) ? `<div class="chips" style="margin-top:4px">${last.lanUrl ? `<a class="chip ok" href="${esc(last.lanUrl)}" target="_blank" rel="noopener" title="LAN">${icon('live')}${esc(last.lanUrl.replace(/^https?:\/\//, ''))}</a>` : ''}${last.urls.map(u => `<a class="chip on" href="${esc(u)}" target="_blank" rel="noopener">${icon('globe')}${esc(u.replace(/^https?:\/\//, ''))}</a>`).join('')}</div>` : ''}
     </div>
-    ${devices}
+    ${devices}${serial}
     ${c.web ? webFields(p, c, running) : ''}
     ${running && c.interactive ? `<button class="btn sm" data-act="ppInput" data-proc="${last.id}" data-text="r" title="Hot reload">r</button><button class="btn sm" data-act="ppInput" data-proc="${last.id}" data-text="R" title="Hot restart">R</button>` : ''}
     ${running ? `<button class="btn sm danger" data-act="ppStop" data-proc="${last.id}">${icon('stop')}</button>` : `<button class="btn sm primary" data-act="ppStart" data-cmd="${esc(c.id)}">${icon('play')}</button>`}
@@ -533,6 +536,7 @@ function renderBody(p) {
     body.innerHTML = runTab(p)
     bindRun(p, body)
     if (p.commands.some(c => c.device) && !devicesCache) loadDevices(p)
+    if (p.commands.some(c => c.serial)) loadSerial(p)
   }
   if (tab === 'study') studyTab(p, body)
   if (tab === 'files') filesTab(p, body)
@@ -547,6 +551,16 @@ async function loadDevices(p) {
   devicesCache = await api('/api/flutter/devices').catch(() => [])
   state.ui.flutterDevice ||= (devicesCache.find(d => d.platform === 'darwin') || devicesCache.find(d => /web/.test(d.platform)) || devicesCache[0])?.id || null
   if (current === p.path && state.ui.panelTab === 'run') renderBody(p)
+}
+
+async function loadSerial(p, force) {
+  if (!force && Date.now() - serialAt < 5000) return
+  serialAt = Date.now()
+  const list = await api('/api/serial/ports').catch(() => [])
+  const same = JSON.stringify(list) === JSON.stringify(serialCache)
+  serialCache = list
+  if (state.ui.serialPort && !list.some(d => d.id === state.ui.serialPort)) state.ui.serialPort = ''
+  if (!same && current === p.path && state.ui.panelTab === 'run') renderBody(p)
 }
 
 function bindRun(p, body) {
@@ -564,9 +578,15 @@ function bindRun(p, body) {
     saveWebPref(p, c, { lan: box.checked })
     box.closest('.pp-lan').classList.toggle('on', box.checked)
   }))
-  $$('.pp-device', body).forEach(s => s.addEventListener('change', () => {
+  $$('.pp-device:not(.pp-serial)', body).forEach(s => s.addEventListener('change', () => {
     state.ui.flutterDevice = s.value
   }))
+  $$('.pp-serial', body).forEach(s => {
+    s.addEventListener('mousedown', () => loadSerial(p, true))
+    s.addEventListener('change', () => {
+      state.ui.serialPort = s.value
+    })
+  })
   $('#ppaddcmd', body)?.addEventListener('submit', async e => {
     e.preventDefault()
     const f = e.target
@@ -1123,7 +1143,7 @@ on('ppStart', async el => {
   const cmd = p?.commands.find(c => c.id === el.dataset.cmd)
   if (!cmd) return
   const web = cmd.web ? webPref(p, cmd) : {}
-  const out = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device: cmd.device ? state.ui.flutterDevice : null, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
+  const out = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device: cmd.device ? state.ui.flutterDevice : null, serial: cmd.serial ? state.ui.serialPort || null : null, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
   if (!out) return
   state.ui.panelProc = out.id
   if (!cmd.long) {
