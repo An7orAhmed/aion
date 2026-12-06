@@ -22,7 +22,7 @@ import { saveProvider, deleteProvider } from './lib/providers.js'
 import { createRun, reply, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
 import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
-import { workspace, suggest, scanComputer, importProjects, system, knownProjects, pinProject, hideProject, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
+import { workspace, suggest, scanComputer, importProjects, system, knownProjects, pinProject, hideProject, setMediaFolder, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
 import { startProc, stopProc, inputProc, removeProc, listProcs, getProc, stopAll, cleanupOrphans } from './lib/procs.js'
 import { burn } from './lib/burn.js'
 import { sessionContext } from './lib/promptcache.js'
@@ -202,6 +202,7 @@ route('POST', '/api/pick-folder', () => pickFolder())
 route('GET', '/api/cleaner', () => scanCleaner())
 route('POST', '/api/cleaner', ({ body }) => runCleaner(body.ids))
 route('POST', '/api/workspace/pin', ({ body }) => pinProject(body.path))
+route('POST', '/api/workspace/media', ({ body }) => setMediaFolder(body.path, body.media !== false))
 route('POST', '/api/workspace/hide', ({ body }) => hideProject(body.path, body.hidden !== false))
 route('POST', '/api/workspace/command', ({ body }) => saveCustomCommand(body.project, body))
 route('DELETE', '/api/workspace/command', ({ body }) => deleteCustomCommand(body.project, body.label))

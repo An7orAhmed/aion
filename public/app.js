@@ -1,4 +1,5 @@
 import './drafts.js'
+import './tips.js'
 import { setTheme, nextTheme } from './appearance.js'
 import { icon } from './icons.js'
 import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty, debounce } from './core.js'

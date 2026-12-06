@@ -123,16 +123,17 @@ function paintSel() {
   const bar = $('#mdsel', M.host)
   if (!bar) return
   const n = M.sel.size
-  const paste = clip ? `<button class="btn sm" data-act="mdPaste" title="Paste (Cmd+V)">${icon('clip')}Paste ${clip.paths.length}</button>` : ''
-  bar.innerHTML = n ? `<span class="chip on">${n} selected</span>
-      <button class="btn sm" data-act="mdClip" data-mode="copy" title="Copy (Cmd+C)">${icon('copy')}<span class="hide-sm">Copy</span></button>
-      <button class="btn sm" data-act="mdClip" data-mode="cut" title="Cut (Cmd+X)">${icon('swap')}<span class="hide-sm">Cut</span></button>
+  const paste = clip ? `<button class="btn sm icon" data-act="mdPaste" data-tip="Paste ${clip.paths.length} · Cmd+V" aria-label="Paste">${icon('paste')}</button>` : ''
+  const one = n === 1 && M.items.find(i => pathOf(i) === [...M.sel][0])
+  bar.innerHTML = n ? `<button class="btn sm icon" data-act="mdClip" data-mode="copy" data-tip="Copy · Cmd+C" aria-label="Copy">${icon('copy')}</button>
+      <button class="btn sm icon" data-act="mdClip" data-mode="cut" data-tip="Cut · Cmd+X" aria-label="Cut">${icon('scissors')}</button>
       ${paste}
-      ${n === 1 ? `<button class="btn sm" data-act="mdRename" title="Rename (F2)">${icon('wrench')}<span class="hide-sm">Rename</span></button>` : ''}
-      ${n === 1 && !M.items.find(i => pathOf(i) === [...M.sel][0])?.dir ? `<a class="btn sm icon" href="${rawUrl(M.project, [...M.sel][0], true)}" title="Download">${icon('download')}</a>` : ''}
-      <button class="btn sm danger" data-act="mdDelete" title="Delete (Del)">${icon('trash')}</button>
-      <span class="sp"></span><button class="btn sm icon" data-act="mdNone" title="Clear selection (Esc)">${icon('x')}</button>`
-    : `<span class="small muted">${esc($('#mdgrid', M.host)?.dataset.summary || '')}</span><span class="sp"></span>${paste}${clip ? `<button class="btn sm icon" data-act="mdClipClear" title="Clear clipboard">${icon('x')}</button>` : ''}`
+      ${one ? `<button class="btn sm icon" data-act="mdRename" data-tip="Rename · F2" aria-label="Rename">${icon('pencil')}</button>` : ''}
+      ${one && !one.dir ? `<a class="btn sm icon" href="${rawUrl(M.project, [...M.sel][0], true)}" data-tip="Download" aria-label="Download">${icon('download')}</a>` : ''}
+      <button class="btn sm icon danger" data-act="mdDelete" data-tip="Delete · Del" aria-label="Delete">${icon('trash')}</button>
+      <span class="chip on">${n} selected</span>
+      <span class="sp"></span><button class="btn sm icon" data-act="mdNone" data-tip="Clear selection · Esc" aria-label="Clear selection">${icon('x')}</button>`
+    : `<span class="small muted">${esc($('#mdgrid', M.host)?.dataset.summary || '')}</span><span class="sp"></span>${paste}${clip ? `<button class="btn sm icon" data-act="mdClipClear" data-tip="Clear clipboard" aria-label="Clear clipboard">${icon('x')}</button>` : ''}`
   $$('.md-tile', M.host).forEach(t => t.classList.toggle('on', M.sel.has(t.dataset.rel)))
 }
 
@@ -173,6 +174,69 @@ function go(rel) {
   load()
 }
 
+function bindMarquee(grid) {
+  let drag = null
+  const point = e => {
+    const r = grid.getBoundingClientRect()
+    return { x: e.clientX - r.left + grid.scrollLeft, y: e.clientY - r.top + grid.scrollTop }
+  }
+  const update = () => {
+    const { start, last, box, base } = drag
+    const end = point(last)
+    const [x1, x2] = [Math.min(start.x, end.x), Math.max(start.x, end.x)]
+    const [y1, y2] = [Math.min(start.y, end.y), Math.max(start.y, end.y)]
+    Object.assign(box.style, { left: `${x1}px`, top: `${y1}px`, width: `${x2 - x1}px`, height: `${y2 - y1}px` })
+    const g = grid.getBoundingClientRect()
+    M.sel = new Set(base)
+    for (const t of $$('.md-tile', grid)) {
+      const r = t.getBoundingClientRect()
+      const [l, tp] = [r.left - g.left + grid.scrollLeft, r.top - g.top + grid.scrollTop]
+      if (l < x2 && l + r.width > x1 && tp < y2 && tp + r.height > y1) M.sel.add(t.dataset.rel)
+    }
+    paintSel()
+  }
+  const edge = () => {
+    if (!drag) return
+    const g = grid.getBoundingClientRect()
+    const y = drag.last.clientY
+    const dy = y < g.top + 30 ? -12 : y > g.bottom - 30 ? 12 : 0
+    if (dy) {
+      grid.scrollTop += dy
+      update()
+    }
+    drag.raf = requestAnimationFrame(edge)
+  }
+  grid.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || e.target.closest('.md-tile, button, a, input, video')) return
+    drag = { start: point(e), last: e, base: e.metaKey || e.ctrlKey || e.shiftKey ? [...M.sel] : [], box: null, id: e.pointerId }
+  })
+  grid.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return
+    drag.last = e
+    if (!drag.box) {
+      const p = point(e)
+      if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) < 5) return
+      grid.setPointerCapture(e.pointerId)
+      drag.box = Object.assign(document.createElement('div'), { className: 'md-marquee' })
+      grid.append(drag.box)
+      drag.raf = requestAnimationFrame(edge)
+    }
+    e.preventDefault()
+    update()
+  })
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return
+    if (drag.box) {
+      drag.box.remove()
+      cancelAnimationFrame(drag.raf)
+      grid.dataset.boxed = '1'
+    }
+    drag = null
+  }
+  grid.addEventListener('pointerup', end)
+  grid.addEventListener('pointercancel', end)
+}
+
 function bindHost(wrap) {
   const grid = $('#mdgridwrap', wrap)
   grid.addEventListener('load', e => e.target.tagName === 'IMG' && e.target.classList.add('ok'), true)
@@ -183,7 +247,12 @@ function bindHost(wrap) {
     const t = el.closest('.md-tile')
     el.replaceWith(Object.assign(document.createElement('span'), { className: 'md-ic', innerHTML: icon(t?.classList.contains('dir') ? 'folder' : t?.classList.contains('video') ? 'play' : 'eye') }))
   }, true)
+  bindMarquee(grid)
   grid.addEventListener('click', e => {
+    if (grid.dataset.boxed) {
+      delete grid.dataset.boxed
+      return
+    }
     const t = e.target.closest('.md-tile')
     if (!t) {
       if (!e.metaKey && !e.shiftKey) {

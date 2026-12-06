@@ -1193,7 +1193,9 @@ body:has(.dv) .toasts { z-index: 44; }
 .md-wrap.full .md-filters .tab span { display: inline; }
 .md-selbar { display: flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 40px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .md-selbar .sp { flex: 1; }
-.md-grid-wrap { flex: 1; overflow: auto; padding: 12px; }
+.md-grid-wrap { position: relative; flex: 1; overflow: auto; padding: 12px; }
+.md-marquee { position: absolute; z-index: 5; pointer-events: none; border: 1px solid var(--accent); background: color-mix(in oklab, var(--accent) 14%, transparent); border-radius: 4px; }
+.tipbox { position: fixed; z-index: 80; pointer-events: none; padding: 4px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; background: var(--text); color: var(--panel); box-shadow: var(--shadow); animation: ctx-in 0.1s ease-out; }
 .md-grid { --tile: 150px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile), 1fr)); gap: 10px; align-content: start; }
 .md-grid > .empty, .md-grid > .loading { grid-column: 1 / -1; }
 .md-tile { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid transparent; cursor: default; user-select: none; min-width: 0; }

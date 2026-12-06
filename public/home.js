@@ -615,6 +615,7 @@ function projectMenu(p) {
     item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
     item('terminal', 'Terminal', 'ppOpenApp', `${at} data-app="terminal"`),
     item('copy', 'Copy path', 'homeCopyPath', at),
+    p.plain ? item(p.types.includes('media') ? 'folder' : 'grid', p.types.includes('media') ? 'Unmark media' : 'Mark as media', 'homeMedia', `${at} data-media="${p.types.includes('media') ? '' : '1'}"`) : '',
     SEP,
     item('eye', 'Hide', 'homeHide', at, 'danger')
   ].join('')
@@ -676,6 +677,11 @@ on('homeHide', async el => {
   if (!await confirmBox('Hide from canvas', 'Add it back any time with + Project.', 'Hide')) return
   await run(api('/api/workspace/hide', { method: 'POST', body: { path, hidden: true } }), 'Hidden')
   if (state.ui.homeSel === path) closePanel()
+  await load()
+})
+on('homeMedia', async el => {
+  const media = Boolean(el.dataset.media)
+  await run(api('/api/workspace/media', { method: 'POST', body: { path: el.dataset.path, media } }), media ? 'Marked as media' : 'Unmarked media')
   await load()
 })
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
