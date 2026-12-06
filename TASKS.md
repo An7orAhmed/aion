@@ -174,4 +174,6 @@
 - [x] Runs: Claude asks questions in a card (options, multi select, Other, Skip), permission prompts and plan approval show Allow or Deny, Needs you chip and notification
 - [x] Runs: send while working; Claude gets it mid turn over stream-json stdin, Codex and queued runs hold it for the next turn
 - [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.agent-hub/worktrees`
+- [x] Home card right click: Mark as media / Unmark media on folder and repo cards, saved in `workspace.json` `media`
+- [x] Media: copy, cut, paste, rename, download, delete as icon buttons with `data-tip` tooltips (`public/tips.js`); drag a box on empty grid space to select (Cmd/Shift adds), auto scroll at edges
 - [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
