@@ -229,7 +229,7 @@ function refreshPanel(id) {
 export async function openRunDrawer(id) {
   const r = getRunMeta(id)
   if (!r) return toast('Run not found', 'bad')
-  drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' })
+  drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' }).dataset.run = id
   await loadEvents(id).catch(() => {})
   const body = $('.drawer-body')
   if (!body || getRunMeta(id) == null) return

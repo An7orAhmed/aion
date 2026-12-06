@@ -3,10 +3,10 @@ import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox,
 import { pages, on, state, themeButton } from './shared.js'
 
 const enc = encodeURIComponent
-const FILTERS = [['all', 'grid', 'All'], ['image', 'eye', 'Photos'], ['video', 'play', 'Videos'], ['audio', 'volume', 'Audio'], ['doc', 'file', 'Docs']]
+const FILTERS = [['all', 'grid', 'All'], ['image', 'image', 'Photos'], ['video', 'play', 'Videos'], ['audio', 'volume', 'Audio'], ['doc', 'file', 'Docs']]
 const SORTS = [['name', 'Name'], ['mtime', 'Date'], ['size', 'Size'], ['kind', 'Type']]
 const SIZES = [['s', 96], ['m', 150], ['l', 230]]
-const KIND_ICON = { image: 'eye', video: 'play', audio: 'volume', pdf: 'file', text: 'file', file: 'file' }
+const KIND_ICON = { image: 'image', video: 'play', audio: 'volume', pdf: 'file', text: 'file', file: 'file' }
 const prefs = () => (state.ui.media ||= { filter: 'all', sort: 'name', size: 'm', desc: false })
 const M = { project: null, path: '', items: [], sel: new Set(), anchor: null, host: null, full: false, preview: null, uploads: [] }
 let clip = null
@@ -80,7 +80,7 @@ function paint() {
   const list = visible()
   const counts = M.items.reduce((c, i) => (c[i.dir ? 'dir' : i.kind] = (c[i.dir ? 'dir' : i.kind] || 0) + 1, c), {})
   $('#mdbar', M.host).innerHTML = `
-    <div class="md-crumbs">${crumbs()}</div>
+    <div class="md-crumbs">${crumbs()}<button class="pp-copy md-crumbact" data-act="mdReload" data-tip="Refresh" aria-label="Refresh">${icon('refresh')}</button><span class="sp"></span><button class="pp-copy" data-act="mdMkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="pp-copy" data-act="mdMkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button></div>
     <div class="md-tools">
       <div class="tabs md-filters">${FILTERS.map(([id, ic, label]) => `<button class="tab ${p.filter === id ? 'on' : ''}" data-act="mdFilter" data-f="${id}" title="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>
       <span class="sp"></span>
@@ -88,9 +88,6 @@ function paint() {
       <button class="btn sm icon" data-act="mdDesc" title="${p.desc ? 'Descending' : 'Ascending'}">${p.desc ? '↓' : '↑'}</button>
       <div class="tabs">${SIZES.map(([id]) => `<button class="tab ${p.size === id ? 'on' : ''}" data-act="mdSize" data-s="${id}" title="Tile size">${id.toUpperCase()}</button>`).join('')}</div>
       <button class="btn sm icon" data-act="mdUpload" title="Upload">${icon('upload')}</button>
-      <button class="btn sm icon" data-act="mdMkdir" title="New folder">${icon('plus')}</button>
-      ${M.full ? '' : `<button class="btn sm icon" data-act="mdPage" title="Open in page">${icon('expand')}</button>`}
-      <button class="btn sm icon" data-act="mdReload" title="Refresh">${icon('refresh')}</button>
     </div>`
   $('#mdsort', M.host).addEventListener('change', e => {
     p.sort = e.target.value
@@ -174,6 +171,62 @@ function go(rel) {
   load()
 }
 
+const menuItem = (ic, label, act, attrs = '', cls = '') => `<button class="ctx-item ${cls}" data-act="${act}" ${attrs}>${icon(ic)}<span>${label}</span></button>`
+const MENU_SEP = '<div class="ctx-sep"></div>'
+
+function closeMenu() {
+  $('#mdmenu')?.remove()
+}
+
+function tileMenu(rel) {
+  const n = M.sel.size
+  const item = n === 1 && M.items.find(i => pathOf(i) === rel)
+  return [
+    item ? menuItem(item.dir ? 'folder' : 'eye', 'Open', 'mdOpen', `data-rel="${esc(rel)}"`) : '',
+    item && !item.dir ? `<a class="ctx-item" href="${rawUrl(M.project, rel, true)}">${icon('download')}<span>Download</span></a>` : '',
+    item ? MENU_SEP : '',
+    menuItem('copy', n > 1 ? `Copy ${n}` : 'Copy', 'mdClip', 'data-mode="copy"'),
+    menuItem('scissors', n > 1 ? `Cut ${n}` : 'Cut', 'mdClip', 'data-mode="cut"'),
+    clip && item?.dir ? menuItem('paste', `Paste into ${esc(item.name)}`, 'mdPasteInto', `data-rel="${esc(rel)}"`) : '',
+    item ? menuItem('pencil', 'Rename', 'mdRename') : '',
+    MENU_SEP,
+    menuItem('trash', n > 1 ? `Delete ${n}` : 'Delete', 'mdDelete', '', 'danger')
+  ].join('')
+}
+
+const areaMenu = () => [
+  menuItem('filePlus', 'New file', 'mdMkfile'),
+  menuItem('folderPlus', 'New folder', 'mdMkdir'),
+  menuItem('upload', 'Upload', 'mdUpload'),
+  clip ? menuItem('paste', `Paste ${clip.paths.length}`, 'mdPaste') : '',
+  MENU_SEP,
+  menuItem('checkbox', 'Select all', 'mdAll'),
+  menuItem('refresh', 'Refresh', 'mdReload')
+].join('')
+
+function openMenu(e) {
+  const t = e.target.closest('.md-tile')
+  if (t && !M.sel.has(t.dataset.rel)) {
+    M.sel.clear()
+    M.sel.add(t.dataset.rel)
+    M.anchor = t.dataset.rel
+    paintSel()
+  }
+  closeMenu()
+  const m = Object.assign(document.createElement('div'), { id: 'mdmenu', className: 'ctx-menu', innerHTML: t ? tileMenu(t.dataset.rel) : areaMenu() })
+  document.body.append(m)
+  const r = m.getBoundingClientRect()
+  m.style.left = `${Math.min(e.clientX, innerWidth - r.width - 6)}px`
+  m.style.top = `${Math.min(e.clientY, innerHeight - r.height - 6)}px`
+  m.addEventListener('click', () => setTimeout(closeMenu))
+}
+
+addEventListener('pointerdown', e => !e.target.closest('#mdmenu') && closeMenu(), true)
+addEventListener('keydown', e => e.key === 'Escape' && closeMenu())
+addEventListener('blur', closeMenu)
+addEventListener('wheel', closeMenu, { passive: true })
+addEventListener('hashchange', closeMenu)
+
 function bindMarquee(grid) {
   let drag = null
   const point = e => {
@@ -245,9 +298,13 @@ function bindHost(wrap) {
     if (el.tagName !== 'IMG' || el.dataset.failed) return
     el.dataset.failed = '1'
     const t = el.closest('.md-tile')
-    el.replaceWith(Object.assign(document.createElement('span'), { className: 'md-ic', innerHTML: icon(t?.classList.contains('dir') ? 'folder' : t?.classList.contains('video') ? 'play' : 'eye') }))
+    el.replaceWith(Object.assign(document.createElement('span'), { className: 'md-ic', innerHTML: icon(t?.classList.contains('dir') ? 'folder' : t?.classList.contains('video') ? 'play' : 'image') }))
   }, true)
   bindMarquee(grid)
+  grid.addEventListener('contextmenu', e => {
+    e.preventDefault()
+    openMenu(e)
+  })
   grid.addEventListener('click', e => {
     if (grid.dataset.boxed) {
       delete grid.dataset.boxed
@@ -378,9 +435,9 @@ function setClip(mode) {
   paint()
 }
 
-async function paste() {
+async function paste(dest = M.path) {
   if (!clip) return
-  const out = await transfer(clip.mode === 'cut' ? 'move' : 'copy', clip.project, clip.paths, M.path)
+  const out = await transfer(clip.mode === 'cut' ? 'move' : 'copy', clip.project, clip.paths, typeof dest === 'string' ? dest : M.path)
   if (out && clip.mode === 'cut') clip = null
   paint()
 }
@@ -418,18 +475,20 @@ function rename() {
   input.addEventListener('keydown', e => e.key === 'Enter' && go2())
 }
 
-function mkdir() {
-  const m = modal('New folder', `<input class="input" id="mdname" value="New folder" autocomplete="off" data-nodraft>`, `<button class="btn primary" id="mdok">${icon('plus')}Create</button>`)
+function create(op) {
+  const dir = op === 'mkdir'
+  const m = modal(dir ? 'New folder' : 'New file', `<input class="input" id="mdname" value="${dir ? 'New folder' : 'New file.txt'}" autocomplete="off" data-nodraft>`, `<button class="btn primary" id="mdok">${icon(dir ? 'folderPlus' : 'filePlus')}Create</button>`)
   const input = $('#mdname', m)
-  input.select()
-  const go2 = async () => {
-    const out = await run(api('/api/media/op', { method: 'POST', body: { op: 'mkdir', project: M.project, path: M.path, name: input.value.trim() } }), 'Folder created').catch(() => null)
+  input.focus()
+  input.setSelectionRange(0, dir ? input.value.length : input.value.lastIndexOf('.'))
+  const submit = async () => {
+    const out = await run(api('/api/media/op', { method: 'POST', body: { op, project: M.project, path: M.path, name: input.value.trim() } }), dir ? 'Folder created' : 'File created').catch(() => null)
     if (!out) return
     closeLayer()
     load()
   }
-  $('#mdok', m).onclick = go2
-  input.addEventListener('keydown', e => e.key === 'Enter' && go2())
+  $('#mdok', m).onclick = submit
+  input.addEventListener('keydown', e => e.key === 'Enter' && submit())
 }
 
 function preview(rel) {
@@ -642,13 +701,20 @@ on('mdUpload', () => {
   input.onchange = () => input.files.length && upload([...input.files])
   input.click()
 })
-on('mdMkdir', mkdir)
+on('mdMkdir', () => create('mkdir'))
+on('mdMkfile', () => create('mkfile'))
 on('mdClip', el => setClip(el.dataset.mode))
 on('mdClipClear', () => {
   clip = null
   paint()
 })
-on('mdPaste', paste)
+on('mdPaste', () => paste())
+on('mdPasteInto', el => paste(el.dataset.rel))
+on('mdOpen', el => open(el.dataset.rel))
+on('mdAll', () => {
+  visible().forEach(i => M.sel.add(pathOf(i)))
+  paintSel()
+})
 on('mdRename', rename)
 on('mdDelete', remove)
 on('mdNone', () => {
@@ -659,8 +725,11 @@ on('mdPv', el => step(Number(el.dataset.step)))
 on('mdPvClose', closePreview)
 on('mdPvDelete', remove)
 on('mdZoom', el => M.view?.[el.dataset.z]())
-on('mdPage', () => {
-  location.hash = `#/media/${enc(M.project)}${M.path ? `/${enc(M.path)}` : ''}`
+on('mdPage', el => {
+  const same = !el.dataset.path || el.dataset.path === M.project
+  const project = same ? M.project : el.dataset.path
+  const rel = same ? M.path : state.ui.mediaPath?.[project] || ''
+  location.hash = `#/media/${enc(project)}${rel ? `/${enc(rel)}` : ''}`
 })
 
 pages.media = async main => {
