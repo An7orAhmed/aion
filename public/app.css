@@ -130,6 +130,8 @@
 [data-theme="jarvis"] .card.click:hover { box-shadow: var(--glow), inset 0 0 24px color-mix(in srgb, var(--hud) 10%, transparent); }
 [data-theme="jarvis"] .btn { background: color-mix(in srgb, var(--hud) 6%, transparent); border-color: color-mix(in srgb, var(--hud) 40%, transparent); color: var(--text); }
 [data-theme="jarvis"] .btn:hover { background: color-mix(in srgb, var(--hud) 16%, transparent); border-color: var(--hud); box-shadow: var(--glow); }
+[data-theme="jarvis"] .hud .btn { background: linear-gradient(color-mix(in srgb, var(--hud) 10%, transparent), color-mix(in srgb, var(--hud) 10%, transparent)), var(--panel); }
+[data-theme="jarvis"] .hud .btn:hover { background: linear-gradient(color-mix(in srgb, var(--hud) 20%, transparent), color-mix(in srgb, var(--hud) 20%, transparent)), var(--panel); }
 [data-theme="jarvis"] .btn.primary { background: color-mix(in srgb, var(--hud) 22%, transparent); border-color: var(--hud); color: var(--hud); text-shadow: var(--glow); }
 [data-theme="jarvis"] .switch.on { background: var(--hud); box-shadow: var(--glow); }
 [data-theme="jarvis"] .switch::after { background: var(--bg); box-shadow: 0 0 0 1px var(--hud); }
@@ -538,6 +540,14 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .hud { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 6; }
 .hud.tl { left: 16px; top: 16px; }
 .hud.tr { right: 16px; top: 16px; }
+.hud.bl { left: 16px; bottom: 16px; }
+.min-dock { gap: 6px; max-width: calc(100% - 32px); overflow-x: auto; scrollbar-width: none; }
+.home.with-panel .min-dock { max-width: calc(100% - min(520px, 100vw) - 32px); }
+.min-dock[hidden] { display: none; }
+.min-chip { flex: none; display: flex; align-items: center; gap: 2px; max-width: 180px; padding: 2px 4px 2px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
+.min-chip.live { border-color: var(--accent); }
+.min-open { display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.min-open:hover { background: var(--panel-2); color: var(--accent); }
 .home.with-panel .hud.tr { right: calc(min(520px, 100vw) + 16px); }
 .hud .btn, .hud .search input { box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
 .btngroup { display: flex; }
@@ -1183,6 +1193,8 @@ body:has(.dv) .toasts { z-index: 44; }
 .md-wrap { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; outline: none; }
 .md-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
 .md-crumbs { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; min-width: 0; }
+.md-crumbs .sp { flex: 1; }
+.md-crumbs .md-crumbact { margin-left: 4px; }
 .md-crumb { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: 13px; padding: 3px 7px; border-radius: 7px; cursor: pointer; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-crumb:hover { background: var(--hover); }
 .md-crumb svg.i { width: 14px; height: 14px; color: var(--muted); }
@@ -1287,7 +1299,7 @@ body:has(.dv) .toasts { z-index: 44; }
 .lm-fullinner .lm-figure { position: absolute; inset: 24px; margin: 0; padding: 0; border: 0; background: none; display: flex; flex-direction: column; overflow: visible; }
 .lm-fullinner .lm-figure svg { width: 100%; height: auto; max-width: none; min-width: 0; min-height: 0; flex: 1 1 0; }
 .ctx-menu { position: fixed; z-index: 60; min-width: 180px; padding: 4px; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); animation: ctx-in 0.12s ease-out; }
-.ctx-item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ctx-item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; text-decoration: none; }
 .ctx-item:hover, .ctx-item:focus-visible { background: var(--panel-2); color: var(--accent); outline: none; }
 .ctx-item svg.i { width: 15px; height: 15px; flex: none; }
 .ctx-item.danger:hover { color: var(--bad); }

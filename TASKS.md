@@ -176,4 +176,7 @@
 - [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.agent-hub/worktrees`
 - [x] Home card right click: Mark as media / Unmark media on folder and repo cards, saved in `workspace.json` `media`
 - [x] Media: copy, cut, paste, rename, download, delete as icon buttons with `data-tip` tooltips (`public/tips.js`); drag a box on empty grid space to select (Cmd/Shift adds), auto scroll at edges
+- [x] Media panel: refresh next to breadcrumbs, new file and new folder as small icons at row end, open in page in panel header
+- [x] Browser context menu off site wide (kept in inputs and editors); media grid right click menu for tiles and empty space
+- [x] Home: open run chat goes to a minimized dock (canvas bottom left) when another card opens; click a chip to restore, x to drop
 - [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)

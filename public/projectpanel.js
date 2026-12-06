@@ -50,6 +50,7 @@ function header(p) {
     <div class="col" style="flex:1;min-width:0"><b class="ellipsis" style="font-size:15px">${esc(p.name)}</b><span class="row pp-path"><span class="small muted ellipsis mono">${esc(p.path)}</span><button class="pp-copy" data-act="ppCopyPath" title="Copy path">${icon('copy')}</button></span></div>
     <span class="pp-headacts" id="ppheadacts"></span>
     ${p.types.includes('research') ? `<button class="btn icon" data-act="ppLearnPage" title="Open in Learn page">${icon('expand')}</button>` : ''}
+    ${p.types.includes('media') ? `<button class="btn icon" data-act="mdPage" data-path="${esc(p.path)}" data-tip="Open in page" aria-label="Open in page">${icon('expand')}</button>` : ''}
     <button class="btn icon" data-act="homeClose" title="Close">${icon('x')}</button>
   </div>
   ${subHtml(p)}

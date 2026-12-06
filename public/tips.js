@@ -32,3 +32,7 @@ addEventListener('pointerout', e => {
 addEventListener('pointerdown', hide, true)
 addEventListener('scroll', hide, true)
 addEventListener('blur', hide)
+
+addEventListener('contextmenu', e => {
+  if (!e.target.closest?.('input, textarea, [contenteditable=""], [contenteditable="true"], .cm-content')) e.preventDefault()
+})

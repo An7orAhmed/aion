@@ -3,7 +3,7 @@ import { $, $$, esc, api, ago, bytes, run, modal, drawer, closeLayer, empty, toa
 import { on, state, dot, pages, themeButton } from './shared.js'
 import { typeBadge } from './types.js'
 import { createCanvas } from './canvas.js'
-import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from './live.js'
+import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared, getRunMeta } from './live.js'
 import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from './runs.js'
 
@@ -390,6 +390,7 @@ function render() {
   const q = (state.ui.homeQ || '').toLowerCase().trim()
   $('#nodes').innerHTML = centerHtml() + groups.map(g => groupHtml(g, q)).join('') + visibleProjects().map(p => projectHtml(p, q)).join('')
   renderLinks()
+  paintDock()
 }
 
 function settle(key) {
@@ -427,9 +428,39 @@ function bbox() {
   return { x: Math.min(...xs) - NODE_W / 2, y: Math.min(...ys) - 80, w: Math.max(...xs) - Math.min(...xs) + NODE_W, h: Math.max(...ys) - Math.min(...ys) + 200 }
 }
 
+const minRuns = () => (state.ui.minRuns ||= []).filter(id => getRunMeta(id))
+
+function minimizeRun(except) {
+  const id = $('.drawer.run-drawer')?.dataset.run
+  if (!id || id === except) return
+  closeLayer()
+  state.ui.minRuns = [id, ...minRuns().filter(x => x !== id)].slice(0, 8)
+  paintDock()
+}
+
+function openRun(id) {
+  minimizeRun(id)
+  state.ui.minRuns = minRuns().filter(x => x !== id)
+  paintDock()
+  openRunDrawer(id)
+}
+
+function paintDock() {
+  const dock = $('#mindock')
+  if (!dock) return
+  const list = minRuns()
+  dock.hidden = !list.length
+  dock.innerHTML = list.map(id => {
+    const r = getRunMeta(id)
+    const name = data?.projects.find(x => x.path === r.project)?.name || String(r.project || '').split('/').pop() || r.title
+    return `<div class="min-chip ${ACTIVE.has(r.status) ? 'live' : ''}"><button class="min-open" data-act="homeRestoreRun" data-id="${esc(id)}" data-tip="${esc(r.title)}">${dot(r.agent)}<span class="ellipsis">${esc(name)}</span></button><button class="pp-copy" data-act="homeDropRun" data-id="${esc(id)}" data-tip="Remove" aria-label="Remove">${icon('x')}</button></div>`
+  }).join('')
+}
+
 function openPanel(path, tab) {
   const p = data?.projects.find(x => x.path === path)
   if (!p && path !== null) return
+  minimizeRun()
   if (p && hidden(p.path)) reveal(p.path)
   state.ui.homeSel = path
   if (tab) state.ui.panelTab = tab
@@ -493,6 +524,7 @@ pages.home = async main => {
       ${themeButton()}
     </div>
     <div class="canvas-loading" id="cload"><div class="loader-orbit"><span></span><span></span><span></span>${icon('laptop')}</div><div class="small muted">Loading projects</div></div>
+    <div class="hud bl min-dock" id="mindock" hidden></div>
     <aside class="ppanel" id="ppanel" hidden></aside>
   </div>`
   main.classList.add('canvas-page')
@@ -530,7 +562,7 @@ pages.home = async main => {
       if (id.startsWith('g:')) return toggleGroup(id)
       if (id.startsWith('p:')) return openPanel(id.slice(2))
       const [, kind, sid] = id.split(':')
-      if (kind === 'run') openRunDrawer(sid)
+      if (kind === 'run') openRun(sid)
       if (kind === 'ext') {
         const x = allExternal().find(e => String(e.pid) === sid)
         if (x) openPanel(x.project, 'run')
@@ -683,6 +715,11 @@ on('homeMedia', async el => {
   const media = Boolean(el.dataset.media)
   await run(api('/api/workspace/media', { method: 'POST', body: { path: el.dataset.path, media } }), media ? 'Marked as media' : 'Unmarked media')
   await load()
+})
+on('homeRestoreRun', el => openRun(el.dataset.id))
+on('homeDropRun', el => {
+  state.ui.minRuns = minRuns().filter(x => x !== el.dataset.id)
+  paintDock()
 })
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
 on('homeFit', () => data && canvas?.fit(bbox()))
