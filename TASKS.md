@@ -171,3 +171,7 @@
 - [x] Hide from canvas moved to the panel header (eye icon), so media folders and projects without run commands have it too
 - [x] Canvas right click menu: project (open, run or stop, tabs, VS Code, Finder, Terminal, copy path, hide), group (collapse, focus), empty canvas (add project, fit, layouts, reset)
 - [x] Panel header stays on one line: chips scroll sideways with a fade, app buttons pinned right
+- [x] Runs: Claude asks questions in a card (options, multi select, Other, Skip), permission prompts and plan approval show Allow or Deny, Needs you chip and notification
+- [x] Runs: send while working; Claude gets it mid turn over stream-json stdin, Codex and queued runs hold it for the next turn
+- [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.agent-hub/worktrees`
+- [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
