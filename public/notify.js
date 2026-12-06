@@ -4,8 +4,9 @@ import { agentName } from './shared.js'
 import { openRunDrawer } from './runs.js'
 import { prefs } from './prefs.js'
 
-const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'] }
+const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
 const last = new Map()
+const asking = new Map()
 let audio = null
 
 function unlockAudio() {
@@ -53,7 +54,7 @@ function notify(id, title, body, status, open) {
   const [label, kind, pref] = FINAL[status]
   const p = prefs()
   if (!p[pref]) return
-  if (p.sound) tung(status === 'done')
+  if (p.sound) tung(kind === 'ok')
   const away = document.hidden || !document.hasFocus()
   if (away && p.system && 'Notification' in window && Notification.permission === 'granted') {
     const n = new Notification(`${label} · ${title}`, { body, tag: id, icon: '/favicon.svg' })
@@ -82,6 +83,13 @@ subscribe('run.update', ({ run: r }) => track(r.id, r.status, () => {
   if (!prefs().fromRuns) return
   notify(r.id, r.title, `${agentName(r.agent)} · ${shortPath(r.project)}`, r.status, () => openRunDrawer(r.id))
 }))
+
+subscribe('run.update', ({ run: r }) => {
+  const count = r.asks?.length || 0
+  const prev = asking.get(r.id) || 0
+  asking.set(r.id, count)
+  if (count > prev && prefs().fromRuns) notify(r.id, r.title, `${agentName(r.agent)} · ${shortPath(r.project)}`, 'asking', () => openRunDrawer(r.id))
+})
 
 subscribe('proc.update', ({ proc: p }) => track(p.id, p.status, () => {
   if (!prefs().fromTasks) return

@@ -27,7 +27,9 @@ const elapsed = r => {
 }
 
 function eventHtml(e, agent) {
-  if (e.kind === 'user') return `<div class="msg user"><div class="who">${icon('msg')}You</div>${esc(e.text)}${filesHtml(e.files)}</div>`
+  if (e.kind === 'user') return `<div class="msg user"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}</div>${esc(e.text)}${filesHtml(e.files)}</div>`
+  if (e.kind === 'ask') return `<div class="msg tool">${icon('bell')} <b>${esc(e.ask.kind === 'question' ? 'Question' : e.ask.name)}</b> ${esc(e.ask.kind === 'question' ? e.ask.questions.map(q => q.question).join(' · ') : e.ask.text.slice(0, 300))}</div>`
+  if (e.kind === 'answer') return `<div class="msg tool">${icon(e.allow ? 'check' : 'x')} <b>${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}</b> ${esc(e.text || e.name || '')}</div>`
   if (e.kind === 'text') return `<div class="msg assistant md"><div class="who">${icon('bot')}${esc(agentName(agent))}</div>${md(e.text)}</div>`
   if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
   if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`
@@ -64,7 +66,7 @@ function headHtml(r, { compact = false } = {}) {
     <span class="chip" data-elapsed="${r.id}">${icon('clock')}${elapsed(r)}</span>
     ${cacheChip(r)}
     ${r.cost ? `<span class="chip">${usd(r.cost)}</span>` : tokensOf(r) ? `<span class="chip">${fmt(tokensOf(r))}</span>` : ''}
-    ${statusChip(r)}
+    ${r.asks?.length ? `<span class="chip warn">${icon('bell')}Needs you</span>` : statusChip(r)}
     ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
   </div>`
 }
@@ -102,8 +104,60 @@ function cacheWarn(c, id) {
 
 const cacheWarnHtml = r => `<div class="cache-warn" data-cachewarn="${r.id}">${cacheWarn(cacheOf(r), r.id)}</div>`
 
-const canReply = r => !ACTIVE.has(r.status) && Boolean(r.sessionId)
-const replyHint = r => ACTIVE.has(r.status) ? (r.status === 'queued' ? 'Queued, type your next message' : 'Working, type your next message') : r.sessionId ? 'Reply' : 'No session to continue'
+const canReply = r => ACTIVE.has(r.status) || Boolean(r.sessionId)
+const replyHint = r => ACTIVE.has(r.status) ? (r.status === 'running' ? 'Working · send to steer it' : 'Queued · sends with the turn') : r.sessionId ? 'Reply' : 'No session to continue'
+
+function questionHtml(a) {
+  return `<form class="ask-card" data-ask="${esc(a.id)}">
+    <div class="ask-head">${icon('bell')}<b>Question</b></div>
+    ${a.questions.map((q, i) => `<div class="ask-q" data-q="${i}" ${q.multiSelect ? 'data-multi' : ''}>
+      <div>${q.header ? `<span class="chip">${esc(q.header)}</span> ` : ''}${esc(q.question)}</div>
+      <div class="chips">${q.options.map(o => `<button type="button" class="chip" data-opt="${esc(o.label)}" title="${esc(o.description)}">${esc(o.label)}</button>`).join('')}</div>
+      <input class="input" data-other type="${q.secret ? 'password' : 'text'}" autocomplete="off" placeholder="${q.options.length ? 'Other' : 'Answer'}">
+    </div>`).join('')}
+    <div class="row ask-actions"><button type="button" class="btn sm" data-ans="skip">${icon('x')}Skip</button><button class="btn sm primary">${icon('send')}Answer</button></div>
+  </form>`
+}
+
+const toolAskHtml = a => `<div class="ask-card" data-ask="${esc(a.id)}">
+  <div class="ask-head">${icon('settings')}<b>${esc(a.name === 'ExitPlanMode' ? 'Plan ready' : a.name)}</b></div>
+  ${a.name === 'ExitPlanMode' ? `<div class="md ask-plan">${md(a.text)}</div>` : `<div class="mono small ask-text">${esc(a.text)}</div>`}
+  <div class="row ask-actions"><button type="button" class="btn sm" data-ans="deny">${icon('x')}Deny</button><button type="button" class="btn sm primary" data-ans="allow">${icon('check')}${a.name === 'ExitPlanMode' ? 'Approve' : 'Allow'}</button></div>
+</div>`
+
+const asksKey = r => (r.asks || []).map(a => a.id).join(',')
+const asksHtml = r => (r.asks || []).map(a => a.kind === 'question' ? questionHtml(a) : toolAskHtml(a)).join('')
+const asksBox = r => `<div class="run-asks" data-key="${esc(asksKey(r))}">${asksHtml(r)}</div>`
+
+function sendAnswer(id, card, body) {
+  $$('button', card).forEach(b => (b.disabled = true))
+  run(api(`/api/runs/${id}/answer`, { method: 'POST', body: { askId: card.dataset.ask, ...body } })).catch(() => $$('button', card).forEach(b => (b.disabled = false)))
+}
+
+function bindAsks(root) {
+  if (root.dataset.asksBound) return
+  root.dataset.asksBound = '1'
+  root.addEventListener('click', e => {
+    const opt = e.target.closest('[data-opt]')
+    if (opt) {
+      const q = opt.closest('.ask-q')
+      if (!q.hasAttribute('data-multi')) $$('[data-opt]', q).forEach(b => b !== opt && b.classList.remove('on'))
+      return opt.classList.toggle('on')
+    }
+    const btn = e.target.closest('[data-ans]')
+    if (!btn) return
+    const card = btn.closest('.ask-card')
+    sendAnswer(card.closest('[data-run]').dataset.run, card, { allow: btn.dataset.ans === 'allow' })
+  })
+  root.addEventListener('submit', e => {
+    const card = e.target.closest('.ask-card')
+    if (!card) return
+    e.preventDefault()
+    const answers = $$('.ask-q', card).map(q => [...$$('[data-opt].on', q).map(b => b.dataset.opt), $('[data-other]', q).value.trim()].filter(Boolean))
+    if (answers.every(a => !a.length)) return toast('Pick an answer', 'bad')
+    sendAnswer(card.closest('[data-run]').dataset.run, card, { answers })
+  })
+}
 
 function replyHtml(r) {
   const open = ACTIVE.has(r.status) || r.sessionId
@@ -117,7 +171,7 @@ function replyHtml(r) {
 }
 
 function panelHtml(r, opts) {
-  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${replyHtml(r)}</div>`
+  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
 }
 
 const scrollDown = el => {
@@ -167,6 +221,8 @@ function refreshPanel(id) {
     ta.disabled = !(ACTIVE.has(r.status) || r.sessionId)
     $('.cache-warn', form).innerHTML = cacheWarn(cacheOf(r), id)
     $('.send-btn', form).disabled = !canReply(r)
+    const asks = $('.run-asks', panel)
+    if (asks.dataset.key !== asksKey(r)) asks.outerHTML = asksBox(r)
   })
 }
 
@@ -181,6 +237,7 @@ export async function openRunDrawer(id) {
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)
   bindReply(body)
+  bindAsks(body)
 }
 
 const queued = new Map()

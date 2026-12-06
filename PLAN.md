@@ -64,6 +64,8 @@ Start, watch and continue Claude Code and Codex runs from the browser, several a
 - Entry points: Tracker task and follow-up play buttons, project drawer, History session Continue
 - Permission modes: Claude auto, acceptEdits, plan, bypassPermissions. Codex auto review, read-only, workspace-write, full access
 - Worktree option uses each CLI's own `--worktree` so parallel runs on one repo stay apart
+- Claude runs use `--input-format stream-json --permission-prompt-tool stdio` with stdin kept open until the turn result: AskUserQuestion and permission prompts come as `control_request` (`can_use_tool`), shown as `run.asks`, answered by `POST /api/runs/:id/answer`. Replies while working go straight to stdin
+- `lib/codexapp.js`: Codex runs use `codex app-server` with `experimentalApi` and `features.default_mode_request_user_input`; `initialize`, `thread/start` or `thread/resume`, `turn/start` with `collaborationMode` default (needed for a blocking question). Permissions map to sandbox, approvalPolicy and approvalsReviewer (`auto` uses `auto_review`). Server requests become `run.asks`; replies use `turn/steer`, and fall back to `run.inbox` for the next turn when the turn already ended
 
 ## Phase 3: Home canvas
 Home is a pan and zoom mindmap: the laptop in the center, projects around it, running servers and agent runs as small satellites.
