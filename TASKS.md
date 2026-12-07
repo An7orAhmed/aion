@@ -180,3 +180,4 @@
 - [x] Browser context menu off site wide (kept in inputs and editors); media grid right click menu for tiles and empty space
 - [x] Home: open run chat goes to a minimized dock (canvas bottom left) when another card opens; click a chip to restore, x to drop
 - [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
+- [x] Project file explorer opens and edits .env files (.env, .env.local, ...)
