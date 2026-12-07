@@ -3,7 +3,7 @@ import { $, $$, esc, api, ago, bytes, toast, run, modal, closeLayer, loading, em
 import { pages, on, state, nav, themeButton } from './shared.js'
 import { subscribe, ACTIVE, allRuns } from './live.js'
 import { openRunDrawer } from './runs.js'
-import { projectPrefs } from './aiprefs.js'
+import { learnPrefs } from './aiprefs.js'
 import { createEditor } from './editor.js'
 import { richMd, quizHtml, runInto, setCodeRunner, setPipInstaller } from './learnmd.js'
 
@@ -34,7 +34,7 @@ const ring = (done, total, size = 'md') => {
 }
 
 async function aiRun(prompt, { lesson = null, show = false, label = 'AI started' } = {}) {
-  const out = await run(api('/api/runs', { method: 'POST', body: { project: P(), prompt, agents: [projectPrefs(P())] } }), label).catch(() => null)
+  const out = await run(api('/api/runs', { method: 'POST', body: { project: P(), prompt, agents: [learnPrefs(P())] } }), label).catch(() => null)
   if (!out) return
   for (const r of out) L.runs.set(r.id, lesson)
   paintBusy()
@@ -178,6 +178,10 @@ async function aiCall(kind, body) {
 
 const aiPlan = topic => aiCall('plan', { ...coachBody(aiState()), topic })
 
+on('lnAiSet', () => {
+  location.hash = '#/settings/ai'
+})
+
 on('lnTry', el => {
   const a = aiState()
   a.topic = el.dataset.t
@@ -309,11 +313,11 @@ function paintSide() {
 
 function paintTop() {
   const v = ui().view
-  const a = projectPrefs(P())
+  const a = learnPrefs(P())
   $('#lntop').innerHTML = `<div class="tabs ln-views">${VIEWS.map(([id, ic, label]) => `<button class="tab ${v === id ? 'on' : ''}" data-act="lnView" data-v="${id}" title="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>
     <div class="sp"></div>
     <div class="top-end"><span id="lnbusy"></span>
-    <span class="chip" title="AI used for lessons, set in the project AI tab">${icon('bot')}${esc(a.agent)}${a.model ? ` · ${esc(a.model)}` : ''}</span>
+    <button class="chip" title="Learn AI, change in Settings › AI" data-act="lnAiSet">${icon('bot')}${esc(a.agent)}${a.model ? ` · ${esc(a.model)}` : ''}</button>
     <button class="btn icon" data-act="lnReload" title="Refresh">${icon('refresh')}</button>
     ${themeButton()}</div>`
   paintBusy()

@@ -15,7 +15,7 @@ import { installBadge, manageTab } from './manage.js'
 import './home.js'
 import './learn.js'
 import './media.js'
-import { setGlobalAi } from './aiprefs.js'
+import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
 
@@ -730,5 +730,7 @@ subscribe('changed', ({ topic }) => {
 
 connect()
 state.agents = await api('/api/agents')
-setGlobalAi((await api('/api/settings').catch(() => ({}))).ai)
+const settings = await api('/api/settings').catch(() => ({}))
+setGlobalAi(settings.ai)
+setLearnAi(settings.learnAi)
 route()
