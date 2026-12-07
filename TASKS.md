@@ -181,3 +181,4 @@
 - [x] Home: open run chat goes to a minimized dock (canvas bottom left) when another card opens; click a chip to restore, x to drop
 - [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
 - [x] Project file explorer opens and edits .env files (.env, .env.local, ...)
+- [x] Learn AI setting (Settings › AI): own agent, provider, model and think level for course ideas, syllabus and lessons; defaults to the main AI
