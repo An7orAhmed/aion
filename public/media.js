@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox, empty, loading } from './core.js'
 import { pages, on, state, themeButton } from './shared.js'
+import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 
 const enc = encodeURIComponent
 const FILTERS = [['all', 'grid', 'All'], ['image', 'image', 'Photos'], ['video', 'play', 'Videos'], ['audio', 'volume', 'Audio'], ['doc', 'file', 'Docs']]
@@ -9,7 +10,6 @@ const SIZES = [['s', 96], ['m', 150], ['l', 230]]
 const KIND_ICON = { image: 'image', video: 'play', audio: 'volume', pdf: 'file', text: 'file', file: 'file' }
 const prefs = () => (state.ui.media ||= { filter: 'all', sort: 'name', size: 'm', desc: false })
 const M = { project: null, path: '', items: [], sel: new Set(), anchor: null, host: null, full: false, preview: null, uploads: [] }
-let clip = null
 
 export const rawUrl = (project, rel, dl) => `/api/media/raw?project=${enc(project)}&path=${enc(rel)}${dl ? '&dl=1' : ''}`
 const thumbUrl = (project, rel, v, w) => `/api/media/thumb?project=${enc(project)}&path=${enc(rel)}&w=${w}&v=${Math.round(v || 0)}`
@@ -105,7 +105,7 @@ function paint() {
 function tile(i) {
   const rel = pathOf(i)
   const on = M.sel.has(rel) ? 'on' : ''
-  const cut = clip?.mode === 'cut' && clip.project === M.project && clip.paths.includes(rel) ? 'cut' : ''
+  const cut = isCut(M.project, rel) ? 'cut' : ''
   const attrs = `class="md-tile ${on} ${cut} ${i.dir ? 'dir' : i.kind}" data-rel="${esc(rel)}" draggable="true" title="${esc(i.name)}"${i.dir ? ` data-droppath="${esc(rel)}"` : ''}`
   let thumb
   const w = tileW()
@@ -120,7 +120,7 @@ function paintSel() {
   const bar = $('#mdsel', M.host)
   if (!bar) return
   const n = M.sel.size
-  const paste = clip ? `<button class="btn sm icon" data-act="mdPaste" data-tip="Paste ${clip.paths.length} · Cmd+V" aria-label="Paste">${icon('paste')}</button>` : ''
+  const paste = pasteCount() ? `<button class="btn sm icon" data-act="mdPaste" data-tip="Paste ${pasteCount()} · Cmd+V" aria-label="Paste">${icon('paste')}</button>` : ''
   const one = n === 1 && M.items.find(i => pathOf(i) === [...M.sel][0])
   bar.innerHTML = n ? `<button class="btn sm icon" data-act="mdClip" data-mode="copy" data-tip="Copy · Cmd+C" aria-label="Copy">${icon('copy')}</button>
       <button class="btn sm icon" data-act="mdClip" data-mode="cut" data-tip="Cut · Cmd+X" aria-label="Cut">${icon('scissors')}</button>
@@ -130,7 +130,7 @@ function paintSel() {
       <button class="btn sm icon danger" data-act="mdDelete" data-tip="Delete · Del" aria-label="Delete">${icon('trash')}</button>
       <span class="chip on">${n} selected</span>
       <span class="sp"></span><button class="btn sm icon" data-act="mdNone" data-tip="Clear selection · Esc" aria-label="Clear selection">${icon('x')}</button>`
-    : `<span class="small muted">${esc($('#mdgrid', M.host)?.dataset.summary || '')}</span><span class="sp"></span>${paste}${clip ? `<button class="btn sm icon" data-act="mdClipClear" data-tip="Clear clipboard" aria-label="Clear clipboard">${icon('x')}</button>` : ''}`
+    : `<span class="small muted">${esc($('#mdgrid', M.host)?.dataset.summary || '')}</span><span class="sp"></span>${paste}`
   $$('.md-tile', M.host).forEach(t => t.classList.toggle('on', M.sel.has(t.dataset.rel)))
 }
 
@@ -187,7 +187,7 @@ function tileMenu(rel) {
     item ? MENU_SEP : '',
     menuItem('copy', n > 1 ? `Copy ${n}` : 'Copy', 'mdClip', 'data-mode="copy"'),
     menuItem('scissors', n > 1 ? `Cut ${n}` : 'Cut', 'mdClip', 'data-mode="cut"'),
-    clip && item?.dir ? menuItem('paste', `Paste into ${esc(item.name)}`, 'mdPasteInto', `data-rel="${esc(rel)}"`) : '',
+    pasteCount() && item?.dir ? menuItem('paste', `Paste into ${esc(item.name)}`, 'mdPasteInto', `data-rel="${esc(rel)}"`) : '',
     item ? menuItem('pencil', 'Rename', 'mdRename') : '',
     MENU_SEP,
     menuItem('trash', n > 1 ? `Delete ${n}` : 'Delete', 'mdDelete', '', 'danger')
@@ -198,7 +198,7 @@ const areaMenu = () => [
   menuItem('filePlus', 'New file', 'mdMkfile'),
   menuItem('folderPlus', 'New folder', 'mdMkdir'),
   menuItem('upload', 'Upload', 'mdUpload'),
-  clip ? menuItem('paste', `Paste ${clip.paths.length}`, 'mdPaste') : '',
+  pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'mdPaste') : '',
   MENU_SEP,
   menuItem('checkbox', 'Select all', 'mdAll'),
   menuItem('refresh', 'Refresh', 'mdReload')
@@ -428,19 +428,15 @@ function paintTray() {
   tray.innerHTML = M.uploads.map(j => `<div class="md-up ${j.state}">${icon(j.state === 'done' ? 'check' : j.state === 'fail' ? 'alert' : 'upload')}<span class="ellipsis">${esc(j.name)}</span><i style="width:${Math.round(j.pct * 100)}%"></i></div>`).join('')
 }
 
-function setClip(mode) {
-  if (!M.sel.size) return
-  clip = { mode, project: M.project, paths: [...M.sel] }
-  toast(`${mode === 'cut' ? 'Cut' : 'Copied'} ${clip.paths.length}`)
-  paint()
-}
+const setClip = mode => copyFiles(mode, M.project, [...M.sel])
 
 async function paste(dest = M.path) {
-  if (!clip) return
-  const out = await transfer(clip.mode === 'cut' ? 'move' : 'copy', clip.project, clip.paths, typeof dest === 'string' ? dest : M.path)
-  if (out && clip.mode === 'cut') clip = null
-  paint()
+  if (!await pasteFiles(M.project, typeof dest === 'string' ? dest : M.path)) return
+  M.sel.clear()
+  load()
 }
+
+onClip(() => active() && paint())
 
 async function remove() {
   const paths = [...M.sel]
@@ -657,7 +653,7 @@ document.addEventListener('keydown', e => {
   } else if (mod && e.key === 'c') setClip('copy')
   else if (mod && e.key === 'x') setClip('cut')
   else if (mod && e.key === 'v') {
-    if (!clip) return
+    if (!pasteCount()) return
     paste()
   } else if (e.key === 'Delete' || (e.key === 'Backspace' && mod)) remove()
   else if (e.key === 'F2') rename()
@@ -704,10 +700,6 @@ on('mdUpload', () => {
 on('mdMkdir', () => create('mkdir'))
 on('mdMkfile', () => create('mkfile'))
 on('mdClip', el => setClip(el.dataset.mode))
-on('mdClipClear', () => {
-  clip = null
-  paint()
-})
 on('mdPaste', () => paste())
 on('mdPasteInto', el => paste(el.dataset.rel))
 on('mdOpen', el => open(el.dataset.rel))

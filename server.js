@@ -41,6 +41,7 @@ import { runCode, installPackage } from './lib/coderun.js'
 import { learnSuggest, learnPlan } from './lib/learnai.js'
 import { askAI } from './lib/askai.js'
 import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './lib/media.js'
+import { clipInfo, copyToClip } from './lib/clipboard.js'
 import { pruneThumbs } from './lib/thumbs.js'
 import { learnList, learnOverview, learnMark, learnSyllabus, learnTest, trackList } from './lib/learn.js'
 
@@ -225,6 +226,8 @@ route('POST', '/api/procs/:id/input', ({ params, body }) => inputProc(params.id,
 route('DELETE', '/api/procs/:id', ({ params }) => removeProc(params.id))
 route('GET', '/api/media/list', ({ query }) => mediaList(query.get('project'), query.get('path')))
 route('POST', '/api/media/op', ({ body }) => mediaOp(body))
+route('GET', '/api/clipboard', () => clipInfo())
+route('POST', '/api/clipboard', ({ body }) => copyToClip(body))
 route('GET', '/api/fs/list', ({ query }) => listDir(query.get('project'), query.get('path')))
 route('GET', '/api/fs/search', ({ query }) => searchFiles(query.get('project'), query.get('q')))
 route('GET', '/api/fs/read', ({ query }) => readFile(query.get('project'), query.get('path')))

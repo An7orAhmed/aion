@@ -1,9 +1,9 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, toast, run, modal, closeLayer, confirmBox } from './core.js'
 import { on } from './shared.js'
+import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 
 let F = null
-let clip = null
 
 export const ROW_H = 34
 const OVERSCAN = 30
@@ -63,10 +63,9 @@ addEventListener('scroll', schedulePaint, true)
 addEventListener('resize', schedulePaint)
 
 function paintSel() {
-  const cut = clip?.mode === 'cut' && clip.project === F.project ? clip.set : null
   for (const r of rows()) {
     r.classList.toggle('sel', F.sel.has(r.dataset.path))
-    r.classList.toggle('cut', Boolean(cut?.has(r.dataset.path)))
+    r.classList.toggle('cut', isCut(F.project, r.dataset.path))
   }
 }
 
@@ -182,8 +181,8 @@ function rowMenu(rel) {
     row ? SEP : '',
     menuItem('copy', plural(n, 'Copy'), 'pfClip', 'data-mode="copy"'),
     menuItem('scissors', plural(n, 'Cut'), 'pfClip', 'data-mode="cut"'),
-    clip && dir ? menuItem('paste', `Paste into ${esc(rel.split('/').pop())}`, 'pfPaste', `data-dest="${esc(rel)}"`) : '',
-    clip && !dir ? menuItem('paste', `Paste ${clip.paths.length}`, 'pfPaste') : '',
+    pasteCount() && dir ? menuItem('paste', `Paste into ${esc(rel.split('/').pop())}`, 'pfPaste', `data-dest="${esc(rel)}"`) : '',
+    pasteCount() && !dir ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
     SEP,
     menuItem('link', n > 1 ? `Copy ${n} paths` : 'Copy path', 'pfCopyPath'),
     menuItem('link', n > 1 ? `Copy ${n} relative paths` : 'Copy relative path', 'pfCopyPath', 'data-rel="1"'),
@@ -196,7 +195,7 @@ function rowMenu(rel) {
 const areaMenu = () => [
   menuItem('filePlus', 'New file', 'pfCreate', 'data-op="mkfile"'),
   menuItem('folderPlus', 'New folder', 'pfCreate', 'data-op="mkdir"'),
-  clip ? menuItem('paste', `Paste ${clip.paths.length}`, 'pfPaste') : '',
+  pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
   SEP,
   menuItem('link', 'Copy folder path', 'pfCopyPath', 'data-here="1"'),
   menuItem('checkbox', 'Select all', 'pfAll'),
@@ -226,21 +225,13 @@ addEventListener('wheel', closeMenu, { passive: true })
 
 const op = (body, done) => run(api('/api/media/op', { method: 'POST', body: { from: 'Files', ...body } }), done).catch(() => null)
 
-function setClip(mode) {
-  if (!F.sel.size) return
-  clip = { mode, project: F.project, paths: [...F.sel], set: new Set(F.sel) }
-  toast(`${mode === 'cut' ? 'Cut' : 'Copied'} ${clip.paths.length}`)
-  paintSel()
-}
+const setClip = mode => copyFiles(mode, F.project, [...F.sel])
 
 async function paste(dest = F.dir) {
-  if (!clip) return
-  const move = clip.mode === 'cut'
-  const out = await op({ op: move ? 'move' : 'copy', project: F.project, dest, items: clip.paths.map(path => ({ project: clip.project, path })) }, `${move ? 'Moved' : 'Pasted'} ${clip.paths.length}`)
-  if (!out) return
-  if (move) clip = null
-  F.reload()
+  if (await pasteFiles(F.project, dest)) F.reload()
 }
+
+onClip(() => isLive() && paintSel())
 
 async function copyPaths({ rel, here } = {}) {
   const list = here ? [F.dir] : [...F.sel]
@@ -313,7 +304,7 @@ document.addEventListener('keydown', e => {
     F.sel = new Set(picks())
     paintSel()
   } else if (mod && (e.key === 'c' || e.key === 'x') && picked && !getSelection().toString()) setClip(e.key === 'x' ? 'cut' : 'copy')
-  else if (mod && e.key === 'v' && clip) paste()
+  else if (mod && e.key === 'v' && pasteCount()) paste()
   else if (picked && (e.key === 'Delete' || (e.key === 'Backspace' && mod))) remove()
   else if (e.key === 'F2' && F.sel.size === 1) rename()
   else if (e.key === 'Enter' && F.sel.size === 1) openSel()
