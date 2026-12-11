@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from './core.js'
-import { on, state, dot, agentName, fullBtn, wrapBtn, bindWrap, syncFullBtns } from './shared.js'
+import { on, handlers, state, dot, agentName, fullBtn, wrapBtn, bindWrap, syncFullBtns } from './shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead } from './live.js'
 import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect } from './runs.js'
 import { projectAgent, agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
@@ -11,6 +11,7 @@ import { md } from './md.js'
 import { uartTab, leaveUart, FIRMWARE } from './uart.js'
 import { openDiffView, openResolver } from './diffview.js'
 import { mountMedia, mediaPathFor } from './media.js'
+import { fileList } from './fileops.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const STUDY_TAB = ['study', 'book', 'Learn']
@@ -149,7 +150,8 @@ async function filesTab(p, body) {
   const rel = map[p.path] || ''
   const open = state.ui.fileOpen?.[p.path]
   const crumbs = ['', ...rel.split('/').filter(Boolean)]
-  const crumbHtml = `<div class="crumbs">${crumbs.map((c, i) => `<button class="crumb" data-act="ppDir" data-path="${esc(crumbs.slice(1, i + 1).join('/'))}">${i === 0 ? icon('folder') + esc(p.name) : esc(c)}</button>`).join('<span class="muted">/</span>')}${open ? `<span class="muted">/</span><b class="crumb">${esc(open.split('/').pop())}</b>` : ''}</div>`
+  const newBtns = open ? '' : `<span class="sp"></span><button class="btn sm icon" data-act="pfCreate" data-op="mkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="btn sm icon" data-act="pfCreate" data-op="mkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button>`
+  const crumbHtml = `<div class="crumbs">${crumbs.map((c, i) => `<button class="crumb" data-act="ppDir" data-path="${esc(crumbs.slice(1, i + 1).join('/'))}">${i === 0 ? icon('folder') + esc(p.name) : esc(c)}</button>`).join('<span class="muted">/</span>')}${open ? `<span class="muted">/</span><b class="crumb">${esc(open.split('/').pop())}</b>` : ''}${newBtns}</div>`
   if (open) return fileView(p, open, body, crumbHtml)
   const q = state.ui.filesQ?.[p.path] || ''
   body.innerHTML = `<div class="pp-fsearch">${icon('search')}<input class="input" id="ppfq" placeholder="Find file" autocomplete="off" value="${esc(q)}"><kbd class="muted small">⌘P</kbd></div>${crumbHtml}<div id="ppflist">${loading()}</div>`
@@ -186,15 +188,25 @@ const hit = (name, term) => {
   return i < 0 ? esc(name) : `${esc(name.slice(0, i))}<b class="hit">${esc(name.slice(i, i + term.length))}</b>${esc(name.slice(i + term.length))}`
 }
 
+const fileRow = e => e.up
+  ? `<div class="item" data-act="ppDir" data-path="${esc(e.path)}">${icon('left')}<span class="muted">..</span></div>`
+  : `<div class="item ${e.heavy ? 'heavy' : ''}" ${e.secret ? 'title="Protected"' : `data-act="${e.dir ? 'ppDir' : 'ppFile'}" data-sel data-path="${esc(e.path)}"`}>${icon(e.dir ? 'folder' : e.secret ? 'alert' : 'file')}<span class="ellipsis mono" style="flex:1">${esc(e.name)}</span>${e.dir ? '' : `<span class="small muted">${bytes(e.size || 0)}</span>`}</div>`
+
 async function showDir(p, rel, list) {
   list.innerHTML = loading()
   const out = await api(`/api/fs/list?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
   if (current !== p.path || state.ui.panelTab !== 'files' || !list.isConnected) return
-  list.innerHTML = out.error ? empty('alert', out.error) : `<div class="list pp-files">${rel ? `<div class="item" data-act="ppDir" data-path="${esc(rel.split('/').slice(0, -1).join('/'))}">${icon('left')}<span class="muted">..</span></div>` : ''}${out.entries.map(e => `
-    <div class="item ${e.heavy ? 'heavy' : ''}" ${e.secret ? 'title="Protected"' : `data-act="${e.dir ? 'ppDir' : 'ppFile'}" data-path="${esc(rel ? `${rel}/${e.name}` : e.name)}"`}>
-      ${icon(e.dir ? 'folder' : e.secret ? 'alert' : 'file')}<span class="ellipsis mono" style="flex:1">${esc(e.name)}</span>
-      ${e.dir ? '' : `<span class="small muted">${bytes(e.size || 0)}</span>`}
-    </div>`).join('') || empty('folder', 'Empty folder')}</div>`
+  if (out.error) return (list.innerHTML = empty('alert', out.error))
+  const up = rel ? [{ up: true, path: rel.split('/').slice(0, -1).join('/') }] : []
+  fileList(list, {
+    project: p.path,
+    dir: rel,
+    items: [...up, ...out.entries.map(e => ({ ...e, path: rel ? `${rel}/${e.name}` : e.name, sel: !e.secret }))],
+    rowHtml: fileRow,
+    emptyHtml: empty('folder', 'Empty folder'),
+    reload: () => showDir(p, rel, list),
+    open: (path, dir) => handlers[dir ? 'ppDir' : 'ppFile']({ dataset: { path } })
+  })
 }
 
 const treeOpen = new Map()

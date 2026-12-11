@@ -429,12 +429,15 @@ function bbox() {
 }
 
 const minRuns = () => (state.ui.minRuns ||= []).filter(id => getRunMeta(id))
+const runSign = r => `${r.status}:${r.turns || 0}:${r.asks?.length || 0}`
+const runAlert = r => r.asks?.length ? 'ask' : ['failed', 'interrupted'].includes(r.status) ? 'bad' : r.status === 'done' ? 'ok' : ''
 
 function minimizeRun(except) {
   const id = $('.drawer.run-drawer')?.dataset.run
   if (!id || id === except) return
   closeLayer()
   state.ui.minRuns = [id, ...minRuns().filter(x => x !== id)].slice(0, 8)
+  state.ui.minSeen = { ...state.ui.minSeen, [id]: runSign(getRunMeta(id)) }
   paintDock()
 }
 
@@ -453,7 +456,8 @@ function paintDock() {
   dock.innerHTML = list.map(id => {
     const r = getRunMeta(id)
     const name = data?.projects.find(x => x.path === r.project)?.name || String(r.project || '').split('/').pop() || r.title
-    return `<div class="min-chip ${ACTIVE.has(r.status) ? 'live' : ''}"><button class="min-open" data-act="homeRestoreRun" data-id="${esc(id)}" data-tip="${esc(r.title)}">${dot(r.agent)}<span class="ellipsis">${esc(name)}</span></button><button class="pp-copy" data-act="homeDropRun" data-id="${esc(id)}" data-tip="Remove" aria-label="Remove">${icon('x')}</button></div>`
+    const alert = runSign(r) !== state.ui.minSeen?.[id] && runAlert(r)
+    return `<div class="min-chip ${ACTIVE.has(r.status) ? 'live' : ''} ${alert ? `glow ${alert}` : ''}"><button class="min-open" data-act="homeRestoreRun" data-id="${esc(id)}" data-tip="${esc(r.title)}">${dot(r.agent)}<span class="ellipsis">${esc(name)}</span></button><button class="pp-copy" data-act="homeDropRun" data-id="${esc(id)}" data-tip="Remove" aria-label="Remove">${icon('x')}</button></div>`
   }).join('')
 }
 

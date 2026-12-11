@@ -546,6 +546,11 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .min-dock[hidden] { display: none; }
 .min-chip { flex: none; display: flex; align-items: center; gap: 2px; max-width: 180px; padding: 2px 4px 2px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
 .min-chip.live { border-color: var(--accent); }
+.min-chip.glow { --glow: var(--good); border-color: var(--glow); animation: chipglow 1.6s ease-in-out infinite; }
+.min-chip.glow.bad { --glow: var(--bad); }
+.min-chip.glow.ask { --glow: var(--warn); }
+@media (prefers-reduced-motion: reduce) { .min-chip.glow { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--glow) 35%, transparent); } }
+@keyframes chipglow { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 30%, transparent), 0 0 18px color-mix(in srgb, var(--glow) 55%, transparent); } }
 .min-open { display: flex; align-items: center; gap: 8px; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .min-open:hover { background: var(--panel-2); color: var(--accent); }
 .home.with-panel .hud.tr { right: calc(min(520px, 100vw) + 16px); }
@@ -579,8 +584,15 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .pp-device { width: 130px; height: 30px; padding: 0 6px; font-size: 12px; }
 .pp-addcmd { display: flex; gap: 6px; align-items: center; }
 .pp-addcmd .input { height: 30px; font-size: 12.5px; }
-.pp-files .item { padding: 7px 10px; }
+.pp-files .item { padding: 0 10px; height: 34px; flex: none; box-sizing: border-box; }
 .pp-files .item.heavy { opacity: .55; }
+.pp-vlist { box-sizing: border-box; overflow: hidden; }
+#ppflist { position: relative; min-height: 50vh; user-select: none; -webkit-user-select: none; }
+.pp-files .item.sel { background: color-mix(in oklab, var(--accent) 16%, transparent); }
+.pp-files .item.sel + .item.sel { border-top-color: transparent; }
+.pp-files .item.cut { opacity: .45; }
+.crumbs .sp { flex: 1; }
+.crumbs .btn.icon { height: 26px; width: 26px; }
 .crumbs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 13px; }
 .crumb { border: 0; background: none; padding: 4px 6px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
 .crumb:hover { background: var(--hover); }

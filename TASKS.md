@@ -184,3 +184,6 @@
 - [x] Learn AI setting (Settings › AI): own agent, provider, model and think level for course ideas, syllabus and lessons; defaults to the main AI
 - [x] Google Antigravity agent (`agy`): runs over stream-json stdin (`{"event":"user","message":...}`) so follow ups reach it mid run, resume with `--conversation`, modes Auto, Edits, Plan only, Full access (`--dangerously-skip-permissions`), tool steps and final text in chat, blocked tools note, models from `agy models` cached 10 min, Ask AI via `--output-format json`
 - [ ] Prices for Gemini models (Antigravity cost shows $0)
+- [x] Minimized run chips glow when the run finishes (green), fails (red) or needs you (amber); stops once you open it
+- [x] Project Files tab: drag to box select, Cmd/Shift click, right click menu (open, copy, cut, paste, paste into folder, copy path, copy relative path, rename, delete, new file, new folder, select all, refresh), keys Cmd+A/C/X/V, F2, Delete, Enter, Esc; new file and folder icons by the breadcrumbs (`public/fileops.js`, uses `/api/media/op`)
+- [x] Files tab handles 100k file folders: virtual list (only visible rows render, 34px rows), selection and drag hit test work on data not DOM, server folder listing stats in sync chunks and sorts with Intl.Collator (2.2s to 0.65s)
