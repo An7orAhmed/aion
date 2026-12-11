@@ -66,7 +66,7 @@ on('mcpInstall', el => {
   const configs = item.configs || [item]
   const targets = state.agents.filter(a => a.hasMcp && a.installed)
   const m = modal(`Add ${item.title || item.name}`, `
-    <div class="field"><label>Agents</label>${agentPicker(targets, targets.filter(a => ['claude', 'codex'].includes(a.id)).map(a => a.id))}</div>
+    <div class="field"><label>Agents</label>${agentPicker(targets, targets.filter(a => ['claude', 'codex', 'antigravity'].includes(a.id)).map(a => a.id))}</div>
     <div class="field"><label>Name</label><input class="input mono" id="iname" value="${esc(item.name)}"></div>
     ${configs.length > 1 ? `<div class="field"><label>Install from</label><select id="iconf">${configs.map((c, i) => `<option value="${i}">${esc(kind(c))} · ${esc(describe(c)).slice(0, 70)}</option>`).join('')}</select></div>` : ''}
     <div id="ifields"></div>`, `<button class="btn primary" id="ok">${icon('plus')}Add</button>`)

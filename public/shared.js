@@ -17,7 +17,8 @@ export const handlers = {}
 export const on = (name, fn) => { handlers[name] = fn }
 
 export const agentId = tool => ({ 'claude-code': 'claude' }[tool] || tool)
-export const agentOf = id => state.agents.find(a => a.id === id) || { id, name: id, color: '#888' }
+const EXTRA_AGENTS = { antigravity: { name: 'Google Antigravity', color: '#4285f4' } }
+export const agentOf = id => state.agents.find(a => a.id === id) || { id, name: id, color: '#888', ...EXTRA_AGENTS[id] }
 export const agentName = id => agentOf(id).name
 export const dot = id => `<span class="agent-dot" style="background:${agentOf(id).color}"></span>`
 export const avatar = a => `<div class="avatar" style="background:${a.color}">${esc(a.name[0])}</div>`

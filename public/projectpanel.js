@@ -375,7 +375,7 @@ async function aiTab(p, body) {
       <textarea class="pp-prompt" rows="5" placeholder="What should the agent do in ${esc(p.name)}?">${esc(state.ui.ppDraft?.[p.path] || '')}</textarea>
       ${attachList()}
       <div class="pp-aiopts">
-        <select name="agent">${['claude', 'codex'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
+        <select name="agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
         ${providers.length > 1 ? `<select name="providerId" title="Provider">${providers.map(x => `<option value="${esc(x.id)}" ${x.id === provider?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
         <input class="input mono" name="model" list="ppmodels" value="${esc(saved.model || '')}" placeholder="${esc(opts?.defaults[agent] || 'Model')}"><datalist id="ppmodels">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
         <select name="permission" title="Permission">${(opts?.permissions[agent] || ['auto']).map(x => `<option value="${x}" ${x === permission ? 'selected' : ''}>${esc(PERM_LABELS[agent][x])}</option>`).join('')}</select>

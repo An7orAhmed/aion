@@ -182,3 +182,5 @@
 - [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
 - [x] Project file explorer opens and edits .env files (.env, .env.local, ...)
 - [x] Learn AI setting (Settings › AI): own agent, provider, model and think level for course ideas, syllabus and lessons; defaults to the main AI
+- [x] Google Antigravity agent (`agy`): runs over stream-json stdin (`{"event":"user","message":...}`) so follow ups reach it mid run, resume with `--conversation`, modes Auto, Edits, Plan only, Full access (`--dangerously-skip-permissions`), tool steps and final text in chat, blocked tools note, models from `agy models` cached 10 min, Ask AI via `--output-format json`
+- [ ] Prices for Gemini models (Antigravity cost shows $0)

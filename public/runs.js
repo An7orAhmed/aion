@@ -9,7 +9,7 @@ import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 
 export const PERM_LABELS = {
   claude: { auto: 'Auto', acceptEdits: 'Edits', plan: 'Plan only', bypassPermissions: 'Full access' },
-  codex: { auto: 'Auto review', 'read-only': 'Read only', 'workspace-write': 'Workspace', full: 'Full access' }
+  codex: { auto: 'Auto review', 'read-only': 'Read only', 'workspace-write': 'Workspace', full: 'Full access' }, antigravity: { auto: 'Auto', 'accept-edits': 'Edits', plan: 'Plan only', full: 'Full access' }
 }
 export const effortSelect = (o, agent, value = '', name = 'data-f="effort"') => `<select ${name} title="Think level" style="width:auto"><option value="">Think</option>${(o?.efforts?.[agent] || []).map(x => `<option value="${x}" ${x === value ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
 const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok', 'check'], failed: ['bad', 'alert'], stopped: ['', 'stop'], interrupted: ['bad', 'alert'] }
@@ -324,7 +324,7 @@ function agentRow(o, row = {}) {
   const models = provider?.models || []
   const model = row.model ?? ''
   return `<div class="agent-row" data-row>
-    <select data-f="agent">${['claude', 'codex'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
+    <select data-f="agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
     <select data-f="providerId">${providers.map(p => `<option value="${p.id}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     <input class="input mono" data-f="model" list="models-${agent}-${provider?.id}" value="${esc(model)}" placeholder="${esc(def ? `${def}` : 'default model')}">
     <datalist id="models-${agent}-${provider?.id}">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
@@ -396,7 +396,7 @@ export async function openNewRun(prefill = {}) {
   })
   $('#radd', m).onclick = () => {
     const last = $$('[data-row]', m).pop()
-    const agent = last && rowValue(last).agent === 'claude' ? 'codex' : 'claude'
+    const opts = ['claude', 'codex', 'antigravity']; const agent = opts[(opts.indexOf(last && rowValue(last).agent) + 1) % opts.length]
     rowsEl.insertAdjacentHTML('beforeend', agentRow(o, { agent }))
     sync()
   }
@@ -444,7 +444,7 @@ on('providers', async () => {
       </div>`).join('')}</div>
     <div class="section-title">${icon('plus')}Add provider</div>
     <div class="grid g2" style="gap:10px">
-      <div class="field"><label>Agent</label><select id="pagent"><option value="claude">Claude Code</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label>Agent</label><select id="pagent"><option value="claude">Claude Code</option><option value="codex">Codex</option><option value="antigravity">Google Antigravity</option></select></div>
       <div class="field"><label>Name</label><input class="input" id="pname" placeholder="OpenRouter"></div>
     </div>
     <div class="field"><label>Base URL</label><input class="input mono" id="purl" placeholder="https://"></div>

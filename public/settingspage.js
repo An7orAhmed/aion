@@ -98,7 +98,7 @@ on('svcRestart', async el => {
   }
 })
 
-const AGENTS = [['claude', 'Claude Code'], ['codex', 'Codex']]
+const AGENTS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['antigravity', 'Google Antigravity']]
 
 async function loadAi() {
   const el = $('#aiset')
