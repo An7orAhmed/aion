@@ -505,12 +505,33 @@ on('session', async el => {
   const t = await api(`/api/sessions/${agent}/transcript?id=${encodeURIComponent(id)}`).catch(e => ({ error: e.message }))
   if (t.error) return ($('.drawer-body').innerHTML = empty('alert', t.error))
   const time = v => v ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
-  const body = (t.total > t.items.length ? `<div class="chip" style="margin-bottom:10px">Last ${t.items.length} of ${t.total}</div>` : '') + t.items.map(m => {
+  const renderItem = m => {
     if (m.role === 'tool') return `<div class="msg tool"><b>${esc(m.name)}</b> ${esc(m.text)}</div>`
     if (m.role === 'result') return `<div class="msg result ${m.error ? 'err' : ''}">${esc(m.text)}</div>`
     if (m.role === 'meta') return `<div class="msg meta">${esc(m.text.slice(0, 300))}</div>`
     return `<div class="msg ${m.role}"><div class="who">${icon(m.role === 'user' ? 'msg' : 'bot')}${m.role === 'user' ? 'You' : esc(m.model || agentName(agent))}<span>${time(m.time)}</span></div>${esc(m.text)}</div>`
-  }).join('')
+  }
+  const parts = []
+  let group = []
+  const flush = () => {
+    if (!group.length) return
+    const steps = group.filter(m => m.role !== 'result').length || group.length
+    const hasErr = group.some(m => m.role === 'result' && m.error)
+    const lastTool = [...group].reverse().find(m => m.role === 'tool')
+    const last = lastTool ? `${lastTool.name}${lastTool.text ? `: ${lastTool.text}` : ''}` : group[group.length - 1].text || ''
+    const summary = String(last).replace(/\s+/g, ' ').trim().slice(0, 140)
+    parts.push(`<details class="run-activity${hasErr ? ' has-err' : ''}"><summary class="run-activity-sum"><span class="ra-chev">${icon('right')}</span><span class="ra-count">${steps} step${steps === 1 ? '' : 's'}</span><span class="ra-last ellipsis" title="${esc(summary)}">${esc(summary)}</span><span class="ra-toggle">Details</span></summary><div class="run-activity-body">${group.map(renderItem).join('')}</div></details>`)
+    group = []
+  }
+  for (const m of t.items) {
+    if (m.role === 'tool' || m.role === 'result' || m.role === 'meta') group.push(m)
+    else {
+      flush()
+      parts.push(renderItem(m))
+    }
+  }
+  flush()
+  const body = (t.total > t.items.length ? `<div class="chip" style="margin-bottom:10px">Last ${t.items.length} of ${t.total}</div>` : '') + parts.join('')
   $('.drawer-body').innerHTML = body || empty('msg', 'Empty session')
   const d = $('.drawer-body')
   d.scrollTop = d.scrollHeight

@@ -110,11 +110,103 @@ function eventHtml(e, agent) {
   return ''
 }
 
+const ACTIVITY_KINDS = new Set(['tool', 'result', 'plan', 'log', 'init', 'compact', 'ask', 'answer'])
+const isActivity = e => ACTIVITY_KINDS.has(e.kind)
+const oneLine = (s, max = 140) => {
+  const flat = String(s || '').replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat
+}
+
+function activityLabel(e) {
+  if (e.kind === 'tool') return oneLine(`${e.name}${e.text ? `: ${e.text}` : ''}`)
+  if (e.kind === 'result') return e.error ? oneLine(`Error: ${e.text}`) : ''
+  if (e.kind === 'plan') {
+    const done = e.items.filter(i => i.done).length
+    const cur = e.items.find(i => !i.done)?.text
+    return oneLine(cur ? `Plan (${done}/${e.items.length}): ${cur}` : `Plan (${done}/${e.items.length} done)`)
+  }
+  if (e.kind === 'init') return oneLine(`Started ${e.model || 'agent'}`)
+  if (e.kind === 'compact') return `Compacted ${fmt(e.before)} → ${fmt(e.after)}`
+  if (e.kind === 'ask') return oneLine(`Asked: ${e.ask.kind === 'question' ? e.ask.questions.map(q => q.question).join(' · ') : e.ask.name}`)
+  if (e.kind === 'answer') return oneLine(`${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}${e.text ? `: ${e.text}` : ''}`)
+  if (e.kind === 'log') return oneLine(e.text)
+  return ''
+}
+
+function activityMeta(group) {
+  let steps = 0
+  let label = ''
+  let hasErr = false
+  for (const e of group) {
+    if (e.kind !== 'result' && e.kind !== 'answer') steps++
+    if (e.kind === 'result' && e.error) hasErr = true
+    const next = activityLabel(e)
+    if (next) label = next
+  }
+  if (!steps) steps = group.length
+  if (!label) label = oneLine(group[group.length - 1]?.text || 'Working…')
+  return { steps, label, hasErr }
+}
+
+function activityHtml(group, agent) {
+  const { steps, label, hasErr } = activityMeta(group)
+  const countText = `${steps} step${steps === 1 ? '' : 's'}`
+  return `<details class="run-activity${hasErr ? ' has-err' : ''}" data-steps="${steps}">
+    <summary class="run-activity-sum">
+      <span class="ra-chev">${icon('right')}</span>
+      <span class="ra-count">${countText}</span>
+      <span class="ra-last ellipsis" title="${esc(label)}">${esc(label)}</span>
+      <span class="ra-toggle">Details</span>
+    </summary>
+    <div class="run-activity-body">${group.map(e => eventHtml(e, agent)).join('')}</div>
+  </details>`
+}
+
+function appendStreamEvent(stream, e, agent) {
+  if (!isActivity(e)) {
+    stream.insertAdjacentHTML('beforeend', eventHtml(e, agent))
+    return
+  }
+  const last = stream.lastElementChild
+  if (last?.classList.contains('run-activity')) {
+    $('.run-activity-body', last).insertAdjacentHTML('beforeend', eventHtml(e, agent))
+    if (e.kind !== 'result' && e.kind !== 'answer') {
+      const steps = Number(last.dataset.steps || 0) + 1
+      last.dataset.steps = String(steps)
+      $('.ra-count', last).textContent = `${steps} step${steps === 1 ? '' : 's'}`
+    }
+    if (e.kind === 'result' && e.error) last.classList.add('has-err')
+    const label = activityLabel(e)
+    if (label) {
+      const el = $('.ra-last', last)
+      el.textContent = label
+      el.title = label
+    }
+  } else {
+    stream.insertAdjacentHTML('beforeend', activityHtml([e], agent))
+  }
+}
+
 const draftHtml = id => drafts.get(id) ? `<div class="msg assistant draft">${esc(drafts.get(id))}<span class="caret"></span></div>` : ''
 
 function streamHtml(id, agent) {
   const list = events.get(id) || []
-  return list.map(e => eventHtml(e, agent)).join('') + draftHtml(id)
+  const out = []
+  let group = []
+  const flush = () => {
+    if (!group.length) return
+    out.push(activityHtml(group, agent))
+    group = []
+  }
+  for (const e of list) {
+    if (isActivity(e)) group.push(e)
+    else {
+      flush()
+      out.push(eventHtml(e, agent))
+    }
+  }
+  flush()
+  return out.join('') + draftHtml(id)
 }
 
 async function loadEvents(id) {
@@ -322,7 +414,7 @@ function paintStreams() {
       if (fresh.length) {
         box?.remove()
         box = null
-        stream.insertAdjacentHTML('beforeend', fresh.map(e => eventHtml(e, meta?.agent)).join(''))
+        for (const e of fresh) appendStreamEvent(stream, e, meta?.agent)
       }
       if (draft && box) box.firstChild.nodeValue = draft
       else if (draft) stream.insertAdjacentHTML('beforeend', draftHtml(id))

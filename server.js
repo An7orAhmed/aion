@@ -92,7 +92,7 @@ route('POST', '/api/catalog/plugins/install', ({ body }) => installPlugin(body.i
 route('POST', '/api/catalog/plugins/uninstall', ({ body }) => uninstallPlugin(body.id))
 route('POST', '/api/catalog/marketplaces', ({ body }) => addMarketplace(body.source))
 route('POST', '/api/catalog/marketplaces/update', () => updateMarketplaces())
-route('GET', '/api/sessions', () => listSessions())
+route('GET', '/api/sessions', ({ query }) => listSessions(query.get('project') || ''))
 route('GET', '/api/sessions/:agent/transcript', ({ params, query }) => transcript(params.agent, query.get('id') || ''))
 route('GET', '/api/sessions/:agent/context', ({ params, query }) => sessionContext(params.agent, query.get('id') || ''))
 route('GET', '/api/prompts', () => prompts())
@@ -318,7 +318,7 @@ const server = http.createServer(async (req, res) => {
     throw httpError(404, 'Not found')
   } catch (e) {
     if (!e.status) console.error(e)
-    send(res, e.status || 500, { error: e.message })
+    send(res, e.status || 500, { ...(e.extra || {}), error: e.message })
   }
 })
 

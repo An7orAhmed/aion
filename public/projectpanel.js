@@ -373,9 +373,23 @@ function activeRunsHtml() {
   return runs.length ? `<div class="list">${runs.map(runItemHtml).join('')}</div>` : '<div class="small muted">None</div>'
 }
 
+let aiOptsCache = null
+let aiOptsReq = null
+
+function getAiOpts() {
+  if (aiOptsCache) return Promise.resolve(aiOptsCache)
+  aiOptsReq ??= api('/api/runs/options').then(o => (aiOptsCache = o)).catch(() => null).finally(() => { aiOptsReq = null })
+  return aiOptsReq
+}
+
+function projectSessionsHtml(p, sessions) {
+  if (!sessions?.length) return ''
+  return `<div class="pp-title">Sessions</div><div class="list">${sessions.slice(0, 8).map(s => `
+    <div class="item" data-act="continueSession" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(p.path)}">${dot(s.agent)}<span class="ellipsis" style="flex:1">${esc(s.title || s.firstPrompt || 'Session')}</span><span class="small muted">${ago(s.end)}</span>${icon('play', 'muted')}</div>`).join('')}</div>`
+}
+
 async function aiTab(p, body) {
-  const opts = await api('/api/runs/options').catch(() => null)
-  const sessions = (await api('/api/sessions').catch(() => [])).filter(s => s.project && s.project.replace(/^\/Users\/[^/]+/, '~') === p.path).slice(0, 8)
+  const opts = aiOptsCache || await getAiOpts()
   if (current !== p.path || state.ui.panelTab !== 'ai') return
   const agent = projectAgent(p.path)
   const saved = agentPrefs(p.path, agent)
@@ -402,8 +416,12 @@ async function aiTab(p, body) {
       </div>
     </form>
     <div class="pp-section"><div class="pp-title">Runs</div><div id="pprunlist">${projectRunsHtml(p)}</div></div>
-    ${sessions.length ? `<div class="pp-section"><div class="pp-title">Sessions</div><div class="list">${sessions.map(s => `
-      <div class="item" data-act="continueSession" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(p.path)}">${dot(s.agent)}<span class="ellipsis" style="flex:1">${esc(s.title || s.firstPrompt || 'Session')}</span><span class="small muted">${ago(s.end)}</span>${icon('play', 'muted')}</div>`).join('')}</div></div>` : ''}`
+    <div class="pp-section" id="ppsessions"></div>`
+  api(`/api/sessions?project=${encodeURIComponent(p.path)}`).then(sessions => {
+    const box = $('#ppsessions', body)
+    if (!box || current !== p.path || state.ui.panelTab !== 'ai') return
+    box.innerHTML = projectSessionsHtml(p, sessions)
+  }).catch(() => {})
   const form = $('#ppai', body)
   const ta = $('textarea', form)
   if (!aiFiles.has(p.path)) aiFiles.set(p.path, [])
@@ -1042,13 +1060,80 @@ on('ppRemoteEdit', el => {
 })
 
 const GIT_DONE = { init: 'Repository created', stage: 'Staged', 'stage-all': 'All staged', unstage: 'Unstaged', 'unstage-all': 'All unstaged', discard: 'Changes discarded', fetch: 'Fetched', pull: 'Pulled', 'pull-rebase': 'Rebased', push: 'Pushed', stash: 'Stashed', unstash: 'Stash applied' }
+const GIT_REMOTE_OPS = new Set(['fetch', 'pull', 'pull-rebase', 'push'])
+
+function askGitCredentials({ host, remoteUrl, error, username = '' } = {}) {
+  return new Promise(resolve => {
+    let settled = false
+    const done = val => {
+      if (settled) return
+      settled = true
+      resolve(val)
+    }
+    const target = host || remoteUrl || 'remote repository'
+    const m = modal('Git credentials', `
+      <div class="small muted" style="margin-bottom:10px">Sign in to <b class="mono">${esc(target)}</b>${remoteUrl && host ? `<div class="mono ellipsis" style="margin-top:2px;opacity:.8" title="${esc(remoteUrl)}">${esc(remoteUrl)}</div>` : ''}</div>
+      ${error ? `<div class="small" style="color:var(--bad);margin-bottom:10px">${esc(error)}</div>` : ''}
+      <div class="field"><label>Username</label><input class="input" id="gituser" value="${esc(username)}" autocomplete="username" placeholder="Username or email"></div>
+      <div class="field"><label>Password or access token</label><input class="input" id="gitpass" type="password" autocomplete="current-password" placeholder="Personal access token or password"></div>
+      <label class="small row" style="gap:6px"><input type="checkbox" id="gitsave" checked>Remember credentials</label>`,
+      `<button class="btn primary" id="ok">${icon('check')}Continue</button>`)
+    const userEl = $('#gituser', m)
+    const passEl = $('#gitpass', m)
+    const submit = () => {
+      const user = userEl.value.trim()
+      const password = passEl.value
+      if (!user && !password) return toast('Enter username or token', 'bad')
+      const save = $('#gitsave', m).checked
+      closeLayer()
+      done({ username: user, password, save })
+    }
+    $('#ok', m).onclick = submit
+    userEl.addEventListener('keydown', e => e.key === 'Enter' && (passEl.value ? submit() : passEl.focus()))
+    passEl.addEventListener('keydown', e => e.key === 'Enter' && submit())
+    const obs = new MutationObserver(() => {
+      if (!m.isConnected) {
+        obs.disconnect()
+        done(null)
+      }
+    })
+    obs.observe($('#layer'), { childList: true })
+    ;(username ? passEl : userEl).focus()
+  })
+}
+
+async function gitRemoteAction(op, body, okText) {
+  let req = body
+  while (true) {
+    try {
+      const out = await api(`/api/git/${op}`, { method: 'POST', body: req })
+      if (okText) toast(okText)
+      return out
+    } catch (e) {
+      if (e.authRequired) {
+        const auth = await askGitCredentials({
+          host: e.host,
+          remoteUrl: e.remoteUrl,
+          error: req.auth ? e.message : '',
+          username: req.auth?.username || ''
+        })
+        if (!auth) return null
+        req = { ...body, auth }
+        continue
+      }
+      toast(e.message, 'bad')
+      throw e
+    }
+  }
+}
 
 on('ppGit', async el => {
   const p = project()
   const { op, path: file } = el.dataset
   if (op === 'discard' && !await confirmBox('Discard changes', `Throw away all changes in ${file}? This cannot be undone.`, 'Discard')) return
   if (op === 'pull-rebase' && !await confirmBox('Rebase', 'Replay your local commits on top of the remote branch? Uncommitted changes are stashed and put back.', 'Rebase')) return
-  const out = await gitBusy(el, '', () => run(api(`/api/git/${op}`, { method: 'POST', body: { project: p.path, paths: file ? [file] : undefined } }), GIT_DONE[op]))
+  const payload = { project: p.path, paths: file ? [file] : undefined }
+  const out = await gitBusy(el, '', () => GIT_REMOTE_OPS.has(op) ? gitRemoteAction(op, payload, GIT_DONE[op]) : run(api(`/api/git/${op}`, { method: 'POST', body: payload }), GIT_DONE[op]))
   if (out?.output && ['push', 'pull', 'fetch'].includes(op)) toast(out.output.split('\n').pop())
   if (op === 'discard' && state.ui.gitDiff?.path === file) state.ui.gitDiff = null
   renderBody(p)
@@ -1138,7 +1223,7 @@ on('ppGitCommit', async el => {
   if (ta) ta.value = ''
   state.ui.gitDiff = null
   if (el.dataset.push === '1') {
-    const pushed = await gitBusy(el, 'Pushing', () => run(api('/api/git/push', { method: 'POST', body: { project: p.path } }), 'Pushed'))
+    const pushed = await gitBusy(el, 'Pushing', () => gitRemoteAction('push', { project: p.path }, 'Pushed'))
     if (pushed?.output) toast(pushed.output)
   }
   renderBody(p)
