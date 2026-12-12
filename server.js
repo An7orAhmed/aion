@@ -12,6 +12,7 @@ import { listContext, deleteMemory } from './lib/context.js'
 import { POPULAR, searchRegistry, availablePlugins, installPlugin, uninstallPlugin, addMarketplace, updateMarketplaces } from './lib/catalog.js'
 import { saversStatus, setCavemanMode } from './lib/savers.js'
 import { insights, budgets, live } from './lib/insights.js'
+import { getQuotas } from './lib/quotas.js'
 import { logs, projects, toggleFollowup, toggleTask, toggleDocFollowup } from './lib/tracker.js'
 import { getSettings, setSettings } from './lib/settings.js'
 import { engineStatus } from './lib/cacheengine.js'
@@ -105,6 +106,7 @@ route('POST', '/api/caveman/mode', ({ body }) => setCavemanMode(body.mode))
 
 route('GET', '/api/insights', () => insights())
 route('GET', '/api/budgets', () => budgets())
+route('GET', '/api/quotas', ({ query }) => getQuotas({ agent: query.get('agent') || '', force: query.get('force') === '1' }))
 route('GET', '/api/burn', () => burn())
 route('GET', '/api/live', () => live())
 route('GET', '/api/tracker', () => logs())

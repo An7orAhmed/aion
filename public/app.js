@@ -522,7 +522,7 @@ on('caveMode', async el => {
 })
 
 on('csv', () => {
-  const rows = [['date', 'input', 'output', 'cache_read', 'cache_write', 'total', 'cost_usd', 'claude', 'codex'], ...(state.csvDays || []).map(d => [d.date, d.input, d.output, d.cacheRead, d.cacheWrite, d.total, (d.cost || 0).toFixed(4), d.byAgent.claude || 0, d.byAgent.codex || 0])]
+  const rows = [['date', 'input', 'output', 'cache_read', 'cache_write', 'total', 'cost_usd', 'claude', 'codex', 'antigravity'], ...(state.csvDays || []).map(d => [d.date, d.input, d.output, d.cacheRead, d.cacheWrite, d.total, (d.cost || 0).toFixed(4), d.byAgent.claude || 0, d.byAgent.codex || 0, d.byAgent.antigravity || 0])]
   const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)

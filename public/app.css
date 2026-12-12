@@ -444,6 +444,18 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .run-grid .run-panel { height: 520px; min-height: 0; }
 .run-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); min-width: 0; }
 .run-head .chip { flex: none; }
+.run-usage { display: flex; align-items: center; gap: 12px; padding: 3px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: 11px; color: var(--muted); min-height: 22px; }
+.ru-item { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; max-width: 180px; }
+.ru-lbl { font-weight: 600; color: var(--text); flex: none; }
+.ru-bar { flex: 1; min-width: 36px; height: 4px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ru-bar > i { display: block; height: 100%; background: var(--good); border-radius: 99px; transition: width .2s; }
+.ru-bar.warn > i { background: var(--warn); }
+.ru-bar.bad > i { background: var(--bad); }
+.ru-val { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); font-weight: 500; }
+.ru-empty { color: var(--muted); }
+.ru-ref { margin-left: auto; display: inline-grid; place-items: center; width: 18px; height: 18px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; flex: none; }
+.ru-ref:hover { color: var(--text); background: var(--line); }
+.ru-ref svg.i { width: 11px; height: 11px; }
 .run-stream { flex: 1; overflow: auto; padding: 14px; }
 .run-reply { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-top: 1px solid var(--line); align-items: flex-end; }
 .run-reply textarea { flex: 1; min-width: 0; }

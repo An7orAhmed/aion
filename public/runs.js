@@ -16,9 +16,76 @@ const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok
 const events = new Map()
 const drafts = new Map()
 let options = null
+const quotaCache = new Map()
+const quotaReq = new Map()
 
 const loadOptions = async (force = false) => (options = !options || force ? await api('/api/runs/options') : options)
 const tokensOf = r => r.tokens.input + r.tokens.output + r.tokens.cacheRead + r.tokens.cacheWrite
+
+function resetIn(ts) {
+  if (!ts) return ''
+  const mins = Math.round((ts - Date.now()) / 60000)
+  if (mins <= 0) return 'resets soon'
+  if (mins < 60) return `resets in ${mins}m`
+  const h = Math.floor(mins / 60)
+  if (h < 24) return `resets in ${h}h ${mins % 60}m`
+  return `resets in ${Math.floor(h / 24)}d ${h % 24}h`
+}
+
+function quotaBuckets(agent, model, data) {
+  if (!data) return { buckets: [], group: '' }
+  if (agent === 'antigravity') {
+    const groups = data.groups || []
+    const want = /claude|gpt|o[134]/i.test(model || '') ? '3p' : 'gemini'
+    const g = groups.find(x => x.match === want) || groups[0]
+    return { buckets: g?.buckets || [], group: g?.name || '' }
+  }
+  return { buckets: data.buckets || [], group: '' }
+}
+
+function usageStripInner(agent, model) {
+  const has = quotaCache.has(agent)
+  const { buckets, group } = quotaBuckets(agent, model, quotaCache.get(agent))
+  const refreshBtn = agent === 'claude' ? '' : `<button type="button" class="ru-ref" data-act="quotaRefresh" data-agent="${esc(agent)}" title="Refresh ${esc(agentName(agent))} limits">${icon('refresh')}</button>`
+  if (!has) return `<span class="ru-empty">Limits…</span>${refreshBtn}`
+  if (!buckets.length) {
+    const hint = agent === 'claude' ? 'Claude limits update automatically after a turn' : 'Usage limit unavailable'
+    return `<span class="ru-empty" title="${esc(hint)}">5h – · Wk –</span>${refreshBtn}`
+  }
+  const items = buckets.map(b => {
+    const rem = Math.max(0, Math.min(100, Math.round(b.remaining)))
+    const cls = rem <= 10 ? 'bad' : rem <= 25 ? 'warn' : ''
+    const reset = resetIn(b.resetAt)
+    const tip = `${group ? `${group} · ` : ''}${b.name || b.label}: ${rem}% left${reset ? ` · ${reset}` : ''}`
+    return `<span class="ru-item" title="${esc(tip)}"><span class="ru-lbl">${esc(b.label)}</span><span class="ru-bar ${cls}"><i style="width:${rem}%"></i></span><span class="ru-val">${rem}%</span></span>`
+  }).join('')
+  return `${items}${refreshBtn}`
+}
+
+function paintQuotaStrip(agent) {
+  $$(`[data-run-usage="${agent}"]`).forEach(el => {
+    const r = getRunMeta(el.closest('[data-run]')?.dataset.run)
+    el.innerHTML = usageStripInner(agent, r?.liveModel || r?.model || '')
+  })
+}
+
+async function refreshQuota(agent, force = false) {
+  if (!agent) return
+  if (!force && quotaCache.has(agent)) return paintQuotaStrip(agent)
+  if (!quotaReq.has(agent)) {
+    const q = `/api/quotas?agent=${encodeURIComponent(agent)}${force ? '&force=1' : ''}`
+    quotaReq.set(agent, api(q).then(data => {
+      quotaCache.set(agent, data?.[agent] || null)
+      paintQuotaStrip(agent)
+    }).catch(() => {
+      if (!quotaCache.has(agent)) quotaCache.set(agent, null)
+      paintQuotaStrip(agent)
+    }).finally(() => quotaReq.delete(agent)))
+  }
+  return quotaReq.get(agent)
+}
+
+const usageStripHtml = r => `<div class="run-usage" data-run-usage="${esc(r.agent)}">${usageStripInner(r.agent, r.liveModel || r.model || '')}</div>`
 const statusChip = r => `<span class="chip ${STATUS[r.status]?.[0] || ''}">${icon(STATUS[r.status]?.[1] || 'clock')}${esc(r.status)}</span>`
 const elapsed = r => {
   const end = ACTIVE.has(r.status) ? Date.now() : r.endedAt || Date.now()
@@ -65,7 +132,7 @@ function headHtml(r, { compact = false } = {}) {
     ${compact ? '' : `<span class="chip hide-sm">${icon('settings')}${esc(PERM_LABELS[r.agent]?.[r.permission] || r.permission)}</span>${r.effort ? `<span class="chip hide-sm" title="Think level">${icon('sparkles')}${esc(r.effort)}</span>` : ''}${r.worktree ? `<span class="chip hide-sm" title="Isolated worktree">${icon('branch')}</span>` : ''}`}
     <span class="chip" data-elapsed="${r.id}">${icon('clock')}${elapsed(r)}</span>
     ${cacheChip(r)}
-    ${r.cost ? `<span class="chip">${usd(r.cost)}</span>` : tokensOf(r) ? `<span class="chip">${fmt(tokensOf(r))}</span>` : ''}
+    ${r.cost ? `<span class="chip" title="${fmt(tokensOf(r))} tokens">${usd(r.cost)}</span>` : tokensOf(r) ? `<span class="chip" title="In ${fmt(r.tokens.input)} · Out ${fmt(r.tokens.output)} · Cache ${fmt(r.tokens.cacheRead)}">${fmt(tokensOf(r))}</span>` : ''}
     ${r.asks?.length ? `<span class="chip warn">${icon('bell')}Needs you</span>` : statusChip(r)}
     ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
   </div>`
@@ -171,7 +238,7 @@ function replyHtml(r) {
 }
 
 function panelHtml(r, opts) {
-  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
+  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}${usageStripHtml(r)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
 }
 
 const scrollDown = el => {
@@ -234,6 +301,7 @@ export async function openRunDrawer(id) {
   const body = $('.drawer-body')
   if (!body || getRunMeta(id) == null) return
   body.innerHTML = panelHtml(getRunMeta(id))
+  refreshQuota(getRunMeta(id).agent)
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)
   bindReply(body)
@@ -282,8 +350,17 @@ subscribe('run.event', ({ id, event }) => {
 subscribe('run.update', ({ run: r }) => {
   if (!$(`[data-run="${r.id}"]`)) return
   refreshPanel(r.id)
-  if (!ACTIVE.has(r.status) && !document.hidden) markRead(r.id)
+  if (!ACTIVE.has(r.status)) {
+    if (!document.hidden) markRead(r.id)
+    refreshQuota(r.agent, true)
+  } else paintQuotaStrip(r.agent)
 })
+
+subscribe('changed', msg => {
+  if (msg.topic === 'quotas' && msg.agent && $$(`[data-run-usage="${msg.agent}"]`).length) refreshQuota(msg.agent, true)
+})
+
+on('quotaRefresh', el => refreshQuota(el.dataset.agent, true))
 
 subscribe('run.delete', ({ id }) => {
   events.delete(id)
