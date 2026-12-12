@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { modelSelect } from './runs.js'
 import { $, toast, api, esc, fmt, usd, run, confirmBox } from './core.js'
 import { pages, top, on } from './shared.js'
 import { prefs, setPref } from './prefs.js'
@@ -111,9 +112,9 @@ async function loadAi() {
   el.innerHTML = `<h3>${icon('sparkles')}Default AI</h3>
     ${row('bot', 'Agent', `<div class="tabs">${AGENTS.map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-act="aiAgent" data-a="${id}">${label}</button>`).join('')}</div>`)}
     ${row('plug', 'Provider', `<select id="aiprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`)}
-    ${row('brain', 'Model', `<input class="input mono" id="aimodel" list="aimodels" placeholder="Default" value="${esc(ai.model)}" style="width:220px"><datalist id="aimodels">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>`)}
+    ${row('brain', 'Model', modelSelect(models, ai.model, 'Default', 'id="aimodel" style="width:220px"', ai.agent))}
     ${row('gauge', 'Think level', `<select id="aieffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select>`)}
-    ${row('branch', 'Commit model', `<input class="input mono" id="aicommit" list="aimodels" placeholder="Same as model" value="${esc(ai.commitModel || '')}" style="width:220px">`)}
+    ${row('branch', 'Commit model', modelSelect(models, ai.commitModel || '', 'Same as model', 'id="aicommit" style="width:220px"', ai.agent))}
     ${row('zap', 'Check', `<button class="btn sm" data-act="aiTest">${icon('play')}Test</button><span class="small muted" id="aitest"></span>`)}
     <div class="chips"><span class="chip">${icon('branch')}Commits</span><span class="chip">${icon('play')}New runs</span></div>`
   loadLearnAi(s, o)
@@ -138,7 +139,7 @@ function loadLearnAi(s, o) {
   el.innerHTML = `<h3>${icon('book')}Learn AI</h3>
     ${row('bot', 'Agent', `<div class="tabs">${[['', 'Same as default'], ...AGENTS].map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-act="learnAiAgent" data-a="${id}">${label}</button>`).join('')}</div>`)}
     ${own ? `${row('plug', 'Provider', `<select id="lnaiprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`)}
-    ${row('brain', 'Model', `<input class="input mono" id="lnaimodel" list="lnaimodels" placeholder="Default" value="${esc(ai.model)}" style="width:220px"><datalist id="lnaimodels">${(provider?.models || []).map(m => `<option value="${esc(m)}">`).join('')}</datalist>`)}
+    ${row('brain', 'Model', modelSelect(provider?.models || [], ai.model, 'Default', 'id="lnaimodel" style="width:220px"', ai.agent))}
     ${row('gauge', 'Think level', `<select id="lnaieffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select>`)}` : ''}
     <div class="chips"><span class="chip">${icon('sparkles')}Course ideas</span><span class="chip">${icon('book')}Syllabus</span><span class="chip">${icon('file')}Lessons</span></div>`
   const save = patch => run(api('/api/settings', { method: 'PUT', body: { learnAi: { ...ai, ...patch } } }), 'Saved').then(next => {

@@ -2,7 +2,7 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from './core.js'
 import { on, handlers, state, dot, agentName, fullBtn, wrapBtn, bindWrap, syncFullBtns } from './shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead } from './live.js'
-import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect } from './runs.js'
+import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect, modelSelect } from './runs.js'
 import { bindSlashCommands } from './slash.js'
 import { projectAgent, agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { typeBadge } from './types.js'
@@ -404,7 +404,7 @@ async function aiTab(p, body) {
       <div class="pp-aiopts">
         <select name="agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
         ${providers.length > 1 ? `<select name="providerId" title="Provider">${providers.map(x => `<option value="${esc(x.id)}" ${x.id === provider?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
-        <input class="input mono" name="model" list="ppmodels" value="${esc(saved.model || '')}" placeholder="${esc(opts?.defaults[agent] || 'Model')}"><datalist id="ppmodels">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+        ${modelSelect(models, saved.model || '', opts?.defaults[agent] ? `Default (${opts.defaults[agent]})` : 'Default model', 'name="model"', agent)}
         <select name="permission" title="Permission">${(opts?.permissions[agent] || ['auto']).map(x => `<option value="${x}" ${x === permission ? 'selected' : ''}>${esc(PERM_LABELS[agent][x])}</option>`).join('')}</select>
         <label class="pp-think" title="Think level">${icon('sparkles')}${effortSelect(opts, agent, saved.effort || '', 'name="effort"')}</label>
       </div>

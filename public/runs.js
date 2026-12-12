@@ -13,6 +13,18 @@ export const PERM_LABELS = {
   codex: { auto: 'Auto review', 'read-only': 'Read only', 'workspace-write': 'Workspace', full: 'Full access' }, antigravity: { auto: 'Auto', 'accept-edits': 'Edits', plan: 'Plan only', full: 'Full access' }
 }
 export const effortSelect = (o, agent, value = '', name = 'data-f="effort"') => `<select ${name} title="Think level" style="width:auto"><option value="">Think</option>${(o?.efforts?.[agent] || []).map(x => `<option value="${x}" ${x === value ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
+const AGY_EFFORT_RX = /-(low|medium|high|xhigh|max)$/i
+export function modelSelect(models, value = '', placeholder = 'Default model', attrs = 'data-f="model"', agent = '') {
+  const list = models || []
+  let cur = String(value || '').trim()
+  if (agent === 'antigravity' && cur && !list.includes(cur)) {
+    const base = cur.replace(AGY_EFFORT_RX, '')
+    if (list.includes(base)) cur = base
+  }
+  if (!list.length) return `<input class="input mono" ${attrs} value="${esc(cur)}" placeholder="${esc(placeholder)}">`
+  const opts = cur && !list.includes(cur) ? [cur, ...list] : list
+  return `<select class="mono" ${attrs} title="Model"><option value="">${esc(placeholder)}</option>${opts.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
+}
 const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok', 'check'], failed: ['bad', 'alert'], stopped: ['', 'stop'], interrupted: ['bad', 'alert'] }
 const events = new Map()
 const drafts = new Map()
@@ -512,8 +524,7 @@ function agentRow(o, row = {}) {
   return `<div class="agent-row" data-row>
     <select data-f="agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
     <select data-f="providerId">${providers.map(p => `<option value="${p.id}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-    <input class="input mono" data-f="model" list="models-${agent}-${provider?.id}" value="${esc(model)}" placeholder="${esc(def ? `${def}` : 'default model')}">
-    <datalist id="models-${agent}-${provider?.id}">${models.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+    ${modelSelect(models, model, def ? `Default (${def})` : 'Default model', 'data-f="model"', agent)}
     <select data-f="permission">${o.permissions[agent].map(p => `<option value="${p}" ${p === (row.permission || 'auto') ? 'selected' : ''}>${esc(PERM_LABELS[agent][p])}</option>`).join('')}</select>
     ${effortSelect(o, agent, row.effort)}
     <button type="button" class="btn sm icon" data-rm title="Remove">${icon('x')}</button>
