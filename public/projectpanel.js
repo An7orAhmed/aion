@@ -3,6 +3,7 @@ import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, mod
 import { on, handlers, state, dot, agentName, fullBtn, wrapBtn, bindWrap, syncFullBtns } from './shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead } from './live.js'
 import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect } from './runs.js'
+import { bindSlashCommands } from './slash.js'
 import { projectAgent, agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { typeBadge } from './types.js'
 import { createEditor, askPrompt } from './editor.js'
@@ -426,6 +427,12 @@ async function aiTab(p, body) {
   const ta = $('textarea', form)
   if (!aiFiles.has(p.path)) aiFiles.set(p.path, [])
   const files = bindAttach({ button: $('.attach-btn', form), list: $('.attach-list', form), field: ta, items: aiFiles.get(p.path) })
+  bindSlashCommands(ta, {
+    getAgent: () => form.agent.value,
+    getProject: () => p.path,
+    placement: 'below',
+    allowHub: false
+  })
   ta.addEventListener('input', () => {
     state.ui.ppDraft = { ...state.ui.ppDraft, [p.path]: ta.value }
   })

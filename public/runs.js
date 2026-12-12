@@ -6,6 +6,7 @@ import { md } from './md.js'
 import { askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
+import { bindSlashCommands } from './slash.js'
 
 export const PERM_LABELS = {
   claude: { auto: 'Auto', acceptEdits: 'Edits', plan: 'Plan only', bypassPermissions: 'Full access' },
@@ -215,18 +216,26 @@ async function loadEvents(id) {
   events.set(id, data.events)
 }
 
-function headHtml(r, { compact = false } = {}) {
+function headHtml(r, { compact = false, inDrawer = false } = {}) {
   const active = ACTIVE.has(r.status)
+  const meta = `${shortPath(r.project)} · ${r.providerName}${r.model ? ` · ${r.model}` : ''}`
   return `<div class="run-head">
-    ${dot(r.agent)}
-    <div class="col" style="flex:1;min-width:0"><b class="ellipsis" title="${esc(r.title)}">${esc(r.title)}</b>
-      <span class="small muted ellipsis">${esc(shortPath(r.project))} · ${esc(r.providerName)}${r.model ? ` · ${esc(r.model)}` : ''}</span></div>
-    ${compact ? '' : `<span class="chip hide-sm">${icon('settings')}${esc(PERM_LABELS[r.agent]?.[r.permission] || r.permission)}</span>${r.effort ? `<span class="chip hide-sm" title="Think level">${icon('sparkles')}${esc(r.effort)}</span>` : ''}${r.worktree ? `<span class="chip hide-sm" title="Isolated worktree">${icon('branch')}</span>` : ''}`}
-    <span class="chip" data-elapsed="${r.id}">${icon('clock')}${elapsed(r)}</span>
-    ${cacheChip(r)}
-    ${r.cost ? `<span class="chip" title="${fmt(tokensOf(r))} tokens">${usd(r.cost)}</span>` : tokensOf(r) ? `<span class="chip" title="In ${fmt(r.tokens.input)} · Out ${fmt(r.tokens.output)} · Cache ${fmt(r.tokens.cacheRead)}">${fmt(tokensOf(r))}</span>` : ''}
-    ${r.asks?.length ? `<span class="chip warn">${icon('bell')}Needs you</span>` : statusChip(r)}
-    ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
+    <div class="rh-top">
+      ${dot(r.agent)}
+      <b class="ellipsis" title="${esc(r.title)}">${esc(r.title)}</b>
+      ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
+      ${inDrawer ? `<button class="btn sm icon" data-act="close" aria-label="Close" title="Close">${icon('x')}</button>` : ''}
+    </div>
+    <div class="rh-sub">
+      <span class="rh-path ellipsis" title="${esc(meta)}">${esc(meta)}</span>
+      <div class="rh-chips">
+        ${compact ? '' : `<span class="chip hide-sm">${icon('settings')}${esc(PERM_LABELS[r.agent]?.[r.permission] || r.permission)}</span>${r.effort ? `<span class="chip hide-sm" title="Think level">${icon('sparkles')}${esc(r.effort)}</span>` : ''}${r.worktree ? `<span class="chip hide-sm" title="Isolated worktree">${icon('branch')}</span>` : ''}`}
+        <span class="chip" data-elapsed="${r.id}">${icon('clock')}${elapsed(r)}</span>
+        ${cacheChip(r)}
+        ${r.cost ? `<span class="chip" title="${fmt(tokensOf(r))} tokens">${usd(r.cost)}</span>` : tokensOf(r) ? `<span class="chip" title="In ${fmt(r.tokens.input)} · Out ${fmt(r.tokens.output)} · Cache ${fmt(r.tokens.cacheRead)}">${fmt(tokensOf(r))}</span>` : ''}
+        ${r.asks?.length ? `<span class="chip warn">${icon('bell')}Needs you</span>` : statusChip(r)}
+      </div>
+    </div>
   </div>`
 }
 
@@ -263,8 +272,8 @@ function cacheWarn(c, id) {
 
 const cacheWarnHtml = r => `<div class="cache-warn" data-cachewarn="${r.id}">${cacheWarn(cacheOf(r), r.id)}</div>`
 
-const canReply = r => ACTIVE.has(r.status) || Boolean(r.sessionId)
-const replyHint = r => ACTIVE.has(r.status) ? (r.status === 'running' ? 'Working · send to steer it' : 'Queued · sends with the turn') : r.sessionId ? 'Reply' : 'No session to continue'
+const canReply = r => ACTIVE.has(r.status) || Boolean(r.sessionId) || Boolean(r.cleared)
+const replyHint = r => ACTIVE.has(r.status) ? (r.status === 'running' ? 'Working · send to steer or /command' : 'Queued · sends with the turn') : (r.sessionId || r.cleared) ? 'Reply or type / for commands' : 'No session to continue'
 
 function questionHtml(a) {
   return `<form class="ask-card" data-ask="${esc(a.id)}">
@@ -319,7 +328,7 @@ function bindAsks(root) {
 }
 
 function replyHtml(r) {
-  const open = ACTIVE.has(r.status) || r.sessionId
+  const open = ACTIVE.has(r.status) || r.sessionId || r.cleared
   return `<form class="run-reply" data-id="${r.id}">
     ${cacheWarnHtml(r)}
     ${attachList()}
@@ -341,6 +350,13 @@ function bindReply(root) {
   $$('.run-reply', root).forEach(form => {
     const ta = $('textarea', form)
     const files = bindAttach({ button: $('.attach-btn', form), list: $('.attach-list', form), field: ta })
+    bindSlashCommands(ta, {
+      getAgent: () => getRunMeta(form.dataset.id)?.agent || 'claude',
+      getProject: () => getRunMeta(form.dataset.id)?.project || '',
+      placement: 'above',
+      allowHub: true,
+      onSubmit: () => form.requestSubmit()
+    })
     ta.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
@@ -372,12 +388,13 @@ function refreshPanel(id) {
   $$(`.run-panel[data-run="${id}"]`).forEach(panel => {
     if (!r) return panel.remove()
     const compact = panel.closest('.run-grid') != null
+    const inDrawer = panel.closest('.run-drawer') != null
     const head = $('.run-head', panel)
-    head.outerHTML = headHtml(r, { compact })
+    head.outerHTML = headHtml(r, { compact, inDrawer })
     const form = $('.run-reply', panel)
     const ta = $('textarea', form)
     ta.placeholder = replyHint(r)
-    ta.disabled = !(ACTIVE.has(r.status) || r.sessionId)
+    ta.disabled = !(ACTIVE.has(r.status) || r.sessionId || r.cleared)
     $('.cache-warn', form).innerHTML = cacheWarn(cacheOf(r), id)
     $('.send-btn', form).disabled = !canReply(r)
     const asks = $('.run-asks', panel)
@@ -392,7 +409,7 @@ export async function openRunDrawer(id) {
   await loadEvents(id).catch(() => {})
   const body = $('.drawer-body')
   if (!body || getRunMeta(id) == null) return
-  body.innerHTML = panelHtml(getRunMeta(id))
+  body.innerHTML = panelHtml(getRunMeta(id), { inDrawer: true })
   refreshQuota(getRunMeta(id).agent)
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)
@@ -582,6 +599,12 @@ export async function openNewRun(prefill = {}) {
   })
   sync()
   resumeInfo()
+  bindSlashCommands($('#rprompt', m), {
+    getAgent: () => rowValue($$('[data-row]', m)[0] || m).agent || 'claude',
+    getProject: () => $('#rproject', m).value.trim(),
+    placement: 'below',
+    allowHub: false
+  })
   $('#rprompt', m).focus()
   const files = bindAttach({ button: $('.attach-btn', m), list: $('.attach-list', m), field: $('#rprompt', m), items: prefill.files || [] })
   $('#ok', m).onclick = async () => {
