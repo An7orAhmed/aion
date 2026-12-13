@@ -471,12 +471,15 @@ async function tasksTab(p, body) {
   if (current !== p.path || state.ui.panelTab !== 'tasks') return
   const info = projects.find(x => x.path === p.path)
   const tasks = info?.tasks
+  const multiTasks = (tasks?.files?.length || 0) > 1
+  const taskRel = tasks ? (tasks.file.startsWith(`${p.path}/`) ? tasks.file.slice(p.path.length + 1) : tasks.file.split('/').pop()) : ''
+  const taskTitle = tasks ? `${multiTasks ? 'Tasks' : esc(taskRel)} · ${tasks.done}/${tasks.total}` : 'Tasks'
   const docs = (info?.followups || []).filter(f => !f.done)
   const follow = tracker.followups.filter(f => f.project.replace(/^\/Users\/[^/]+/, '~') === p.path && !f.done)
-  const row = (item, toggle, play) => `<div class="check ${item.done ? 'done' : ''}" ${toggle}>${icon(item.done ? 'checkbox' : 'square')}<span style="flex:1">${esc(item.text)}</span>${item.doc ? `<span class="chip" title="${esc(item.file)}">${icon('file')}${esc(item.doc)}</span>` : ''}${item.done ? '' : `<button class="btn sm icon play" ${play} title="Run agent">${icon('play')}</button>`}</div>`
+  const row = (item, toggle, play, showDoc = true) => `<div class="check ${item.done ? 'done' : ''}" ${toggle}>${icon(item.done ? 'checkbox' : 'square')}<span style="flex:1">${esc(item.text)}</span>${showDoc && item.doc ? `<span class="chip" title="${esc(item.file)}">${icon('file')}${esc(item.doc)}</span>` : ''}${item.done ? '' : `<button class="btn sm icon play" ${play} title="Run agent">${icon('play')}</button>`}</div>`
   body.innerHTML = `
-    <div class="pp-section"><div class="pp-title">${tasks ? `${esc(tasks.file.split('/').pop())} · ${tasks.done}/${tasks.total}` : 'Tasks'}</div>
-      ${tasks?.items.length ? tasks.items.map(t => row(t, `data-act="ppTask" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-text="${esc(t.text)}"`)).join('') : '<div class="small muted">No TASKS.md checklist</div>'}</div>
+    <div class="pp-section"><div class="pp-title">${taskTitle}</div>
+      ${tasks?.items.length ? tasks.items.map(t => row(t, `data-act="ppTask" data-file="${esc(t.file || tasks.file)}" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-file="${esc(t.doc || '')}" data-text="${esc(t.text)}"`, multiTasks)).join('') : '<div class="small muted">No TASKS.md checklist</div>'}</div>
     <div class="pp-section"><div class="pp-title">Open follow-ups</div>
       ${follow.length || docs.length ? [...docs.map(f => row(f, `data-act="ppDocFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`)), ...follow.map(f => row(f, `data-act="ppFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`))].join('') : '<div class="small muted">All caught up</div>'}</div>`
 }
@@ -1373,7 +1376,7 @@ on('ppCmdDel', async el => {
   refresh()
 })
 on('ppTask', async el => {
-  await run(api('/api/projects/task', { method: 'POST', body: { project: current, line: Number(el.dataset.line), done: el.dataset.done !== 'true' } }))
+  await run(api('/api/projects/task', { method: 'POST', body: { project: current, file: el.dataset.file, line: Number(el.dataset.line), done: el.dataset.done !== 'true' } }))
   const p = project()
   if (p) renderBody(p)
 })

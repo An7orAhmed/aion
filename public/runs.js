@@ -674,10 +674,10 @@ on('providers', async () => {
   }
 })
 
-const TASK_PROMPT = (text, project) => `Work on this task in ${project}:\n${text}\n\nRead PLAN.md and TASKS.md first. Tick the task in TASKS.md when it is done.`
+const TASK_PROMPT = (text, project, file) => `Work on this task in ${project}:\n${text}\n\nRead PLAN.md and ${file || 'TASKS.md'} first. Tick the task in ${file || 'TASKS.md'} when it is done.`
 const FOLLOW_PROMPT = (text, file) => `Follow up on this item:\n${text}\n\nThe context is in ${file}. Read it first. Tick the item there when it is done.`
 
-on('runTask', el => openNewRun({ project: el.dataset.project, prompt: TASK_PROMPT(el.dataset.text, el.dataset.project), source: { kind: 'task', label: el.dataset.text } }))
+on('runTask', el => openNewRun({ project: el.dataset.project, prompt: TASK_PROMPT(el.dataset.text, el.dataset.project, el.dataset.file), source: { kind: 'task', label: el.dataset.text, file: el.dataset.file } }))
 on('runFollowup', el => openNewRun({ project: el.dataset.project, prompt: FOLLOW_PROMPT(el.dataset.text, el.dataset.file), source: { kind: 'followup', label: el.dataset.text, file: el.dataset.file } }))
 on('runProject', el => openNewRun({ project: el.dataset.project }))
 on('askLines', el => {
