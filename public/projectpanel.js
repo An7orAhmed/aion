@@ -654,8 +654,20 @@ function bindRun(p, body) {
   $('#ppaddcmd', body)?.addEventListener('submit', async e => {
     e.preventDefault()
     const f = e.target
-    const out = await run(api('/api/workspace/command', { method: 'POST', body: { project: p.path, label: f.label.value, cmd: f.cmd.value, long: f.long.checked } }), 'Command added').catch(() => null)
-    if (out) refresh()
+    const label = f.label.value.trim().slice(0, 40)
+    const cmd = f.cmd.value.trim().slice(0, 1000)
+    const long = f.long.checked
+    const out = await run(api('/api/workspace/command', { method: 'POST', body: { project: p.path, label, cmd, long } }), 'Command added').catch(() => null)
+    if (!out) return
+    const builtIn = p.commands.filter(c => !c.custom)
+    const custom = [...p.commands.filter(c => c.custom && c.label !== label), { label, cmd, long }]
+      .map((c, i) => ({ id: `custom:${i}`, label: c.label, cmd: c.cmd, long: Boolean(c.long), group: c.long ? 'serve' : 'task', custom: true }))
+    p.commands = [...builtIn, ...custom]
+    if (body.contains(document.activeElement)) document.activeElement.blur()
+    const scroll = body.scrollTop
+    renderBody(p)
+    body.scrollTop = scroll
+    refresh()
   })
 }
 
@@ -1342,7 +1354,19 @@ on('ppHide', async el => {
   refresh()
 })
 on('ppCmdDel', async el => {
-  await run(api('/api/workspace/command', { method: 'DELETE', body: { project: current, label: el.dataset.label } }), 'Removed')
+  const label = el.dataset.label
+  const out = await run(api('/api/workspace/command', { method: 'DELETE', body: { project: current, label } }), 'Removed').catch(() => null)
+  if (!out) return
+  const p = project()
+  const body = $('#ppbody')
+  if (p) {
+    const builtIn = p.commands.filter(c => !c.custom)
+    const custom = p.commands.filter(c => c.custom && c.label !== label).map((c, i) => ({ ...c, id: `custom:${i}` }))
+    p.commands = [...builtIn, ...custom]
+    const scroll = body?.scrollTop || 0
+    renderBody(p)
+    if (body) body.scrollTop = scroll
+  }
   refresh()
 })
 on('ppTask', async el => {
