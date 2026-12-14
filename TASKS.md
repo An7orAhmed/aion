@@ -191,3 +191,4 @@
 - [x] Chat header: switch agent, model and think level. Model and think apply next turn; agent switch starts a fresh session and sends the chat log (user, replies, tool steps, last 60k chars) as a handoff with the next message (`POST /api/runs/:id/config`)
 - [x] AI tab Start button locks with a spinner while the run starts
 - [x] Chat history pages: opens with the last 15 turns (max 600 events), older turns load when you scroll near the top (`GET /api/runs/:id?before=<index>`), scroll position stays put
+- [x] AI tab load: `agy models` results (also failures) cached 10 min, stale list served while it refreshes, first fetch waits max 1.5s (was 6s on every load when agy failed)
