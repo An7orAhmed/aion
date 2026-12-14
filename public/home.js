@@ -6,6 +6,7 @@ import { createCanvas } from './canvas.js'
 import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared, getRunMeta } from './live.js'
 import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from './runs.js'
+import './clone.js'
 
 const LAYOUT_KEY = 'hub.layout.v2'
 const COLLAPSE_KEY = 'hub.collapsed.v1'
@@ -651,6 +652,7 @@ function projectMenu(p) {
     item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
     item('terminal', 'Terminal', 'ppOpenApp', `${at} data-app="terminal"`),
     item('copy', 'Copy path', 'homeCopyPath', at),
+    item('download', 'Clone here', 'gitClone', `data-parent="${esc(p.path)}"`),
     p.plain ? item(p.types.includes('media') ? 'folder' : 'grid', p.types.includes('media') ? 'Unmark media' : 'Mark as media', 'homeMedia', `${at} data-media="${p.types.includes('media') ? '' : '1'}"`) : '',
     SEP,
     item('eye', 'Hide', 'homeHide', at, 'danger')
@@ -667,6 +669,7 @@ function groupMenu(id) {
 
 const canvasMenu = () => [
   item('plus', 'Add project', 'homeAdd'),
+  item('download', 'Clone from git', 'gitClone'),
   SEP,
   item('target', 'Fit', 'homeFit'),
   item('layers', 'Saved layouts', 'homeLayouts'),
@@ -872,7 +875,7 @@ async function followTemplate(job) {
 on('homeAdd', async () => {
   const mode = state.ui.addMode || 'folder'
   const m = modal('Add project', `
-    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('sparkles')}<span>Template</span></button></div>
+    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('sparkles')}<span>Template</span></button><button type="button" class="tab" data-act="gitClone">${icon('download')}<span>Git</span></button></div>
     <div id="addbody">${loading()}</div>`, `<button class="btn primary" id="addok" disabled>${icon('plus')}Add</button>`)
   m.classList.add('wide')
   const [list, templates] = await Promise.all([api('/api/workspace/suggest').catch(() => []), api('/api/templates').catch(() => [])])
@@ -908,6 +911,13 @@ on('homeAdd', async () => {
     const pos = positions[out.path]
     if (pos) canvas.focus(pos.x, pos.y)
   }
+})
+
+addEventListener('hub:cloned', async ({ detail }) => {
+  if (!onHome()) return
+  await load().catch(() => {})
+  const pos = positions[detail.path]
+  if (pos) canvas?.focus(pos.x, pos.y)
 })
 
 panelOn({ close: closePanel, getData: () => data, openPanel })

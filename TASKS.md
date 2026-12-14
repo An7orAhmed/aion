@@ -192,3 +192,5 @@
 - [x] AI tab Start button locks with a spinner while the run starts
 - [x] Chat history pages: opens with the last 15 turns (max 600 events), older turns load when you scroll near the top (`GET /api/runs/:id?before=<index>`), scroll position stays put
 - [x] AI tab load: `agy models` results (also failures) cached 10 min, stale list served while it refreshes, first fetch waits max 1.5s (was 6s on every load when agy failed)
+- [x] Chat drawer: agent, model, think level and 5h/Wk limits share one row (wraps only when narrow)
+- [x] Clone from git (`POST /api/git/clone`, `public/clone.js`): canvas right click, Add project Git tab, card menu Clone here, Files tab (Clone here, Clone into folder), Media panel; https or ssh URLs, gh token or credentials dialog, new repo pinned to the canvas. Credentials prompt moved to `public/gitauth.js`

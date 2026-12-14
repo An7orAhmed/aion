@@ -400,7 +400,7 @@ function cfgHtml(r) {
 }
 
 function panelHtml(r, opts) {
-  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
+  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}<div class="run-bar">${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}</div><div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
 }
 
 const scrollDown = el => {

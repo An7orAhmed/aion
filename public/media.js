@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox, empty, loading } from './core.js'
 import { pages, on, state, themeButton } from './shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
+import './clone.js'
 
 const enc = encodeURIComponent
 const FILTERS = [['all', 'grid', 'All'], ['image', 'image', 'Photos'], ['video', 'play', 'Videos'], ['audio', 'volume', 'Audio'], ['doc', 'file', 'Docs']]
@@ -197,6 +198,7 @@ function tileMenu(rel) {
 const areaMenu = () => [
   menuItem('filePlus', 'New file', 'mdMkfile'),
   menuItem('folderPlus', 'New folder', 'mdMkdir'),
+  menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(M.project, M.path))}"`),
   menuItem('upload', 'Upload', 'mdUpload'),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'mdPaste') : '',
   MENU_SEP,
@@ -690,6 +692,7 @@ on('mdDesc', () => {
   paint()
 })
 on('mdReload', () => load())
+addEventListener('hub:cloned', () => M.host?.isConnected && load())
 on('mdUpload', () => {
   const input = document.createElement('input')
   input.type = 'file'

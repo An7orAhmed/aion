@@ -35,7 +35,7 @@ import { scanCleaner, runCleaner } from './lib/cleaner.js'
 import { pickFolder } from './lib/platform.js'
 import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
-import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge } from './lib/git.js'
+import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
@@ -196,6 +196,7 @@ route('GET', '/api/git/conflict', ({ query }) => gitConflict(query.get('project'
 route('POST', '/api/git/resolve', ({ body }) => gitResolve(body.project, body.path, body.content))
 route('POST', '/api/git/merge/:action', ({ params, body }) => gitMerge(body.project, params.action, body))
 route('POST', '/api/git/message', ({ body }) => suggestMessage(body.project))
+route('POST', '/api/git/clone', ({ body }) => cloneRepo(body))
 route('POST', '/api/git/:action', ({ params, body }) => gitAction(body.project, params.action, body))
 route('GET', '/api/system', () => system())
 route('GET', '/api/workspace/suggest', () => suggest())

@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, toast, run, modal, closeLayer, confirmBox } from './core.js'
 import { on } from './shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
+import './clone.js'
 
 let F = null
 
@@ -183,6 +184,7 @@ function rowMenu(rel) {
     menuItem('scissors', plural(n, 'Cut'), 'pfClip', 'data-mode="cut"'),
     pasteCount() && dir ? menuItem('paste', `Paste into ${esc(rel.split('/').pop())}`, 'pfPaste', `data-dest="${esc(rel)}"`) : '',
     pasteCount() && !dir ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
+    row && dir ? menuItem('download', `Clone into ${esc(rel.split('/').pop())}`, 'gitClone', `data-parent="${esc(join(F.project, rel))}"`) : '',
     SEP,
     menuItem('link', n > 1 ? `Copy ${n} paths` : 'Copy path', 'pfCopyPath'),
     menuItem('link', n > 1 ? `Copy ${n} relative paths` : 'Copy relative path', 'pfCopyPath', 'data-rel="1"'),
@@ -195,6 +197,7 @@ function rowMenu(rel) {
 const areaMenu = () => [
   menuItem('filePlus', 'New file', 'pfCreate', 'data-op="mkfile"'),
   menuItem('folderPlus', 'New folder', 'pfCreate', 'data-op="mkdir"'),
+  menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(F.project, F.dir))}"`),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
   SEP,
   menuItem('link', 'Copy folder path', 'pfCopyPath', 'data-here="1"'),
@@ -232,6 +235,7 @@ async function paste(dest = F.dir) {
 }
 
 onClip(() => isLive() && paintSel())
+addEventListener('hub:cloned', () => isLive() && F.reload())
 
 async function copyPaths({ rel, here } = {}) {
   const list = here ? [F.dir] : [...F.sel]
