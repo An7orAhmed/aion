@@ -413,7 +413,7 @@ async function aiTab(p, body) {
         <span class="sp" style="flex:1"></span>
         ${attachButton()}
         <button type="button" class="btn sm" data-act="ppMore">${icon('settings')}More</button>
-        <button class="btn sm primary">${icon('play')}Start</button>
+        <button class="btn sm primary" id="ppaistart">${icon('play')}Start</button>
       </div>
     </form>
     <div class="pp-section"><div class="pp-title">Runs</div><div id="pprunlist">${projectRunsHtml(p)}</div></div>
@@ -452,10 +452,19 @@ async function aiTab(p, body) {
   })
   form.addEventListener('submit', async e => {
     e.preventDefault()
+    const start = $('#ppaistart', form)
+    if (start.disabled) return
     if (files.busy()) return toast('Still uploading', 'bad')
     const body = { project: p.path, prompt: ta.value, attachments: files.paths(), worktree: form.worktree.checked, agents: [choice()] }
+    const label = start.innerHTML
+    start.disabled = true
+    start.innerHTML = `<span class="spin sm"></span>Starting`
     const out = await run(api('/api/runs', { method: 'POST', body }), 'Agent started').catch(() => null)
-    if (!out) return
+    if (!out) {
+      start.disabled = false
+      start.innerHTML = label
+      return
+    }
     state.ui.ppDraft = { ...state.ui.ppDraft, [p.path]: '' }
     files.clear()
     ta.value = ''

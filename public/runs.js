@@ -28,6 +28,9 @@ export function modelSelect(models, value = '', placeholder = 'Default model', a
 const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok', 'check'], failed: ['bad', 'alert'], stopped: ['', 'stop'], interrupted: ['bad', 'alert'] }
 const events = new Map()
 const drafts = new Map()
+const eventFrom = new Map()
+const expanded = new Set()
+const olderReq = new Set()
 let options = null
 const quotaCache = new Map()
 const quotaReq = new Map()
@@ -110,7 +113,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'user') return `<div class="msg user"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}</div>${esc(e.text)}${filesHtml(e.files)}</div>`
   if (e.kind === 'ask') return `<div class="msg tool">${icon('bell')} <b>${esc(e.ask.kind === 'question' ? 'Question' : e.ask.name)}</b> ${esc(e.ask.kind === 'question' ? e.ask.questions.map(q => q.question).join(' · ') : e.ask.text.slice(0, 300))}</div>`
   if (e.kind === 'answer') return `<div class="msg tool">${icon(e.allow ? 'check' : 'x')} <b>${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}</b> ${esc(e.text || e.name || '')}</div>`
-  if (e.kind === 'text') return `<div class="msg assistant md"><div class="who">${icon('bot')}${esc(agentName(agent))}</div>${md(e.text)}</div>`
+  if (e.kind === 'text') return `<div class="msg assistant md"><div class="who">${icon('bot')}${esc(agentName(e.agent || agent))}</div>${md(e.text)}</div>`
   if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
   if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`
   if (e.kind === 'error') return `<div class="msg result err">${icon('alert')} ${esc(e.text)}</div>`
@@ -202,8 +205,7 @@ function appendStreamEvent(stream, e, agent) {
 
 const draftHtml = id => drafts.get(id) ? `<div class="msg assistant draft">${esc(drafts.get(id))}<span class="caret"></span></div>` : ''
 
-function streamHtml(id, agent) {
-  const list = events.get(id) || []
+function eventsHtml(list, agent) {
   const out = []
   let group = []
   const flush = () => {
@@ -219,13 +221,46 @@ function streamHtml(id, agent) {
     }
   }
   flush()
-  return out.join('') + draftHtml(id)
+  return out.join('')
 }
 
+const moreHtml = id => eventFrom.get(id) > 0 ? `<div class="run-more" data-more="${id}"><span class="spin sm"></span></div>` : ''
+const streamHtml = (id, agent) => moreHtml(id) + eventsHtml(events.get(id) || [], agent) + draftHtml(id)
+
 async function loadEvents(id) {
-  if (events.has(id)) return
+  if (events.has(id) && !expanded.has(id)) return
   const data = await api(`/api/runs/${id}`)
   events.set(id, data.events)
+  eventFrom.set(id, data.from)
+  expanded.delete(id)
+}
+
+async function loadOlder(stream) {
+  const id = stream.dataset.stream
+  const from = eventFrom.get(id)
+  if (!from || olderReq.has(id)) return
+  olderReq.add(id)
+  const data = await api(`/api/runs/${id}?before=${from}`).catch(() => null)
+  olderReq.delete(id)
+  const more = $('.run-more', stream)
+  if (!data || !more || eventFrom.get(id) !== from) return
+  events.get(id)?.unshift(...data.events)
+  eventFrom.set(id, data.from)
+  expanded.add(id)
+  const height = stream.scrollHeight
+  more.insertAdjacentHTML('afterend', eventsHtml(data.events, getRunMeta(id)?.agent))
+  if (!data.from) more.remove()
+  stream.scrollTop += stream.scrollHeight - height
+  if (data.from > 0 && stream.scrollTop < 300) loadOlder(stream)
+}
+
+function bindOlder(root) {
+  $$('.run-stream', root).forEach(stream => {
+    stream.addEventListener('scroll', () => {
+      if (stream.scrollTop < 300) loadOlder(stream)
+    }, { passive: true })
+    if (stream.scrollTop < 300) loadOlder(stream)
+  })
 }
 
 function headHtml(r, { compact = false, inDrawer = false } = {}) {
@@ -350,8 +385,22 @@ function replyHtml(r) {
   </form>`
 }
 
+const cfgKey = r => [r.agent, r.providerId, r.model, r.effort, ACTIVE.has(r.status)].join('|')
+
+function cfgHtml(r) {
+  if (!options) return ''
+  const busy = ACTIVE.has(r.status)
+  const models = options.providers.find(p => p.id === r.providerId)?.models || []
+  const def = options.defaults?.[r.agent]
+  return `<div class="run-cfg" data-key="${esc(cfgKey(r))}">
+    <select data-cfg="agent" title="${busy ? 'Wait for the turn to end' : 'Switch agent'}" ${busy ? 'disabled' : ''}>${Object.keys(options.permissions).map(a => `<option value="${a}" ${a === r.agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
+    ${modelSelect(models, r.model || '', def ? `Default (${def})` : 'Default model', 'data-cfg="model"', r.agent)}
+    <label class="run-think" title="Think level">${icon('sparkles')}${effortSelect(options, r.agent, r.effort || '', 'data-cfg="effort"')}</label>
+  </div>`
+}
+
 function panelHtml(r, opts) {
-  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}${usageStripHtml(r)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
+  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}<div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
 }
 
 const scrollDown = el => {
@@ -411,20 +460,53 @@ function refreshPanel(id) {
     $('.send-btn', form).disabled = !canReply(r)
     const asks = $('.run-asks', panel)
     if (asks.dataset.key !== asksKey(r)) asks.outerHTML = asksBox(r)
+    const cfg = $('.run-cfg', panel)
+    if (cfg && cfg.dataset.key !== cfgKey(r)) cfg.outerHTML = cfgHtml(r)
+    const usage = $('.run-usage', panel)
+    if (usage.dataset.runUsage !== r.agent) {
+      usage.outerHTML = usageStripHtml(r)
+      refreshQuota(r.agent)
+    }
+    if (inDrawer) {
+      const sub = $('.drawer-head .small', panel.closest('.run-drawer'))
+      if (sub) sub.textContent = agentName(r.agent)
+    }
   })
 }
+
+async function changeConfig(el) {
+  const id = el.closest('[data-run]')?.dataset.run
+  const r = getRunMeta(id)
+  if (!r) return
+  const f = el.dataset.cfg
+  let body = { [f]: el.value }
+  if (f === 'agent') {
+    const prefs = agentPrefs(r.project, el.value)
+    body = { agent: el.value, providerId: prefs.providerId || '', model: prefs.model || '', effort: prefs.effort || '', permission: prefs.permission || 'auto' }
+  }
+  el.disabled = true
+  const out = await run(api(`/api/runs/${id}/config`, { method: 'POST', body })).catch(() => null)
+  el.disabled = false
+  if (!out) el.value = r[f] || ''
+}
+
+document.addEventListener('change', e => {
+  const el = e.target.closest?.('.run-cfg [data-cfg]')
+  if (el) changeConfig(el)
+})
 
 export async function openRunDrawer(id) {
   const r = getRunMeta(id)
   if (!r) return toast('Run not found', 'bad')
   drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' }).dataset.run = id
-  await loadEvents(id).catch(() => {})
+  await Promise.all([loadEvents(id).catch(() => {}), loadOptions().catch(() => null)])
   const body = $('.drawer-body')
   if (!body || getRunMeta(id) == null) return
   body.innerHTML = panelHtml(getRunMeta(id), { inDrawer: true })
   refreshQuota(getRunMeta(id).agent)
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)
+  bindOlder(body)
   bindReply(body)
   bindAsks(body)
 }
@@ -485,6 +567,8 @@ on('quotaRefresh', el => refreshQuota(el.dataset.agent, true))
 
 subscribe('run.delete', ({ id }) => {
   events.delete(id)
+  eventFrom.delete(id)
+  expanded.delete(id)
   if ($(`.run-drawer [data-run="${id}"]`)) closeLayer()
 })
 

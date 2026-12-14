@@ -452,6 +452,12 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .rh-chips { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: nowrap; }
 .run-head .chip { flex: none; height: 19px; padding: 0 6px; font-size: 10.5px; gap: 3px; }
 .run-head .chip svg.i { width: 11px; height: 11px; }
+.run-cfg { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.run-cfg select, .run-cfg .input { height: 26px; padding: 0 6px; font-size: 12px; min-width: 0; }
+.run-cfg [data-cfg="agent"] { flex: none; width: auto; }
+.run-cfg [data-cfg="model"] { flex: 1; width: auto; }
+.run-think { display: flex; align-items: center; gap: 3px; flex: none; color: var(--muted); }
+.run-think svg.i { width: 13px; height: 13px; }
 .run-usage { display: flex; align-items: center; gap: 12px; padding: 3px 12px; border-bottom: 1px solid var(--line); background: var(--panel-2); font-size: 10.5px; color: var(--muted); min-height: 22px; min-width: 0; }
 .ru-item { display: flex; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; }
 .ru-lbl { font-weight: 600; color: var(--text); flex: none; }
@@ -465,6 +471,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .ru-ref:hover { color: var(--text); background: var(--line); }
 .ru-ref svg.i { width: 11px; height: 11px; }
 .run-stream { flex: 1; overflow: auto; padding: 14px; }
+.run-more { display: flex; justify-content: center; padding: 4px 0 12px; }
 .run-reply { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-top: 1px solid var(--line); align-items: flex-end; }
 .run-reply textarea { flex: 1; min-width: 0; }
 .slash-menu { position: fixed; z-index: 900; max-height: 260px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.22); padding: 4px; display: flex; flex-direction: column; gap: 2px; }
