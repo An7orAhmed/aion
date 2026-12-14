@@ -663,7 +663,9 @@ function groupMenu(id) {
   const open = !collapsed.has(id)
   return [
     item(open ? 'shrink' : 'expand', open ? 'Collapse' : 'Expand', 'homeGroup', `data-id="${esc(id)}"`),
-    item('target', 'Focus', 'homeFocus', `data-id="${esc(id)}"`)
+    item('target', 'Focus', 'homeFocus', `data-id="${esc(id)}"`),
+    SEP,
+    item('download', 'Clone here', 'gitClone', `data-parent="${esc(id.slice(2))}"`)
   ].join('')
 }
 
