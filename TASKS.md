@@ -194,3 +194,12 @@
 - [x] AI tab load: `agy models` results (also failures) cached 10 min, stale list served while it refreshes, first fetch waits max 1.5s (was 6s on every load when agy failed)
 - [x] Chat drawer: agent, model, think level and 5h/Wk limits share one row (wraps only when narrow)
 - [x] Clone from git (`POST /api/git/clone`, `public/clone.js`): canvas right click, Add project Git tab, card menu Clone here, Files tab (Clone here, Clone into folder), Media panel; https or ssh URLs, gh token or credentials dialog, new repo pinned to the canvas. Credentials prompt moved to `public/gitauth.js`
+
+## Phase 11: Kaggle
+- [x] CLI install and sign in (browser, token)
+- [x] Add project: Kaggle tab (new, notebook, dataset, competition)
+- [x] Kaggle project tab: inputs, download, run, output, quota
+- [x] Kaggle MCP for agents
+- [x] Test with a stub CLI in a fake HOME
+- [ ] Test sign in and one GPU run with a real account
+

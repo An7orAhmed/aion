@@ -33,6 +33,8 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
 | `lib/study.js` | Study overview for research projects (marker `study.json`) |
 | `lib/learn.js` | Learn tracks (AI, ML, DL, LLM, DSA, System Design), SYLLABUS.md parser, progress in `study/progress.json`, module tests from quiz blocks |
+| `lib/kaggle.js` `public/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
+| `lib/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
 | `lib/askai.js` `lib/learnai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level); Learn coach suggest paths and syllabus plan |
 | `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
 | `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.agent-hub/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
@@ -103,3 +105,16 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 - Full screen file editor: project file tree on the left, Wrap, Ask AI, Save and Minimize sit in the panel header before Close, no Back button (crumbs navigate)
 - `lib/cacheengine.js`: local cache engine. Keeps idle Claude chats warm past the API's 1h TTL limit by sending a forked, non persisted `claude -p --resume` ping just before the cache expires (every 4 min on 5 min TTL, 55 min on 1h TTL). Settings: on/off, TTL, keep warm 1/4/12/24h, daily cap, stop at break even. Stats in `~/.agent-hub/cache-engine.json`
 - `GET /api/cache-engine`: config, today's spend, per chat cost per ping, per hour, rest of window, break even hours, cold restore cost
+
+## Phase 11: Kaggle
+
+| Area | How |
+|---|---|
+| 🔧 CLI | Official `kaggle` in `~/.agent-hub/tools/kaggle` venv |
+| 🔑 Auth | `kaggle auth login` or token in `~/.kaggle/access_token` (600) |
+| 🔌 MCP | Project `.mcp.json` → `https://www.kaggle.com/mcp`, no secret stored |
+| 📁 Layout | `notebook.ipynb`, `kernel-metadata.json`, `input/<slug>`, `output/` |
+| 🔁 Paths | First notebook cell maps `input/` `output/` to Kaggle paths |
+| ⚡ GPU | Batch: push → poll status → download output |
+| 🧭 Detect | `kernel-metadata.json` → type `kaggle` |
+

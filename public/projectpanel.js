@@ -14,11 +14,13 @@ import { openDiffView, openResolver } from './diffview.js'
 import { mountMedia, mediaPathFor } from './media.js'
 import { fileList } from './fileops.js'
 import { askGitCredentials } from './gitauth.js'
+import { kaggleTab } from './kaggle.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const STUDY_TAB = ['study', 'book', 'Learn']
 const UART_TAB = ['uart', 'plug', 'UART']
 const MEDIA_TAB = ['media', 'grid', 'Media']
+const KAGGLE_TAB = ['kaggle', 'zap', 'Kaggle']
 const STUDY_ACTIONS = [
   ['organize', 'in', 'Organize inbox', 'Organize the inbox following AGENTS.md: make a source card for each item, move originals to sources/files, update notes, glossary, open questions and INDEX.md.'],
   ['find', 'globe', 'Find sources', 'Search the web for 3 to 5 trusted sources on this topic that are not in sources/ yet. Add a source card for each following AGENTS.md and update INDEX.md.'],
@@ -27,7 +29,7 @@ const STUDY_ACTIONS = [
   ['gaps', 'target', 'Find gaps', 'Find gaps and weak spots in my notes. Add them as open questions in study/questions.md and as next steps in TASKS.md.'],
   ['quiz', 'sparkles', 'Quiz me', 'Quiz me with 5 questions from my notes and flashcards. Ask one at a time, wait for my answer, then tell me if I am right with a short explanation. Do not edit files.']
 ]
-const tabsFor = p => p.types.includes('media') ? [MEDIA_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
+const tabsFor = p => p.types.includes('kaggle') ? [KAGGLE_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('media') ? [MEDIA_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
 const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
@@ -602,6 +604,7 @@ function renderBody(p) {
   if (tab === 'uart') uartTab(p, body)
   else leaveUart()
   if (tab === 'study') studyTab(p, body)
+  if (tab === 'kaggle') kaggleTab(p, body)
   if (tab === 'media') mountMedia(body, { project: p.path, path: mediaPathFor(p.path) })
   if (tab === 'files') filesTab(p, body)
   if (tab === 'logs') logsTab(p, body)
@@ -963,6 +966,7 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   state.ui.panelTab ||= 'run'
   if (current !== p.path) panel.classList.remove('full')
   if (current !== p.path && p.types.includes('media')) state.ui.panelTab = 'media'
+  if (current !== p.path && p.types.includes('kaggle')) state.ui.panelTab = 'kaggle'
   const tabs = tabsFor(p).map(t => t[0])
   if (!tabs.includes(state.ui.panelTab)) state.ui.panelTab = tabs[0]
   const same = current === p.path && $('#ppbody', panel)

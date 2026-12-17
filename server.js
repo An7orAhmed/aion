@@ -36,6 +36,7 @@ import { pickFolder } from './lib/platform.js'
 import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
 import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
+import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
@@ -186,6 +187,20 @@ route('POST', '/api/learn/plan', ({ body }) => learnPlan(body || {}))
 route('POST', '/api/listeners/stop', ({ body }) => stopListener(body.pid))
 route('GET', '/api/templates', () => listTemplates())
 route('POST', '/api/templates', ({ body }) => createFromTemplate(body))
+route('GET', '/api/kaggle/status', () => kaggleStatus())
+route('POST', '/api/kaggle/install', () => installCli())
+route('POST', '/api/kaggle/login', () => loginBrowser())
+route('POST', '/api/kaggle/token', ({ body }) => saveToken(body.token))
+route('GET', '/api/kaggle/search', ({ query }) => kaggleSearch(query.get('type'), query.get('q')))
+route('GET', '/api/kaggle/quota', () => kaggleQuota())
+route('GET', '/api/kaggle/project', ({ query }) => kaggleProject(query.get('project')))
+route('POST', '/api/kaggle/projects', ({ body }) => kaggleCreate(body))
+route('POST', '/api/kaggle/sources', ({ body }) => addSource(body.project, body.type, body.ref))
+route('POST', '/api/kaggle/sources/remove', ({ body }) => removeSource(body.project, body.type, body.ref))
+route('POST', '/api/kaggle/options', ({ body }) => setOptions(body.project, body))
+route('POST', '/api/kaggle/download', ({ body }) => kaggleDownload(body.project))
+route('POST', '/api/kaggle/run', ({ body }) => runRemote(body.project, body))
+route('POST', '/api/kaggle/output', ({ body }) => pullOutput(body.project))
 route('GET', '/api/git', ({ query }) => gitOverview(query.get('project')))
 route('GET', '/api/git/diff', ({ query }) => gitDiff(query.get('project'), query.get('path'), query.get('staged') === '1'))
 route('GET', '/api/git/log', ({ query }) => gitHistory(query.get('project'), { skip: query.get('skip'), limit: query.get('limit'), ref: query.get('ref') || '' }))
