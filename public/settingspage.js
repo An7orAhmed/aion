@@ -1,7 +1,7 @@
 import { icon } from './icons.js'
 import { modelSelect } from './runs.js'
 import { $, toast, api, esc, fmt, usd, run, confirmBox } from './core.js'
-import { pages, top, on } from './shared.js'
+import { pages, top, on, state, renderSide } from './shared.js'
 import { prefs, setPref } from './prefs.js'
 import { tung, askPermission } from './notify.js'
 import { THEMES, HUD_COLORS, currentTheme, currentHud, setTheme, setHud } from './appearance.js'
@@ -74,12 +74,24 @@ const ago2 = ms => {
 
 async function loadGeneral() {
   const el = $('#genset')
-  const s = await api('/api/service').catch(() => null)
+  const [s, cfg] = await Promise.all([api('/api/service').catch(() => null), api('/api/settings').catch(() => null)])
   if (!el?.isConnected || !s) return
+  const bizOn = cfg ? cfg.businessEnabled !== false : state.businessEnabled !== false
+  state.businessEnabled = bizOn
   el.innerHTML = `<h3>${icon('settings')}General</h3>
+    ${row('store', 'Business page', `<button type="button" class="switch ${bizOn ? 'on' : ''}" data-act="bizPageToggle" aria-label="Toggle Business page"></button>`)}
     ${row('pulse', 'Service', `<div class="chips"><span class="chip ${s.managed ? 'ok' : ''}">${icon(s.managed ? 'check' : 'alert')}${s.managed ? 'Background service' : 'Manual'}</span><span class="chip">${icon('clock')}Up ${ago2(Date.now() - s.startedAt)}</span><span class="chip">pid ${s.pid}</span><span class="chip">Node ${esc(s.node.replace(/^v/, ''))}</span></div>`)}
     ${row('refresh', 'Restart Agent Hub', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the background service"'}>${icon('power')}Restart</button>`)}`
 }
+
+on('bizPageToggle', async () => {
+  const next = !state.businessEnabled
+  const saved = await run(api('/api/settings', { method: 'PUT', body: { businessEnabled: next } }), next ? 'Business page enabled' : 'Business page hidden').catch(() => null)
+  if (!saved) return
+  state.businessEnabled = saved.businessEnabled !== false
+  renderSide('settings')
+  loadGeneral()
+})
 
 on('svcRestart', async el => {
   const procs = allProcs().filter(p => p.status === 'running').length
@@ -118,6 +130,7 @@ async function loadAi() {
     ${row('zap', 'Check', `<button class="btn sm" data-act="aiTest">${icon('play')}Test</button><span class="small muted" id="aitest"></span>`)}
     <div class="chips"><span class="chip">${icon('branch')}Commits</span><span class="chip">${icon('play')}New runs</span></div>`
   loadLearnAi(s, o)
+  loadBusinessAi(s, o)
   const save = patch => run(api('/api/settings', { method: 'PUT', body: { ai: { ...ai, ...patch } } }), 'Saved').then(next => {
     setGlobalAi(next.ai)
     loadAi()
@@ -154,6 +167,31 @@ function loadLearnAi(s, o) {
   el.learnSave = save
 }
 
+function loadBusinessAi(s, o) {
+  const el = $('#bizaiset')
+  if (!el?.isConnected) return
+  const ai = s.businessAi || { agent: '', providerId: '', model: '', effort: '' }
+  const own = Boolean(ai.agent)
+  const providers = own ? o.providers.filter(p => p.agent === ai.agent) : []
+  const provider = providers.find(p => p.id === ai.providerId) || providers.find(p => p.builtin && !p.local) || providers[0]
+  el.innerHTML = `<h3>${icon('store')}Business AI</h3>
+    ${row('bot', 'Agent', `<div class="tabs">${[['', 'Same as default'], ...AGENTS].map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-act="bizAiAgent" data-a="${id}">${label}</button>`).join('')}</div>`)}
+    ${own ? `${row('plug', 'Provider', `<select id="bizaiprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`)}
+    ${row('brain', 'Model', modelSelect(provider?.models || [], ai.model, 'Default', 'id="bizaimodel" style="width:220px"', ai.agent))}
+    ${row('gauge', 'Think level', `<select id="bizaieffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select>`)}` : ''}
+    <div class="chips"><span class="chip">${icon('sparkles')}Business brief</span><span class="chip">${icon('megaphone')}Marketing copy</span><span class="chip">${icon('headphones')}Support replies</span></div>`
+  const save = patch => run(api('/api/settings', { method: 'PUT', body: { businessAi: { ...ai, ...patch } } }), 'Saved').then(next => {
+    loadBusinessAi(next, o)
+  }).catch(() => {})
+  if (own) {
+    $('#bizaiprov', el).addEventListener('change', e => save({ providerId: e.target.value }))
+    $('#bizaimodel', el).addEventListener('change', e => save({ model: e.target.value.trim() }))
+    $('#bizaieffort', el).addEventListener('change', e => save({ effort: e.target.value }))
+  }
+  el.bizSave = save
+}
+
+on('bizAiAgent', el => $('#bizaiset')?.bizSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '' }))
 on('learnAiAgent', el => $('#learnaiset')?.learnSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '' }))
 on('aiAgent', el => $('#aiset')?.aiSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '', commitModel: '' }))
 on('aiTest', async el => {
@@ -200,7 +238,7 @@ function bindSection(main) {
 
 function render(main) {
   const p = prefs()
-  const body = { general: () => `<div class="card" id="genset"><h3>${icon('settings')}General</h3><div class="loading"><div class="spin"></div></div></div>`, ai: () => `<div class="card" id="aiset"><h3>${icon('sparkles')}Default AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="learnaiset"><h3>${icon('book')}Learn AI</h3><div class="loading"><div class="spin"></div></div></div>`, appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
+  const body = { general: () => `<div class="card" id="genset"><h3>${icon('settings')}General</h3><div class="loading"><div class="spin"></div></div></div>`, ai: () => `<div class="card" id="aiset"><h3>${icon('sparkles')}Default AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="learnaiset"><h3>${icon('book')}Learn AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="bizaiset"><h3>${icon('store')}Business AI</h3><div class="loading"><div class="spin"></div></div></div>`, appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
   main.innerHTML = top('Settings') + `
     <div class="set-layout">
       <nav class="set-nav">${SECTIONS.map(([id, ic, label]) => `<a class="set-link ${id === section ? 'on' : ''}" href="#/settings/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>

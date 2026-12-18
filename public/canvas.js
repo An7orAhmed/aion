@@ -8,7 +8,11 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
   let drag = null
   let pinch = null
 
+  let lastWidth = viewport.clientWidth
+  let settle = 0
+
   const apply = () => {
+    lastWidth = viewport.clientWidth
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`
     const size = 24 * view.k
     viewport.style.backgroundSize = `${size}px ${size}px`
@@ -134,8 +138,6 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
     setTimeout(() => world.classList.remove('animate'), 250)
   }
 
-  let lastWidth = viewport.clientWidth
-  let settle = 0
   new ResizeObserver(() => {
     const width = viewport.clientWidth
     const shift = (width - lastWidth) / 2

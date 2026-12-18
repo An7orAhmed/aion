@@ -7,13 +7,13 @@ export const round = value => Math.round(value * 1000) / 1000
 export const snap = (value, grid) => round(Math.round(value / grid) * grid)
 
 export const emptyDesign = kind => kind === 'sch'
-  ? { version: 1, kind, parts: [], wires: [], labels: [], highlights: [], defs: {} }
-  : { version: 1, kind, outline: { x: 0, y: 0, w: 50, h: 40 }, parts: [], tracks: [], vias: [], nets: {}, highlights: [], defs: {} }
+  ? { version: 1, kind, parts: [], wires: [], labels: [], texts: [], highlights: [], defs: {} }
+  : { version: 1, kind, outline: { x: 0, y: 0, w: 50, h: 40 }, parts: [], tracks: [], vias: [], texts: [], nets: {}, highlights: [], defs: {} }
 
 export const normalize = design => ({ ...emptyDesign(design.kind), ...design })
 
 export function newId(design, prefix) {
-  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'highlights'].flatMap(key => (design[key] || []).map(item => item.id)))
+  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights'].flatMap(key => (design[key] || []).map(item => item.id)))
   let index = 1
   while (used.has(`${prefix}${index}`)) index++
   return `${prefix}${index}`
@@ -135,7 +135,7 @@ export function connect(design, from, to, name) {
 
 export function removeItems(design, ids) {
   const drop = new Set(ids)
-  for (const key of ['parts', 'wires', 'labels', 'tracks', 'vias', 'highlights']) if (design[key]) design[key] = design[key].filter(item => !drop.has(item.id) && !drop.has(item.ref))
+  for (const key of ['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights']) if (design[key]) design[key] = design[key].filter(item => !drop.has(item.id) && !drop.has(item.ref))
 }
 
 export function syncBoard(sch, pcb, footprintDef) {

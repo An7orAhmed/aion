@@ -14,6 +14,7 @@ import { connect, subscribe, activeCount } from './live.js'
 import { installBadge, manageTab } from './manage.js'
 import './home.js'
 import './learn.js'
+import './business.js'
 import './media.js'
 import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
@@ -695,8 +696,9 @@ async function route() {
   renderSide(page)
   updateRunBadge()
   const main = $('#main')
-  main.classList.toggle('canvas-page', page === 'home' || !pages[page])
+  main.classList.toggle('canvas-page', page === 'home' || (page === 'business' && state.businessEnabled !== false) || !pages[page])
   main.classList.toggle('learn-page', (page === 'learn' && Boolean(arg)) || page === 'media')
+  main.classList.toggle('design-page', page === 'design')
   try {
     await fn(main, arg && decodeURIComponent(arg))
   } catch (e) {
@@ -752,6 +754,7 @@ subscribe('changed', ({ topic }) => {
 connect()
 state.agents = await api('/api/agents')
 const settings = await api('/api/settings').catch(() => ({}))
+state.businessEnabled = settings.businessEnabled !== false
 setGlobalAi(settings.ai)
 setLearnAi(settings.learnAi)
 route()

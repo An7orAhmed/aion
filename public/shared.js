@@ -4,6 +4,7 @@ import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce } from './core.js'
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
+  { id: 'business', label: 'Business', icon: 'store' },
   { id: 'learn', label: 'Learn', icon: 'book' },
   { id: 'ai', label: 'AI', icon: 'bot' },
   { id: 'backups', label: 'Backups', icon: 'archive' },
@@ -12,7 +13,7 @@ export const PAGES = [
 
 export const MODE_LABELS = { off: 'Off', lite: 'Lite', full: 'Full', ultra: 'Ultra', 'wenyan-lite': '文 Lite', wenyan: '文', 'wenyan-ultra': '文 Ultra' }
 export const AGENT_SERIES = { claude: '--series-1', codex: '--series-2', antigravity: '--series-3' }
-export const state = { agents: [], ui: {} }
+export const state = { agents: [], ui: {}, businessEnabled: true }
 export const handlers = {}
 export const on = (name, fn) => { handlers[name] = fn }
 
@@ -51,10 +52,11 @@ export const lastAiTab = () => {
 
 export function renderSide(page) {
   const active = aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
+  const visiblePages = PAGES.filter(p => p.id !== 'business' || state.businessEnabled !== false)
   document.title = `${PAGES.find(p => p.id === active)?.label || 'Home'} · Agent Hub`
   $('#side').innerHTML = `
     <div class="brand"><div class="logo">${icon('zap')}</div>Agent Hub</div>
-    ${PAGES.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${p.id === 'home' ? '<span class="count" id="runcount" title="Agents working"></span>' : ''}</a>`).join('')}
+    ${visiblePages.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${p.id === 'home' ? '<span class="count" id="runcount" title="Agents working"></span>' : ''}</a>`).join('')}
     <div class="grow"></div>
     <button class="nav side-toggle" data-act="toggleSide" title="Toggle sidebar">${icon('sidebar')}<span>Collapse</span></button>
     <div class="status"><span class="dot live"></span><span id="livetext">${document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'}</span></div>`
