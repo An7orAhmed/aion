@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { browseFolder } from './clone.js'
 import { $, $$, esc, api, run, toast, confirmBox, loading, empty } from './core.js'
 
 const ACCELERATORS = [['', 'CPU'], ['NvidiaTeslaT4', 'GPU T4 ×2'], ['TpuV5E8', 'TPU v5e'], ['TpuV6E8', 'TPU v6e']]
@@ -85,9 +86,10 @@ function createForm(body, parent) {
     <div class="chips" style="margin-bottom:12px">${SOURCES.map(([id, ic, label], index) => `<button type="button" class="chip ${index ? '' : 'on'}" data-source="${id}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     <div class="field" data-kg-refbox hidden><div class="row" style="gap:6px"><input class="input mono" id="kgref" autocomplete="off" data-nodraft style="flex:1"><button type="button" class="btn" data-kg="search">${icon('search')}</button></div><div data-kg-results></div></div>
     <div class="field"><label>Name</label><input class="input mono" id="kgname" placeholder="my-experiment" autocomplete="off"></div>
-    <div class="field"><label>${icon('folder')} Create in</label><input class="input mono" id="kgparent" value="${esc(parent)}"></div>
+    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="kgparent" value="${esc(parent)}" autocomplete="off" data-nodraft style="flex:1"><button type="button" class="btn" id="kgbrowse">${icon('folder')}Browse</button></div></div>
     <div class="field"><label>${icon('zap')} Run on</label><select class="input" id="kgacc">${options(ACCELERATORS, 'NvidiaTeslaT4')}</select></div>
     <div data-kg-log></div>`
+  $('#kgbrowse', body).onclick = () => browseFolder($('#kgbrowse', body), $('#kgparent', body))
   const input = $('#kgref', body)
   bindSearch(body, () => body.dataset.source, input)
   body.dataset.source = 'blank'

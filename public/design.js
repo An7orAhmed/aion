@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, run, toast, loading, empty, debounce, modal, closeLayer } from './core.js'
 import { pages, top, state, on } from './shared.js'
+import { browseFolder } from './clone.js'
 import { openNewRun } from './runs.js'
 import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState } from './circuit/core.js'
 
@@ -534,8 +535,9 @@ export function addCircuitTab(modalEl) {
   body.innerHTML = `
     <div class="chips" style="margin-bottom:12px">${kinds.map(([id, ic, label]) => `<button type="button" class="chip ${id === 'both' ? 'on' : ''}" data-kind="${id}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     <div class="field"><label>Name</label><input class="input mono" id="cname" placeholder="my-board" autocomplete="off"></div>
-    <div class="field"><label>${icon('folder')} Create in</label><input class="input mono" id="cparent" value="${esc(state.ui.tplParent || '~/MyWork')}"></div>`
+    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="cparent" value="${esc(state.ui.tplParent || '~/MyWork')}" autocomplete="off" data-nodraft style="flex:1"><button type="button" class="btn" id="cbrowse">${icon('folder')}Browse</button></div></div>`
   const form = body
+  $('#cbrowse', form).onclick = () => browseFolder($('#cbrowse', form), $('#cparent', form))
   let kind = 'both'
   $$('[data-kind]', form).forEach(chip => chip.addEventListener('click', () => {
     kind = chip.dataset.kind
