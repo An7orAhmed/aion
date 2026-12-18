@@ -1375,6 +1375,10 @@ body:has(.dv) .toasts { z-index: 44; }
 .cv-host { min-width: 0; min-height: 0; }
 .cv-pane { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .cv-bar, .cv-foot { display: flex; align-items: center; gap: 4px; padding: 6px 8px; flex-wrap: wrap; }
+.cv-bar { flex-wrap: nowrap; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.cv-bar .btn, .cv-bar .chip { flex: none; }
+.cv-bar .btn.sm { padding-left: 6px; padding-right: 6px; min-width: 28px; }
+.cv-bar .btn.sm.icon { width: 28px; padding: 0; }
 .cv-bar { border-bottom: 1px solid var(--line); }
 .cv-foot { border-top: 1px solid var(--line); min-height: 36px; }
 .cv-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
