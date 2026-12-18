@@ -609,7 +609,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .btngroup .btn { border-radius: 0; margin-left: -1px; font-size: 16px; }
 .btngroup .btn:first-child { border-radius: 10px 0 0 10px; }
 .btngroup .btn:last-child { border-radius: 0 10px 10px 0; }
-.ppanel { width: min(520px, 100vw); flex: none; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; z-index: 7; }
+.ppanel { position: relative; width: min(var(--dock-w, 520px), 100vw); flex: none; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; z-index: 7; }
 .ppanel[hidden] { display: none; }
 .pp-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px; }
 .pp-path { gap: 4px; min-width: 0; }
@@ -690,9 +690,9 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 a.tab { color: var(--text-2); text-decoration: none; }
 a.tab.on { color: var(--text); }
 .tab svg.i { width: 15px; height: 15px; }
-.drawer.docked { box-shadow: -8px 0 30px rgba(0, 0, 0, .25); width: min(640px, 100vw); }
-body.has-dock .main:not(.canvas-page) { padding-right: calc(min(640px, 100vw) + 24px); }
-body.has-dock .home { padding-right: min(640px, 100vw); }
+.drawer.docked { box-shadow: -8px 0 30px rgba(0, 0, 0, .25); width: min(var(--dock-w, 640px), 100vw); }
+body.has-dock .main:not(.canvas-page) { padding-right: calc(min(var(--dock-w, 640px), 100vw) + 24px); }
+body.has-dock .home { padding-right: min(var(--dock-w, 640px), 100vw); }
 body.has-dock .home .ppanel { display: none; }
 .drawer.run-drawer:has(.run-panel) > .drawer-head { display: none; }
 .drawer.run-drawer .drawer-body { padding: 0; display: flex; flex-direction: column; }
@@ -1410,3 +1410,8 @@ body:has(.dv) .toasts { z-index: 44; }
 .cv-svg .sel, .cv-svg .sel path, .cv-svg .sel circle:not(.cv-drill) { stroke: var(--accent); }
 .cv-svg .sel .cv-hit { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); stroke-dasharray: .6 .4; }
 .cv-svg .ghost { opacity: .6; pointer-events: none; }
+
+.dock-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 5; touch-action: none; }
+.dock-grip:hover, body.dock-resizing .dock-grip { background: linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
+body.dock-resizing { user-select: none; cursor: col-resize; }
+@media (max-width: 900px) { .dock-grip { display: none; } }

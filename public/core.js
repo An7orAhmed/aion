@@ -118,6 +118,7 @@ export function drawer(title, body, { sub = '', actions = '', onClose, docked = 
   $('#layer').innerHTML = `
     ${docked ? '' : '<div class="overlay" data-act="close"></div>'}
     <aside class="drawer ${docked ? 'docked' : ''} ${cls}" role="dialog" aria-label="${esc(title)}">
+      ${docked ? '<div class="dock-grip"></div>' : ''}
       <div class="drawer-head">
         <div class="col" style="flex:1"><div class="t ellipsis">${esc(title)}</div>${sub ? `<div class="small muted ellipsis">${sub}</div>` : ''}</div>
         ${actions}
@@ -181,3 +182,30 @@ export function tip(html, e) {
   t.style.left = `${x}px`
   t.style.top = `${y}px`
 }
+
+const DOCK_KEY = 'hub.dockw'
+try {
+  const saved = Number(localStorage.getItem(DOCK_KEY))
+  if (saved) document.documentElement.style.setProperty('--dock-w', `${saved}px`)
+} catch {}
+
+document.addEventListener('pointerdown', event => {
+  const grip = event.target.closest('.dock-grip')
+  if (!grip) return
+  event.preventDefault()
+  grip.setPointerCapture(event.pointerId)
+  document.body.classList.add('dock-resizing')
+  const move = e => document.documentElement.style.setProperty('--dock-w', `${Math.round(Math.max(320, Math.min(innerWidth * 0.9, innerWidth - e.clientX)))}px`)
+  const stop = () => {
+    grip.removeEventListener('pointermove', move)
+    grip.removeEventListener('pointerup', stop)
+    grip.removeEventListener('pointercancel', stop)
+    document.body.classList.remove('dock-resizing')
+    try {
+      localStorage.setItem(DOCK_KEY, String(parseInt(document.documentElement.style.getPropertyValue('--dock-w')) || ''))
+    } catch {}
+  }
+  grip.addEventListener('pointermove', move)
+  grip.addEventListener('pointerup', stop)
+  grip.addEventListener('pointercancel', stop)
+})

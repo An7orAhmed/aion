@@ -65,7 +65,7 @@ export const themeButton = () => {
   return `<button class="btn icon" data-act="theme" title="${label}">${icon(ic)}</button>`
 }
 
-export function top(title, { search, actions = '' } = {}) {
+export function top(title, { search, actions = '', back = '' } = {}) {
   const aiTab = aiTabOf(pageOf())
   if (aiTab) {
     try {
@@ -73,6 +73,7 @@ export function top(title, { search, actions = '' } = {}) {
     } catch {}
   }
   return `<div class="top ${aiTab ? 'ai-top' : ''}">
+    ${back ? `<a class="btn icon" href="${back}" title="Back">${icon('left')}</a>` : ''}
     ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `<h1>${esc(title)}</h1>`}
     <div class="sp"></div>
     ${search ? `<div class="search">${icon('search')}<input id="q" placeholder="${esc(search)}" value="${esc(state.ui.q || '')}"></div>` : ''}

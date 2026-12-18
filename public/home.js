@@ -16,6 +16,7 @@ const NODE_W = 230
 const GROUP_W = 200
 const RECENT = 60 * 60 * 1000
 let data = null
+let lastTap = { id: '', at: 0 }
 let canvas = null
 let savedView = null
 let positions = {}
@@ -565,6 +566,11 @@ pages.home = async main => {
     },
     onTap: id => {
       if (!id) return
+      const now = Date.now()
+      const again = lastTap.id === id && now - lastTap.at < 400
+      lastTap = { id, at: now }
+      const target = again && id.startsWith('p:') && data?.projects.find(x => x.path === id.slice(2))
+      if (target?.types?.includes('circuit')) return (location.hash = `#/design/${encodeURIComponent(target.path)}/split`)
       if (id === 'center') return openPanel(null)
       if (id.startsWith('g:')) return toggleGroup(id)
       if (id.startsWith('p:')) return openPanel(id.slice(2))

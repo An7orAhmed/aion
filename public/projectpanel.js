@@ -937,7 +937,7 @@ function laptopPanel(panel) {
   const s = getSystem()
   const procs = allProcs().filter(x => x.status === 'running')
   const ext = allExternal()
-  panel.innerHTML = `<div class="pp-head"><div class="laptop">${icon('laptop')}</div><div class="col" style="flex:1"><b style="font-size:15px">${esc(s?.name || 'My PC')}</b><span class="small muted">${esc(s?.os || '')}${s?.model ? ` · ${esc(s.model)}` : ''}</span></div><button class="btn icon" data-act="homeClose">${icon('x')}</button></div>
+  panel.innerHTML = `<div class="dock-grip"></div><div class="pp-head"><div class="laptop">${icon('laptop')}</div><div class="col" style="flex:1"><b style="font-size:15px">${esc(s?.name || 'My PC')}</b><span class="small muted">${esc(s?.os || '')}${s?.model ? ` · ${esc(s.model)}` : ''}</span></div><button class="btn icon" data-act="homeClose">${icon('x')}</button></div>
     <div class="pp-body">
       ${s ? `<div class="kpis" style="grid-template-columns:repeat(2,1fr)">
         <div class="tile"><div class="k">${icon('gauge')}CPU</div><div class="v">${s.load == null ? '–' : `${Math.round(s.load * 100)}%`}</div><div class="s">${s.cores} cores</div></div>
@@ -973,7 +973,7 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   const same = current === p.path && $('#ppbody', panel)
   current = p.path
   if (soft && same) return softRender(panel, p)
-  panel.innerHTML = `${header(p)}<div class="pp-body" id="ppbody"></div>`
+  panel.innerHTML = `<div class="dock-grip"></div>${header(p)}<div class="pp-body" id="ppbody"></div>`
   renderBody(p)
 }
 

@@ -2,7 +2,8 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, run, toast, loading, empty, debounce, modal, closeLayer } from './core.js'
 import { pages, top, state, on } from './shared.js'
 import { browseFolder } from './clone.js'
-import { openNewRun } from './runs.js'
+import { openNewRun, openRunDrawer } from './runs.js'
+import { allRuns } from './live.js'
 import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState } from './circuit/core.js'
 
 const POLL_MS = 1500
@@ -77,7 +78,6 @@ function createView(host, project, file) {
       <span style="flex:1"></span>
       ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Update PCB">${icon('swap')}PCB</button>` : ''}
       <button class="btn sm icon" data-do="export" title="Export">${icon('upload')}</button>
-      <button class="btn sm primary" data-do="ai">${icon('sparkles')}AI</button>
     </div>
     <svg class="cv-svg ${kind}" tabindex="0"></svg>
     <div class="cv-foot"><div class="chips" data-status></div></div>
@@ -371,10 +371,6 @@ function createView(host, project, file) {
       const result = await run(api('/api/circuit/sync', { method: 'POST', body: { project, sch: file } })).catch(() => null)
       if (result) toast(result.missing.length ? `No footprint: ${result.missing.join(' ')}` : `PCB updated, ${result.added} added`)
       if (result && !views.some(other => other.kind === 'pcb')) location.hash = designHash(project, 'split')
-    },
-    ai: () => {
-      const marks = view.design.highlights.map(mark => `- ${mark.targets.join(' ')}: ${mark.note}`).join('\n')
-      openNewRun({ project, prompt: `Work on ${file}. Follow AGENTS.md.${shared.length ? `\nSelected: ${shared.join(' ')}` : ''}${marks ? `\nHighlights:\n${marks}` : ''}\n\n` })
     }
   }
 
@@ -455,6 +451,14 @@ function createView(host, project, file) {
     drag = null
   })
 
+  svg.addEventListener('contextmenu', event => {
+    event.preventDefault()
+    if (!view.pending && !view.draft && view.tool === 'select') return
+    view.pending = view.draft = null
+    view.tool = 'select'
+    render()
+  })
+
   svg.addEventListener('dblclick', event => {
     if (view.draft) return finishDraft()
     if (event.target.closest('.cv-part')) editPart()
@@ -509,15 +513,15 @@ pages.design = async main => {
   const [, , encoded, wanted] = location.hash.split('/')
   const project = decodeURIComponent(encoded || '')
   const name = project.split('/').pop()
-  main.innerHTML = top(name || 'Design') + loading()
+  main.innerHTML = top(name || 'Design', { back: '#/' }) + loading()
   const info = await api(`/api/circuit/files?project=${encodeURIComponent(project)}`).catch(error => ({ error: error.message }))
   const sch = info.files?.find(file => file.endsWith('.ahsch'))
   const pcb = info.files?.find(file => file.endsWith('.ahpcb'))
-  if (!sch && !pcb) return (main.innerHTML = top(name) + empty('alert', info.error || 'No design files'))
+  if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
   const modes = [sch && ['sch', 'SCH'], pcb && ['pcb', 'PCB'], sch && pcb && ['split', 'Split']].filter(Boolean)
   const mode = modes.some(([id]) => id === wanted) ? wanted : modes[0][0]
   const shown = [mode !== 'pcb' && sch, mode !== 'sch' && pcb].filter(Boolean)
-  main.innerHTML = top(name, { actions: `<div class="tabs">${modes.map(([id, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${label}</a>`).join('')}</div>` }) + `<div class="cv-wrap ${shown.length > 1 ? 'split' : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
+  main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button><div class="tabs">${modes.map(([id, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${label}</a>`).join('')}</div>` }) + `<div class="cv-wrap ${shown.length > 1 ? 'split' : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
   shared = []
   views = $$('.cv-host', main).map((host, index) => createView(host, project, shown[index]))
   active = views[0]
@@ -554,3 +558,12 @@ export function addCircuitTab(modalEl) {
 }
 
 on('ppDesign', el => (location.hash = designHash(el.dataset.path, 'split')))
+
+on('designAi', () => {
+  const project = decodeURIComponent(location.hash.split('/')[2] || '')
+  const last = allRuns().find(item => item.project === project)
+  if (last) return openRunDrawer(last.id)
+  const marks = views.flatMap(view => view.design?.highlights || []).map(mark => `- ${mark.targets.join(' ')}: ${mark.note}`).join('\n')
+  const files = views.map(view => view.file).join(' and ')
+  openNewRun({ project, prompt: `Work on ${files}. Follow AGENTS.md.${shared.length ? `\nSelected: ${shared.join(' ')}` : ''}${marks ? `\nHighlights:\n${marks}` : ''}\n\n` })
+})
