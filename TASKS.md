@@ -203,3 +203,16 @@
 - [x] Test with a stub CLI in a fake HOME
 - [ ] Test sign in and one GPU run with a real account
 
+## Phase 12: circuit design
+- [x] Design model, nets and checks
+- [x] Part libraries: basic, KiCad, custom
+- [x] Agent CLI and project rules
+- [x] Canvas: schematic, PCB, split, highlight
+- [x] Add project: Circuit tab (schematic, PCB, both)
+- [x] Test CLI, KiCad import and browser flow
+- [ ] Test with real KiCad libraries and a real agent run
+- [x] Import parts: KiCad, Eagle, Fusion, JSON
+- [x] Export: KiCad, Gerber, drill, BOM, pick and place
+- [ ] Open exports in real KiCad and a Gerber viewer
+- [ ] Import Altium, EasyEDA, old KiCad .lib
+

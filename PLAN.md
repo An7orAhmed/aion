@@ -35,6 +35,9 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/learn.js` | Learn tracks (AI, ML, DL, LLM, DSA, System Design), SYLLABUS.md parser, progress in `study/progress.json`, module tests from quiz blocks |
 | `lib/kaggle.js` `public/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
 | `lib/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
+| `public/circuit/` | Shared design model, nets, checks, built in parts (browser and Node) |
+| `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
+| `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
 | `lib/askai.js` `lib/learnai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level); Learn coach suggest paths and syllabus plan |
 | `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
 | `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.agent-hub/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
@@ -117,4 +120,19 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🔁 Paths | First notebook cell maps `input/` `output/` to Kaggle paths |
 | ⚡ GPU | Batch: push → poll status → download output |
 | 🧭 Detect | `kernel-metadata.json` → type `kaggle` |
+
+## Phase 12: circuit design
+
+| Area | How |
+|---|---|
+| 📄 Files | `*.ahsch` `*.ahpcb` JSON, mm units, used parts embedded in `defs` |
+| 🧩 Parts | `basic:` in repo, `kicad:` installed app or cloned once, `custom:` in `~/.agent-hub/libraries` |
+| 🔁 Sync | File is the truth, save carries a stamp, canvas polls for agent edits |
+| 🤖 Agent | `node bin/design.js`, project `AGENTS.md` |
+| 🖍️ Guide | `highlights` in the file, selection goes into the AI prompt |
+| 🔌 Sch → PCB | Footprints and nets synced, ratsnest shows what is left |
+| ✅ Checks | Open pins, missing footprint, unrouted, short, clearance |
+| 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
+| 📤 Export | KiCad sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
+| ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG and PDF export, autoroute, copper pour, sheets |
 

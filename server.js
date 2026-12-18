@@ -37,6 +37,8 @@ import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
 import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
 import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
+import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats } from './lib/circuit/project.js'
+import { searchParts, libraryStatus } from './lib/circuit/library.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
@@ -201,6 +203,18 @@ route('POST', '/api/kaggle/options', ({ body }) => setOptions(body.project, body
 route('POST', '/api/kaggle/download', ({ body }) => kaggleDownload(body.project))
 route('POST', '/api/kaggle/run', ({ body }) => runRemote(body.project, body))
 route('POST', '/api/kaggle/output', ({ body }) => pullOutput(body.project))
+route('GET', '/api/circuit/files', ({ query }) => designList(query.get('project')))
+route('GET', '/api/circuit/design', ({ query }) => openDesign(query.get('project'), query.get('file'), query.get('stamp')))
+route('PUT', '/api/circuit/design', ({ body }) => saveDesign(body))
+route('POST', '/api/circuit/projects', ({ body }) => createCircuit(body))
+route('POST', '/api/circuit/sync', ({ body }) => syncDesign(body))
+route('GET', '/api/circuit/parts', ({ query }) => searchParts(query.get('q'), query.get('kind') || 'symbol'))
+route('GET', '/api/circuit/part', ({ query }) => partDef(query.get('id'), query.get('kind')))
+route('GET', '/api/circuit/libraries', () => libraryStatus())
+route('POST', '/api/circuit/libraries', () => installKicad())
+route('POST', '/api/circuit/import', ({ body }) => importPartsFile(body))
+route('POST', '/api/circuit/export', ({ body }) => exportProject(body))
+route('GET', '/api/circuit/formats', () => exportFormats())
 route('GET', '/api/git', ({ query }) => gitOverview(query.get('project')))
 route('GET', '/api/git/diff', ({ query }) => gitDiff(query.get('project'), query.get('path'), query.get('staged') === '1'))
 route('GET', '/api/git/log', ({ query }) => gitHistory(query.get('project'), { skip: query.get('skip'), limit: query.get('limit'), ref: query.get('ref') || '' }))

@@ -1368,3 +1368,41 @@ body:has(.dv) .toasts { z-index: 44; }
 .ctx-item.danger:hover { color: var(--bad); }
 .ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
 @keyframes ctx-in { from { opacity: 0; transform: scale(0.97); } }
+
+.cv-wrap { display: grid; gap: 10px; height: calc(100vh - 120px); min-height: 420px; }
+.cv-wrap.split { grid-template-columns: 1fr 1fr; }
+@media (max-width: 1100px) { .cv-wrap.split { grid-template-columns: 1fr; height: auto; } .cv-wrap.split .cv-host { height: 70vh; } }
+.cv-host { min-width: 0; min-height: 0; }
+.cv-pane { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.cv-bar, .cv-foot { display: flex; align-items: center; gap: 4px; padding: 6px 8px; flex-wrap: wrap; }
+.cv-bar { border-bottom: 1px solid var(--line); }
+.cv-foot { border-top: 1px solid var(--line); min-height: 36px; }
+.cv-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.cv-svg { flex: 1; min-height: 0; width: 100%; touch-action: none; outline: none; user-select: none; cursor: crosshair; }
+.cv-svg.pcb { background: #0d1512; }
+.cv-svg path, .cv-svg circle, .cv-svg rect { fill: none; stroke: currentColor; stroke-width: .18; stroke-linecap: round; stroke-linejoin: round; }
+.cv-svg .cv-hit { fill: transparent; stroke: none; }
+.cv-svg text { fill: var(--text-2); text-anchor: middle; font-family: ui-monospace, monospace; pointer-events: none; }
+.cv-part { color: var(--text); cursor: move; }
+.cv-svg.pcb .cv-part { color: #d8dee9; }
+.cv-svg.pcb text { fill: #d8dee9; }
+.cv-svg .cv-pin { stroke: var(--bad); }
+.cv-svg .cv-wire { stroke: var(--good); stroke-width: .25; }
+.cv-label circle { color: var(--accent); }
+.cv-svg .cv-net { fill: var(--accent); }
+.cv-svg .cv-pad { fill: #d9534f; stroke: none; }
+.cv-svg .cv-pad.back { fill: #3f7fd9; }
+.cv-svg .cv-pad.thru { fill: #c9a227; }
+.cv-svg .cv-num { fill: #fff; }
+.cv-svg .cv-drill { fill: #0d1512; stroke: none; }
+.cv-svg .cv-track { stroke: #d9534f; }
+.cv-svg .cv-track.back { stroke: #3f7fd9; }
+.cv-svg .cv-via circle:first-child { fill: #c9a227; stroke: none; }
+.cv-svg .cv-outline { stroke: #e9d66b; stroke-width: .25; }
+.cv-svg .cv-rats { stroke: #9aa5b1; stroke-width: .1; stroke-dasharray: .6 .4; }
+.cv-svg .cv-draft { stroke: var(--accent); stroke-dasharray: .8 .5; }
+.cv-svg .mark, .cv-svg .mark path, .cv-svg .mark rect:not(.cv-pad), .cv-svg .mark circle:not(.cv-drill) { stroke: #ff9f1a; }
+.cv-svg .mark .cv-hit { fill: rgba(255, 159, 26, .18); stroke: #ff9f1a; }
+.cv-svg .sel, .cv-svg .sel path, .cv-svg .sel circle:not(.cv-drill) { stroke: var(--accent); }
+.cv-svg .sel .cv-hit { fill: color-mix(in srgb, var(--accent) 16%, transparent); stroke: var(--accent); stroke-dasharray: .6 .4; }
+.cv-svg .ghost { opacity: .6; pointer-events: none; }

@@ -8,6 +8,7 @@ import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from './runs.js'
 import './clone.js'
 import { addKaggleTab } from './kaggle.js'
+import { addCircuitTab } from './design.js'
 
 const LAYOUT_KEY = 'hub.layout.v2'
 const COLLAPSE_KEY = 'hub.collapsed.v1'
@@ -878,13 +879,14 @@ async function followTemplate(job) {
 on('homeAdd', async () => {
   const mode = state.ui.addMode || 'folder'
   const m = modal('Add project', `
-    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('sparkles')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('zap')}<span>Kaggle</span></button><button type="button" class="tab" data-act="gitClone">${icon('download')}<span>Git</span></button></div>
+    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('sparkles')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('zap')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('layers')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone">${icon('download')}<span>Git</span></button></div>
     <div id="addbody">${loading()}</div>`, `<button class="btn primary" id="addok" disabled>${icon('plus')}Add</button>`)
   m.classList.add('wide')
   const [list, templates] = await Promise.all([api('/api/workspace/suggest').catch(() => []), api('/api/templates').catch(() => [])])
   if (!m.isConnected) return
   $('#addok', m).disabled = false
   let createKaggle = null
+  let createBoard = null
   const openProject = async path => {
     closeLayer()
     await load()
@@ -899,6 +901,7 @@ on('homeAdd', async () => {
     $$('[data-mode]', m).forEach(t => t.classList.toggle('on', t.dataset.mode === which))
     if (which === 'folder') addFolderTab(m, list)
     else if (which === 'template') addTemplateTab(m, templates)
+    else if (which === 'circuit') createBoard = addCircuitTab(m)
     else createKaggle = await addKaggleTab(m, { parent: state.ui.tplParent || '~/MyWork', onCreated: openProject })
   }
   $$('[data-mode]', m).forEach(t => t.addEventListener('click', () => show(t.dataset.mode)))
@@ -909,6 +912,7 @@ on('homeAdd', async () => {
   })
   $('#addok', m).onclick = async () => {
     if (state.ui.addMode === 'kaggle') return createKaggle?.()
+    if (state.ui.addMode === 'circuit') return createBoard?.()
     if (state.ui.addMode === 'template') {
       const template = state.ui.tplPick || templates.find(t => t.available)?.id
       const parent = $('#tparent', m).value.trim()
