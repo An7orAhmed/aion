@@ -4,7 +4,7 @@ import { $, toast, api, esc, fmt, usd, run, confirmBox } from './core.js'
 import { pages, top, on, state, renderSide } from './shared.js'
 import { prefs, setPref } from './prefs.js'
 import { tung, askPermission } from './notify.js'
-import { THEMES, HUD_COLORS, currentTheme, currentHud, setTheme, setHud } from './appearance.js'
+import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
 import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { allProcs, allRuns, ACTIVE } from './live.js'
 
@@ -33,15 +33,17 @@ let section = SECTIONS[0][0]
 
 function appearanceHtml() {
   const theme = currentTheme()
-  const hud = currentHud()
-  const known = HUD_COLORS.some(([c]) => c === hud)
+  const accent = currentAccent(theme)
+  const custom = hasCustomAccent(theme)
+  const swatches = accentSwatches(theme)
+  const known = swatches.some(([c]) => c.toLowerCase() === accent.toLowerCase())
   return `<div class="card">
     <h3>${icon('palette')}Appearance</h3>
     <div class="theme-picks">${THEMES.map(([id, ic, label]) => `<button type="button" class="theme-pick ${id === theme ? 'on' : ''}" data-act="pickTheme" data-theme="${id}">
       <span class="theme-prev tp-${id}"><i></i><i></i><i></i></span>
       <span class="row">${icon(ic)}${label}</span>
     </button>`).join('')}</div>
-    ${theme === 'jarvis' ? row('target', 'HUD color', `<div class="hud-swatches">${HUD_COLORS.map(([c, label]) => `<button type="button" class="hud-sw ${c === hud ? 'on' : ''}" style="--c:${c}" title="${label}" data-act="pickHud" data-color="${c}"></button>`).join('')}<label class="hud-sw custom ${known ? '' : 'on'}" title="Custom" style="--c:${hud}"><input type="color" id="hudcustom" value="${hud}"></label></div>`) : ''}
+    ${row('target', theme === 'jarvis' ? 'HUD color' : 'Accent color', `<div class="hud-swatches">${swatches.map(([c, label]) => `<button type="button" class="hud-sw ${c.toLowerCase() === accent.toLowerCase() ? 'on' : ''}" style="--c:${c}" title="${label}" data-act="pickAccent" data-color="${c}"></button>`).join('')}<label class="hud-sw custom ${custom && !known ? 'on' : ''}" title="Custom" style="--c:${accent}"><input type="color" id="accentcustom" value="${accent}"></label>${custom ? `<button type="button" class="btn sm" data-act="resetAccent" title="Reset to theme default">Reset</button>` : ''}</div>`)}
   </div>`
 }
 
@@ -219,8 +221,8 @@ async function loadRuns() {
 
 function bindSection(main) {
   if (section === 'appearance') {
-    $('#hudcustom', main)?.addEventListener('input', e => setHud(e.target.value))
-    $('#hudcustom', main)?.addEventListener('change', rerender)
+    $('#accentcustom', main)?.addEventListener('input', e => setAccent(e.target.value))
+    $('#accentcustom', main)?.addEventListener('change', rerender)
   }
   if (section === 'notifications') {
     $('#prefvol', main).addEventListener('input', e => setPref('volume', Number(e.target.value)))
@@ -340,8 +342,12 @@ on('pickTheme', el => {
   setTheme(el.dataset.theme)
   rerender()
 })
-on('pickHud', el => {
-  setHud(el.dataset.color)
+on('pickAccent', el => {
+  setAccent(el.dataset.color)
+  rerender()
+})
+on('resetAccent', () => {
+  setAccent('')
   rerender()
 })
 on('prefTest', () => tung(true))
