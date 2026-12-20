@@ -78,9 +78,10 @@ export function renderDashboard(el) {
       <div class="row" style="gap:10px;flex-wrap:wrap">
         <div class="col" style="flex:1;min-width:180px">
           <b>Welcome to your Solo Business Hub</b>
-          <span class="small muted">Click any node on the canvas to manage it, or add your first products.</span>
+          <span class="small muted">Set up your business interactively with AI Chat, or click any node to manage it directly.</span>
         </div>
-        <button class="btn sm primary" data-act="bizNodeOpen" data-id="m:products">${icon('box')}Add Products</button>
+        <button class="btn sm primary" data-act="bizAiChat" data-mode="setup">${icon('sparkles')}Setup with AI Chat</button>
+        <button class="btn sm" data-act="bizNodeOpen" data-id="m:products">${icon('box')}Add Products</button>
       </div>
     </div>` : ''}
     <div class="biz-kpis">
@@ -123,8 +124,15 @@ export function renderDashboard(el) {
     </div>
     ${pnlBreakdownCard(s)}
     <div class="card">
-      <h3>${icon('sparkles')}AI Business Brief<span class="sp"></span><button class="btn sm" data-act="bizAiBrief">${icon('sparkles')}${B.brief ? 'Refresh' : 'Generate'}</button></h3>
-      ${B.brief ? `<div class="biz-ai-box">${esc(B.brief)}</div>` : '<div class="biz-empty-sm"><span>Get an AI summary of cash flow, bottlenecks, and top priorities.</span></div>'}
+      <h3>${icon('sparkles')}Business AI Chat<span class="sp"></span><button class="btn sm primary" data-act="bizAiChat">${icon('sparkles')}Open Chat</button></h3>
+      <div class="small muted" style="margin-bottom:10px">Interactive business co-pilot synced with your live Agent Hub data & Business Memory.</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <button class="btn sm" data-act="bizAiChat" data-mode="setup">${icon('wrench')}Setup Guide</button>
+        <button class="btn sm" data-act="bizAiChat" data-mode="keywords">${icon('search')}Keyword Research</button>
+        <button class="btn sm" data-act="bizAiChat" data-mode="competitors">${icon('target')}Competitors</button>
+        <button class="btn sm" data-act="bizAiChat" data-mode="scope">${icon('trend')}Business Scope</button>
+        <button class="btn sm" data-act="bizAiChat" data-mode="brief" data-send="1" data-prompt="Give me a live business health check based on my current numbers, bottlenecks, and top 3 priorities for today.">${icon('pulse')}Health Check</button>
+      </div>
     </div>`
 
   const opsHtml = `
@@ -242,10 +250,9 @@ export function renderKpisPanel(el) {
     </div>
     ${pnlBreakdownCard(s)}
     <div class="card">
-      <h3>${icon('target')}Goal Trackers (${B.data.kpis.length})<span class="sp"></span><button class="btn sm" data-act="bizAiBrief">${icon('sparkles')}AI Brief</button></h3>
+      <h3>${icon('target')}Goal Trackers (${B.data.kpis.length})<span class="sp"></span><button class="btn sm" data-act="bizAiChat" data-mode="brief">${icon('sparkles')}AI Chat</button></h3>
       ${renderKpiCardsHtml(B.data.kpis)}
-    </div>
-    ${B.brief ? `<div class="card"><h3>${icon('sparkles')}AI Business Brief</h3><div class="biz-ai-box">${esc(B.brief)}</div></div>` : ''}`
+    </div>`
 }
 
 export function renderChannelPanel(el, channelId) {

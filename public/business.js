@@ -7,6 +7,7 @@ import { renderBusinessSettings } from './biz-channels.js'
 import { renderSales, renderInvoices, renderProducts, renderCustomers, renderPurchases, openSaleModal } from './biz-commerce.js'
 import { renderMarketing, renderSupport } from './biz-growth.js'
 import { renderDashboard, renderKpisPanel, renderChannelPanel } from './biz-panels.js'
+import { renderAiChatPanel, primeBizAiChat } from './biz-aichat.js'
 import { dockWinBtns, ensurePopupHandles, resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.biz.layout.v1'
@@ -25,6 +26,7 @@ const QUICK_TABS = [
   ['m:invoices', 'receipt', 'Invoices'],
   ['m:marketing', 'megaphone', 'Marketing'],
   ['m:support', 'headphones', 'Support'],
+  ['m:aichat', 'sparkles', 'AI Chat'],
   ['m:settings', 'settings', 'Settings']
 ]
 
@@ -42,6 +44,7 @@ const MODULES = [
   { id: 'm:invoices', group: 'g:commerce', tab: 'invoices', name: 'Invoices', icon: 'receipt', color: '#f59e0b', searchable: true },
   { id: 'm:marketing', group: 'g:growth', tab: 'marketing', name: 'Marketing', icon: 'megaphone', color: '#ec4899', searchable: true },
   { id: 'm:support', group: 'g:growth', tab: 'support', name: 'Support', icon: 'headphones', color: '#ef4444', searchable: true },
+  { id: 'm:aichat', group: 'g:growth', tab: 'aichat', name: 'AI Chat', icon: 'sparkles', color: '#a855f7', searchable: false },
   { id: 'm:settings', group: 'g:growth', tab: 'settings', name: 'Settings & AI', icon: 'settings', color: '#64748b', searchable: false },
   { id: 'm:purchases', group: 'g:finance', tab: 'purchases', name: 'Purchases', icon: 'truck', color: '#f97316', searchable: true },
   { id: 'm:kpis', group: 'g:finance', tab: 'kpis', name: 'KPIs & Targets', icon: 'target', color: '#06b6d4', searchable: false }
@@ -346,9 +349,9 @@ function moduleNodeHtml(m) {
   } else if (m.id === 'm:kpis') {
     sub = `ROAS ${s.roas.toFixed(2)}x · Margin ${Math.round(s.margin * 100)}%`
     chips = `<span class="chip">${icon('target')}${d.kpis.length} goals</span><span class="chip ${s.netProfit >= 0 ? 'ok' : 'bad'}">${money(s.netProfit, true)}</span>`
-    actions = `<button class="btn sm" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button><button class="btn sm icon" data-act="bizAiBrief" title="AI Brief">${icon('sparkles')}</button>`
+    actions = `<button class="btn sm" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button><button class="btn sm icon" data-act="bizAiChat" data-mode="brief" title="AI Chat">${icon('sparkles')}</button>`
     live = d.kpis.length > 0
-    searchBlob += ' targets goals profit margin roas ai brief'
+    searchBlob += ' targets goals profit margin roas ai chat'
   } else if (m.id === 'm:marketing') {
     sub = `${d.marketing.campaigns.length} campaigns · Ads ${money(s.adSpend, true)}`
     chips = `<span class="chip">${d.marketing.posts.length} posts</span>${s.scheduledPostsCount ? `<span class="chip on">${s.scheduledPostsCount} sched</span>` : ''}`
@@ -363,6 +366,13 @@ function moduleNodeHtml(m) {
     actions = `<button class="btn sm" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button><button class="btn sm icon" data-act="bizOpenFbInbox" title="Facebook Inbox">${icon('ch_facebook')}</button>`
     alertClass = s.openTicketsCount ? 'thinking biz-alert' : ''
     searchBlob += ' tickets inbox helpdesk replies messages'
+  } else if (m.id === 'm:aichat') {
+    const tCount = B.chat?.threads?.length || 0
+    sub = tCount ? `${tCount} chat${tCount > 1 ? 's' : ''} · Setup & research` : 'Setup, keywords & competitors'
+    chips = `<span class="chip">${icon('search')}Keywords</span><span class="chip">${icon('target')}Rivals</span>`
+    actions = `<button class="btn sm primary" data-act="bizAiChat">${icon('sparkles')}<span>Open Chat</span></button><button class="btn sm icon" data-act="bizAiChat" data-mode="setup" title="Interactive Setup">${icon('wrench')}</button>`
+    live = true
+    searchBlob += ' ai chat advisor setup keywords seo competitors scope growth memory brief'
   } else if (m.id === 'm:settings') {
     const conn = d.channels.filter(c => c.integration?.status === 'connected').length
     sub = `${conn}/${d.channels.length} APIs · ${d.config.currency || 'BDT'}`
@@ -448,7 +458,7 @@ function renderTicker() {
     <button class="min-chip ${s.netProfit >= 0 ? '' : 'glow bad'}" data-act="bizNodeOpen" data-id="m:kpis" title="Profit & KPIs">${icon('dollar')}<span class="small"><b>${money(s.netProfit, true)}</b> net</span></button>
     ${s.pendingShipCount ? `<button class="min-chip glow ask" data-act="bizNodeOpen" data-id="m:sales">${icon('cart')}<span class="small"><b>${s.pendingShipCount}</b> to ship</span></button>` : ''}
     ${s.openTicketsCount ? `<button class="min-chip glow bad" data-act="bizNodeOpen" data-id="m:support">${icon('headphones')}<span class="small"><b>${s.openTicketsCount}</b> open</span></button>` : ''}
-    <button class="min-chip" data-act="bizAiBrief" title="Generate AI Business Brief">${icon('sparkles')}<span class="small">AI Brief</span></button>`
+    <button class="min-chip" data-act="bizAiChat" title="Open Business AI Chat">${icon('sparkles')}<span class="small">AI Chat</span></button>`
 }
 
 function renderCanvas() {
@@ -473,7 +483,7 @@ function nodeMeta(id) {
       color: 'var(--accent)',
       searchable: false,
       tab: 'dashboard',
-      actionHtml: `<button class="btn sm primary" data-act="bizAiBrief" title="AI Business Brief">${icon('sparkles')}<span>AI Brief</span></button>`
+      actionHtml: `<button class="btn sm primary" data-act="bizAiChat" title="Open Business AI Chat">${icon('sparkles')}<span>AI Chat</span></button>`
     }
   }
   if (id.startsWith('ch:')) {
@@ -512,6 +522,7 @@ function nodeMeta(id) {
       'm:purchases': `${d.purchases.length} entries · ${d.suppliers.length} suppliers`,
       'm:marketing': `${d.marketing.posts.length} posts · ${d.marketing.campaigns.length} campaigns`,
       'm:support': `${s.openTicketsCount} open · ${d.support.templates.length} quick replies`,
+      'm:aichat': 'Interactive setup, keyword research, competitor analysis & growth advisor',
       'm:kpis': `${d.kpis.length} goals · Margin ${Math.round(s.margin * 100)}%`,
       'm:settings': `${d.channels.filter(c => c.integration?.status === 'connected').length}/${d.channels.length} connected · ${d.config.currency || 'BDT'}`
     }
@@ -523,6 +534,7 @@ function nodeMeta(id) {
       'm:purchases': `<button class="btn sm primary" data-act="bizPurEdit">${icon('plus')}<span>Expense</span></button>`,
       'm:marketing': `<button class="btn sm primary" data-act="bizMultiPost">${icon('send')}<span>Publish</span></button>`,
       'm:support': `<button class="btn sm primary" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button>`,
+      'm:aichat': `<button class="btn sm" data-act="bizChatMemory" title="Business Memory">${icon('brain')}<span>Memory</span></button>`,
       'm:kpis': `<button class="btn sm primary" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button>`,
       'm:settings': `<button class="btn sm primary" data-act="bizChEdit">${icon('plus')}<span>Channel</span></button>`
     }
@@ -556,6 +568,7 @@ function paintPanelBody() {
   if (meta.tab === 'purchases') return renderPurchases(el)
   if (meta.tab === 'marketing') return renderMarketing(el)
   if (meta.tab === 'support') return renderSupport(el)
+  if (meta.tab === 'aichat') return renderAiChatPanel(el)
   renderDashboard(el)
 }
 
@@ -592,7 +605,7 @@ function renderBizInto(panel, nodeId) {
     const el = $('#bizview', panel)
     if (!el || !B.data) return
     if (meta.tab === 'dashboard') return renderDashboard(el)
-    if (meta.tab === 'kpis') return renderKpis(el)
+    if (meta.tab === 'kpis') return renderKpisPanel(el)
     if (meta.tab === 'channel') return renderChannelPanel(el, meta.channelId)
     if (meta.tab === 'settings') return renderBusinessSettings(el)
     if (meta.tab === 'sales') return renderSales(el)
@@ -602,6 +615,7 @@ function renderBizInto(panel, nodeId) {
     if (meta.tab === 'purchases') return renderPurchases(el)
     if (meta.tab === 'marketing') return renderMarketing(el)
     if (meta.tab === 'support') return renderSupport(el)
+    if (meta.tab === 'aichat') return renderAiChatPanel(el)
     renderDashboard(el)
   }
   if (meta.searchable) {
@@ -753,7 +767,7 @@ function openBizMenu(e) {
       ctxItem('store', 'Local Shop POS', 'bizGoPos'),
       ctxItem('send', 'Publish to Socials', 'bizMultiPost'),
       ctxItem('truck', 'Log Expense', 'bizPurEdit'),
-      ctxItem('sparkles', 'AI Business Brief', 'bizAiBrief'),
+      ctxItem('sparkles', 'AI Business Chat', 'bizAiChat'),
       CTX_SEP,
       ctxItem('target', 'Fit to screen', 'bizFit'),
       ctxItem('grid', 'Reset layout', 'bizResetLayout')
@@ -843,15 +857,12 @@ on('bizRange', async el => {
   document.querySelectorAll('#bizrange .chip').forEach(b => b.classList.toggle('on', b.dataset.r === String(B.days)))
   await B.reload()
 })
-on('bizAiBrief', async el => {
-  el.disabled = true
-  try {
-    const { text } = await run(api('/api/business/ai', { method: 'POST', body: { kind: 'brief' } }))
-    B.brief = text
-    openNodePanel('center')
-  } finally {
-    el.disabled = false
-  }
+on('bizAiChat', el => {
+  const mode = el.dataset.mode || ''
+  const prompt = el.dataset.prompt || ''
+  const autoSend = el.dataset.send === '1'
+  if (mode || prompt) primeBizAiChat({ mode, prompt, autoSend })
+  openNodePanel('m:aichat', { focus: true })
 })
 on('bizTaskToggle', async el => {
   await run(api('/api/business/tasks', { method: 'POST', body: { id: el.dataset.id, done: el.dataset.done !== '1' } }))

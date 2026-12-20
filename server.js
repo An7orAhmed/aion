@@ -52,6 +52,7 @@ import { clipInfo, copyToClip } from './lib/clipboard.js'
 import { pruneThumbs } from './lib/thumbs.js'
 import { learnList, learnOverview, learnMark, learnSyllabus, learnTest, trackList } from './lib/learn.js'
 import * as biz from './lib/business.js'
+import * as bizAi from './lib/business-ai.js'
 
 const PORT = Number(process.env.PORT || 9999)
 const HOST = '127.0.0.1'
@@ -331,6 +332,12 @@ route('POST', '/api/business/import-csv', ({ body }) => biz.importCsv(body.kind,
 route('GET', '/api/business/backup', () => biz.exportBackup())
 route('POST', '/api/business/backup', ({ body }) => biz.importBackup(body))
 route('POST', '/api/business/ai', ({ body }) => biz.aiBusiness(body.kind, body.payload || {}))
+route('GET', '/api/business/chat', () => bizAi.getBusinessChatState())
+route('POST', '/api/business/chat/threads', ({ body }) => bizAi.createChatThread(body))
+route('DELETE', '/api/business/chat/threads/:id', ({ params }) => bizAi.deleteChatThread(params.id))
+route('POST', '/api/business/chat/send', ({ body }) => bizAi.sendBusinessChat(body))
+route('POST', '/api/business/chat/apply', ({ body }) => bizAi.applyBusinessChatAction(body))
+route('PUT', '/api/business/chat/memory', ({ body }) => bizAi.saveAiMemory(body))
 
 function match(parts, u) {
   if (parts.length !== u.length) return null

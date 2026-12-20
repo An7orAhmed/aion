@@ -9,7 +9,7 @@ export const B = {
   channelFilter: 'all',
   panelFull: false,
   sub: {},
-  brief: '',
+  chat: null,
   reload: async () => {}
 }
 
