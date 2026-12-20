@@ -3,8 +3,8 @@ import { nextTheme } from './appearance.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
 import {
-  setPopup, resetPopup, popoutDock, triggerDockBack, openWinMenu,
-  minimizeWindow, toggleMaximize, toggleWindowFromTaskbar, closeFloatingWindow,
+  resetPopup, popoutDock, triggerDockBack, openWinMenu,
+  minimizeWindow, toggleWindowFromTaskbar, closeFloatingWindow,
   arrangeWindows, toggleTaskbarMenu, closeTaskbarMenu, snapActiveWindow, toggleShowCanvas,
   focusPopout, closePopout, focusWindowByKey
 } from './dockwin.js'
@@ -132,18 +132,6 @@ on('dockMin', el => {
   minimizeWindow(box)
 })
 
-on('dockMax', el => {
-  const box = el.closest('.drawer, .ppanel')
-  if (!box) return
-  toggleMaximize(box)
-})
-
-on('dockPopup', el => {
-  const box = el.closest('.drawer, .ppanel')
-  if (!box) return
-  setPopup(box, !box.classList.contains('is-popup'))
-})
-
 function doPopout(box) {
   popoutDock(box, {
     state,
@@ -158,12 +146,6 @@ function doPopout(box) {
 
 on('dockWinMenu', el => {
   openWinMenu(el, { onPopout: doPopout })
-})
-
-on('dockPopout', el => {
-  const box = el.closest('.drawer, .ppanel')
-  if (!box) return
-  doPopout(box)
 })
 
 on('dockBack', () => triggerDockBack())

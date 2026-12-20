@@ -1,4 +1,4 @@
-import { $, $$, esc, toast, closeLayer, takeLayerCloseHandler, setLayerCloseHandler } from './core.js'
+import { $, $$, esc, toast, takeLayerCloseHandler, setLayerCloseHandler } from './core.js'
 import { icon } from './icons.js'
 
 const RECT_KEY = 'hub.popup.rects'
@@ -27,7 +27,6 @@ function parsePopout() {
 }
 
 export const POPOUT = parsePopout()
-export const isPopoutMode = () => Boolean(POPOUT)
 
 export function dockWinBtns({ sm = false, popout = true, closeAct = 'close', closeTitle = 'Close', extra = '' } = {}) {
   const inner = POPOUT
@@ -809,8 +808,13 @@ document.addEventListener('pointerdown', e => {
   if (box) startDrag(e, box)
 }, true)
 
-document.addEventListener('pointermove', e => {
-  if (!activeBox || !activeDrag) return
+let dragRaf = 0
+let lastMoveEvt = null
+
+function applyDragMove() {
+  dragRaf = 0
+  const e = lastMoveEvt
+  if (!e || !activeBox || !activeDrag) return
   const dx = e.clientX - activeDrag.sx
   const dy = e.clientY - activeDrag.sy
   if (activeDrag.mode === 'move') {
@@ -854,9 +858,21 @@ document.addEventListener('pointermove', e => {
     h = nh
   }
   applyRect(activeBox, { x, y, w, h })
+}
+
+document.addEventListener('pointermove', e => {
+  if (!activeBox || !activeDrag) return
+  lastMoveEvt = e
+  if (!dragRaf) dragRaf = requestAnimationFrame(applyDragMove)
 })
 
 function finishDrag() {
+  if (dragRaf) {
+    cancelAnimationFrame(dragRaf)
+    dragRaf = 0
+  }
+  if (lastMoveEvt && activeBox && activeDrag) applyDragMove()
+  lastMoveEvt = null
   if (!activeBox || !activeDrag) return
   const box = activeBox
   const drag = activeDrag
@@ -886,16 +902,23 @@ document.addEventListener('dblclick', e => {
   if (box?.dataset.winId) toggleMaximize(box.dataset.winId)
 })
 
+let resizeRaf = 0
 window.addEventListener('resize', () => {
-  for (const rec of wins.values()) {
-    if (!rec.el.isConnected || rec.minimized) continue
-    if (rec.snap && rec.snap !== 'tile') {
-      const target = snapTargetRect(rec.snap)
-      if (target) applyRect(rec.el, target)
-    } else {
-      applyRect(rec.el, rectOf(rec.el))
+  if (resizeRaf) return
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0
+    const updates = []
+    for (const rec of wins.values()) {
+      if (!rec.el.isConnected || rec.minimized) continue
+      if (rec.snap && rec.snap !== 'tile') {
+        const target = snapTargetRect(rec.snap)
+        if (target) updates.push([rec.el, target])
+      } else {
+        updates.push([rec.el, rectOf(rec.el)])
+      }
     }
-  }
+    for (const [el, rect] of updates) applyRect(el, rect)
+  })
 })
 
 document.addEventListener('click', e => {

@@ -585,6 +585,7 @@ subscribe('run.delete', ({ id }) => {
 })
 
 setInterval(() => {
+  if (document.hidden) return
   $$('[data-elapsed]').forEach(el => {
     const r = getRunMeta(el.dataset.elapsed)
     if (r && ACTIVE.has(r.status)) el.innerHTML = `${icon('clock')}${elapsed(r)}`

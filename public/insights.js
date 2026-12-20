@@ -199,6 +199,7 @@ export function startLivePoll(render) {
   clearInterval(liveTimer)
   liveTimer = setInterval(async () => {
     if (!document.getElementById('live')) return clearInterval(liveTimer)
+    if (document.hidden) return
     render(await api('/api/live').catch(() => []))
   }, 20000)
 }

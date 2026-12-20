@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, esc, api, fmt, ago, run, modal, drawer, closeLayer, toast } from './core.js'
+import { $, esc, safeHref, api, fmt, ago, run, modal, drawer, closeLayer, toast } from './core.js'
 import { on } from './shared.js'
 import { modelSelect } from './runs.js'
 import { B, CH_COLORS, chIcon, money, todayStr, datalist } from './biz-shared.js'
@@ -304,7 +304,7 @@ export function renderChannels(el) {
             <span class="small muted ellipsis">${esc(c.handle || c.kind)}${c.commission ? ` · ${c.commission}% fee` : ''}</span>
           </div>
           ${isConn ? `<button class="btn sm icon" data-act="bizChSync" data-id="${c.id}" title="Sync channel status & metadata">${icon('refresh')}</button>` : ''}
-          ${c.url ? `<a class="btn sm icon" href="${esc(c.url)}" target="_blank" rel="noopener" title="Open ${esc(c.name)}">${icon('external')}</a>` : ''}
+          ${safeHref(c.url) ? `<a class="btn sm icon" href="${esc(safeHref(c.url))}" target="_blank" rel="noopener" title="Open ${esc(c.name)}">${icon('external')}</a>` : ''}
           ${integBadge(c)}
         </div>
         <div class="biz-ch-metrics">

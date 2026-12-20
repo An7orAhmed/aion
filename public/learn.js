@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, $$, esc, api, ago, bytes, toast, run, modal, closeLayer, loading, empty, shortPath } from './core.js'
+import { $, $$, esc, api, ago, bytes, toast, run, loading, empty, shortPath } from './core.js'
 import { pages, on, state, nav, themeButton } from './shared.js'
 import { subscribe, ACTIVE, allRuns } from './live.js'
 import { openRunDrawer } from './runs.js'
@@ -845,9 +845,4 @@ on('lnPlayAi', () => {
   const lang = ui().playLang || 'python'
   aiRun(`Explain this ${lang === 'python' ? 'Python' : 'JavaScript'} code line by line for a beginner, then suggest one small change to try. Do not edit files.\n\n\`\`\`${lang}\n${L.editor.input.value}\n\`\`\``, { show: true, label: 'Explaining' })
 })
-
-export const openLearnPage = path => {
-  location.hash = `#/learn/${enc(path)}`
-  nav.route()
-}
 

@@ -1,6 +1,8 @@
 import http from 'node:http'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import zlib from 'node:zlib'
+import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { summary, agent, allowedRoots } from './lib/registry.js'
 import { setAllowedRoots, readText, writeText, listTree, listBackups, readBackup, restoreBackup, httpError } from './lib/files.js'
@@ -24,7 +26,7 @@ import { createRun, reply, configureRun, answerRun, stopRun, deleteRun, listRuns
 import { listCommands } from './lib/commands.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
 import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
-import { workspace, suggest, scanComputer, importProjects, system, knownProjects, pinProject, hideProject, setMediaFolder, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
+import { workspace, suggest, scanComputer, importProjects, system, knownProjects, knownProjectPaths, pinProject, hideProject, setMediaFolder, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
 import { startProc, stopProc, inputProc, removeProc, listProcs, getProc, stopAll, cleanupOrphans } from './lib/procs.js'
 import { burn } from './lib/burn.js'
 import { sessionContext } from './lib/promptcache.js'
@@ -57,10 +59,21 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
 const ALLOWED_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`])
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
 
+const gzip = promisify(zlib.gzip)
+const COMPRESSIBLE = /^(text\/|application\/json|image\/svg\+xml)/
+const STATIC_CACHE_MAX = 64
+const staticCache = new Map()
+const APP_CSP = `default-src 'self'; base-uri 'none'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
+const SVG_CSP = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
+
 setAllowedRoots(allowedRoots())
 
-const routes = []
-const route = (method, pattern, handler) => routes.push({ method, pattern, handler })
+const exactRoutes = new Map()
+const paramRoutes = []
+const route = (method, pattern, handler) => {
+  if (!pattern.includes(':')) exactRoutes.set(`${method} ${pattern}`, handler)
+  else paramRoutes.push({ method, parts: pattern.split('/'), handler })
+}
 
 route('GET', '/api/agents', async () => Promise.all(summary().map(async a => {
   if (!PACKAGES[a.id]) return a
@@ -319,14 +332,12 @@ route('GET', '/api/business/backup', () => biz.exportBackup())
 route('POST', '/api/business/backup', ({ body }) => biz.importBackup(body))
 route('POST', '/api/business/ai', ({ body }) => biz.aiBusiness(body.kind, body.payload || {}))
 
-function match(pattern, pathname) {
-  const p = pattern.split('/')
-  const u = pathname.split('/')
-  if (p.length !== u.length) return null
+function match(parts, u) {
+  if (parts.length !== u.length) return null
   const params = {}
-  for (let i = 0; i < p.length; i++) {
-    if (p[i].startsWith(':')) params[p[i].slice(1)] = decodeURIComponent(u[i])
-    else if (p[i] !== u[i]) return null
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].startsWith(':')) params[parts[i].slice(1)] = decodeURIComponent(u[i])
+    else if (parts[i] !== u[i]) return null
   }
   return params
 }
@@ -348,24 +359,67 @@ async function readBody(req, limit = 4 * 1024 * 1024) {
   }
 }
 
-function send(res, status, data, type = 'application/json') {
-  res.writeHead(status, {
+async function send(req, res, status, data, type = 'application/json', { sandbox = false, cacheControl = 'no-store', etag } = {}) {
+  let body = type === 'application/json' ? Buffer.from(JSON.stringify(data)) : Buffer.isBuffer(data) ? data : Buffer.from(data)
+  const headers = {
     'content-type': type,
-    'cache-control': 'no-store',
+    'cache-control': cacheControl,
     'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
-    'content-security-policy': `default-src 'self'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
-  })
-  res.end(type === 'application/json' ? JSON.stringify(data) : data)
+    'content-security-policy': sandbox ? SVG_CSP : APP_CSP
+  }
+  if (etag) headers.etag = etag
+  if (body.length > 1024 && COMPRESSIBLE.test(type) && /\bgzip\b/i.test(req.headers['accept-encoding'] || '')) {
+    body = await gzip(body)
+    headers['content-encoding'] = 'gzip'
+    headers.vary = 'accept-encoding'
+  }
+  headers['content-length'] = body.length
+  res.writeHead(status, headers)
+  res.end(body)
 }
 
-async function serveStatic(res, pathname) {
+async function serveStatic(req, res, pathname) {
   const rel = pathname === '/' ? 'index.html' : pathname.slice(1)
-  const full = path.resolve(PUBLIC, rel)
-  if (!full.startsWith(PUBLIC + path.sep)) return send(res, 403, { error: 'Forbidden' })
-  const data = await fsp.readFile(full).catch(() => null)
-  if (!data) return send(res, 200, await fsp.readFile(path.join(PUBLIC, 'index.html')), MIME['.html'])
-  send(res, 200, data, MIME[path.extname(full)] || 'application/octet-stream')
+  let full = path.resolve(PUBLIC, rel)
+  if (!full.startsWith(PUBLIC + path.sep)) return send(req, res, 403, { error: 'Forbidden' })
+  let st = await fsp.stat(full).catch(() => null)
+  if (!st?.isFile()) {
+    full = path.join(PUBLIC, 'index.html')
+    st = await fsp.stat(full)
+  }
+  const etag = `W/"${Math.trunc(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { etag, 'cache-control': 'no-cache' })
+    return res.end()
+  }
+  const type = MIME[path.extname(full)] || 'application/octet-stream'
+  const wantsGzip = st.size > 1024 && COMPRESSIBLE.test(type) && /\bgzip\b/i.test(req.headers['accept-encoding'] || '')
+  const key = `${full}:${st.mtimeMs}:${st.size}:${wantsGzip ? 'gz' : 'raw'}`
+  let body = staticCache.get(key)
+  if (!body) {
+    const raw = await fsp.readFile(full)
+    body = wantsGzip ? await gzip(raw) : raw
+    if (staticCache.size >= STATIC_CACHE_MAX) staticCache.delete(staticCache.keys().next().value)
+    staticCache.set(key, body)
+  }
+  const headers = {
+    'content-type': type,
+    'cache-control': 'no-cache',
+    etag,
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'content-security-policy': APP_CSP,
+    'content-length': body.length
+  }
+  if (wantsGzip) {
+    headers['content-encoding'] = 'gzip'
+    headers.vary = 'accept-encoding'
+  }
+  res.writeHead(200, headers)
+  res.end(body)
 }
 
 const server = http.createServer(async (req, res) => {
@@ -377,23 +431,34 @@ const server = http.createServer(async (req, res) => {
       if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) throw httpError(403, 'Bad origin')
       if (req.headers['x-agent-hub'] !== '1') throw httpError(403, 'Missing header')
     }
-    if (!url.pathname.startsWith('/api/')) return await serveStatic(res, url.pathname)
+    if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url.pathname)
     const q = url.searchParams
     if (url.pathname === '/api/media/raw' && (req.method === 'GET' || req.method === 'HEAD')) return await streamMedia(req, res, q.get('project'), q.get('path'), q.get('dl') === '1')
     if (url.pathname === '/api/media/thumb' && req.method === 'GET') return await streamThumb(req, res, q.get('project'), q.get('path'), Number(q.get('w')) || 240)
-    if (url.pathname === '/api/media/upload' && req.method === 'POST') return send(res, 200, await uploadMedia(req, q.get('project'), q.get('path'), q.get('name')))
-    for (const r of routes) {
-      const params = r.method === req.method && match(r.pattern, url.pathname)
-      if (!params) continue
+    if (url.pathname === '/api/media/upload' && req.method === 'POST') return send(req, res, 200, await uploadMedia(req, q.get('project'), q.get('path'), q.get('name')))
+    let handler = exactRoutes.get(`${req.method} ${url.pathname}`)
+    let params = handler ? {} : null
+    if (!handler) {
+      const u = url.pathname.split('/')
+      for (const r of paramRoutes) {
+        if (r.method !== req.method) continue
+        params = match(r.parts, u)
+        if (params) {
+          handler = r.handler
+          break
+        }
+      }
+    }
+    if (handler) {
       const body = req.method === 'GET' ? {} : await readBody(req, url.pathname === '/api/attachments' ? 30 * 1024 * 1024 : undefined)
-      const out = await r.handler({ params, query: url.searchParams, body })
-      if (out?.__raw) return send(res, 200, out.__raw.data, out.__raw.type)
-      return send(res, 200, out)
+      const out = await handler({ params, query: url.searchParams, body })
+      if (out?.__raw) return send(req, res, 200, out.__raw.data, out.__raw.type, { sandbox: Boolean(out.__raw.sandbox) })
+      return send(req, res, 200, out)
     }
     throw httpError(404, 'Not found')
   } catch (e) {
     if (!e.status) console.error(e)
-    send(res, e.status || 500, { ...(e.extra || {}), error: e.message })
+    await send(req, res, e.status || 500, { ...(e.extra || {}), error: e.message })
   }
 })
 
@@ -417,7 +482,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
 setInterval(async () => {
   if (!clientCount()) return
   broadcast({ type: 'system', system: await system().catch(() => null) })
-  const { list } = await knownProjects().catch(() => ({ list: [] }))
+  const { list } = await knownProjectPaths().catch(() => ({ list: [] }))
   broadcast({ type: 'external', list: await external(list) })
 }, 10000).unref()
 server.listen(PORT, HOST, () => {

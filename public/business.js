@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, esc, api, fmt, run, modal, closeLayer, confirmBox, empty } from './core.js'
+import { $, esc, safeHref, api, fmt, run, modal, closeLayer, confirmBox, empty } from './core.js'
 import { pages, on, top, state, renderSide, themeButton } from './shared.js'
 import { createCanvas } from './canvas.js'
 import { B, CH_COLORS, chIcon, money, chOptions, datalist } from './biz-shared.js'
@@ -485,7 +485,7 @@ function nodeMeta(id) {
     const statusChip = isConn ? '<span class="biz-pill ok">Connected</span>'
       : isCfg ? '<span class="biz-pill warn">Configured</span>'
         : '<span class="biz-pill">Not connected</span>'
-    const ext = c?.url ? `<a class="btn sm icon" href="${esc(c.url)}" target="_blank" rel="noopener" title="Open ${esc(c.name)}">${icon('external')}</a>` : ''
+    const ext = safeHref(c?.url) ? `<a class="btn sm icon" href="${esc(safeHref(c.url))}" target="_blank" rel="noopener" title="Open ${esc(c.name)}">${icon('external')}</a>` : ''
     const primary = isConn
       ? `<button class="btn sm" data-act="bizChSync" data-id="${esc(cid)}" title="Sync ${esc(c?.name || cid)}">${icon('refresh')}<span>Sync</span></button>`
       : `<button class="btn sm primary" data-act="bizChGuide" data-id="${esc(cid)}" title="Connect ${esc(c?.name || cid)}">${icon('plug')}<span>${isCfg ? 'Manage' : 'Connect'}</span></button>`
@@ -781,10 +781,6 @@ on('bizPanelClose', el => {
   if (floatWin) return closeFloatingWindow(floatWin)
   closeSidePanel()
 })
-on('bizPanelFull', () => {
-  panelFull = !panelFull
-  renderSidePanel()
-})
 
 export function openBizNode(id) {
   openNodePanel(id, { focus: true })
@@ -807,7 +803,6 @@ on('bizResetLayout', async () => {
   canvas?.fit(bbox())
 })
 
-on('bizSettings', () => openNodePanel('m:settings', { focus: true }))
 on('bizQuickSale', () => openSaleModal(''))
 on('bizChQuickSale', el => {
   B.channelFilter = el.dataset.ch || 'all'

@@ -236,17 +236,14 @@ function bindMarquee(grid) {
     return { x: e.clientX - r.left + grid.scrollLeft, y: e.clientY - r.top + grid.scrollTop }
   }
   const update = () => {
-    const { start, last, box, base } = drag
+    const { start, last, box, base, tiles } = drag
     const end = point(last)
     const [x1, x2] = [Math.min(start.x, end.x), Math.max(start.x, end.x)]
     const [y1, y2] = [Math.min(start.y, end.y), Math.max(start.y, end.y)]
     Object.assign(box.style, { left: `${x1}px`, top: `${y1}px`, width: `${x2 - x1}px`, height: `${y2 - y1}px` })
-    const g = grid.getBoundingClientRect()
     M.sel = new Set(base)
-    for (const t of $$('.md-tile', grid)) {
-      const r = t.getBoundingClientRect()
-      const [l, tp] = [r.left - g.left + grid.scrollLeft, r.top - g.top + grid.scrollTop]
-      if (l < x2 && l + r.width > x1 && tp < y2 && tp + r.height > y1) M.sel.add(t.dataset.rel)
+    for (const t of tiles) {
+      if (t.l < x2 && t.r > x1 && t.tp < y2 && t.b > y1) M.sel.add(t.rel)
     }
     paintSel()
   }
@@ -263,7 +260,7 @@ function bindMarquee(grid) {
   }
   grid.addEventListener('pointerdown', e => {
     if (e.button !== 0 || e.target.closest('.md-tile, button, a, input, video')) return
-    drag = { start: point(e), last: e, base: e.metaKey || e.ctrlKey || e.shiftKey ? [...M.sel] : [], box: null, id: e.pointerId }
+    drag = { start: point(e), last: e, base: e.metaKey || e.ctrlKey || e.shiftKey ? [...M.sel] : [], box: null, tiles: null, id: e.pointerId }
   })
   grid.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return
@@ -272,6 +269,13 @@ function bindMarquee(grid) {
       const p = point(e)
       if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) < 5) return
       grid.setPointerCapture(e.pointerId)
+      const g = grid.getBoundingClientRect()
+      drag.tiles = $$('.md-tile', grid).map(t => {
+        const r = t.getBoundingClientRect()
+        const l = r.left - g.left + grid.scrollLeft
+        const tp = r.top - g.top + grid.scrollTop
+        return { rel: t.dataset.rel, l, r: l + r.width, tp, b: tp + r.height }
+      })
       drag.box = Object.assign(document.createElement('div'), { className: 'md-marquee' })
       grid.append(drag.box)
       drag.raf = requestAnimationFrame(edge)

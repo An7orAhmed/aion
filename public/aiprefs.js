@@ -19,15 +19,11 @@ export const setGlobalAi = ai => {
   if (ai?.agent) globalAi = ai
 }
 
-export const getGlobalAi = () => globalAi
-
 let learnAi = { agent: '' }
 
 export const setLearnAi = ai => {
   learnAi = ai?.agent ? ai : { agent: '' }
 }
-
-export const getLearnAi = () => learnAi
 
 export const projectAgent = (project, fallback) => prefs[keyOf(project)]?.agent || fallback || globalAi.agent
 

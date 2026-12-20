@@ -4,7 +4,7 @@ import { setTheme, nextTheme } from './appearance.js'
 import { icon } from './icons.js'
 import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty, debounce } from './core.js'
 import { stackedBars, hbars } from './charts.js'
-import { lastAiTab, PAGES, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
+import { lastAiTab, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, themeButton, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
 import './tracker.js'
 import { openRunDrawer } from './runs.js'
@@ -664,7 +664,9 @@ on('agentTab', el => {
 })
 on('theme', () => {
   setTheme(nextTheme()[0])
-  route()
+  if (lastPage === 'settings') return route()
+  const btn = themeButton()
+  $$('[data-act="theme"]').forEach(el => { el.outerHTML = btn })
 })
 on('refresh', async () => {
   await run(api('/api/rescan', { method: 'POST' }))
@@ -767,8 +769,8 @@ subscribe('changed', ({ topic }) => {
 })
 
 connect()
-state.agents = await api('/api/agents')
-const settings = await api('/api/settings').catch(() => ({}))
+const [agents, settings] = await Promise.all([api('/api/agents'), api('/api/settings').catch(() => ({}))])
+state.agents = agents
 state.businessEnabled = settings.businessEnabled !== false
 setGlobalAi(settings.ai)
 setLearnAi(settings.learnAi)

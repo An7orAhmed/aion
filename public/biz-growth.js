@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, esc, api, ago, run, modal, drawer, closeLayer, confirmBox, empty, toast } from './core.js'
+import { $, esc, safeHref, api, ago, run, modal, drawer, closeLayer, confirmBox, empty, toast } from './core.js'
 import { on, match } from './shared.js'
 import { B, CH_COLORS, chIcon, money, chBadge, chOptions, statusPill, todayStr, datalist, suggestCustomers, findCustomerByName } from './biz-shared.js'
 
@@ -30,7 +30,7 @@ export function renderMarketing(el) {
       ${chBadge(p.channel)}
       <div class="sp"></div>
       ${p.status !== 'published' ? `<button class="btn sm" data-act="bizPostNext" data-id="${p.id}" title="Advance status">${icon('right')}${({ idea: 'Draft', draft: 'Schedule', scheduled: 'Publish' })[p.status]}</button>` : ''}
-      ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
+      ${safeHref(p.url) ? `<a class="btn sm icon" href="${esc(safeHref(p.url))}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
       <button class="btn sm icon" data-act="bizPostEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
       <button class="btn sm icon danger" data-act="bizPostDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
     </div>
@@ -74,7 +74,7 @@ export function renderMarketing(el) {
         <td>${statusPill(p.status)}</td>
         <td class="n" style="white-space:nowrap">
           ${p.status !== 'published' ? `<button class="btn sm" data-act="bizPostNext" data-id="${p.id}" title="Advance status">${icon('right')}${({ idea: 'Draft', draft: 'Schedule', scheduled: 'Publish' })[p.status]}</button>` : ''}
-          ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
+          ${safeHref(p.url) ? `<a class="btn sm icon" href="${esc(safeHref(p.url))}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
           <button class="btn sm icon" data-act="bizPostEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
           <button class="btn sm icon danger" data-act="bizPostDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
         </td>
@@ -163,7 +163,7 @@ export async function loadFacebookLive(box, mode = 'all') {
           <div style="white-space:pre-wrap;font-size:13.5px">${esc(p.message)}</div>
           <span class="small muted">${p.createdAt ? ago(new Date(p.createdAt).getTime()) : ''} · ${p.likes} likes · ${p.comments.length} comments</span>
         </div>
-        ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open on Facebook">${icon('external')}</a>` : ''}
+        ${safeHref(p.url) ? `<a class="btn sm icon" href="${esc(safeHref(p.url))}" target="_blank" rel="noopener" title="Open on Facebook">${icon('external')}</a>` : ''}
       </div>
       ${p.comments.length ? `<div class="col" style="gap:6px;padding-left:12px;border-left:2px solid var(--line)">
         ${p.comments.map(c => `<div class="small"><b>${esc(c.from)}</b> <span class="muted">${c.createdAt ? ago(new Date(c.createdAt).getTime()) : ''}</span><div>${esc(c.message)}</div></div>`).join('')}

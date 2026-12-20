@@ -536,7 +536,7 @@ document.addEventListener('click', async e => {
   const code = box.querySelector('code')
   if (act === 'codeRun') return runOf(box)
   if (act === 'codeReset') {
-    code.innerHTML = box.dataset.orig
+    code.textContent = box.dataset.orig
     box.querySelector('.lm-out').hidden = true
   }
   if (act === 'codeCopy') {

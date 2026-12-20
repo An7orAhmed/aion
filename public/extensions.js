@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, $$, esc, api, run, modal, closeLayer, toast, loading, empty, debounce } from './core.js'
+import { $, $$, esc, safeHref, api, run, modal, closeLayer, toast, loading, empty, debounce } from './core.js'
 import { on, state, top, pages, nav, agentPicker, bindPicker, match } from './shared.js'
 
 const TABS = [['mcp', 'plug', 'MCP servers'], ['plugins', 'puzzle', 'Plugins'], ['mcp-catalog', 'globe', 'Browse MCP'], ['plugin-catalog', 'store', 'Browse plugins']]
@@ -21,7 +21,7 @@ function card(item, installed) {
     <div class="small muted clamp" title="${esc(item.description)}">${esc(item.description) || '–'}</div>
     <div class="row" style="gap:6px;margin-top:auto">
       <span class="chip">${esc(kind(c))}</span>${item.configs?.length > 1 ? `<span class="chip">+${item.configs.length - 1}</span>` : ''}
-      ${item.website ? `<a class="chip" href="${esc(item.website)}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
+      ${safeHref(item.website) ? `<a class="chip" href="${esc(safeHref(item.website))}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
       <span class="sp" style="flex:1"></span>
       <button class="btn sm primary" data-act="mcpInstall" data-id="${esc(item.id || item.name)}">${icon('plus')}Add</button>
     </div>
@@ -115,7 +115,7 @@ pages['plugin-catalog'] = async main => {
         <div class="small muted clamp" title="${esc(p.description)}">${esc(p.description) || '–'}</div>
         <div class="row" style="gap:6px;margin-top:auto">
           <span class="chip">${esc(p.category)}</span>
-          ${p.homepage ? `<a class="chip" href="${esc(p.homepage)}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
+          ${safeHref(p.homepage) ? `<a class="chip" href="${esc(safeHref(p.homepage))}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
           <span class="sp" style="flex:1"></span>
           ${p.installed ? `<button class="btn sm danger" data-act="plugUninstall" data-id="${esc(p.id)}">${icon('trash')}Remove</button>` : `<button class="btn sm primary" data-act="plugInstall" data-id="${esc(p.id)}">${icon('download')}Install</button>`}
         </div>

@@ -2141,9 +2141,7 @@ body.has-dock.dock-floating .home .ppanel { display: flex; }
 .dw-capsule .dw-btn[hidden] { display: none; }
 .dw-capsule .dw-btn[hidden] + .dw-btn { border-left: 0; }
 .dw-capsule .dw-btn:hover { background: var(--hover); color: var(--text); }
-.dw-capsule .dw-btn[data-act="dockPopup"].on,
-.dw-capsule .dw-btn[data-act="dockWinMenu"].on,
-.dw-capsule .dw-btn[data-act="dockMax"].on { background: var(--accent-soft); color: var(--accent); }
+.dw-capsule .dw-btn[data-act="dockWinMenu"].on { background: var(--accent-soft); color: var(--accent); }
 .dw-win-menu {
   position: fixed;
   z-index: 200;

@@ -56,12 +56,15 @@ function paintRows() {
 }
 
 let painting = 0
-const schedulePaint = () => painting ||= requestAnimationFrame(() => {
-  painting = 0
-  if (isLive()) paintRows()
-})
-addEventListener('scroll', schedulePaint, true)
-addEventListener('resize', schedulePaint)
+const schedulePaint = () => {
+  if (!isLive()) return
+  painting ||= requestAnimationFrame(() => {
+    painting = 0
+    if (isLive()) paintRows()
+  })
+}
+addEventListener('scroll', schedulePaint, { capture: true, passive: true })
+addEventListener('resize', schedulePaint, { passive: true })
 
 function paintSel() {
   for (const r of rows()) {

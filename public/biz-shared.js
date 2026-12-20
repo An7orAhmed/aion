@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, esc, api, fmt, run, modal, closeLayer, toast } from './core.js'
+import { esc, fmt } from './core.js'
 
 export const B = {
   data: null,
@@ -163,56 +163,4 @@ export function downloadCsv(kind) {
   a.href = `/api/business/export?kind=${encodeURIComponent(kind)}`
   a.download = `business-${kind}-${todayStr()}.csv`
   a.click()
-}
-
-export function openSettingsModal() {
-  const cfg = B.data.config
-  const m = modal('Business Settings', `
-    <form class="biz-form" id="bizcfg">
-      <div class="biz-field"><label>Business Name</label><input name="name" value="${esc(cfg.name)}" required></div>
-      <div class="biz-field"><label>Tagline</label><input name="tagline" value="${esc(cfg.tagline)}"></div>
-      <div class="biz-field"><label>Phone</label><input name="phone" value="${esc(cfg.phone)}"></div>
-      <div class="biz-field"><label>Email</label><input name="email" value="${esc(cfg.email)}"></div>
-      <div class="biz-field full"><label>Address (shown on invoices)</label><input name="address" value="${esc(cfg.address)}"></div>
-      <div class="biz-field"><label>Website</label><input name="website" value="${esc(cfg.website)}"></div>
-      <div class="biz-field"><label>Default Tax %</label><input name="taxRate" type="number" step="0.1" min="0" max="100" value="${cfg.taxRate}"></div>
-      <div class="biz-field"><label>Currency Code</label><input name="currency" value="${esc(cfg.currency)}" placeholder="BDT / USD"></div>
-      <div class="biz-field"><label>Currency Symbol</label><input name="symbol" value="${esc(cfg.symbol)}" placeholder="৳ / $"></div>
-      <div class="biz-field"><label>Invoice Prefix</label><input name="invoicePrefix" value="${esc(cfg.invoicePrefix)}"></div>
-      <div class="biz-field"><label>Next Invoice #</label><input name="nextInvoice" type="number" min="1" value="${cfg.nextInvoice}"></div>
-    </form>
-    <div class="row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);gap:8px;flex-wrap:wrap">
-      <button type="button" class="btn sm" id="bizbkdl">${icon('download')}Export JSON Backup</button>
-      <label class="btn sm" style="cursor:pointer">${icon('upload')}Restore Backup<input type="file" id="bizbkup" accept=".json,application/json" style="display:none"></label>
-    </div>`, `<button class="btn primary" id="bizcfgsave">${icon('save')}Save</button>`)
-
-  $('#bizbkdl', m).onclick = async () => {
-    const data = await run(api('/api/business/backup'))
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `business-backup-${todayStr()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast('Backup exported')
-  }
-  $('#bizbkup', m).onchange = async e => {
-    const f = e.target.files?.[0]
-    if (!f) return
-    try {
-      const json = JSON.parse(await f.text())
-      await run(api('/api/business/backup', { method: 'POST', body: json }), 'Backup restored')
-      closeLayer()
-      await B.reload()
-    } catch (err) {
-      toast(err.message || 'Invalid backup JSON', 'bad')
-    }
-  }
-  $('#bizcfgsave', m).onclick = async () => {
-    const fd = new FormData($('#bizcfg', m))
-    await run(api('/api/business/config', { method: 'PUT', body: Object.fromEntries(fd.entries()) }), 'Settings saved')
-    closeLayer()
-    await B.reload()
-  }
 }
