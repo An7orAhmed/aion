@@ -7,6 +7,7 @@ import { askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { bindSlashCommands } from './slash.js'
+import { dockWinBtns, syncPopupBtns } from './dockwin.js'
 
 export const PERM_LABELS = {
   claude: { auto: 'Auto', acceptEdits: 'Edits', plan: 'Plan only', bypassPermissions: 'Full access' },
@@ -271,7 +272,7 @@ function headHtml(r, { compact = false, inDrawer = false } = {}) {
       ${dot(r.agent)}
       <b class="ellipsis" title="${esc(r.title)}">${esc(r.title)}</b>
       ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
-      ${inDrawer ? `<button class="btn sm icon" data-act="close" aria-label="Close" title="Close">${icon('x')}</button>` : ''}
+      ${inDrawer ? dockWinBtns({ sm: true }) : ''}
     </div>
     <div class="rh-sub">
       <span class="rh-path ellipsis" title="${esc(meta)}">${esc(meta)}</span>
@@ -468,8 +469,10 @@ function refreshPanel(id) {
       refreshQuota(r.agent)
     }
     if (inDrawer) {
-      const sub = $('.drawer-head .small', panel.closest('.run-drawer'))
+      const dr = panel.closest('.run-drawer')
+      const sub = $('.drawer-head .small', dr)
       if (sub) sub.textContent = agentName(r.agent)
+      syncPopupBtns(dr)
     }
   })
 }
@@ -503,6 +506,7 @@ export async function openRunDrawer(id) {
   const body = $('.drawer-body')
   if (!body || getRunMeta(id) == null) return
   body.innerHTML = panelHtml(getRunMeta(id), { inDrawer: true })
+  syncPopupBtns(body.closest('.run-drawer'))
   refreshQuota(getRunMeta(id).agent)
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)

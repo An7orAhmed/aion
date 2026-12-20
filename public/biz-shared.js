@@ -7,6 +7,7 @@ export const B = {
   days: 30,
   q: '',
   channelFilter: 'all',
+  panelFull: false,
   sub: {},
   brief: '',
   reload: async () => {}

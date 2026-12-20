@@ -8,12 +8,75 @@ export function renderSales(el) {
   const q = B.q
   const ch = B.channelFilter
   const st = B.sub.saleSt || 'all'
-  const sales = B.data.sales.filter(s =>
+  const allSales = B.data.sales
+  const fulfillList = allSales.filter(s => ['new', 'confirmed', 'packed', 'shipped'].includes(s.status))
+  const sales = (mode === 'fulfill' ? fulfillList : allSales).filter(s =>
     (ch === 'all' || s.channel === ch) &&
-    (st === 'all' || s.status === st) &&
+    (mode === 'fulfill' || st === 'all' || s.status === st) &&
     match(q, s.orderNo, s.customerName, s.customerPhone, s.channel, s.courier, s.trackingId, s.status)
   )
   const sum = B.data.summary
+
+  const saleCards = sales.length ? `<div class="biz-cards">${sales.map(s => {
+    const stCls = s.status === 'delivered' ? 'ok' : s.status === 'cancelled' || s.status === 'returned' ? 'bad' : 'info'
+    const itemsText = s.items.map(i => `${i.name} ×${i.qty}`).join(', ')
+    const due = Math.max(0, (s.total || 0) - (s.paidAmount || 0))
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <b class="mono">${esc(s.orderNo)}</b>
+            <span class="small muted">${esc(s.date)}</span>
+            ${chBadge(s.channel)}
+          </div>
+          <b class="ellipsis" style="margin-top:2px">${esc(s.customerName)}${s.customerPhone ? ` <span class="small muted" style="font-weight:400">· ${esc(s.customerPhone)}</span>` : ''}</b>
+        </div>
+        <div class="col" style="align-items:flex-end;flex:none">
+          <b style="font-size:15px">${money(s.total)}</b>
+          ${due > 0 ? `<span class="small" style="color:var(--warn)">Due ${money(due)}</span>` : `<span class="small" style="color:var(--good)">Paid</span>`}
+        </div>
+      </div>
+      <div class="small muted biz-clamp2">${esc(itemsText)}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap">
+        <span class="biz-pill">${esc(PAY_LABELS[s.paymentMethod] || s.paymentMethod)}</span>
+        ${statusPill(s.paymentStatus)}
+        ${s.courier ? `<span class="biz-pill">${icon('truck')}${esc(s.courier)}${s.trackingId ? ` · ${esc(s.trackingId)}` : ''}</span>` : ''}
+      </div>
+      <div class="biz-rcard-foot">
+        <select class="biz-inline-sel ${stCls}" data-sale-st="${s.id}">${SALE_STATUSES.map(x => `<option value="${x}" ${s.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        <div class="sp"></div>
+        ${s.paymentStatus !== 'paid' && s.status !== 'cancelled' && s.status !== 'returned' ? `<button class="btn sm" data-act="bizSalePaid" data-id="${s.id}" title="Mark fully paid / settled">${icon('check')}Paid</button>` : ''}
+        <button class="btn sm icon" data-act="bizMakeInv" data-id="${s.id}" title="${s.invoiceId ? 'View Invoice' : 'Generate Invoice'}">${icon('receipt')}</button>
+        <button class="btn sm icon" data-act="bizSaleEdit" data-id="${s.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizSaleDel" data-id="${s.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('cart', mode === 'fulfill' ? 'All orders fulfilled!' : 'No sales match. Record your first order or switch to Local Shop POS.')}</div>`
+
+  const saleTable = `<div class="card biz-table-wrap">
+    ${sales.length ? `<table class="biz-table">
+      <thead><tr><th>Order</th><th>Channel</th><th>Customer</th><th>Items</th><th class="n">Total</th><th>Payment</th><th>Courier</th><th>Status</th><th></th></tr></thead>
+      <tbody>${sales.map(s => {
+        const stCls = s.status === 'delivered' ? 'ok' : s.status === 'cancelled' || s.status === 'returned' ? 'bad' : 'info'
+        return `<tr>
+        <td class="mono small" style="white-space:nowrap"><b>${esc(s.orderNo)}</b><div class="muted">${esc(s.date)}</div></td>
+        <td style="white-space:nowrap">${chBadge(s.channel)}</td>
+        <td><b>${esc(s.customerName)}</b>${s.customerPhone ? `<div class="small muted">${esc(s.customerPhone)}</div>` : ''}</td>
+        <td class="small">${esc(s.items.map(i => `${i.name} ×${i.qty}`).join(', '))}</td>
+        <td class="n" style="white-space:nowrap"><b>${money(s.total)}</b>${s.paidAmount < s.total ? `<div class="small muted">Paid ${money(s.paidAmount)}</div>` : ''}</td>
+        <td style="white-space:nowrap"><span class="small">${esc(PAY_LABELS[s.paymentMethod] || s.paymentMethod)}</span> ${statusPill(s.paymentStatus)}</td>
+        <td class="small muted">${s.courier ? `<div>${esc(s.courier)}</div>${s.trackingId ? `<div class="mono">${esc(s.trackingId)}</div>` : ''}` : '–'}</td>
+        <td><select class="biz-inline-sel ${stCls}" data-sale-st="${s.id}">${SALE_STATUSES.map(x => `<option value="${x}" ${s.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+        <td class="n" style="white-space:nowrap">
+          ${s.paymentStatus !== 'paid' && s.status !== 'cancelled' && s.status !== 'returned' ? `<button class="btn sm" data-act="bizSalePaid" data-id="${s.id}" title="Mark fully paid / settled">${icon('check')}Paid</button>` : ''}
+          <button class="btn sm icon" data-act="bizMakeInv" data-id="${s.id}" title="${s.invoiceId ? 'View Invoice' : 'Generate Invoice'}">${icon('receipt')}</button>
+          <button class="btn sm icon" data-act="bizSaleEdit" data-id="${s.id}" title="Edit">${icon('pencil')}</button>
+          <button class="btn sm icon danger" data-act="bizSaleDel" data-id="${s.id}" title="Delete">${icon('trash')}</button>
+        </td>
+      </tr>`
+      }).join('')}</tbody>
+    </table>` : empty('cart', 'No sales yet. Record your first order or switch to Local Shop POS.')}
+  </div>`
 
   el.innerHTML = `
     <div class="biz-kpis">
@@ -24,47 +87,25 @@ export function renderSales(el) {
     </div>
     <div class="biz-bar">
       <div class="tabs">
-        <button class="tab ${mode === 'orders' ? 'on' : ''}" data-act="bizSalesMode" data-v="orders">All Orders (${B.data.sales.length})</button>
-        <button class="tab ${mode === 'pos' ? 'on' : ''}" data-act="bizSalesMode" data-v="pos">${icon('store')}Local Shop POS</button>
+        <button class="tab ${mode === 'orders' ? 'on' : ''}" data-act="bizSalesMode" data-v="orders">Orders (${allSales.length})</button>
+        <button class="tab ${mode === 'fulfill' ? 'on' : ''}" data-act="bizSalesMode" data-v="fulfill">Fulfillment (${fulfillList.length})</button>
+        <button class="tab ${mode === 'pos' ? 'on' : ''}" data-act="bizSalesMode" data-v="pos">${icon('store')}POS</button>
       </div>
-      ${mode === 'orders' ? `
-        <select class="input" id="bizSaleCh" style="width:auto">${chOptions(ch, true)}</select>
-        <select class="input" id="bizSaleSt" style="width:auto"><option value="all">All statuses</option>${SALE_STATUSES.map(x => `<option value="${x}" ${st === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      ` : ''}
       <div class="sp"></div>
-      <button class="btn sm" data-act="bizImportCsv" data-kind="sales">${icon('upload')}Import CSV</button>
-      <button class="btn sm" data-act="bizCsv" data-kind="sales">${icon('download')}CSV</button>
-      <button class="btn primary" data-act="bizSaleEdit">${icon('plus')}New Order</button>
+      <button class="btn sm" data-act="bizImportCsv" data-kind="sales" title="Import CSV">${icon('upload')}Import</button>
+      <button class="btn sm" data-act="bizCsv" data-kind="sales" title="Export CSV">${icon('download')}CSV</button>
     </div>
-    ${mode === 'pos' ? renderPosHtml() : `
-      <div class="card biz-table-wrap">
-        ${sales.length ? `<table class="biz-table">
-          <thead><tr><th>Order</th><th>Channel</th><th>Customer</th><th>Items</th><th class="n">Total</th><th>Payment</th><th>Courier</th><th>Status</th><th></th></tr></thead>
-          <tbody>${sales.map(s => {
-            const stCls = s.status === 'delivered' ? 'ok' : s.status === 'cancelled' || s.status === 'returned' ? 'bad' : 'info'
-            return `<tr>
-            <td class="mono small" style="white-space:nowrap"><b>${esc(s.orderNo)}</b><div class="muted">${esc(s.date)}</div></td>
-            <td style="white-space:nowrap">${chBadge(s.channel)}</td>
-            <td><b>${esc(s.customerName)}</b>${s.customerPhone ? `<div class="small muted">${esc(s.customerPhone)}</div>` : ''}</td>
-            <td class="small">${esc(s.items.map(i => `${i.name} ×${i.qty}`).join(', '))}</td>
-            <td class="n" style="white-space:nowrap"><b>${money(s.total)}</b>${s.paidAmount < s.total ? `<div class="small muted">Paid ${money(s.paidAmount)}</div>` : ''}</td>
-            <td style="white-space:nowrap"><span class="small">${esc(PAY_LABELS[s.paymentMethod] || s.paymentMethod)}</span> ${statusPill(s.paymentStatus)}</td>
-            <td class="small muted">${s.courier ? `<div>${esc(s.courier)}</div>${s.trackingId ? `<div class="mono">${esc(s.trackingId)}</div>` : ''}` : '–'}</td>
-            <td><select class="biz-inline-sel ${stCls}" data-sale-st="${s.id}">${SALE_STATUSES.map(x => `<option value="${x}" ${s.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
-            <td class="n" style="white-space:nowrap">
-              ${s.paymentStatus !== 'paid' && s.status !== 'cancelled' && s.status !== 'returned' ? `<button class="btn sm" data-act="bizSalePaid" data-id="${s.id}" title="Mark fully paid / settled">${icon('check')}Paid</button>` : ''}
-              <button class="btn sm icon" data-act="bizMakeInv" data-id="${s.id}" title="${s.invoiceId ? 'View Invoice' : 'Generate Invoice'}">${icon('receipt')}</button>
-              <button class="btn sm icon" data-act="bizSaleEdit" data-id="${s.id}" title="Edit">${icon('pencil')}</button>
-              <button class="btn sm icon danger" data-act="bizSaleDel" data-id="${s.id}" title="Delete">${icon('trash')}</button>
-            </td>
-          </tr>`
-          }).join('')}</tbody>
-        </table>` : empty('cart', 'No sales yet. Record your first order or switch to Local Shop POS.')}
-      </div>`}`
+    ${mode !== 'pos' ? `<div class="biz-bar">
+      <select class="input" id="bizSaleCh" style="width:auto">${chOptions(ch, true)}</select>
+      ${mode === 'orders' ? `<select class="input" id="bizSaleSt" style="width:auto"><option value="all">All statuses</option>${SALE_STATUSES.map(x => `<option value="${x}" ${st === x ? 'selected' : ''}>${x}</option>`).join('')}</select>` : ''}
+      <span class="small muted">${sales.length} shown</span>
+    </div>` : ''}
+    ${mode === 'pos' ? renderPosHtml() : (B.panelFull ? saleTable : saleCards)}`
 
-  if (mode === 'orders') {
+  if (mode !== 'pos') {
     $('#bizSaleCh', el).onchange = e => { B.channelFilter = e.target.value; renderSales(el) }
-    $('#bizSaleSt', el).onchange = e => { B.sub.saleSt = e.target.value; renderSales(el) }
+    const stSel = $('#bizSaleSt', el)
+    if (stSel) stSel.onchange = e => { B.sub.saleSt = e.target.value; renderSales(el) }
     el.querySelectorAll('[data-sale-st]').forEach(sel => {
       sel.onchange = async () => {
         await run(api('/api/business/sales', { method: 'POST', body: { id: sel.dataset.saleSt, status: sel.value } }), `Status → ${sel.value}`)
@@ -204,106 +245,211 @@ function bindPos(el) {
 }
 
 export function renderInvoices(el) {
+  const view = B.sub.inv || 'all'
   const q = B.q
-  const list = B.data.invoices.filter(i => match(q, i.number, i.customerName, i.customerPhone, i.status, i.channel))
-  const totalInvoiced = B.data.invoices.reduce((s, i) => s + (i.total || 0), 0)
-  const paid = B.data.invoices.filter(i => i.status === 'paid').reduce((s, i) => s + (i.total || 0), 0)
-  const unpaid = B.data.invoices.filter(i => i.status !== 'paid').reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.paidAmount || 0)), 0)
+  const all = B.data.invoices
+  const openList = all.filter(i => i.status !== 'paid')
+  const paidList = all.filter(i => i.status === 'paid')
+  const base = view === 'unpaid' ? openList : view === 'paid' ? paidList : all
+  const list = base.filter(i => match(q, i.number, i.customerName, i.customerPhone, i.status, i.channel))
+  const totalInvoiced = all.reduce((s, i) => s + (i.total || 0), 0)
+  const paid = paidList.reduce((s, i) => s + (i.total || 0), 0)
+  const unpaid = openList.reduce((s, i) => s + Math.max(0, (i.total || 0) - (i.paidAmount || 0)), 0)
+
+  const invCards = list.length ? `<div class="biz-cards">${list.map(i => {
+    const pct = i.total > 0 ? Math.min(100, Math.round(((i.paidAmount || 0) / i.total) * 100)) : 0
+    const due = Math.max(0, (i.total || 0) - (i.paidAmount || 0))
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <b class="mono">${esc(i.number)}</b>
+            ${statusPill(i.status)}
+          </div>
+          <b class="ellipsis" style="margin-top:2px">${esc(i.customerName)}${i.customerPhone ? ` <span class="small muted" style="font-weight:400">· ${esc(i.customerPhone)}</span>` : ''}</b>
+          <span class="small muted mono">Issued ${esc(i.date)} · Due ${esc(i.dueDate)}</span>
+        </div>
+        <div class="col" style="align-items:flex-end;flex:none">
+          <b style="font-size:15px">${money(i.total)}</b>
+          ${due > 0 ? `<span class="small" style="color:var(--warn)">Due ${money(due)}</span>` : `<span class="small" style="color:var(--good)">Settled</span>`}
+        </div>
+      </div>
+      <div class="meter" style="height:5px"><div style="width:${pct}%;background:${pct >= 100 ? 'var(--good)' : 'var(--accent)'}"></div></div>
+      <div class="biz-rcard-foot">
+        ${chBadge(i.channel)}
+        <span class="small muted">Paid ${money(i.paidAmount)} (${pct}%)</span>
+        <div class="sp"></div>
+        ${i.status !== 'paid' ? `<button class="btn sm" data-act="bizInvPaid" data-id="${i.id}">${icon('check')}Paid</button>` : ''}
+        <button class="btn sm icon" data-act="bizInvPrint" data-id="${i.id}" title="Print / PDF">${icon('printer')}</button>
+        <button class="btn sm icon" data-act="bizInvEdit" data-id="${i.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizInvDel" data-id="${i.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('receipt', 'No invoices match. Create one here or generate from any Sale.')}</div>`
+
+  const invTable = `<div class="card biz-table-wrap">
+    ${list.length ? `<table class="biz-table">
+      <thead><tr><th>Invoice #</th><th>Date</th><th>Due</th><th>Customer</th><th>Channel</th><th class="n">Total</th><th class="n">Paid</th><th>Status</th><th></th></tr></thead>
+      <tbody>${list.map(i => `<tr>
+        <td class="mono"><b>${esc(i.number)}</b></td>
+        <td class="mono small">${esc(i.date)}</td>
+        <td class="mono small">${esc(i.dueDate)}</td>
+        <td><b>${esc(i.customerName)}</b>${i.customerPhone ? `<div class="small muted">${esc(i.customerPhone)}</div>` : ''}</td>
+        <td>${chBadge(i.channel)}</td>
+        <td class="n"><b>${money(i.total)}</b></td>
+        <td class="n">${money(i.paidAmount)}</td>
+        <td>${statusPill(i.status)}</td>
+        <td class="n" style="white-space:nowrap">
+          ${i.status !== 'paid' ? `<button class="btn sm" data-act="bizInvPaid" data-id="${i.id}">${icon('check')}Paid</button>` : ''}
+          <button class="btn sm icon" data-act="bizInvPrint" data-id="${i.id}" title="Print / PDF">${icon('printer')}</button>
+          <button class="btn sm icon" data-act="bizInvEdit" data-id="${i.id}" title="Edit">${icon('pencil')}</button>
+          <button class="btn sm icon danger" data-act="bizInvDel" data-id="${i.id}" title="Delete">${icon('trash')}</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>` : empty('receipt', 'No invoices yet. Create one here or click the invoice icon on any Sale.')}
+  </div>`
 
   el.innerHTML = `
     <div class="biz-kpis cols-3">
-      <div class="biz-kpi"><div class="k">${icon('receipt')}Total Invoiced</div><div class="v">${money(totalInvoiced)}</div><div class="s">${B.data.invoices.length} invoices</div></div>
-      <div class="biz-kpi good"><div class="k">${icon('check')}Paid</div><div class="v">${money(paid)}</div></div>
-      <div class="biz-kpi ${unpaid > 0 ? 'warn' : ''}"><div class="k">${icon('alert')}Unpaid / Due</div><div class="v">${money(unpaid)}</div><div class="s">${B.data.invoices.filter(i => i.status !== 'paid').length} open</div></div>
+      <div class="biz-kpi"><div class="k">${icon('receipt')}Total Invoiced</div><div class="v">${money(totalInvoiced)}</div><div class="s">${all.length} invoices</div></div>
+      <div class="biz-kpi good"><div class="k">${icon('check')}Paid</div><div class="v">${money(paid)}</div><div class="s">${paidList.length} settled</div></div>
+      <div class="biz-kpi ${unpaid > 0 ? 'warn' : ''}"><div class="k">${icon('alert')}Unpaid / Due</div><div class="v">${money(unpaid)}</div><div class="s">${openList.length} open</div></div>
     </div>
     <div class="biz-bar">
+      <div class="tabs">
+        <button class="tab ${view === 'all' ? 'on' : ''}" data-act="bizInvView" data-v="all">All (${all.length})</button>
+        <button class="tab ${view === 'unpaid' ? 'on' : ''}" data-act="bizInvView" data-v="unpaid">Unpaid (${openList.length})</button>
+        <button class="tab ${view === 'paid' ? 'on' : ''}" data-act="bizInvView" data-v="paid">Paid (${paidList.length})</button>
+      </div>
       <div class="sp"></div>
       <button class="btn sm" data-act="bizCsv" data-kind="invoices">${icon('download')}CSV</button>
-      <button class="btn primary" data-act="bizInvEdit">${icon('plus')}New Invoice</button>
     </div>
-    <div class="card biz-table-wrap">
-      ${list.length ? `<table class="biz-table">
-        <thead><tr><th>Invoice #</th><th>Date</th><th>Due</th><th>Customer</th><th>Channel</th><th class="n">Total</th><th class="n">Paid</th><th>Status</th><th></th></tr></thead>
-        <tbody>${list.map(i => `<tr>
-          <td class="mono"><b>${esc(i.number)}</b></td>
-          <td class="mono small">${esc(i.date)}</td>
-          <td class="mono small">${esc(i.dueDate)}</td>
-          <td><b>${esc(i.customerName)}</b>${i.customerPhone ? `<div class="small muted">${esc(i.customerPhone)}</div>` : ''}</td>
-          <td>${chBadge(i.channel)}</td>
-          <td class="n"><b>${money(i.total)}</b></td>
-          <td class="n">${money(i.paidAmount)}</td>
-          <td>${statusPill(i.status)}</td>
-          <td class="n" style="white-space:nowrap">
-            ${i.status !== 'paid' ? `<button class="btn sm" data-act="bizInvPaid" data-id="${i.id}">${icon('check')}Paid</button>` : ''}
-            <button class="btn sm icon" data-act="bizInvPrint" data-id="${i.id}" title="Print / PDF">${icon('printer')}</button>
-            <button class="btn sm icon" data-act="bizInvEdit" data-id="${i.id}" title="Edit">${icon('pencil')}</button>
-            <button class="btn sm icon danger" data-act="bizInvDel" data-id="${i.id}" title="Delete">${icon('trash')}</button>
-          </td>
-        </tr>`).join('')}</tbody>
-      </table>` : empty('receipt', 'No invoices yet. Create one here or click the invoice icon on any Sale.')}
-    </div>`
+    ${B.panelFull ? invTable : invCards}`
 }
 
 export function renderProducts(el) {
+  const view = B.sub.prodView || (B.sub.prodLow ? 'low' : 'catalog')
   const q = B.q
   const cat = B.sub.prodCat || 'all'
-  const lowOnly = Boolean(B.sub.prodLow)
   const cats = [...new Set(B.data.products.map(p => p.category || 'General'))].sort()
+  const lowItems = B.data.products.filter(p => p.active !== false && (p.stock || 0) <= (p.lowStock ?? 5))
   const list = B.data.products.filter(p =>
     (cat === 'all' || (p.category || 'General') === cat) &&
-    (!lowOnly || (p.stock || 0) <= (p.lowStock ?? 5)) &&
+    (view !== 'low' || (p.stock || 0) <= (p.lowStock ?? 5)) &&
     match(q, p.sku, p.name, p.category, p.notes)
   )
   const totalVal = B.data.products.reduce((s, p) => s + (p.stock || 0) * (p.costPrice || 0), 0)
-  const low = B.data.products.filter(p => p.active !== false && (p.stock || 0) <= (p.lowStock ?? 5)).length
+  const low = lowItems.length
+
+  const prodCards = list.length ? `<div class="biz-cards">${list.map(p => {
+    const margin = p.sellPrice > 0 ? Math.round(((p.sellPrice - p.costPrice) / p.sellPrice) * 100) : 0
+    const isLow = (p.stock || 0) <= (p.lowStock ?? 5)
+    const chEntries = Object.entries(p.channelPrices || {})
+    return `<div class="biz-rcard ${isLow ? 'warn-border' : ''}">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <span class="mono small muted">${esc(p.sku)}</span>
+            <span class="biz-pill">${esc(p.category || 'General')}</span>
+          </div>
+          <b class="ellipsis" style="margin-top:2px">${esc(p.name)}</b>
+        </div>
+        <div class="col" style="align-items:flex-end;flex:none">
+          <b style="font-size:15px">${money(p.sellPrice)}</b>
+          <span class="small muted">Cost ${money(p.costPrice)} · <span style="color:${margin >= 25 ? 'var(--good)' : margin > 0 ? 'var(--warn)' : 'var(--bad)'}">${margin}%</span></span>
+        </div>
+      </div>
+      ${chEntries.length ? `<div class="chips">${chEntries.map(([k, v]) => `<span class="chip">${esc(k)}: <b>${money(v)}</b></span>`).join('')}</div>` : ''}
+      <div class="biz-rcard-foot">
+        <div class="row" style="gap:4px">
+          <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="-1" title="-1">−</button>
+          <span class="biz-pill ${isLow ? 'bad' : 'ok'}">${p.stock} ${esc(p.unit)}</span>
+          <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="1" title="+1">+</button>
+          ${isLow ? `<button class="btn sm" data-act="bizStock" data-id="${p.id}" data-d="5" title="Quick restock +5">+5</button>` : ''}
+        </div>
+        <div class="sp"></div>
+        <button class="btn sm icon" data-act="bizProdEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizProdDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('box', view === 'low' ? 'All products are well stocked!' : 'No products match. Add catalog items or import a CSV.')}</div>`
+
+  const pricingView = list.length ? `<div class="biz-cards">${list.map(p => {
+    const chEntries = Object.entries(p.channelPrices || {})
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <b class="ellipsis">${esc(p.name)}</b>
+          <span class="small muted mono">${esc(p.sku)} · Cost ${money(p.costPrice)} · Base ${money(p.sellPrice)}</span>
+        </div>
+        <button class="btn sm" data-act="bizProdEdit" data-id="${p.id}">${icon('pencil')}Prices</button>
+      </div>
+      <div class="biz-rcard-stats">
+        <div class="biz-mini"><div class="k">Base Sell</div><div class="v">${money(p.sellPrice)}</div></div>
+        ${chEntries.length ? chEntries.map(([k, v]) => {
+          const m = v > 0 ? Math.round(((v - p.costPrice) / v) * 100) : 0
+          return `<div class="biz-mini"><div class="k">${esc(k)}</div><div class="v">${money(v)} <span class="small muted">${m}%</span></div></div>`
+        }).join('') : `<div class="biz-mini" style="grid-column:span 2"><div class="k">Channel Overrides</div><div class="v small muted" style="font-weight:400">Uses base price everywhere</div></div>`}
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('box', 'No products match.')}</div>`
+
+  const prodTable = `<div class="card biz-table-wrap">
+    ${list.length ? `<table class="biz-table">
+      <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="n">Cost</th><th class="n">Sell Price</th><th class="n">Margin</th><th style="text-align:center">Stock</th><th>Channel Prices</th><th></th></tr></thead>
+      <tbody>${list.map(p => {
+        const margin = p.sellPrice > 0 ? Math.round(((p.sellPrice - p.costPrice) / p.sellPrice) * 100) : 0
+        const isLow = (p.stock || 0) <= (p.lowStock ?? 5)
+        const chp = Object.entries(p.channelPrices || {}).map(([k, v]) => `${k}: ${money(v)}`).join(' · ')
+        return `<tr>
+          <td class="mono small">${esc(p.sku)}</td>
+          <td><b>${esc(p.name)}</b></td>
+          <td class="small muted">${esc(p.category)}</td>
+          <td class="n">${money(p.costPrice)}</td>
+          <td class="n"><b>${money(p.sellPrice)}</b></td>
+          <td class="n"><span class="biz-pill ${margin >= 25 ? 'ok' : margin > 0 ? 'warn' : 'bad'}">${margin}%</span></td>
+          <td style="text-align:center;white-space:nowrap">
+            <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="-1" title="-1">-</button>
+            <span class="biz-pill ${isLow ? 'bad' : 'ok'}" style="margin:0 4px">${p.stock} ${esc(p.unit)}</span>
+            <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="1" title="+1">+</button>
+          </td>
+          <td class="small muted">${esc(chp || 'Default')}</td>
+          <td class="n" style="white-space:nowrap">
+            <button class="btn sm icon" data-act="bizProdEdit" data-id="${p.id}">${icon('pencil')}</button>
+            <button class="btn sm icon danger" data-act="bizProdDel" data-id="${p.id}">${icon('trash')}</button>
+          </td>
+        </tr>`
+      }).join('')}</tbody>
+    </table>` : empty('box', 'No products match. Add catalog items or import a CSV.')}
+  </div>`
 
   el.innerHTML = `
     <div class="biz-kpis cols-3">
-      <div class="biz-kpi"><div class="k">${icon('box')}Products</div><div class="v">${B.data.products.length}</div></div>
-      <div class="biz-kpi"><div class="k">${icon('coins')}Inventory Cost Value</div><div class="v">${money(totalVal)}</div></div>
-      <div class="biz-kpi ${low ? 'bad' : 'good'}"><div class="k">${icon('alert')}Low Stock</div><div class="v">${low}</div><div class="s">At or below alert level</div></div>
+      <div class="biz-kpi"><div class="k">${icon('box')}Products</div><div class="v">${B.data.products.length}</div><div class="s">${cats.length} categories</div></div>
+      <div class="biz-kpi"><div class="k">${icon('coins')}Cost Value</div><div class="v">${money(totalVal)}</div><div class="s">In stock</div></div>
+      <div class="biz-kpi ${low ? 'bad' : 'good'}"><div class="k">${icon('alert')}Low Stock</div><div class="v">${low}</div><div class="s">At or below alert</div></div>
     </div>
     <div class="biz-bar">
-      ${cats.length > 1 ? `<select class="input" id="bizProdCat" style="width:auto"><option value="all">All categories</option>${cats.map(c => `<option value="${esc(c)}" ${cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>` : ''}
-      <button class="chip ${lowOnly ? 'on' : ''}" data-act="bizProdLow">${icon('alert')}Low stock only${low ? ` (${low})` : ''}</button>
+      <div class="tabs">
+        <button class="tab ${view === 'catalog' ? 'on' : ''}" data-act="bizProdView" data-v="catalog">Catalog (${B.data.products.length})</button>
+        <button class="tab ${view === 'low' ? 'on' : ''}" data-act="bizProdView" data-v="low">Low Stock (${low})</button>
+        <button class="tab ${view === 'pricing' ? 'on' : ''}" data-act="bizProdView" data-v="pricing">Pricing</button>
+      </div>
       <div class="sp"></div>
-      <button class="btn sm" data-act="bizImportCsv" data-kind="products">${icon('upload')}Import CSV</button>
+      <button class="btn sm" data-act="bizImportCsv" data-kind="products">${icon('upload')}Import</button>
       <button class="btn sm" data-act="bizCsv" data-kind="products">${icon('download')}CSV</button>
-      <button class="btn primary" data-act="bizProdEdit">${icon('plus')}Add Product</button>
     </div>
-    <div class="card biz-table-wrap">
-      ${list.length ? `<table class="biz-table">
-        <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="n">Cost</th><th class="n">Sell Price</th><th class="n">Margin</th><th style="text-align:center">Stock</th><th>Channel Prices</th><th></th></tr></thead>
-        <tbody>${list.map(p => {
-          const margin = p.sellPrice > 0 ? Math.round(((p.sellPrice - p.costPrice) / p.sellPrice) * 100) : 0
-          const isLow = (p.stock || 0) <= (p.lowStock ?? 5)
-          const chp = Object.entries(p.channelPrices || {}).map(([k, v]) => `${k}: ${money(v)}`).join(' · ')
-          return `<tr>
-            <td class="mono small">${esc(p.sku)}</td>
-            <td><b>${esc(p.name)}</b></td>
-            <td class="small muted">${esc(p.category)}</td>
-            <td class="n">${money(p.costPrice)}</td>
-            <td class="n"><b>${money(p.sellPrice)}</b></td>
-            <td class="n"><span class="biz-pill ${margin >= 25 ? 'ok' : margin > 0 ? 'warn' : 'bad'}">${margin}%</span></td>
-            <td style="text-align:center;white-space:nowrap">
-              <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="-1" title="-1">-</button>
-              <span class="biz-pill ${isLow ? 'bad' : 'ok'}" style="margin:0 4px">${p.stock} ${esc(p.unit)}</span>
-              <button class="btn sm icon" data-act="bizStock" data-id="${p.id}" data-d="1" title="+1">+</button>
-            </td>
-            <td class="small muted">${esc(chp || 'Default')}</td>
-            <td class="n" style="white-space:nowrap">
-              <button class="btn sm icon" data-act="bizProdEdit" data-id="${p.id}">${icon('pencil')}</button>
-              <button class="btn sm icon danger" data-act="bizProdDel" data-id="${p.id}">${icon('trash')}</button>
-            </td>
-          </tr>`
-        }).join('')}</tbody>
-      </table>` : empty('box', 'No products match. Add catalog items or import a CSV.')}
-    </div>`
+    ${cats.length > 1 ? `<div class="biz-bar">
+      <select class="input" id="bizProdCat" style="width:auto"><option value="all">All categories</option>${cats.map(c => `<option value="${esc(c)}" ${cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <span class="small muted">${list.length} shown</span>
+    </div>` : ''}
+    ${view === 'pricing' ? pricingView : (B.panelFull ? prodTable : prodCards)}`
   const catSel = $('#bizProdCat', el)
   if (catSel) catSel.onchange = e => { B.sub.prodCat = e.target.value; renderProducts(el) }
 }
 
 export function renderCustomers(el) {
+  const view = B.sub.custView || 'all'
   const q = B.q
   const sales = B.data.sales.filter(s => s.status !== 'cancelled' && s.status !== 'returned')
   const statsOf = c => {
@@ -312,44 +458,74 @@ export function renderCustomers(el) {
     const due = mine.reduce((a, s) => a + Math.max(0, (s.total || 0) - (s.paidAmount || 0)), 0)
     return { orders: mine.length, spent, due }
   }
-  const list = B.data.customers.filter(c => match(q, c.name, c.phone, c.email, c.channel, (c.tags || []).join(' '), c.address))
-  const allStats = B.data.customers.map(statsOf)
-  const repeatCount = allStats.filter(x => x.orders > 1).length
-  const totalDue = allStats.reduce((a, x) => a + x.due, 0)
+  const enriched = B.data.customers.map(c => ({ c, st: statsOf(c) }))
+  const repeatCount = enriched.filter(x => x.st.orders > 1).length
+  const dueList = enriched.filter(x => x.st.due > 0)
+  const totalDue = enriched.reduce((a, x) => a + x.st.due, 0)
+  const base = view === 'dues' ? dueList : view === 'repeat' ? enriched.filter(x => x.st.orders > 1 || (x.c.tags || []).some(t => /vip|b2b/i.test(t))) : enriched
+  const list = base.filter(({ c }) => match(q, c.name, c.phone, c.email, c.channel, (c.tags || []).join(' '), c.address))
+
+  const custCards = list.length ? `<div class="biz-cards">${list.map(({ c, st }) => {
+    const initials = (c.name || '?').split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('')
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <span class="biz-avatar">${esc(initials)}</span>
+        <div class="col" style="flex:1;min-width:0">
+          <a href="#" data-act="bizCustView" data-id="${c.id}" class="ellipsis" style="color:var(--text);font-weight:600;text-decoration:none">${esc(c.name)}</a>
+          <span class="small muted ellipsis">${esc(c.phone || 'No phone')}${c.email ? ` · ${esc(c.email)}` : ''}</span>
+          ${c.address ? `<span class="small muted ellipsis">${esc(c.address)}</span>` : ''}
+        </div>
+        <div class="col" style="align-items:flex-end;flex:none">
+          <b>${money(st.spent)}</b>
+          <span class="small muted">${st.orders} ord${st.due > 0 ? ` · <span style="color:var(--warn)">Due ${money(st.due)}</span>` : ''}</span>
+        </div>
+      </div>
+      <div class="biz-rcard-foot">
+        ${chBadge(c.channel)}
+        ${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}
+        <div class="sp"></div>
+        <button class="btn sm" data-act="bizCustView" data-id="${c.id}">Profile</button>
+        <button class="btn sm icon" data-act="bizCustEdit" data-id="${c.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizCustDel" data-id="${c.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('users', 'No customers match.')}</div>`
+
+  const custTable = `<div class="card biz-table-wrap">
+    ${list.length ? `<table class="biz-table">
+      <thead><tr><th>Customer</th><th>Phone / Email</th><th>Channel</th><th>Tags</th><th class="n">Orders</th><th class="n">Total Spent</th><th class="n">Due</th><th></th></tr></thead>
+      <tbody>${list.map(({ c, st }) => `<tr>
+        <td><a href="#" data-act="bizCustView" data-id="${c.id}" style="color:var(--text);font-weight:600">${esc(c.name)}</a>${c.address ? `<div class="small muted ellipsis" style="max-width:220px">${esc(c.address)}</div>` : ''}</td>
+        <td class="small">${esc(c.phone || '–')}${c.email ? `<div class="muted">${esc(c.email)}</div>` : ''}</td>
+        <td>${chBadge(c.channel)}</td>
+        <td><div class="chips">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div></td>
+        <td class="n">${st.orders}</td>
+        <td class="n"><b>${money(st.spent)}</b></td>
+        <td class="n">${st.due > 0 ? `<span class="biz-pill warn">${money(st.due)}</span>` : '–'}</td>
+        <td class="n" style="white-space:nowrap">
+          <button class="btn sm icon" data-act="bizCustEdit" data-id="${c.id}">${icon('pencil')}</button>
+          <button class="btn sm icon danger" data-act="bizCustDel" data-id="${c.id}">${icon('trash')}</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>` : empty('users', 'No customers saved yet.')}
+  </div>`
 
   el.innerHTML = `
     <div class="biz-kpis cols-3">
       <div class="biz-kpi"><div class="k">${icon('users')}Customers</div><div class="v">${B.data.customers.length}</div></div>
       <div class="biz-kpi good"><div class="k">${icon('check')}Repeat Buyers</div><div class="v">${repeatCount}</div><div class="s">2+ orders</div></div>
-      <div class="biz-kpi ${totalDue > 0 ? 'warn' : ''}"><div class="k">${icon('receipt')}Customer Dues</div><div class="v">${money(totalDue)}</div></div>
+      <div class="biz-kpi ${totalDue > 0 ? 'warn' : ''}"><div class="k">${icon('receipt')}Customer Dues</div><div class="v">${money(totalDue)}</div><div class="s">${dueList.length} accounts</div></div>
     </div>
     <div class="biz-bar">
-      <div class="small muted">${list.length} shown</div>
+      <div class="tabs">
+        <button class="tab ${view === 'all' ? 'on' : ''}" data-act="bizCustTab" data-v="all">All (${enriched.length})</button>
+        <button class="tab ${view === 'dues' ? 'on' : ''}" data-act="bizCustTab" data-v="dues">Dues (${dueList.length})</button>
+        <button class="tab ${view === 'repeat' ? 'on' : ''}" data-act="bizCustTab" data-v="repeat">VIP & Repeat</button>
+      </div>
       <div class="sp"></div>
       <button class="btn sm" data-act="bizCsv" data-kind="customers">${icon('download')}CSV</button>
-      <button class="btn primary" data-act="bizCustEdit">${icon('plus')}Add Customer</button>
     </div>
-    <div class="card biz-table-wrap">
-      ${list.length ? `<table class="biz-table">
-        <thead><tr><th>Customer</th><th>Phone / Email</th><th>Channel</th><th>Tags</th><th class="n">Orders</th><th class="n">Total Spent</th><th class="n">Due</th><th></th></tr></thead>
-        <tbody>${list.map(c => {
-          const st = statsOf(c)
-          return `<tr>
-            <td><a href="#" data-act="bizCustView" data-id="${c.id}" style="color:var(--text);font-weight:600">${esc(c.name)}</a>${c.address ? `<div class="small muted ellipsis" style="max-width:220px">${esc(c.address)}</div>` : ''}</td>
-            <td class="small">${esc(c.phone || '–')}${c.email ? `<div class="muted">${esc(c.email)}</div>` : ''}</td>
-            <td>${chBadge(c.channel)}</td>
-            <td><div class="chips">${(c.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div></td>
-            <td class="n">${st.orders}</td>
-            <td class="n"><b>${money(st.spent)}</b></td>
-            <td class="n">${st.due > 0 ? `<span class="biz-pill warn">${money(st.due)}</span>` : '–'}</td>
-            <td class="n" style="white-space:nowrap">
-              <button class="btn sm icon" data-act="bizCustEdit" data-id="${c.id}">${icon('pencil')}</button>
-              <button class="btn sm icon danger" data-act="bizCustDel" data-id="${c.id}">${icon('trash')}</button>
-            </td>
-          </tr>`
-        }).join('')}</tbody>
-      </table>` : empty('users', 'No customers saved yet.')}
-    </div>`
+    ${B.panelFull ? custTable : custCards}`
 }
 
 export function renderPurchases(el) {
@@ -358,6 +534,93 @@ export function renderPurchases(el) {
   const list = B.data.purchases.filter(p => match(q, p.supplierName, p.category, p.type, p.status, p.notes))
   const suppliers = B.data.suppliers.filter(s => match(q, s.name, s.phone, s.category, s.address))
   const sum = B.data.summary
+
+  const purCards = list.length ? `<div class="biz-cards">${list.map(p => {
+    const due = Math.max(0, (p.amount || 0) - (p.paidAmount || 0))
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${statusPill(p.type)}
+            <span class="small muted mono">${esc(p.date)}</span>
+            <span class="biz-pill">${esc(p.category)}</span>
+          </div>
+          <b class="ellipsis" style="margin-top:2px">${esc(p.supplierName)}</b>
+          ${p.notes ? `<span class="small muted ellipsis">${esc(p.notes)}</span>` : ''}
+        </div>
+        <div class="col" style="align-items:flex-end;flex:none">
+          <b style="font-size:15px">${money(p.amount)}</b>
+          ${due > 0 ? `<span class="small" style="color:var(--warn)">Due ${money(due)}</span>` : `<span class="small" style="color:var(--good)">Paid</span>`}
+        </div>
+      </div>
+      <div class="biz-rcard-foot">
+        ${statusPill(p.status)}
+        ${p.restocked ? '<span class="biz-pill ok">Stocked</span>' : ''}
+        <div class="sp"></div>
+        <button class="btn sm icon" data-act="bizPurEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizPurDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('truck', 'No purchases or expenses logged yet.')}</div>`
+
+  const supCards = suppliers.length ? `<div class="biz-cards">${suppliers.map(s => {
+    const due = B.data.purchases.filter(p => p.supplierId === s.id || p.supplierName === s.name).reduce((a, p) => a + Math.max(0, (p.amount || 0) - (p.paidAmount || 0)), 0)
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <b class="ellipsis">${esc(s.name)}</b>
+          <span class="small muted ellipsis">${esc(s.phone || 'No phone')}${s.email ? ` · ${esc(s.email)}` : ''}</span>
+          ${s.address ? `<span class="small muted ellipsis">${esc(s.address)}</span>` : ''}
+        </div>
+        ${due > 0 ? `<span class="biz-pill warn">Due ${money(due)}</span>` : `<span class="biz-pill ok">Settled</span>`}
+      </div>
+      <div class="biz-rcard-foot">
+        ${s.category ? `<span class="biz-pill">${esc(s.category)}</span>` : ''}
+        <div class="sp"></div>
+        <button class="btn sm icon" data-act="bizSupEdit" data-id="${s.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizSupDel" data-id="${s.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('users', 'No suppliers added yet.')}</div>`
+
+  const purTable = `<div class="card biz-table-wrap">
+    ${list.length ? `<table class="biz-table">
+      <thead><tr><th>Date</th><th>Type</th><th>Supplier / Vendor</th><th>Category</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr></thead>
+      <tbody>${list.map(p => `<tr>
+        <td class="mono small">${esc(p.date)}</td>
+        <td>${statusPill(p.type)}</td>
+        <td><b>${esc(p.supplierName)}</b>${p.notes ? `<div class="small muted ellipsis" style="max-width:260px">${esc(p.notes)}</div>` : ''}</td>
+        <td class="small muted">${esc(p.category)}</td>
+        <td class="n"><b>${money(p.amount)}</b></td>
+        <td class="n">${money(p.paidAmount)}</td>
+        <td>${statusPill(p.status)}${p.restocked ? ' <span class="biz-pill ok">Stocked</span>' : ''}</td>
+        <td class="n" style="white-space:nowrap">
+          <button class="btn sm icon" data-act="bizPurEdit" data-id="${p.id}">${icon('pencil')}</button>
+          <button class="btn sm icon danger" data-act="bizPurDel" data-id="${p.id}">${icon('trash')}</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>` : empty('truck', 'No purchases or expenses logged yet.')}
+  </div>`
+
+  const supTable = `<div class="card biz-table-wrap">
+    ${suppliers.length ? `<table class="biz-table">
+      <thead><tr><th>Supplier</th><th>Phone / Email</th><th>Category</th><th>Address</th><th class="n">Payable Due</th><th></th></tr></thead>
+      <tbody>${suppliers.map(s => {
+        const due = B.data.purchases.filter(p => p.supplierId === s.id || p.supplierName === s.name).reduce((a, p) => a + Math.max(0, (p.amount || 0) - (p.paidAmount || 0)), 0)
+        return `<tr>
+          <td><b>${esc(s.name)}</b></td>
+          <td class="small">${esc(s.phone || '–')}${s.email ? `<div class="muted">${esc(s.email)}</div>` : ''}</td>
+          <td class="small muted">${esc(s.category || '–')}</td>
+          <td class="small muted">${esc(s.address || '–')}</td>
+          <td class="n">${due > 0 ? `<span class="biz-pill warn">${money(due)}</span>` : '–'}</td>
+          <td class="n" style="white-space:nowrap">
+            <button class="btn sm icon" data-act="bizSupEdit" data-id="${s.id}">${icon('pencil')}</button>
+            <button class="btn sm icon danger" data-act="bizSupDel" data-id="${s.id}">${icon('trash')}</button>
+          </td>
+        </tr>`
+      }).join('')}</tbody>
+    </table>` : empty('users', 'No suppliers added yet.')}
+  </div>`
 
   el.innerHTML = `
     <div class="biz-kpis">
@@ -368,58 +631,22 @@ export function renderPurchases(el) {
     </div>
     <div class="biz-bar">
       <div class="tabs">
-        <button class="tab ${view === 'purchases' ? 'on' : ''}" data-act="bizPurView" data-v="purchases">Purchases & Expenses (${B.data.purchases.length})</button>
+        <button class="tab ${view === 'purchases' ? 'on' : ''}" data-act="bizPurView" data-v="purchases">Expenses (${B.data.purchases.length})</button>
         <button class="tab ${view === 'suppliers' ? 'on' : ''}" data-act="bizPurView" data-v="suppliers">Suppliers (${B.data.suppliers.length})</button>
       </div>
       <div class="sp"></div>
       <button class="btn sm" data-act="bizCsv" data-kind="purchases">${icon('download')}CSV</button>
-      ${view === 'purchases'
-        ? `<button class="btn primary" data-act="bizPurEdit">${icon('plus')}New Purchase / Expense</button>`
-        : `<button class="btn primary" data-act="bizSupEdit">${icon('plus')}Add Supplier</button>`}
+      ${view === 'suppliers' ? `<button class="btn sm primary" data-act="bizSupEdit">${icon('plus')}Supplier</button>` : ''}
     </div>
-    ${view === 'purchases' ? `
-      <div class="card biz-table-wrap">
-        ${list.length ? `<table class="biz-table">
-          <thead><tr><th>Date</th><th>Type</th><th>Supplier / Vendor</th><th>Category</th><th class="n">Amount</th><th class="n">Paid</th><th>Status</th><th></th></tr></thead>
-          <tbody>${list.map(p => `<tr>
-            <td class="mono small">${esc(p.date)}</td>
-            <td>${statusPill(p.type)}</td>
-            <td><b>${esc(p.supplierName)}</b>${p.notes ? `<div class="small muted ellipsis" style="max-width:260px">${esc(p.notes)}</div>` : ''}</td>
-            <td class="small muted">${esc(p.category)}</td>
-            <td class="n"><b>${money(p.amount)}</b></td>
-            <td class="n">${money(p.paidAmount)}</td>
-            <td>${statusPill(p.status)}${p.restocked ? ' <span class="biz-pill ok">Stocked</span>' : ''}</td>
-            <td class="n" style="white-space:nowrap">
-              <button class="btn sm icon" data-act="bizPurEdit" data-id="${p.id}">${icon('pencil')}</button>
-              <button class="btn sm icon danger" data-act="bizPurDel" data-id="${p.id}">${icon('trash')}</button>
-            </td>
-          </tr>`).join('')}</tbody>
-        </table>` : empty('truck', 'No purchases or expenses logged yet.')}
-      </div>` : `
-      <div class="card biz-table-wrap">
-        ${suppliers.length ? `<table class="biz-table">
-          <thead><tr><th>Supplier</th><th>Phone / Email</th><th>Category</th><th>Address</th><th class="n">Payable Due</th><th></th></tr></thead>
-          <tbody>${suppliers.map(s => {
-            const due = B.data.purchases.filter(p => p.supplierId === s.id || p.supplierName === s.name).reduce((a, p) => a + Math.max(0, (p.amount || 0) - (p.paidAmount || 0)), 0)
-            return `<tr>
-              <td><b>${esc(s.name)}</b></td>
-              <td class="small">${esc(s.phone || '–')}${s.email ? `<div class="muted">${esc(s.email)}</div>` : ''}</td>
-              <td class="small muted">${esc(s.category || '–')}</td>
-              <td class="small muted">${esc(s.address || '–')}</td>
-              <td class="n">${due > 0 ? `<span class="biz-pill warn">${money(due)}</span>` : '–'}</td>
-              <td class="n" style="white-space:nowrap">
-                <button class="btn sm icon" data-act="bizSupEdit" data-id="${s.id}">${icon('pencil')}</button>
-                <button class="btn sm icon danger" data-act="bizSupDel" data-id="${s.id}">${icon('trash')}</button>
-              </td>
-            </tr>`
-          }).join('')}</tbody>
-        </table>` : empty('users', 'No suppliers added yet.')}
-      </div>`}`
+    ${view === 'purchases' ? (B.panelFull ? purTable : purCards) : (B.panelFull ? supTable : supCards)}`
 }
 
 on('bizSalesMode', el => { B.sub.sales = el.dataset.v; B.reload(true) })
+on('bizInvView', el => { B.sub.inv = el.dataset.v; B.reload(true) })
+on('bizProdView', el => { B.sub.prodView = el.dataset.v; B.sub.prodLow = el.dataset.v === 'low'; B.reload(true) })
+on('bizCustTab', el => { B.sub.custView = el.dataset.v; B.reload(true) })
 on('bizPurView', el => { B.sub.pur = el.dataset.v; B.reload(true) })
-on('bizProdLow', () => { B.sub.prodLow = !B.sub.prodLow; B.reload(true) })
+on('bizProdLow', () => { B.sub.prodLow = !B.sub.prodLow; B.sub.prodView = B.sub.prodLow ? 'low' : 'catalog'; B.reload(true) })
 on('bizCsv', el => downloadCsv(el.dataset.kind))
 on('bizImportCsv', el => {
   const kind = el.dataset.kind || 'sales'

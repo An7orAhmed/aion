@@ -15,6 +15,7 @@ import { mountMedia, mediaPathFor } from './media.js'
 import { fileList } from './fileops.js'
 import { askGitCredentials } from './gitauth.js'
 import { kaggleTab } from './kaggle.js'
+import { dockWinBtns, ensurePopupHandles } from './dockwin.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const STUDY_TAB = ['study', 'book', 'Learn']
@@ -57,7 +58,7 @@ function header(p) {
     ${p.types.includes('research') ? `<button class="btn icon" data-act="ppLearnPage" title="Open in Learn page">${icon('expand')}</button>` : ''}
     ${p.types.includes('circuit') ? `<button class="btn icon" data-act="ppDesign" data-path="${esc(p.path)}" title="Design canvas">${icon('layers')}</button>` : ''}
     ${p.types.includes('media') ? `<button class="btn icon" data-act="mdPage" data-path="${esc(p.path)}" data-tip="Open in page" aria-label="Open in page">${icon('expand')}</button>` : ''}
-    <button class="btn icon" data-act="homeClose" title="Close">${icon('x')}</button>
+    ${dockWinBtns({ closeAct: 'homeClose' })}
   </div>
   ${subHtml(p)}
   <div class="tabs pp-tabs">${tabsFor(p).map(([id, ic, label]) => `<button class="tab ${state.ui.panelTab === id ? 'on' : ''}" data-act="ppTab" data-tab="${id}" title="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`
@@ -937,7 +938,7 @@ function laptopPanel(panel) {
   const s = getSystem()
   const procs = allProcs().filter(x => x.status === 'running')
   const ext = allExternal()
-  panel.innerHTML = `<div class="dock-grip"></div><div class="pp-head"><div class="laptop">${icon('laptop')}</div><div class="col" style="flex:1"><b style="font-size:15px">${esc(s?.name || 'My PC')}</b><span class="small muted">${esc(s?.os || '')}${s?.model ? ` · ${esc(s.model)}` : ''}</span></div><button class="btn icon" data-act="homeClose">${icon('x')}</button></div>
+  panel.innerHTML = `<div class="dock-grip"></div><div class="pp-head"><div class="laptop">${icon('laptop')}</div><div class="col" style="flex:1"><b style="font-size:15px">${esc(s?.name || 'My PC')}</b><span class="small muted">${esc(s?.os || '')}${s?.model ? ` · ${esc(s.model)}` : ''}</span></div>${dockWinBtns({ closeAct: 'homeClose' })}</div>
     <div class="pp-body">
       ${s ? `<div class="kpis" style="grid-template-columns:repeat(2,1fr)">
         <div class="tile"><div class="k">${icon('gauge')}CPU</div><div class="v">${s.load == null ? '–' : `${Math.round(s.load * 100)}%`}</div><div class="s">${s.cores} cores</div></div>
@@ -962,7 +963,9 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   }
   if (!p) {
     current = null
-    return laptopPanel(panel)
+    laptopPanel(panel)
+    ensurePopupHandles(panel)
+    return
   }
   state.ui.panelTab ||= 'run'
   if (current !== p.path) panel.classList.remove('full')
@@ -974,6 +977,7 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   current = p.path
   if (soft && same) return softRender(panel, p)
   panel.innerHTML = `<div class="dock-grip"></div>${header(p)}<div class="pp-body" id="ppbody"></div>`
+  ensurePopupHandles(panel)
   renderBody(p)
 }
 

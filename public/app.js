@@ -7,15 +7,16 @@ import { stackedBars, hbars } from './charts.js'
 import { lastAiTab, PAGES, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
 import './tracker.js'
-import './runs.js'
+import { openRunDrawer } from './runs.js'
 import './notify.js'
 import './settingspage.js'
-import { connect, subscribe, activeCount } from './live.js'
+import { connect, subscribe, activeCount, getRunMeta } from './live.js'
 import { installBadge, manageTab } from './manage.js'
-import './home.js'
+import { openHomePanel } from './home.js'
 import './learn.js'
-import './business.js'
+import { openBizNode } from './business.js'
 import './media.js'
+import { POPOUT, onDockBack } from './dockwin.js'
 import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
@@ -668,10 +669,16 @@ on('refresh', async () => {
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]')
   if (!el || el.disabled) return
-  const fn = handlers[el.dataset.act]
+  const act = el.dataset.act
+  const fn = handlers[act]
   if (!fn) return
   e.preventDefault()
-  Promise.resolve(fn(el, e)).catch(err => console.error(err))
+  Promise.resolve(fn(el, e)).then(() => {
+    if (!POPOUT) return
+    if (act === 'close' && !$('#layer').innerHTML) window.close()
+    if (act === 'homeClose' && $('#ppanel')?.hidden) window.close()
+    if (act === 'bizPanelClose' && $('#bizpanel')?.hidden) window.close()
+  }).catch(err => console.error(err))
 })
 
 document.addEventListener('keydown', e => {
@@ -757,4 +764,63 @@ const settings = await api('/api/settings').catch(() => ({}))
 state.businessEnabled = settings.businessEnabled !== false
 setGlobalAi(settings.ai)
 setLearnAi(settings.learnAi)
-route()
+
+function waitForRun(id, ms = 4000) {
+  if (getRunMeta(id)) return Promise.resolve(getRunMeta(id))
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      off()
+      resolve(getRunMeta(id))
+    }, ms)
+    const off = subscribe('hello', () => {
+      if (getRunMeta(id)) {
+        clearTimeout(timer)
+        off()
+        resolve(getRunMeta(id))
+      }
+    })
+  })
+}
+
+async function bootPopout() {
+  document.body.classList.add('popout-mode')
+  const p = POPOUT
+  if (p.kind === 'project' || p.kind === 'machine') {
+    await pages.home($('#main'))
+    openHomePanel(p.kind === 'project' ? p.path : null, p.tab || undefined)
+    document.title = `${p.kind === 'project' ? p.path.split('/').pop() : 'My PC'} · Agent Hub`
+  } else if (p.kind === 'business') {
+    await pages.business($('#main'), p.node)
+    document.title = 'Business · Agent Hub'
+  } else if (p.kind === 'run') {
+    const meta = await waitForRun(p.id)
+    await openRunDrawer(p.id)
+    document.title = `${meta?.title || 'Run'} · Agent Hub`
+  } else if (p.kind === 'file') {
+    await openFile(p.path, { readonly: p.readonly, title: p.title || undefined })
+    document.title = `${p.title || p.path.split('/').pop()} · Agent Hub`
+  } else {
+    await route()
+  }
+}
+
+onDockBack(async p => {
+  if (!p) return
+  if (p.kind === 'project' || p.kind === 'machine') {
+    if (lastPage !== 'home') {
+      location.hash = '#/home'
+      await route()
+    }
+    openHomePanel(p.kind === 'project' ? p.path : null, p.tab || undefined)
+  } else if (p.kind === 'business') {
+    if (lastPage === 'business') openBizNode(p.node)
+    else location.hash = `#/business/${encodeURIComponent(p.node)}`
+  } else if (p.kind === 'run') {
+    openRunDrawer(p.id)
+  } else if (p.kind === 'file') {
+    openFile(p.path, { readonly: p.readonly, title: p.title || undefined })
+  }
+})
+
+if (POPOUT) bootPopout()
+else route()

@@ -7,11 +7,12 @@ import { renderBusinessSettings } from './biz-channels.js'
 import { renderSales, renderInvoices, renderProducts, renderCustomers, renderPurchases, openSaleModal } from './biz-commerce.js'
 import { renderMarketing, renderSupport } from './biz-growth.js'
 import { renderDashboard, renderKpisPanel, renderChannelPanel } from './biz-panels.js'
+import { dockWinBtns, ensurePopupHandles, resetPopup } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.biz.layout.v1'
 const COLLAPSE_KEY = 'hub.biz.collapsed.v1'
 const NODE_W = 236
-const GROUP_W = 198
+const GROUP_W = 218
 const CARD_H = 148
 const CARD_GAP = 28
 
@@ -269,7 +270,7 @@ function channelNodeHtml(leaf) {
   const cStatus = c.integration?.status || 'not_connected'
   const isConn = cStatus === 'connected'
   const isCfg = cStatus === 'configured'
-  const followers = c.metrics?.followers || c.metrics?.subscribers || 0
+  const followers = Number(c.followers || 0)
   const sel = selectedNode === leaf.id
   const match = matchesSearch(leaf.id, `${c.name} ${c.id} ${c.handle || ''} ${c.url || ''} channel`)
   const sub = isConn ? '<span style="color:var(--good)">Connected</span>'
@@ -462,39 +463,77 @@ function renderCanvas() {
 }
 
 function nodeMeta(id) {
+  const d = B.data
+  const s = d?.summary
   if (id === 'center') {
     return {
-      title: B.data?.config?.name || 'Business Dashboard',
-      sub: `${B.days === 'all' ? 'All time' : `Last ${B.days} days`} · Overview & KPIs`,
+      title: d?.config?.name || 'Business Hub',
+      sub: `${B.days === 'all' ? 'All time' : `Last ${B.days}d`} · ${money(s?.revenue || 0, true)} rev · ${s?.orders || 0} orders`,
       icon: 'store',
       color: 'var(--accent)',
       searchable: false,
-      tab: 'dashboard'
+      tab: 'dashboard',
+      actionHtml: `<button class="btn sm primary" data-act="bizAiBrief" title="AI Business Brief">${icon('sparkles')}<span>AI Brief</span></button>`
     }
   }
   if (id.startsWith('ch:')) {
     const cid = id.slice(3)
-    const c = B.data?.channels?.find(x => x.id === cid)
+    const c = d?.channels?.find(x => x.id === cid)
+    const cStatus = c?.integration?.status || 'not_connected'
+    const isConn = cStatus === 'connected'
+    const isCfg = cStatus === 'configured'
+    const statusChip = isConn ? '<span class="biz-pill ok">Connected</span>'
+      : isCfg ? '<span class="biz-pill warn">Configured</span>'
+        : '<span class="biz-pill">Not connected</span>'
+    const ext = c?.url ? `<a class="btn sm icon" href="${esc(c.url)}" target="_blank" rel="noopener" title="Open ${esc(c.name)}">${icon('external')}</a>` : ''
+    const primary = isConn
+      ? `<button class="btn sm" data-act="bizChSync" data-id="${esc(cid)}" title="Sync ${esc(c?.name || cid)}">${icon('refresh')}<span>Sync</span></button>`
+      : `<button class="btn sm primary" data-act="bizChGuide" data-id="${esc(cid)}" title="Connect ${esc(c?.name || cid)}">${icon('plug')}<span>${isCfg ? 'Manage' : 'Connect'}</span></button>`
     return {
       title: c?.name || cid,
-      sub: c?.handle || c?.url || 'Channel Inspector',
+      sub: c?.handle || c?.url || c?.kind || 'Channel',
+      badgeHtml: statusChip,
       icon: null,
       customIcon: chIcon(cid),
       color: CH_COLORS[cid] || '#6b7280',
       searchable: false,
       tab: 'channel',
-      channelId: cid
+      channelId: cid,
+      actionHtml: `${ext}${primary}`
     }
   }
   const m = MODULES.find(x => x.id === id)
-  if (m) {
+  if (m && d && s) {
+    const subs = {
+      'm:sales': `${s.orders} orders · ${s.pendingShipCount} to ship · ${money(s.revenue, true)}`,
+      'm:products': `${d.products.filter(p => p.active !== false).length} active · ${s.lowStockCount} low stock`,
+      'm:customers': `${d.customers.length} contacts · ${Math.round(s.repeatRate * 100)}% repeat`,
+      'm:invoices': `${d.invoices.length} invoices · ${s.unpaidInvoices ? `${s.unpaidInvoices} unpaid` : 'all settled'}`,
+      'm:purchases': `${d.purchases.length} entries · ${d.suppliers.length} suppliers`,
+      'm:marketing': `${d.marketing.posts.length} posts · ${d.marketing.campaigns.length} campaigns`,
+      'm:support': `${s.openTicketsCount} open · ${d.support.templates.length} quick replies`,
+      'm:kpis': `${d.kpis.length} goals · Margin ${Math.round(s.margin * 100)}%`,
+      'm:settings': `${d.channels.filter(c => c.integration?.status === 'connected').length}/${d.channels.length} connected · ${d.config.currency || 'BDT'}`
+    }
+    const actions = {
+      'm:sales': `<button class="btn sm primary" data-act="bizSaleEdit">${icon('plus')}<span>Order</span></button>`,
+      'm:products': `<button class="btn sm primary" data-act="bizProdEdit">${icon('plus')}<span>Product</span></button>`,
+      'm:customers': `<button class="btn sm primary" data-act="bizCustEdit">${icon('plus')}<span>Customer</span></button>`,
+      'm:invoices': `<button class="btn sm primary" data-act="bizInvEdit">${icon('plus')}<span>Invoice</span></button>`,
+      'm:purchases': `<button class="btn sm primary" data-act="bizPurEdit">${icon('plus')}<span>Expense</span></button>`,
+      'm:marketing': `<button class="btn sm primary" data-act="bizMultiPost">${icon('send')}<span>Publish</span></button>`,
+      'm:support': `<button class="btn sm primary" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button>`,
+      'm:kpis': `<button class="btn sm primary" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button>`,
+      'm:settings': `<button class="btn sm primary" data-act="bizChEdit">${icon('plus')}<span>Channel</span></button>`
+    }
     return {
       title: m.name,
-      sub: 'Detailed Control Panel',
+      sub: subs[m.id] || 'Focused workspace',
       icon: m.icon,
       color: m.color,
       searchable: m.searchable,
-      tab: m.tab
+      tab: m.tab,
+      actionHtml: actions[m.id] || ''
     }
   }
   return nodeMeta('center')
@@ -505,6 +544,7 @@ function paintPanelBody() {
   if (!el || !B.data || !selectedNode) return
   const meta = nodeMeta(selectedNode)
   B.tab = meta.tab
+  B.panelFull = panelFull
   if (meta.tab === 'dashboard') return renderDashboard(el)
   if (meta.tab === 'kpis') return renderKpisPanel(el)
   if (meta.tab === 'channel') return renderChannelPanel(el, meta.channelId)
@@ -524,38 +564,46 @@ function renderSidePanel() {
   const home = $('.biz-canvas')
   if (!panel || !home) return
   if (!selectedNode || !B.data) {
+    resetPopup(panel)
     panel.hidden = true
+    panel.dataset.node = ''
     panel.classList.remove('full')
-    home.classList.remove('with-panel')
+    home.classList.remove('with-panel', 'panel-floating')
+    B.panelFull = false
     return
   }
   const meta = nodeMeta(selectedNode)
+  B.panelFull = panelFull
   panel.hidden = false
+  panel.dataset.node = selectedNode
+  if (panelFull) resetPopup(panel)
   panel.classList.toggle('full', panelFull)
+  panel.style.setProperty('--dock-c', meta.color)
   home.classList.add('with-panel')
   panel.innerHTML = `
-    <div class="pp-head">
+    <div class="dock-grip"></div>
+    <div class="pp-head biz-dock-head">
       <div class="tbadge" style="--c:${meta.color}">${meta.customIcon || icon(meta.icon)}</div>
       <div class="col" style="flex:1;min-width:0">
-        <b class="ellipsis" style="font-size:15px">${esc(meta.title)}</b>
+        <div class="row" style="gap:6px;min-width:0">
+          <b class="ellipsis" style="font-size:15px">${esc(meta.title)}</b>
+          ${meta.badgeHtml || ''}
+        </div>
         <span class="small muted ellipsis">${esc(meta.sub)}</span>
       </div>
-      <div class="row" style="gap:4px;flex:none">
+      <div class="row" style="gap:6px;flex:none">
+        ${meta.actionHtml || ''}
         <button class="btn sm icon" data-act="bizPanelFull" title="${panelFull ? 'Dock side panel' : 'Expand full screen'}">${icon(panelFull ? 'shrink' : 'expand')}</button>
-        <button class="btn sm icon" data-act="bizPanelClose" title="Close panel">${icon('x')}</button>
+        ${dockWinBtns({ sm: true, closeAct: 'bizPanelClose', closeTitle: 'Close panel' })}
       </div>
     </div>
-    <div class="biz-panel-nav">
-      ${QUICK_TABS.map(([id, ic, label]) => `
-        <button type="button" class="chip ${selectedNode === id ? 'on' : ''}" data-act="bizNodeOpen" data-id="${id}">${icon(ic)}<span>${label}</span></button>
-      `).join('')}
-    </div>
     ${meta.searchable ? `<div class="biz-panel-search">
-      <div class="search" style="width:100%">${icon('search')}<input id="bizpq" placeholder="Search ${esc(meta.title.toLowerCase())}…" value="${esc(B.q || '')}" autocomplete="off"></div>
+      <div class="search" style="width:100%">${icon('search')}<input id="bizpq" placeholder="Filter ${esc(meta.title.toLowerCase())}…" value="${esc(B.q || '')}" autocomplete="off"></div>
     </div>` : ''}
     <div class="pp-body">
       <div id="bizview"></div>
     </div>`
+  ensurePopupHandles(panel)
 
   if (meta.searchable) {
     $('#bizpq', panel).addEventListener('input', e => {
@@ -696,6 +744,10 @@ on('bizPanelFull', () => {
   panelFull = !panelFull
   renderSidePanel()
 })
+
+export function openBizNode(id) {
+  openNodePanel(id, { focus: true })
+}
 on('bizGroupToggle', el => toggleGroup(el.dataset.id))
 on('bizFocus', el => {
   const pos = posOf(el.dataset.id)
@@ -730,11 +782,11 @@ on('bizPipeGo', el => {
   openNodePanel('m:sales', { focus: true })
 })
 on('bizOpenFbLive', () => {
-  B.sub.mkt = 'facebook'
+  B.sub.mkt = 'fb'
   openNodePanel('m:marketing', { focus: true })
 })
 on('bizOpenFbInbox', () => {
-  B.sub.sup = 'facebook'
+  B.sub.sup = 'fbmsg'
   openNodePanel('m:support', { focus: true })
 })
 on('bizChFilter', el => {
@@ -872,7 +924,7 @@ pages.business = async (main, arg) => {
     <div class="hud tr">
       <button class="btn primary" data-act="bizQuickSale" title="New Order (N)">${icon('plus')}<span class="hide-sm">Order</span></button>
       <button class="btn" data-act="bizMultiPost" title="Publish to Socials">${icon('send')}<span class="hide-sm">Post</span></button>
-      <div class="btngroup">
+      <div class="btngroup biz-zoom-group">
         <button class="btn icon" data-act="bizZoom" data-z="0.8" title="Zoom out">−</button>
         <button class="btn icon" data-act="bizFit" title="Fit mind map">${icon('target')}</button>
         <button class="btn icon" data-act="bizZoom" data-z="1.25" title="Zoom in">+</button>

@@ -1,5 +1,6 @@
 import { prefs } from './prefs.js'
 import { icon } from './icons.js'
+import { dockWinBtns } from './dockwin.js'
 
 export const $ = (sel, root = document) => root.querySelector(sel)
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
@@ -109,20 +110,21 @@ export function closeLayer() {
   if (closeHandler && closeHandler() === false) return
   closeHandler = null
   $('#layer').innerHTML = ''
-  document.body.classList.remove('has-dock')
+  document.body.classList.remove('has-dock', 'dock-floating')
 }
 
 export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '' } = {}) {
   closeHandler = onClose || null
+  document.body.classList.remove('dock-floating')
   document.body.classList.toggle('has-dock', docked)
   $('#layer').innerHTML = `
     ${docked ? '' : '<div class="overlay" data-act="close"></div>'}
     <aside class="drawer ${docked ? 'docked' : ''} ${cls}" role="dialog" aria-label="${esc(title)}">
       ${docked ? '<div class="dock-grip"></div>' : ''}
       <div class="drawer-head">
-        <div class="col" style="flex:1"><div class="t ellipsis">${esc(title)}</div>${sub ? `<div class="small muted ellipsis">${sub}</div>` : ''}</div>
+        <div class="col" style="flex:1;min-width:0"><div class="t ellipsis">${esc(title)}</div>${sub ? `<div class="small muted ellipsis">${sub}</div>` : ''}</div>
         ${actions}
-        <button class="btn icon" data-act="close" aria-label="Close">${icon('x')}</button>
+        ${dockWinBtns()}
       </div>
       <div class="drawer-body">${body}</div>
     </aside>`
@@ -131,7 +133,7 @@ export function drawer(title, body, { sub = '', actions = '', onClose, docked = 
 
 export function modal(title, body, footer) {
   closeHandler = null
-  document.body.classList.remove('has-dock')
+  document.body.classList.remove('has-dock', 'dock-floating')
   $('#layer').innerHTML = `
     <div class="overlay" data-act="close"></div>
     <div class="modal" role="dialog" aria-label="${esc(title)}">

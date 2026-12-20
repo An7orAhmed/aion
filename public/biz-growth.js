@@ -17,6 +17,95 @@ export function renderMarketing(el) {
   const totalLeads = campaigns.reduce((s, c) => s + (c.leads || 0), 0)
   const roas = totalSpent > 0 ? (totalRev / totalSpent).toFixed(2) : '0.00'
 
+  const postsDocked = fPosts.length ? `<div class="biz-cards">${fPosts.map(p => `<div class="biz-rcard">
+    <div class="biz-rcard-top">
+      <div class="col" style="flex:1;min-width:0">
+        <b class="ellipsis">${esc(p.title)}</b>
+        <span class="small muted mono">${esc(p.scheduledDate)} · ${esc(p.kind)}</span>
+      </div>
+      ${statusPill(p.status)}
+    </div>
+    ${p.caption ? `<div class="small muted biz-clamp2">${esc(p.caption)}</div>` : ''}
+    <div class="biz-rcard-foot">
+      ${chBadge(p.channel)}
+      <div class="sp"></div>
+      ${p.status !== 'published' ? `<button class="btn sm" data-act="bizPostNext" data-id="${p.id}" title="Advance status">${icon('right')}${({ idea: 'Draft', draft: 'Schedule', scheduled: 'Publish' })[p.status]}</button>` : ''}
+      ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
+      <button class="btn sm icon" data-act="bizPostEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
+      <button class="btn sm icon danger" data-act="bizPostDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
+    </div>
+  </div>`).join('')}</div>` : `<div class="card">${empty('megaphone', 'No content planned yet. Plan a post for Facebook, Instagram, LinkedIn, YouTube, or Website.')}</div>`
+
+  const campsDocked = fCamps.length ? `<div class="biz-cards">${fCamps.map(c => {
+    const r = c.spent > 0 ? `${(c.revenue / c.spent).toFixed(2)}x` : '–'
+    const pct = c.budget > 0 ? Math.min(100, Math.round((c.spent / c.budget) * 100)) : 0
+    return `<div class="biz-rcard">
+      <div class="biz-rcard-top">
+        <div class="col" style="flex:1;min-width:0">
+          <b class="ellipsis">${esc(c.name)}</b>
+          <span class="small muted mono">${esc(c.startDate)}${c.endDate ? ` → ${esc(c.endDate)}` : ''}</span>
+        </div>
+        ${statusPill(c.status)}
+      </div>
+      <div class="biz-rcard-stats">
+        <div class="biz-mini"><div class="k">Spent / Budget</div><div class="v">${money(c.spent, true)} <span class="small muted">/ ${money(c.budget, true)}</span></div></div>
+        <div class="biz-mini"><div class="k">Leads</div><div class="v">${c.leads || 0}</div></div>
+        <div class="biz-mini"><div class="k">ROAS</div><div class="v" style="color:${c.spent > 0 && c.revenue / c.spent >= 2 ? 'var(--good)' : 'var(--text)'}">${r}</div></div>
+      </div>
+      ${c.budget > 0 ? `<div class="meter" style="height:5px"><div style="width:${pct}%;background:${pct > 95 ? 'var(--warn)' : 'var(--accent)'}"></div></div>` : ''}
+      <div class="biz-rcard-foot">
+        ${chBadge(c.channel)}
+        <span class="small muted">Rev <b>${money(c.revenue, true)}</b></span>
+        <div class="sp"></div>
+        <button class="btn sm icon" data-act="bizCampEdit" data-id="${c.id}" title="Edit">${icon('pencil')}</button>
+        <button class="btn sm icon danger" data-act="bizCampDel" data-id="${c.id}" title="Delete">${icon('trash')}</button>
+      </div>
+    </div>`
+  }).join('')}</div>` : `<div class="card">${empty('trend', 'No ad campaigns yet.')}</div>`
+
+  const postsTable = `<div class="card biz-table-wrap">
+    ${fPosts.length ? `<table class="biz-table">
+      <thead><tr><th>Date</th><th>Channel</th><th>Title</th><th>Type</th><th>Status</th><th></th></tr></thead>
+      <tbody>${fPosts.map(p => `<tr>
+        <td class="mono small">${esc(p.scheduledDate)}</td>
+        <td>${chBadge(p.channel)}</td>
+        <td><b>${esc(p.title)}</b>${p.caption ? `<div class="small muted ellipsis" style="max-width:360px">${esc(p.caption)}</div>` : ''}</td>
+        <td class="small muted">${esc(p.kind)}</td>
+        <td>${statusPill(p.status)}</td>
+        <td class="n" style="white-space:nowrap">
+          ${p.status !== 'published' ? `<button class="btn sm" data-act="bizPostNext" data-id="${p.id}" title="Advance status">${icon('right')}${({ idea: 'Draft', draft: 'Schedule', scheduled: 'Publish' })[p.status]}</button>` : ''}
+          ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
+          <button class="btn sm icon" data-act="bizPostEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
+          <button class="btn sm icon danger" data-act="bizPostDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>` : empty('megaphone', 'No content planned yet. Add a post for Facebook, Instagram, LinkedIn, YouTube, or Website.')}
+  </div>`
+
+  const campsTable = `<div class="card biz-table-wrap">
+    ${fCamps.length ? `<table class="biz-table">
+      <thead><tr><th>Campaign</th><th>Channel</th><th>Dates</th><th>Status</th><th class="n">Budget</th><th class="n">Spent</th><th class="n">Leads</th><th class="n">Revenue</th><th class="n">ROAS</th><th></th></tr></thead>
+      <tbody>${fCamps.map(c => {
+        const r = c.spent > 0 ? `${(c.revenue / c.spent).toFixed(2)}x` : '–'
+        return `<tr>
+          <td><b>${esc(c.name)}</b></td>
+          <td>${chBadge(c.channel)}</td>
+          <td class="small muted mono">${esc(c.startDate)}${c.endDate ? ` → ${esc(c.endDate)}` : ''}</td>
+          <td>${statusPill(c.status)}</td>
+          <td class="n">${money(c.budget)}</td>
+          <td class="n">${money(c.spent)}</td>
+          <td class="n">${c.leads || 0}</td>
+          <td class="n">${money(c.revenue)}</td>
+          <td class="n"><b>${r}</b></td>
+          <td class="n" style="white-space:nowrap">
+            <button class="btn sm icon" data-act="bizCampEdit" data-id="${c.id}">${icon('pencil')}</button>
+            <button class="btn sm icon danger" data-act="bizCampDel" data-id="${c.id}">${icon('trash')}</button>
+          </td>
+        </tr>`
+      }).join('')}</tbody>
+    </table>` : empty('trend', 'No ad campaigns yet.')}
+  </div>`
+
   el.innerHTML = `
     <div class="biz-kpis">
       <div class="biz-kpi"><div class="k">${icon('megaphone')}Posts Planned</div><div class="v">${posts.filter(p => p.status !== 'published').length}</div><div class="s">${posts.filter(p => p.status === 'published').length} published</div></div>
@@ -26,70 +115,31 @@ export function renderMarketing(el) {
     </div>
     <div class="biz-bar">
       <div class="tabs">
-        <button class="tab ${view === 'posts' ? 'on' : ''}" data-act="bizMktView" data-v="posts">Content Calendar (${posts.length})</button>
-        <button class="tab ${view === 'campaigns' ? 'on' : ''}" data-act="bizMktView" data-v="campaigns">Ad Campaigns (${campaigns.length})</button>
-        <button class="tab ${view === 'fb' ? 'on' : ''}" data-act="bizMktView" data-v="fb">${chIcon('facebook')}Facebook Live</button>
+        <button class="tab ${view === 'posts' ? 'on' : ''}" data-act="bizMktView" data-v="posts">Calendar (${posts.length})</button>
+        <button class="tab ${view === 'campaigns' ? 'on' : ''}" data-act="bizMktView" data-v="campaigns">Ads (${campaigns.length})</button>
+        <button class="tab ${view === 'fb' ? 'on' : ''}" data-act="bizMktView" data-v="fb">${chIcon('facebook')}FB Live</button>
       </div>
       ${view !== 'fb' ? `<select class="input" id="bizMktCh" style="width:auto">${chOptions(ch, true)}</select>` : ''}
       <div class="sp"></div>
-      <button class="btn" data-act="bizAiCopy">${icon('sparkles')}AI Copywriter</button>
-      <button class="btn primary" data-act="bizMultiPost">${icon('send')}Publish to Socials</button>
+      <button class="btn sm" data-act="bizAiCopy">${icon('sparkles')}AI Copy</button>
       ${view === 'posts'
-        ? `<button class="btn" data-act="bizPostEdit">${icon('plus')}Plan Post</button>`
+        ? `<button class="btn sm" data-act="bizPostEdit">${icon('plus')}Plan Post</button>`
         : view === 'campaigns'
-          ? `<button class="btn" data-act="bizCampEdit">${icon('plus')}New Campaign</button>`
-          : `<button class="btn" data-act="bizFbRefresh">${icon('refresh')}Refresh Feed</button>`}
+          ? `<button class="btn sm" data-act="bizCampEdit">${icon('plus')}Campaign</button>`
+          : `<button class="btn sm" data-act="bizFbRefresh">${icon('refresh')}Refresh</button>`}
     </div>
-    ${view === 'fb' ? `<div id="bizfbfull" class="col" style="gap:12px"><div class="card"><div class="small muted">Loading Facebook posts, comments & messages…</div></div></div>`
-      : view === 'posts' ? `
-      <div class="card biz-table-wrap">
-        ${fPosts.length ? `<table class="biz-table">
-          <thead><tr><th>Date</th><th>Channel</th><th>Title</th><th>Type</th><th>Status</th><th></th></tr></thead>
-          <tbody>${fPosts.map(p => `<tr>
-            <td class="mono small">${esc(p.scheduledDate)}</td>
-            <td>${chBadge(p.channel)}</td>
-            <td><b>${esc(p.title)}</b>${p.caption ? `<div class="small muted ellipsis" style="max-width:360px">${esc(p.caption)}</div>` : ''}</td>
-            <td class="small muted">${esc(p.kind)}</td>
-            <td>${statusPill(p.status)}</td>
-            <td class="n" style="white-space:nowrap">
-              ${p.status !== 'published' ? `<button class="btn sm" data-act="bizPostNext" data-id="${p.id}" title="Advance status">${icon('right')}${({ idea: 'Draft', draft: 'Schedule', scheduled: 'Publish' })[p.status]}</button>` : ''}
-              ${p.url ? `<a class="btn sm icon" href="${esc(p.url)}" target="_blank" rel="noopener" title="Open link">${icon('external')}</a>` : ''}
-              <button class="btn sm icon" data-act="bizPostEdit" data-id="${p.id}" title="Edit">${icon('pencil')}</button>
-              <button class="btn sm icon danger" data-act="bizPostDel" data-id="${p.id}" title="Delete">${icon('trash')}</button>
-            </td>
-          </tr>`).join('')}</tbody>
-        </table>` : empty('megaphone', 'No content planned yet. Add a post for Facebook, Instagram, LinkedIn, YouTube, or Website.')}
-      </div>` : `
-      <div class="card biz-table-wrap">
-        ${fCamps.length ? `<table class="biz-table">
-          <thead><tr><th>Campaign</th><th>Channel</th><th>Dates</th><th>Status</th><th class="n">Budget</th><th class="n">Spent</th><th class="n">Leads</th><th class="n">Revenue</th><th class="n">ROAS</th><th></th></tr></thead>
-          <tbody>${fCamps.map(c => {
-            const r = c.spent > 0 ? `${(c.revenue / c.spent).toFixed(2)}x` : '–'
-            return `<tr>
-              <td><b>${esc(c.name)}</b></td>
-              <td>${chBadge(c.channel)}</td>
-              <td class="small muted mono">${esc(c.startDate)}${c.endDate ? ` → ${esc(c.endDate)}` : ''}</td>
-              <td>${statusPill(c.status)}</td>
-              <td class="n">${money(c.budget)}</td>
-              <td class="n">${money(c.spent)}</td>
-              <td class="n">${c.leads || 0}</td>
-              <td class="n">${money(c.revenue)}</td>
-              <td class="n"><b>${r}</b></td>
-              <td class="n" style="white-space:nowrap">
-                <button class="btn sm icon" data-act="bizCampEdit" data-id="${c.id}">${icon('pencil')}</button>
-                <button class="btn sm icon danger" data-act="bizCampDel" data-id="${c.id}">${icon('trash')}</button>
-              </td>
-            </tr>`
-          }).join('')}</tbody>
-        </table>` : empty('trend', 'No ad campaigns yet.')}
-      </div>`}`
+    ${view === 'fb'
+      ? `<div id="bizfbfull" class="col" style="gap:12px"><div class="card"><div class="small muted">Loading Facebook posts, comments & messages…</div></div></div>`
+      : view === 'posts'
+        ? (B.panelFull ? postsTable : postsDocked)
+        : (B.panelFull ? campsTable : campsDocked)}`
 
   const sel = $('#bizMktCh', el)
   if (sel) sel.onchange = e => { B.channelFilter = e.target.value; renderMarketing(el) }
   if (view === 'fb') loadFacebookLive($('#bizfbfull', el), 'all')
 }
 
-async function loadFacebookLive(box, mode = 'all') {
+export async function loadFacebookLive(box, mode = 'all') {
   if (!box?.isConnected) return
   box.innerHTML = `<div class="card"><div class="small muted">Loading live Facebook data…</div></div>`
   let data
@@ -148,7 +198,7 @@ async function loadFacebookLive(box, mode = 'all') {
     </div>`).join('') : (!data.messagesError ? empty('headphones', 'No Page inbox messages found.') : '')}
   </div>`
 
-  box.innerHTML = mode === 'messages' ? msgsCard : `<div class="grid g2">${postsCard}${msgsCard}</div>`
+  box.innerHTML = mode === 'messages' ? msgsCard : mode === 'posts' ? postsCard : `<div class="grid g2">${postsCard}${msgsCard}</div>`
 
   box.querySelectorAll('.fb-cmt-form').forEach(f => {
     f.onsubmit = async e => {
@@ -187,6 +237,44 @@ export function renderSupport(el) {
 
   const fTickets = tickets.filter(t => (ch === 'all' || t.channel === ch) && match(q, t.ticketNo, t.subject, t.customerName, t.customerPhone, t.channel, t.status))
 
+  const ticketsDocked = fTickets.length ? `<div class="biz-cards">${fTickets.map(t => `<div class="biz-rcard">
+    <div class="biz-rcard-top">
+      <div class="col" style="flex:1;min-width:0">
+        <a href="#" data-act="bizTicketOpen" data-id="${t.id}" class="ellipsis" style="color:var(--text);font-weight:600;text-decoration:none">${esc(t.subject)}</a>
+        <span class="small muted"><span class="mono">${esc(t.ticketNo)}</span> · ${esc(t.customerName)}${t.customerPhone ? ` · ${esc(t.customerPhone)}` : ''}</span>
+      </div>
+      <div class="row" style="gap:4px;flex:none">${statusPill(t.priority)}${statusPill(t.status)}</div>
+    </div>
+    <div class="biz-rcard-foot">
+      ${chBadge(t.channel)}
+      <span class="small muted">${ago(t.updatedAt)}</span>
+      <div class="sp"></div>
+      ${t.status !== 'resolved' ? `<button class="btn sm" data-act="bizTicketResolve" data-id="${t.id}">${icon('check')}Resolve</button>` : ''}
+      <button class="btn sm" data-act="bizTicketOpen" data-id="${t.id}">Open</button>
+      <button class="btn sm icon danger" data-act="bizTicketDel" data-id="${t.id}" title="Delete">${icon('trash')}</button>
+    </div>
+  </div>`).join('')}</div>` : `<div class="card">${empty('headphones', 'No support tickets. Inbox zero!')}</div>`
+
+  const ticketsTable = `<div class="card biz-table-wrap">
+    ${fTickets.length ? `<table class="biz-table">
+      <thead><tr><th>#</th><th>Channel</th><th>Customer</th><th>Subject</th><th>Priority</th><th>Status</th><th>Updated</th><th></th></tr></thead>
+      <tbody>${fTickets.map(t => `<tr>
+        <td class="mono small">${esc(t.ticketNo)}</td>
+        <td>${chBadge(t.channel)}</td>
+        <td><b>${esc(t.customerName)}</b>${t.customerPhone ? `<div class="small muted">${esc(t.customerPhone)}</div>` : ''}</td>
+        <td><a href="#" data-act="bizTicketOpen" data-id="${t.id}" style="color:var(--text);font-weight:500">${esc(t.subject)}</a></td>
+        <td>${statusPill(t.priority)}</td>
+        <td>${statusPill(t.status)}</td>
+        <td class="small muted">${ago(t.updatedAt)}</td>
+        <td class="n" style="white-space:nowrap">
+          ${t.status !== 'resolved' ? `<button class="btn sm" data-act="bizTicketResolve" data-id="${t.id}">${icon('check')}Resolve</button>` : ''}
+          <button class="btn sm" data-act="bizTicketOpen" data-id="${t.id}">Open</button>
+          <button class="btn sm icon danger" data-act="bizTicketDel" data-id="${t.id}">${icon('trash')}</button>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>` : empty('headphones', 'No support tickets. Inbox zero!')}
+  </div>`
+
   el.innerHTML = `
     <div class="biz-kpis">
       <div class="biz-kpi ${tickets.some(t => t.status === 'open') ? 'bad' : 'good'}"><div class="k">${icon('headphones')}Open Tickets</div><div class="v">${tickets.filter(t => t.status === 'open').length}</div></div>
@@ -197,40 +285,21 @@ export function renderSupport(el) {
     <div class="biz-bar">
       <div class="tabs">
         <button class="tab ${view === 'tickets' ? 'on' : ''}" data-act="bizSupView" data-v="tickets">Tickets (${tickets.length})</button>
-        <button class="tab ${view === 'templates' ? 'on' : ''}" data-act="bizSupView" data-v="templates">Quick Replies (${templates.length})</button>
-        <button class="tab ${view === 'fbmsg' ? 'on' : ''}" data-act="bizSupView" data-v="fbmsg">${chIcon('facebook')}Facebook Messages</button>
+        <button class="tab ${view === 'templates' ? 'on' : ''}" data-act="bizSupView" data-v="templates">Replies (${templates.length})</button>
+        <button class="tab ${view === 'fbmsg' ? 'on' : ''}" data-act="bizSupView" data-v="fbmsg">${chIcon('facebook')}FB Inbox</button>
       </div>
       ${view === 'tickets' ? `<select class="input" id="bizSupCh" style="width:auto">${chOptions(ch, true)}</select>` : ''}
       <div class="sp"></div>
       ${view === 'tickets'
-        ? `<button class="btn primary" data-act="bizTicketNew">${icon('plus')}New Ticket</button>`
+        ? `<button class="btn sm primary" data-act="bizTicketNew">${icon('plus')}New Ticket</button>`
         : view === 'templates'
-          ? `<button class="btn primary" data-act="bizTplEdit">${icon('plus')}New Template</button>`
-          : `<button class="btn" data-act="bizFbMsgRefresh">${icon('refresh')}Refresh Messages</button>`}
+          ? `<button class="btn sm primary" data-act="bizTplEdit">${icon('plus')}New Template</button>`
+          : `<button class="btn sm" data-act="bizFbMsgRefresh">${icon('refresh')}Refresh</button>`}
     </div>
-    ${view === 'fbmsg' ? `<div id="bizfbmsgs"></div>` : view === 'tickets' ? `
-      <div class="card biz-table-wrap">
-        ${fTickets.length ? `<table class="biz-table">
-          <thead><tr><th>#</th><th>Channel</th><th>Customer</th><th>Subject</th><th>Priority</th><th>Status</th><th>Updated</th><th></th></tr></thead>
-          <tbody>${fTickets.map(t => `<tr>
-            <td class="mono small">${esc(t.ticketNo)}</td>
-            <td>${chBadge(t.channel)}</td>
-            <td><b>${esc(t.customerName)}</b>${t.customerPhone ? `<div class="small muted">${esc(t.customerPhone)}</div>` : ''}</td>
-            <td><a href="#" data-act="bizTicketOpen" data-id="${t.id}" style="color:var(--text);font-weight:500">${esc(t.subject)}</a></td>
-            <td>${statusPill(t.priority)}</td>
-            <td>${statusPill(t.status)}</td>
-            <td class="small muted">${ago(t.updatedAt)}</td>
-            <td class="n" style="white-space:nowrap">
-              ${t.status !== 'resolved' ? `<button class="btn sm" data-act="bizTicketResolve" data-id="${t.id}">${icon('check')}Resolve</button>` : ''}
-              <button class="btn sm" data-act="bizTicketOpen" data-id="${t.id}">Open</button>
-              <button class="btn sm icon danger" data-act="bizTicketDel" data-id="${t.id}">${icon('trash')}</button>
-            </td>
-          </tr>`).join('')}</tbody>
-        </table>` : empty('headphones', 'No support tickets. Inbox zero!')}
-      </div>` : `
+    ${view === 'fbmsg' ? `<div id="bizfbmsgs"></div>` : view === 'tickets' ? (B.panelFull ? ticketsTable : ticketsDocked) : `
       <div class="grid g2">
         ${templates.map(t => `<div class="card col" style="gap:8px">
-          <div class="row"><b>${esc(t.title)}</b><div class="sp"></div>
+          <div class="row" style="gap:6px"><b class="ellipsis" style="flex:1;min-width:0">${esc(t.title)}</b>
             <button class="btn sm" data-act="bizTplCopy" data-id="${t.id}">${icon('copy')}Copy</button>
             <button class="btn sm icon" data-act="bizTplEdit" data-id="${t.id}">${icon('pencil')}</button>
             <button class="btn sm icon danger" data-act="bizTplDel" data-id="${t.id}">${icon('trash')}</button>

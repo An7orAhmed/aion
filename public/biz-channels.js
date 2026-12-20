@@ -4,7 +4,7 @@ import { on } from './shared.js'
 import { modelSelect } from './runs.js'
 import { B, CH_COLORS, chIcon, money, todayStr, datalist } from './biz-shared.js'
 
-const CHANNEL_GUIDES = {
+export const CHANNEL_GUIDES = {
   facebook: {
     portalName: 'Meta Business Suite',
     portalUrl: 'https://business.facebook.com/',
@@ -118,7 +118,7 @@ const CHANNEL_GUIDES = {
   }
 }
 
-const DEFAULT_GUIDE = {
+export const DEFAULT_GUIDE = {
   portalName: 'Channel Dashboard',
   portalUrl: '',
   accountLabel: 'Account / Store ID',
@@ -143,98 +143,115 @@ const AI_AGENTS = [['', 'Same as default'], ['claude', 'Claude Code'], ['codex',
 
 export function renderBusinessSettings(el) {
   const cfg = B.data.config
+  const view = B.sub.setView || 'profile'
+  const connCount = B.data.channels.filter(c => c.integration?.status === 'connected').length
+
+  const profileHtml = `<div class="card">
+    <h3>${icon('settings')}Business Profile & Invoicing</h3>
+    <form class="biz-form" id="bizcfgform">
+      <div class="biz-field"><label>Business Name</label><input name="name" value="${esc(cfg.name)}" required></div>
+      <div class="biz-field"><label>Tagline</label><input name="tagline" value="${esc(cfg.tagline)}"></div>
+      <div class="biz-field"><label>Phone</label><input name="phone" value="${esc(cfg.phone)}"></div>
+      <div class="biz-field"><label>Email</label><input name="email" value="${esc(cfg.email)}"></div>
+      <div class="biz-field full"><label>Address (shown on invoices)</label><input name="address" value="${esc(cfg.address)}"></div>
+      <div class="biz-field"><label>Website</label><input name="website" value="${esc(cfg.website)}"></div>
+      <div class="biz-field"><label>Default Tax %</label><input name="taxRate" type="number" step="0.1" min="0" max="100" value="${cfg.taxRate}"></div>
+      <div class="biz-field"><label>Currency Code</label><input name="currency" list="dl-cur-code" value="${esc(cfg.currency)}" placeholder="BDT / USD">${datalist('dl-cur-code', ['BDT', 'USD', 'EUR', 'GBP', 'INR', 'AED', 'SAR'])}</div>
+      <div class="biz-field"><label>Currency Symbol</label><input name="symbol" list="dl-cur-sym" value="${esc(cfg.symbol)}" placeholder="৳ / $">${datalist('dl-cur-sym', ['৳', '$', '€', '£', '₹', 'د.إ'])}</div>
+      <div class="biz-field"><label>Invoice Prefix</label><input name="invoicePrefix" value="${esc(cfg.invoicePrefix)}"></div>
+      <div class="biz-field"><label>Next Invoice #</label><input name="nextInvoice" type="number" min="1" value="${cfg.nextInvoice}"></div>
+      <div class="biz-field full">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px">
+          <button type="submit" class="btn sm primary">${icon('save')}Save Business Profile</button>
+        </div>
+      </div>
+    </form>
+  </div>`
+
+  const aiHtml = `<div class="card" id="biztabai">
+    <h3>${icon('sparkles')}Business AI Agent</h3>
+    <div class="small muted">Loading AI options…</div>
+  </div>`
+
+  const dataHtml = `<div class="col" style="gap:12px;min-width:0">
+    <div class="card">
+      <h3>${icon('archive')}Backup & Data Export</h3>
+      <div class="small muted" style="margin:-4px 0 10px">All business data is stored locally in <span class="mono">~/.agent-hub/business/</span>.</div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn sm primary" id="bizbkdl2">${icon('download')}Export JSON Backup</button>
+        <label class="btn sm" style="cursor:pointer">${icon('upload')}Restore Backup<input type="file" id="bizbkup2" accept=".json,application/json" style="display:none"></label>
+      </div>
+      <div class="chips">
+        <button type="button" class="chip" data-act="bizCsv" data-kind="sales">${icon('download')}Sales CSV</button>
+        <button type="button" class="chip" data-act="bizCsv" data-kind="invoices">${icon('download')}Invoices CSV</button>
+        <button type="button" class="chip" data-act="bizCsv" data-kind="products">${icon('download')}Products CSV</button>
+        <button type="button" class="chip" data-act="bizCsv" data-kind="customers">${icon('download')}Customers CSV</button>
+        <button type="button" class="chip" data-act="bizCsv" data-kind="purchases">${icon('download')}Purchases CSV</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>${icon('zap')}Bulk Import & Shortcuts</h3>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="btn sm" data-act="bizImportCsv" data-kind="sales">${icon('upload')}Import Sales CSV</button>
+        <button type="button" class="btn sm" data-act="bizImportCsv" data-kind="products">${icon('upload')}Import Products CSV</button>
+      </div>
+      <div class="chips">
+        <span class="chip"><b class="mono">1–9</b> Switch docks</span>
+        <span class="chip"><b class="mono">N</b> New Order</span>
+        <span class="chip"><b class="mono">P</b> Local Shop POS</span>
+        <span class="chip"><b class="mono">Esc</b> Close dock</span>
+      </div>
+    </div>
+  </div>`
+
   el.innerHTML = `
-    <div id="bizchsec"></div>
-    <div class="grid g2">
-      <div class="card">
-        <h3>${icon('settings')}Business Profile & Invoicing</h3>
-        <form class="biz-form" id="bizcfgform">
-          <div class="biz-field"><label>Business Name</label><input name="name" value="${esc(cfg.name)}" required></div>
-          <div class="biz-field"><label>Tagline</label><input name="tagline" value="${esc(cfg.tagline)}"></div>
-          <div class="biz-field"><label>Phone</label><input name="phone" value="${esc(cfg.phone)}"></div>
-          <div class="biz-field"><label>Email</label><input name="email" value="${esc(cfg.email)}"></div>
-          <div class="biz-field full"><label>Address (shown on invoices)</label><input name="address" value="${esc(cfg.address)}"></div>
-          <div class="biz-field"><label>Website</label><input name="website" value="${esc(cfg.website)}"></div>
-          <div class="biz-field"><label>Default Tax %</label><input name="taxRate" type="number" step="0.1" min="0" max="100" value="${cfg.taxRate}"></div>
-          <div class="biz-field"><label>Currency Code</label><input name="currency" list="dl-cur-code" value="${esc(cfg.currency)}" placeholder="BDT / USD">${datalist('dl-cur-code', ['BDT', 'USD', 'EUR', 'GBP', 'INR', 'AED', 'SAR'])}</div>
-          <div class="biz-field"><label>Currency Symbol</label><input name="symbol" list="dl-cur-sym" value="${esc(cfg.symbol)}" placeholder="৳ / $">${datalist('dl-cur-sym', ['৳', '$', '€', '£', '₹', 'د.إ'])}</div>
-          <div class="biz-field"><label>Invoice Prefix</label><input name="invoicePrefix" value="${esc(cfg.invoicePrefix)}"></div>
-          <div class="biz-field"><label>Next Invoice #</label><input name="nextInvoice" type="number" min="1" value="${cfg.nextInvoice}"></div>
-          <div class="biz-field full">
-            <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px">
-              <button type="submit" class="btn sm primary">${icon('save')}Save Business Profile</button>
-            </div>
-          </div>
-        </form>
+    <div class="biz-bar">
+      <div class="tabs">
+        <button class="tab ${view === 'profile' ? 'on' : ''}" data-act="bizSetView" data-v="profile">Profile</button>
+        <button class="tab ${view === 'ai' ? 'on' : ''}" data-act="bizSetView" data-v="ai">AI Agent</button>
+        <button class="tab ${view === 'channels' ? 'on' : ''}" data-act="bizSetView" data-v="channels">Channels (${connCount}/${B.data.channels.length})</button>
+        <button class="tab ${view === 'data' ? 'on' : ''}" data-act="bizSetView" data-v="data">Backup</button>
       </div>
-      <div class="col" style="gap:12px;min-width:0">
-        <div class="card" id="biztabai">
-          <h3>${icon('sparkles')}Business AI Agent</h3>
-          <div class="small muted">Loading AI options…</div>
-        </div>
-        <div class="card">
-          <h3>${icon('archive')}Backup & Data Export</h3>
-          <div class="small muted" style="margin:-4px 0 10px">All business data is stored locally in <span class="mono">~/.agent-hub/business/</span>.</div>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
-            <button type="button" class="btn sm primary" id="bizbkdl2">${icon('download')}Export JSON Backup</button>
-            <label class="btn sm" style="cursor:pointer">${icon('upload')}Restore Backup<input type="file" id="bizbkup2" accept=".json,application/json" style="display:none"></label>
-          </div>
-          <div class="chips">
-            <button type="button" class="chip" data-act="bizCsv" data-kind="sales">${icon('download')}Sales CSV</button>
-            <button type="button" class="chip" data-act="bizCsv" data-kind="invoices">${icon('download')}Invoices CSV</button>
-            <button type="button" class="chip" data-act="bizCsv" data-kind="products">${icon('download')}Products CSV</button>
-            <button type="button" class="chip" data-act="bizCsv" data-kind="customers">${icon('download')}Customers CSV</button>
-            <button type="button" class="chip" data-act="bizCsv" data-kind="purchases">${icon('download')}Purchases CSV</button>
-          </div>
-        </div>
-        <div class="card">
-          <h3>${icon('zap')}Shortcuts & Bulk Import</h3>
-          <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
-            <button type="button" class="btn sm" data-act="bizImportCsv" data-kind="sales">${icon('upload')}Import Sales CSV</button>
-            <button type="button" class="btn sm" data-act="bizImportCsv" data-kind="products">${icon('upload')}Import Products CSV</button>
-          </div>
-          <div class="chips">
-            <span class="chip"><b class="mono">1–9</b> Switch tabs</span>
-            <span class="chip"><b class="mono">N</b> New Order</span>
-            <span class="chip"><b class="mono">P</b> Local Shop POS</span>
-            <span class="chip"><b class="mono">/</b> Search</span>
-          </div>
-        </div>
-      </div>
-    </div>`
+    </div>
+    ${view === 'channels' ? '<div id="bizchsec"></div>' : view === 'ai' ? aiHtml : view === 'data' ? dataHtml : profileHtml}`
 
-  renderChannels($('#bizchsec', el))
-
-  $('#bizcfgform', el).onsubmit = async e => {
-    e.preventDefault()
-    const body = Object.fromEntries(new FormData(e.target).entries())
-    await run(api('/api/business/config', { method: 'PUT', body }), 'Business settings saved')
-    await B.reload()
-  }
-  $('#bizbkdl2', el).onclick = async () => {
-    const data = await run(api('/api/business/backup'))
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `business-backup-${todayStr()}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast('Backup exported')
-  }
-  $('#bizbkup2', el).onchange = async e => {
-    const f = e.target.files?.[0]
-    if (!f) return
-    try {
-      const json = JSON.parse(await f.text())
-      await run(api('/api/business/backup', { method: 'POST', body: json }), 'Backup restored')
+  if (view === 'channels') renderChannels($('#bizchsec', el))
+  if (view === 'ai') paintBizTabAi($('#biztabai', el))
+  if (view === 'profile') {
+    $('#bizcfgform', el).onsubmit = async e => {
+      e.preventDefault()
+      const body = Object.fromEntries(new FormData(e.target).entries())
+      await run(api('/api/business/config', { method: 'PUT', body }), 'Business settings saved')
       await B.reload()
-    } catch (err) {
-      toast(err.message || 'Invalid backup JSON', 'bad')
     }
   }
-  paintBizTabAi($('#biztabai', el))
+  if (view === 'data') {
+    $('#bizbkdl2', el).onclick = async () => {
+      const data = await run(api('/api/business/backup'))
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `business-backup-${todayStr()}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast('Backup exported')
+    }
+    $('#bizbkup2', el).onchange = async e => {
+      const f = e.target.files?.[0]
+      if (!f) return
+      try {
+        const json = JSON.parse(await f.text())
+        await run(api('/api/business/backup', { method: 'POST', body: json }), 'Backup restored')
+        await B.reload()
+      } catch (err) {
+        toast(err.message || 'Invalid backup JSON', 'bad')
+      }
+    }
+  }
 }
+
+on('bizSetView', el => { B.sub.setView = el.dataset.v; B.reload(true) })
 
 async function paintBizTabAi(el) {
   const [s, o] = await Promise.all([api('/api/settings').catch(() => null), api('/api/runs/options').catch(() => null)])

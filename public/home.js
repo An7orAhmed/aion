@@ -9,6 +9,7 @@ import { openRunDrawer } from './runs.js'
 import './clone.js'
 import { addKaggleTab } from './kaggle.js'
 import { addCircuitTab } from './design.js'
+import { resetPopup } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.layout.v2'
 const COLLAPSE_KEY = 'hub.collapsed.v1'
@@ -487,11 +488,16 @@ function closePanel() {
   state.ui.homeSel = null
   const panel = $('#ppanel')
   if (panel) {
+    resetPopup(panel)
     panel.hidden = true
     panel.classList.remove('full')
   }
-  $('.home')?.classList.remove('with-panel')
+  $('.home')?.classList.remove('with-panel', 'panel-floating')
   render()
+}
+
+export function openHomePanel(path, tab) {
+  openPanel(path, tab)
 }
 
 async function load() {

@@ -1,7 +1,8 @@
 import { icon } from './icons.js'
 import { nextTheme } from './appearance.js'
 import { createEditor } from './editor.js'
-import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce } from './core.js'
+import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
+import { setPopup, resetPopup, popoutDock, triggerDockBack } from './dockwin.js'
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
   { id: 'business', label: 'Business', icon: 'store' },
@@ -109,6 +110,7 @@ export function syncFullBtns(el) {
 
 export function setFull(el, full) {
   if (!el) return
+  if (full) resetPopup(el)
   el.classList.toggle('full', full)
   syncFullBtns(el)
   el.dispatchEvent(new CustomEvent('fullchange'))
@@ -118,6 +120,28 @@ on('fullscreen', el => {
   const box = el.closest('.drawer, .ppanel')
   setFull(box, !box?.classList.contains('full'))
 })
+
+on('dockPopup', el => {
+  const box = el.closest('.drawer, .ppanel')
+  if (!box) return
+  setPopup(box, !box.classList.contains('is-popup'))
+})
+
+on('dockPopout', el => {
+  const box = el.closest('.drawer, .ppanel')
+  if (!box) return
+  popoutDock(box, {
+    state,
+    handlers,
+    closeSource: target => {
+      if (target.id === 'ppanel') handlers.homeClose?.()
+      else if (target.id === 'bizpanel') handlers.bizPanelClose?.()
+      else closeLayer()
+    }
+  })
+})
+
+on('dockBack', () => triggerDockBack())
 
 export const match = (q, ...fields) => !q || fields.join(' ').toLowerCase().includes(q.toLowerCase())
 
@@ -182,6 +206,9 @@ export async function openFile(path, { readonly = false, title, deletable = fals
       return dirty ? window.confirm('Discard changes?') : true
     }
   })
+  d.dataset.filePath = file.path
+  d.dataset.fileReadonly = readonly ? '1' : '0'
+  d.dataset.fileTitle = title || ''
   const askBtn = $('#askai', d)
   const editor = createEditor($('#codebox', d), {
     value: file.content,
