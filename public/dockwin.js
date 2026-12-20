@@ -85,7 +85,7 @@ export function workArea() {
   const left = Math.round((sideRect?.right || 0) + MARGIN)
   const top = MARGIN
   const right = Math.max(left + MIN_W, innerWidth - MARGIN)
-  const tbSpace = hasTaskbarItems() ? 66 : MARGIN
+  const tbSpace = hasTaskbarItems() ? 54 : MARGIN
   const bottom = Math.max(top + MIN_H, innerHeight - tbSpace)
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }

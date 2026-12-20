@@ -584,7 +584,7 @@ a.card { color: inherit; }
   background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow);
   display: flex; flex-direction: column; animation: slide .2s ease-out;
 }
-.drawer-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px; border-bottom: 1px solid var(--line); }
 .drawer-head .t { font-weight: 600; }
 .drawer-body { flex: 1; overflow: auto; padding: 18px; }
 .modal {
@@ -902,7 +902,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .btngroup .btn:last-child { border-radius: 0 10px 10px 0; }
 .ppanel { position: relative; width: min(var(--dock-w, 520px), 100vw); flex: none; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; z-index: 7; }
 .ppanel[hidden] { display: none; }
-.pp-head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 10px; }
+.pp-head { display: flex; align-items: center; gap: 12px; padding: 12px 12px 10px; }
 .pp-path { gap: 4px; min-width: 0; }
 .pp-copy { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: .7; }
 .pp-copy svg { width: 13px; height: 13px; }
@@ -2097,13 +2097,13 @@ body.has-dock.dock-floating .home .ppanel { display: flex; }
   display: inline-flex;
   align-items: center;
   flex: none;
-  height: 34px;
-  border-radius: 999px;
+  height: 32px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   overflow: hidden;
 }
-.dw-capsule.sm { height: 30px; }
+.dw-capsule.sm { height: 28px; border-radius: 7px; }
 .dw-capsule .dw-btn {
   display: inline-grid;
   place-items: center;
@@ -2117,7 +2117,7 @@ body.has-dock.dock-floating .home .ppanel { display: flex; }
   cursor: pointer;
   transition: background .12s, color .12s;
 }
-.dw-capsule.sm .dw-btn { width: 30px; }
+.dw-capsule.sm .dw-btn { width: 28px; }
 .dw-capsule .dw-btn svg.i { width: 15px; height: 15px; }
 .dw-capsule.sm .dw-btn svg.i { width: 14px; height: 14px; }
 .dw-capsule .dw-btn + .dw-btn { border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
@@ -2162,43 +2162,46 @@ body.has-dock.dock-floating .home .ppanel { display: flex; }
 .dw-wm-sep { height: 1px; background: var(--line); margin: 3px 4px; }
 .dw-capsule .dw-btn.dw-close:hover { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 
-/* Smart Taskbar */
+/* Smart Taskbar (full-width bottom bar) */
 .taskbar {
   position: fixed;
-  left: calc(50% + 116px);
-  bottom: 12px;
-  transform: translateX(-50%);
+  left: 232px;
+  right: 0;
+  bottom: 0;
   z-index: 90;
-  max-width: calc(100vw - 264px);
-  pointer-events: none;
+  pointer-events: auto;
   transition: left .2s ease;
 }
 .taskbar[hidden] { display: none; }
-html[data-side="closed"] .taskbar { left: calc(50% + 32px); max-width: calc(100vw - 96px); }
-body.has-taskbar .biz-ticker { bottom: 70px; }
+html[data-side="closed"] .taskbar { left: 64px; }
+body.has-taskbar .biz-ticker { bottom: 52px; }
 
 .tb-pill {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 5px 7px;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
   backdrop-filter: blur(16px) saturate(1.25);
   -webkit-backdrop-filter: blur(16px) saturate(1.25);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .2);
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, .2);
   pointer-events: auto;
 }
 .tb-list {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  max-width: 100%;
 }
 .tb-list::-webkit-scrollbar { display: none; }
 
@@ -2344,8 +2347,8 @@ body.has-taskbar .biz-ticker { bottom: 70px; }
 
 .tb-menu {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
+  right: 8px;
+  bottom: calc(100% + 6px);
   width: 214px;
   padding: 6px;
   border-radius: 14px;
@@ -2417,6 +2420,6 @@ body.popout-mode .drawer.run-drawer .run-panel { height: 100vh; }
   .ppanel.is-popup,
   .drawer.is-popup { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
   .taskbar,
-  html[data-side="closed"] .taskbar { left: 50%; max-width: calc(100vw - 20px); bottom: 68px; }
+  html[data-side="closed"] .taskbar { left: 0; right: 0; bottom: 56px; }
   .tb-item { max-width: 140px; }
 }

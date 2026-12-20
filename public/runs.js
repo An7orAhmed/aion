@@ -271,7 +271,7 @@ function headHtml(r, { compact = false, inDrawer = false } = {}) {
     <div class="rh-top">
       ${dot(r.agent)}
       <b class="ellipsis" title="${esc(r.title)}">${esc(r.title)}</b>
-      ${active ? `<button class="btn sm icon danger" data-act="runStop" data-id="${r.id}" title="Stop">${icon('stop')}</button>` : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
+      ${active ? '' : `<button class="btn sm icon" data-act="runDelete" data-id="${r.id}" title="Delete">${icon('trash')}</button>`}
       ${inDrawer ? dockWinBtns({ sm: true }) : ''}
     </div>
     <div class="rh-sub">
@@ -376,12 +376,14 @@ function bindAsks(root) {
 }
 
 function replyHtml(r) {
-  const open = ACTIVE.has(r.status) || r.sessionId || r.cleared
+  const active = ACTIVE.has(r.status)
+  const open = active || r.sessionId || r.cleared
   return `<form class="run-reply" data-id="${r.id}">
     ${cacheWarnHtml(r)}
     ${attachList()}
     ${attachButton()}
     <textarea rows="1" placeholder="${replyHint(r)}" ${open ? '' : 'disabled'}></textarea>
+    <button type="button" class="btn danger icon stop-btn" data-act="runStop" data-id="${r.id}" title="Stop"${active ? '' : ' hidden'}>${icon('stop')}</button>
     <button class="btn primary icon send-btn" ${canReply(r) ? '' : 'disabled'} title="Send">${icon('send')}</button>
   </form>`
 }
@@ -458,6 +460,8 @@ function refreshPanel(id) {
     ta.placeholder = replyHint(r)
     ta.disabled = !(ACTIVE.has(r.status) || r.sessionId || r.cleared)
     $('.cache-warn', form).innerHTML = cacheWarn(cacheOf(r), id)
+    const stopBtn = $('.stop-btn', form)
+    if (stopBtn) stopBtn.hidden = !ACTIVE.has(r.status)
     $('.send-btn', form).disabled = !canReply(r)
     const asks = $('.run-asks', panel)
     if (asks.dataset.key !== asksKey(r)) asks.outerHTML = asksBox(r)
