@@ -11,10 +11,10 @@ import { dockWinBtns, ensurePopupHandles, resetPopup, setPopup, hasFloatingWindo
 
 const LAYOUT_KEY = 'hub.biz.layout.v1'
 const COLLAPSE_KEY = 'hub.biz.collapsed.v1'
-const NODE_W = 236
-const GROUP_W = 218
-const CARD_H = 148
-const CARD_GAP = 28
+const NODE_W = 194
+const GROUP_W = 176
+const CARD_H = 104
+const CARD_GAP = 18
 
 const QUICK_TABS = [
   ['center', 'gauge', 'Dashboard'],
@@ -101,12 +101,12 @@ function posOf(id) {
 function sizeOf(id) {
   const el = $(`#biznodes [data-node="${CSS.escape(id)}"]`)
   const isGroup = id.startsWith('g:')
-  return { w: el?.offsetWidth || (isGroup ? GROUP_W : NODE_W), h: el?.offsetHeight || (isGroup ? 94 : CARD_H) }
+  return { w: el?.offsetWidth || (isGroup ? GROUP_W : NODE_W), h: el?.offsetHeight || (isGroup ? 66 : CARD_H) }
 }
 
 function centerBox() {
   const c = $('#biznodes .cnode')
-  return { x: 0, y: 0, w: c?.offsetWidth || 286, h: c?.offsetHeight || 184 }
+  return { x: 0, y: 0, w: c?.offsetWidth || 244, h: c?.offsetHeight || 150 }
 }
 
 function nearestFree(x, y, size, others) {
@@ -126,8 +126,8 @@ function idealSpots() {
   const leaves = allLeaves()
   const weights = GROUPS.map(g => ({ g, kids: leaves.filter(n => n.group === g.id) }))
   const total = weights.reduce((a, w) => a + w.kids.length + 1.2, 0) || 1
-  const outer = Math.max(660, (leaves.length * 268) / (2 * Math.PI))
-  const inner = Math.max(335, outer * 0.48)
+  const outer = Math.max(480, (leaves.length * 220) / (2 * Math.PI))
+  const inner = Math.max(255, outer * 0.48)
   const at = (a, r) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8 })
   const spots = {}
   let cursor = -Math.PI * 0.36
@@ -173,10 +173,10 @@ function bbox() {
   const xs = pts.map(p => p.x)
   const ys = pts.map(p => p.y)
   return {
-    x: Math.min(...xs) - NODE_W / 2 - 40,
-    y: Math.min(...ys) - 90,
-    w: Math.max(...xs) - Math.min(...xs) + NODE_W + 80,
-    h: Math.max(...ys) - Math.min(...ys) + 210
+    x: Math.min(...xs) - NODE_W / 2 - 30,
+    y: Math.min(...ys) - 70,
+    w: Math.max(...xs) - Math.min(...xs) + NODE_W + 60,
+    h: Math.max(...ys) - Math.min(...ys) + 160
   }
 }
 
@@ -246,7 +246,7 @@ function groupHtml(g) {
   }
   const match = matchesSearch(g.id, `${g.name} ${g.sub} ${kids.map(k => k.name).join(' ')}`)
   return `<div class="node gnode ${open ? 'open' : ''} ${live ? 'running' : ''} ${match ? '' : 'dim'}" data-node="${esc(g.id)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${GROUP_W}px">
-    <div class="row" style="gap:10px">
+    <div class="row" style="gap:7px">
       <div class="gicon" style="color:${g.color};background:color-mix(in srgb, ${g.color} 15%, transparent)">${icon(g.icon)}</div>
       <div class="col" style="flex:1;min-width:0">
         <b class="ellipsis">${esc(g.name)}</b>
@@ -278,7 +278,7 @@ function channelNodeHtml(leaf) {
       : esc(c.handle || 'Not connected')
 
   return `<div class="node pnode biz-node ${sel ? 'on' : ''} ${isConn ? 'running' : ''} ${match ? '' : 'dim'}" data-node="${esc(leaf.id)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${NODE_W}px;--nc:${col}">
-    <div class="row" style="gap:10px">
+    <div class="row" style="gap:7px">
       <div class="tbadge" style="--c:${col}">${chIcon(c.id)}</div>
       <div class="col" style="flex:1;min-width:0">
         <b class="ellipsis">${esc(c.name)}</b>
@@ -373,7 +373,7 @@ function moduleNodeHtml(m) {
 
   const match = matchesSearch(m.id, searchBlob)
   return `<div class="node pnode biz-node ${sel ? 'on' : ''} ${live ? 'running' : ''} ${alertClass} ${match ? '' : 'dim'}" data-node="${esc(m.id)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${NODE_W}px;--nc:${m.color}">
-    <div class="row" style="gap:10px">
+    <div class="row" style="gap:7px">
       <div class="tbadge" style="--c:${m.color}">${icon(m.icon)}</div>
       <div class="col" style="flex:1;min-width:0">
         <b class="ellipsis">${esc(m.name)}</b>

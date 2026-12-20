@@ -13,8 +13,8 @@ import { resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloati
 
 const LAYOUT_KEY = 'hub.layout.v2'
 const COLLAPSE_KEY = 'hub.collapsed.v1'
-const NODE_W = 230
-const GROUP_W = 200
+const NODE_W = 184
+const GROUP_W = 168
 const RECENT = 60 * 60 * 1000
 let data = null
 let lastTap = { id: '', at: 0 }
@@ -96,18 +96,18 @@ const projectProcs = p => allProcs().filter(x => x.project === p.path)
 const projectRuns = p => allRuns().filter(r => r.project === p.path)
 const projectExternal = p => allExternal().filter(x => x.project === p.path)
 
-const CARD_H = 150
-const CARD_GAP = 32
+const CARD_H = 76
+const CARD_GAP = 18
 
 function sizeOf(key) {
   const el = key && $(`[data-node="${CSS.escape(nodeId(key))}"]`)
   const group = key?.startsWith('g:')
-  return { w: el?.offsetWidth || (group ? GROUP_W : NODE_W), h: el?.offsetHeight || (group ? 90 : CARD_H) }
+  return { w: el?.offsetWidth || (group ? GROUP_W : NODE_W), h: el?.offsetHeight || (group ? 64 : CARD_H) }
 }
 
 function centerBox() {
   const c = $('.cnode')
-  return { x: 0, y: 0, w: c?.offsetWidth || 270, h: c?.offsetHeight || 170 }
+  return { x: 0, y: 0, w: c?.offsetWidth || 236, h: c?.offsetHeight || 144 }
 }
 
 function nearestFree(x, y, size, others) {
@@ -126,8 +126,8 @@ function nearestFree(x, y, size, others) {
 function idealSpots(projects) {
   const top = [...groups.map(g => ({ key: g.id, weight: g.children.length + 1 })), ...projects.filter(p => parentOf[p.path] === 'center').map(p => ({ key: p.path, weight: 1 }))]
   const total = top.reduce((a, t) => a + t.weight, 0) || 1
-  const outer = Math.max(560, (projects.length * 280) / (2 * Math.PI))
-  const inner = Math.max(320, outer * 0.45)
+  const outer = Math.max(400, (projects.length * 215) / (2 * Math.PI))
+  const inner = Math.max(230, outer * 0.45)
   const at = (a, r) => ({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.78 })
   const spots = {}
   let cursor = -Math.PI / 2
@@ -165,7 +165,7 @@ function layout(projects) {
     if (parent?.startsWith('p:')) {
       const base = posOf(parent)
       const len = Math.hypot(base.x, base.y) || 1
-      put(key, { x: base.x + (base.x / len) * 300, y: base.y + (base.y / len) * 220 })
+      put(key, { x: base.x + (base.x / len) * 220, y: base.y + (base.y / len) * 150 })
     } else put(key, spots[key] || { x: 0, y: 0 })
   }
   if (changed) writeLayout()
@@ -185,7 +185,7 @@ const GAP = 12
 
 function cardBox(path) {
   const pos = positions[path]
-  const h = $(`[data-node="${CSS.escape(`p:${path}`)}"]`)?.offsetHeight || 140
+  const h = $(`[data-node="${CSS.escape(`p:${path}`)}"]`)?.offsetHeight || CARD_H
   return { x: pos.x - NODE_W / 2, y: pos.y - h / 2, w: NODE_W, h }
 }
 
@@ -275,9 +275,10 @@ function groupHtml(g, q) {
   const kids = descendants(g.id)
   const live = kids.filter(isLive).length
   const agents = kids.reduce((a, p) => a + projectRuns(p).filter(r => ACTIVE.has(r.status)).length, 0)
+  const dirty = kids.filter(p => p.git?.changed > 0 || p.git?.ahead > 0).length
   const match = !q || g.name.toLowerCase().includes(q) || kids.some(p => matches(p, q))
   return `<div class="node gnode ${open ? 'open' : ''} ${live ? 'running' : ''} ${agents ? 'thinking' : ''} ${match ? '' : 'dim'}" data-node="${esc(g.id)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${GROUP_W}px" title="${esc(g.dir)}">
-    <div class="row" style="gap:10px">
+    <div class="row" style="gap:7px">
       <div class="gicon">${icon('folder')}</div>
       <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(g.name)}</b><span class="small muted ellipsis">${esc(dirOf(g.dir))}</span></div>
       <span class="gchev">${icon('right')}</span>
@@ -286,6 +287,7 @@ function groupHtml(g, q) {
       <span class="chip">${icon('folder')}${kids.length}</span>
       ${live ? `<span class="chip ok"><span class="live-dot"></span>${live}</span>` : ''}
       ${agents ? `<span class="chip on">${icon('bot')}${agents}</span>` : ''}
+      ${dirty ? `<span class="chip warn" title="${dirty} project${dirty === 1 ? '' : 's'} with git changes to commit or push"><span class="git-dot"></span>${dirty}</span>` : ''}
     </div>
   </div>`
 }
@@ -296,31 +298,35 @@ function projectHtml(p, q) {
   const running = procs.filter(x => x.status === 'running')
   const ext = projectExternal(p)
   const agents = projectRuns(p).filter(r => ACTIVE.has(r.status))
-  const serve = primaryServe(p)
-  const serving = serve && running.find(x => x.commandId === serve.id)
   const match = matches(p, q)
   const sel = state.ui.homeSel === p.path
   const url = [...running.flatMap(x => x.urls), ...ext.flatMap(x => x.urls)][0]
   const live = running.length + ext.length
-  return `<div class="node pnode ${sel ? 'on' : ''} ${live ? 'running' : ''} ${agents.length ? 'thinking' : ''} ${match ? '' : 'dim'}" data-node="p:${esc(p.path)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${NODE_W}px">
-    <div class="row" style="gap:10px">
+  const gitChanged = p.git?.changed || 0
+  const gitAhead = p.git?.ahead || 0
+  const gitBehind = p.git?.behind || 0
+  const gitCls = `${gitChanged ? 'git-dirty' : ''} ${gitAhead ? 'git-ahead' : ''}`
+  const gitTip = [
+    gitChanged ? `${gitChanged} uncommitted change${gitChanged === 1 ? '' : 's'} (commit)` : '',
+    gitAhead ? `${gitAhead} unpushed commit${gitAhead === 1 ? '' : 's'} (push)` : '',
+    gitBehind ? `${gitBehind} commit${gitBehind === 1 ? '' : 's'} behind (pull)` : ''
+  ].filter(Boolean).join(' · ')
+  return `<div class="node pnode ${sel ? 'on' : ''} ${live ? 'running' : ''} ${agents.length ? 'thinking' : ''} ${gitCls} ${match ? '' : 'dim'}" data-node="p:${esc(p.path)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${NODE_W}px"${gitTip ? ` title="${esc(gitTip)}"` : ''}>
+    <div class="row" style="gap:7px">
       ${typeBadge(p.types[0])}
       <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(p.name)}</b>
-        <span class="small muted ellipsis">${p.git?.branch ? `${icon('branch')}${esc(p.git.branch)}${p.git.changed ? ` · ±${p.git.changed}` : ''}` : esc(p.types.join(' · '))}</span></div>
+        <span class="small muted ellipsis">${p.git?.branch ? `${icon('branch')}${esc(p.git.branch)}` : esc(p.types.join(' · '))}</span></div>
     </div>
     <div class="nmeta">
       ${live ? `<span class="chip ok" title="${ext.length ? `${ext.length} started outside Agent Hub` : 'Running'}"><span class="live-dot"></span>${live}</span>` : ''}
       ${agents.length ? `<span class="chip on">${icon('bot')}${agents.length}</span>` : ''}
+      ${gitChanged ? `<span class="chip warn" title="${gitChanged} uncommitted change${gitChanged === 1 ? '' : 's'} — needs commit"><span class="git-dot"></span>${gitChanged}</span>` : ''}
+      ${gitAhead ? `<span class="chip on" title="${gitAhead} unpushed commit${gitAhead === 1 ? '' : 's'} — needs push">${icon('upload')}${gitAhead}</span>` : ''}
+      ${gitBehind ? `<span class="chip" title="${gitBehind} commit${gitBehind === 1 ? '' : 's'} behind — needs pull">${icon('download')}${gitBehind}</span>` : ''}
       ${p.tasks?.total ? `<span class="chip" title="Tasks">${icon('checkbox')}${Math.round((p.tasks.done / p.tasks.total) * 100)}%</span>` : ''}
       ${p.open ? `<span class="chip on" title="Open follow-ups">${icon('target')}${p.open}</span>` : ''}
       ${url ? `<a class="chip" href="${esc(url)}" target="_blank" rel="noopener" data-nodrag title="${esc(url)}">${icon('globe')}${esc(url.replace(/^https?:\/\/(localhost|127\.0\.0\.1)/, ''))}</a>` : ''}
       <span class="sp"></span><span class="small muted">${ago(p.last)}</span>
-    </div>
-    <div class="nactions">
-      ${serve ? `<button class="btn sm ${serving ? 'danger' : ''}" data-act="${serving ? 'homeStop' : 'homeRun'}" data-path="${esc(p.path)}" data-cmd="${esc(serve.id)}" data-proc="${serving?.id || ''}" title="${serving ? 'Stop' : esc(serve.cmd)}">${icon(serving ? 'stop' : 'play')}<span>${serving ? 'Stop' : esc(serve.label)}</span></button>` : ''}
-      <button class="btn sm icon" data-act="homeOpen" data-path="${esc(p.path)}" data-tab="files" title="Files">${icon('folder')}</button>
-      <button class="btn sm icon" data-act="homeOpen" data-path="${esc(p.path)}" data-tab="ai" title="Ask AI">${icon('sparkles')}</button>
-      <button class="btn sm icon" data-act="homeOpen" data-path="${esc(p.path)}" data-tab="logs" title="Logs">${icon('terminal')}</button>
     </div>
   </div>`
 }
@@ -430,7 +436,7 @@ function bbox() {
   const pts = [{ x: 0, y: 0 }, ...groups.map(g => positions[g.id]), ...visibleProjects().map(p => positions[p.path])]
   const xs = pts.map(p => p.x)
   const ys = pts.map(p => p.y)
-  return { x: Math.min(...xs) - NODE_W / 2, y: Math.min(...ys) - 80, w: Math.max(...xs) - Math.min(...xs) + NODE_W, h: Math.max(...ys) - Math.min(...ys) + 200 }
+  return { x: Math.min(...xs) - NODE_W / 2, y: Math.min(...ys) - 60, w: Math.max(...xs) - Math.min(...xs) + NODE_W, h: Math.max(...ys) - Math.min(...ys) + 140 }
 }
 
 const minRuns = () => (state.ui.minRuns ||= []).filter(id => getRunMeta(id))
