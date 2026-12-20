@@ -16,7 +16,7 @@ import { openHomePanel } from './home.js'
 import './learn.js'
 import { openBizNode } from './business.js'
 import './media.js'
-import { POPOUT, onDockBack } from './dockwin.js'
+import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows } from './dockwin.js'
 import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
@@ -503,9 +503,11 @@ on('session', async el => {
   const { agent, id, title, project, sid } = el.dataset
   if (!id) return toast('Only subagent logs found', 'bad')
   const cont = project ? `<button class="btn sm primary" data-act="continueSession" data-agent="${agent}" data-id="${esc(id)}" data-sid="${esc(sid || '')}" data-project="${esc(project)}">${icon('play')}<span class="hide-sm">Continue</span></button>` : ''
-  drawer(title, loading(), { sub: agentName(agent), actions: cont })
+  const dr = drawer(title, loading(), { sub: agentName(agent), actions: cont })
   const t = await api(`/api/sessions/${agent}/transcript?id=${encodeURIComponent(id)}`).catch(e => ({ error: e.message }))
-  if (t.error) return ($('.drawer-body').innerHTML = empty('alert', t.error))
+  const d = $('.drawer-body', dr)
+  if (!d) return
+  if (t.error) return (d.innerHTML = empty('alert', t.error))
   const time = v => v ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
   const renderItem = m => {
     if (m.role === 'tool') return `<div class="msg tool"><b>${esc(m.name)}</b> ${esc(m.text)}</div>`
@@ -534,8 +536,7 @@ on('session', async el => {
   }
   flush()
   const body = (t.total > t.items.length ? `<div class="chip" style="margin-bottom:10px">Last ${t.items.length} of ${t.total}</div>` : '') + parts.join('')
-  $('.drawer-body').innerHTML = body || empty('msg', 'Empty session')
-  const d = $('.drawer-body')
+  d.innerHTML = body || empty('msg', 'Empty session')
   d.scrollTop = d.scrollHeight
 })
 
@@ -624,9 +625,10 @@ on('trashPurge', async el => {
 })
 
 on('bkView', async el => {
-  drawer(el.dataset.name, loading())
+  const d = drawer(el.dataset.name, loading())
   const b = await api(`/api/backups/view?id=${encodeURIComponent(el.dataset.id)}`).catch(e => ({ error: e.message }))
-  $('.drawer-body').innerHTML = b.error ? empty('alert', b.error) : `<pre class="code">${esc(b.content)}</pre>`
+  const bodyEl = $('.drawer-body', d)
+  if (bodyEl) bodyEl.innerHTML = b.error ? empty('alert', b.error) : `<pre class="code">${esc(b.content)}</pre>`
 })
 
 on('bkRestore', async el => {
@@ -645,11 +647,16 @@ on('memDelete', async el => {
   closeLayer()
   route()
 })
-on('close', () => closeLayer())
+on('close', el => {
+  const floatWin = el?.closest('#win-stage .drawer.is-popup')
+  if (floatWin) return closeFloatingWindow(floatWin)
+  closeLayer()
+})
 on('toggleSide', () => {
   const next = document.documentElement.dataset.side === 'closed' ? 'open' : 'closed'
   document.documentElement.dataset.side = next
   localStorage.setItem('side', next)
+  window.dispatchEvent(new Event('resize'))
 })
 on('agentTab', el => {
   state.ui.agentTab = el.dataset.tab
@@ -711,6 +718,7 @@ async function route() {
   } catch (e) {
     main.innerHTML = top('Error') + empty('alert', e.message)
   }
+  cleanupDetachedWindows()
 }
 
 window.addEventListener('hashchange', () => {

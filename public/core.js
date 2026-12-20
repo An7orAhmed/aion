@@ -1,6 +1,6 @@
 import { prefs } from './prefs.js'
 import { icon } from './icons.js'
-import { dockWinBtns } from './dockwin.js'
+import { dockWinBtns, hasFloatingWindows, setPopup } from './dockwin.js'
 
 export const $ = (sel, root = document) => root.querySelector(sel)
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
@@ -106,6 +106,16 @@ export async function run(promise, okText) {
 
 let closeHandler = null
 
+export function takeLayerCloseHandler() {
+  const fn = closeHandler
+  closeHandler = null
+  return fn
+}
+
+export function setLayerCloseHandler(fn) {
+  closeHandler = fn || null
+}
+
 export function closeLayer() {
   if (closeHandler && closeHandler() === false) return
   closeHandler = null
@@ -114,6 +124,24 @@ export function closeLayer() {
 }
 
 export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '' } = {}) {
+  const stage = $('#win-stage')
+  const openAsWindow = docked && stage && hasFloatingWindows() && !$('#layer .drawer')
+  if (openAsWindow) {
+    const tmp = document.createElement('div')
+    tmp.innerHTML = `<aside class="drawer docked ${cls}" role="dialog" aria-label="${esc(title)}">
+      <div class="dock-grip"></div>
+      <div class="drawer-head">
+        <div class="col" style="flex:1;min-width:0"><div class="t ellipsis">${esc(title)}</div>${sub ? `<div class="small muted ellipsis">${sub}</div>` : ''}</div>
+        ${actions}
+        ${dockWinBtns()}
+      </div>
+      <div class="drawer-body">${body}</div>
+    </aside>`
+    const d = tmp.firstElementChild
+    stage.append(d)
+    setPopup(d, true, { onClose })
+    return d
+  }
   closeHandler = onClose || null
   document.body.classList.remove('dock-floating')
   document.body.classList.toggle('has-dock', docked)
@@ -128,7 +156,7 @@ export function drawer(title, body, { sub = '', actions = '', onClose, docked = 
       </div>
       <div class="drawer-body">${body}</div>
     </aside>`
-  return $('.drawer')
+  return $('#layer .drawer')
 }
 
 export function modal(title, body, footer) {
@@ -141,7 +169,7 @@ export function modal(title, body, footer) {
       ${body}
       <div class="actions"><button class="btn" data-act="close">Cancel</button>${footer}</div>
     </div>`
-  return $('.modal')
+  return $('#layer .modal')
 }
 
 export function confirmBox(title, text, okLabel = 'Delete') {

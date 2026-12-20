@@ -7,7 +7,7 @@ import { askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { bindSlashCommands } from './slash.js'
-import { dockWinBtns, syncPopupBtns } from './dockwin.js'
+import { dockWinBtns, syncPopupBtns, focusWindowByKey, updateWindowMeta } from './dockwin.js'
 
 export const PERM_LABELS = {
   claude: { auto: 'Auto', acceptEdits: 'Edits', plan: 'Plan only', bypassPermissions: 'Full access' },
@@ -473,6 +473,7 @@ function refreshPanel(id) {
       const sub = $('.drawer-head .small', dr)
       if (sub) sub.textContent = agentName(r.agent)
       syncPopupBtns(dr)
+      updateWindowMeta(dr)
     }
   })
 }
@@ -499,14 +500,17 @@ document.addEventListener('change', e => {
 })
 
 export async function openRunDrawer(id) {
+  if (focusWindowByKey(`run:${id}`)) return
   const r = getRunMeta(id)
   if (!r) return toast('Run not found', 'bad')
-  drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' }).dataset.run = id
+  const d = drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' })
+  d.dataset.run = id
   await Promise.all([loadEvents(id).catch(() => {}), loadOptions().catch(() => null)])
-  const body = $('.drawer-body')
-  if (!body || getRunMeta(id) == null) return
+  const body = $('.drawer-body', d)
+  if (!body || !d.isConnected || getRunMeta(id) == null) return
   body.innerHTML = panelHtml(getRunMeta(id), { inDrawer: true })
-  syncPopupBtns(body.closest('.run-drawer'))
+  syncPopupBtns(d)
+  updateWindowMeta(d)
   refreshQuota(getRunMeta(id).agent)
   if (!ACTIVE.has(getRunMeta(id).status)) markRead(id)
   $$('.run-stream', body).forEach(scrollDown)

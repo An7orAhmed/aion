@@ -733,7 +733,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .run-panel { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; height: calc(100vh - 170px); min-height: 420px; }
 .run-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
 .run-grid .run-panel { height: 520px; min-height: 0; }
-.run-head { display: flex; flex-direction: column; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--line); min-width: 0; }
+.run-head { display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 8px; border-bottom: 1px solid var(--line); min-width: 0; }
 .rh-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rh-top b { flex: 1; min-width: 0; font-size: 13px; line-height: 1.25; }
 .rh-top .btn.sm.icon { width: 24px; height: 24px; border-radius: 6px; flex: none; }
@@ -1991,19 +1991,53 @@ body.dock-resizing { user-select: none; cursor: col-resize; }
   .biz-rcard-stats { grid-template-columns: 1fr; }
 }
 
-/* Floating popup windows & detached popout mode */
+/* Floating popup windows, multi-window stage, snap preview & smart taskbar */
+.win-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 33;
+}
+.win-stage > * { pointer-events: auto; }
+
 .ppanel.is-popup,
 .drawer.is-popup {
   position: fixed;
   right: auto;
   bottom: auto;
   z-index: 34;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
   border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .42), 0 6px 20px rgba(0, 0, 0, .24);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .32), 0 4px 14px rgba(0, 0, 0, .18);
   overflow: hidden;
   animation: none;
+  transition: box-shadow .16s ease, border-color .16s ease, opacity .16s ease, transform .16s ease;
 }
+.ppanel.is-popup.dw-active,
+.drawer.is-popup.dw-active {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .44), 0 6px 22px rgba(0, 0, 0, .24), 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.ppanel.is-popup.dw-minimized,
+.drawer.is-popup.dw-minimized {
+  opacity: 0;
+  transform: translateY(28px) scale(.94);
+  pointer-events: none;
+  visibility: hidden;
+}
+.ppanel.is-popup.dw-maximized,
+.drawer.is-popup.dw-maximized {
+  border-radius: 12px;
+}
+.ppanel.is-popup.dw-pulse,
+.drawer.is-popup.dw-pulse {
+  animation: dw-pulse .42s ease;
+}
+@keyframes dw-pulse {
+  0%, 100% { box-shadow: 0 24px 64px rgba(0, 0, 0, .44), 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+  50% { box-shadow: 0 24px 64px rgba(0, 0, 0, .44), 0 0 0 3px var(--accent); }
+}
+
 .ppanel.is-popup > .dock-grip,
 .drawer.is-popup > .dock-grip { display: none; }
 .ppanel.is-popup > .pp-head,
@@ -2018,8 +2052,22 @@ body.dock-resizing { user-select: none; cursor: col-resize; }
 .drawer.is-popup.dw-resizing {
   border-color: var(--accent);
   box-shadow: 0 28px 72px rgba(0, 0, 0, .48), 0 0 0 1px var(--accent);
+  transition: none;
 }
 body.dw-busy { user-select: none; -webkit-user-select: none; }
+
+.dw-snap-preview {
+  position: fixed;
+  z-index: 32;
+  border-radius: 14px;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  pointer-events: none;
+  transition: left .12s ease, top .12s ease, width .12s ease, height .12s ease;
+}
+.dw-snap-preview[hidden] { display: none; }
 
 .dw-rh { position: absolute; z-index: 9; touch-action: none; }
 .dw-n { top: -3px; left: 10px; right: 10px; height: 7px; cursor: ns-resize; }
@@ -2069,20 +2117,280 @@ body.has-dock.dock-floating .home .ppanel { display: flex; }
   cursor: pointer;
   transition: background .12s, color .12s;
 }
-.dw-capsule.sm .dw-btn { width: 29px; }
+.dw-capsule.sm .dw-btn { width: 30px; }
 .dw-capsule .dw-btn svg.i { width: 15px; height: 15px; }
 .dw-capsule.sm .dw-btn svg.i { width: 14px; height: 14px; }
-.dw-capsule .dw-btn:first-child { padding-left: 2px; }
-.dw-capsule .dw-btn:last-child { padding-right: 2px; }
 .dw-capsule .dw-btn + .dw-btn { border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
 .dw-capsule .dw-btn[hidden] { display: none; }
 .dw-capsule .dw-btn[hidden] + .dw-btn { border-left: 0; }
 .dw-capsule .dw-btn:hover { background: var(--hover); color: var(--text); }
-.dw-capsule .dw-btn[data-act="dockPopup"].on { background: var(--accent-soft); color: var(--accent); }
+.dw-capsule .dw-btn[data-act="dockPopup"].on,
+.dw-capsule .dw-btn[data-act="dockWinMenu"].on,
+.dw-capsule .dw-btn[data-act="dockMax"].on { background: var(--accent-soft); color: var(--accent); }
+.dw-win-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 184px;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .48);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: ctx-in .12s ease-out;
+}
+.dw-wm-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+.dw-wm-item:hover { background: var(--panel-2); color: var(--accent); }
+.dw-wm-item svg.i { width: 14px; height: 14px; color: var(--text-2); flex: 0 0 auto; }
+.dw-wm-item:hover svg.i { color: var(--accent); }
+.dw-wm-sep { height: 1px; background: var(--line); margin: 3px 4px; }
 .dw-capsule .dw-btn.dw-close:hover { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 
+/* Smart Taskbar */
+.taskbar {
+  position: fixed;
+  left: calc(50% + 116px);
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: calc(100vw - 264px);
+  pointer-events: none;
+  transition: left .2s ease;
+}
+.taskbar[hidden] { display: none; }
+html[data-side="closed"] .taskbar { left: calc(50% + 32px); max-width: calc(100vw - 96px); }
+body.has-taskbar .biz-ticker { bottom: 70px; }
+
+.tb-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 7px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .2);
+  pointer-events: auto;
+}
+.tb-list {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+.tb-list::-webkit-scrollbar { display: none; }
+
+.tb-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 186px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: var(--panel-2);
+  color: var(--text-2);
+  transition: background .12s, border-color .12s, color .12s, opacity .12s;
+}
+.tb-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  color: var(--text);
+}
+.tb-item.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  color: var(--text);
+}
+.tb-item.active::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 2px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.tb-item.minimized {
+  opacity: .74;
+  border-style: dashed;
+}
+.tb-item.minimized:hover { opacity: 1; }
+.tb-item.live .tb-dot { animation: tb-blink 1.4s ease-in-out infinite; }
+.tb-item.glow.ok { border-color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent); }
+.tb-item.glow.bad { border-color: var(--bad); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
+.tb-item.glow.ask { border-color: var(--warn); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent); }
+@keyframes tb-blink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .45; transform: scale(.82); }
+}
+
+.tb-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 500 12.5px/1 inherit;
+  cursor: pointer;
+}
+.tb-open svg.i { width: 14px; height: 14px; flex: none; opacity: .88; }
+.tb-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.tb-tag {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  flex: none;
+}
+.tb-ext { display: inline-flex; opacity: .7; flex: none; }
+.tb-ext svg.i { width: 11px; height: 11px; }
+
+.tb-x {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  opacity: .55;
+  cursor: pointer;
+  flex: none;
+  transition: background .12s, color .12s, opacity .12s;
+}
+.tb-item:hover .tb-x { opacity: 1; }
+.tb-x:hover { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.tb-x svg.i { width: 12px; height: 12px; }
+
+.tb-sep {
+  width: 1px;
+  height: 22px;
+  background: var(--line);
+  flex: none;
+  margin: 0 2px;
+}
+.tb-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.tb-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-2);
+  font: 600 12px/1 inherit;
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.tb-tool:hover,
+.tb-tool.on {
+  background: var(--hover);
+  border-color: var(--line);
+  color: var(--text);
+}
+.tb-tool svg.i { width: 15px; height: 15px; }
+.tb-cnt {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.tb-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: 214px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .44);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 95;
+}
+.tb-menu-head {
+  padding: 5px 9px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.tb-mi {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12.5px/1.2 inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .12s, color .12s;
+}
+.tb-mi svg.i { width: 15px; height: 15px; color: var(--text-2); flex: none; }
+.tb-mi:hover { background: var(--hover); }
+.tb-mi:hover svg.i { color: var(--accent); }
+.tb-mi.danger:hover { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.tb-mi.danger:hover svg.i { color: var(--bad); }
+.tb-msep { height: 1px; background: var(--line); margin: 4px 6px; }
+
 body.popout-mode { overflow: hidden; }
-body.popout-mode .side { display: none; }
+body.popout-mode .side,
+body.popout-mode .taskbar,
+body.popout-mode .win-stage { display: none; }
 body.popout-mode .app { display: block; width: 100vw; height: 100vh; }
 body.popout-mode .main { padding: 0; width: 100vw; height: 100vh; max-width: none; }
 body.popout-mode .home .viewport,
@@ -2108,4 +2416,7 @@ body.popout-mode .drawer.run-drawer .run-panel { height: 100vh; }
 @media (max-width: 900px) {
   .ppanel.is-popup,
   .drawer.is-popup { max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); }
+  .taskbar,
+  html[data-side="closed"] .taskbar { left: 50%; max-width: calc(100vw - 20px); bottom: 68px; }
+  .tb-item { max-width: 140px; }
 }

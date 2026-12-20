@@ -2,7 +2,12 @@ import { icon } from './icons.js'
 import { nextTheme } from './appearance.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
-import { setPopup, resetPopup, popoutDock, triggerDockBack } from './dockwin.js'
+import {
+  setPopup, resetPopup, popoutDock, triggerDockBack, openWinMenu,
+  minimizeWindow, toggleMaximize, toggleWindowFromTaskbar, closeFloatingWindow,
+  arrangeWindows, toggleTaskbarMenu, closeTaskbarMenu, snapActiveWindow, toggleShowCanvas,
+  focusPopout, closePopout, focusWindowByKey
+} from './dockwin.js'
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
   { id: 'business', label: 'Business', icon: 'store' },
@@ -121,15 +126,25 @@ on('fullscreen', el => {
   setFull(box, !box?.classList.contains('full'))
 })
 
+on('dockMin', el => {
+  const box = el.closest('.drawer, .ppanel')
+  if (!box) return
+  minimizeWindow(box)
+})
+
+on('dockMax', el => {
+  const box = el.closest('.drawer, .ppanel')
+  if (!box) return
+  toggleMaximize(box)
+})
+
 on('dockPopup', el => {
   const box = el.closest('.drawer, .ppanel')
   if (!box) return
   setPopup(box, !box.classList.contains('is-popup'))
 })
 
-on('dockPopout', el => {
-  const box = el.closest('.drawer, .ppanel')
-  if (!box) return
+function doPopout(box) {
   popoutDock(box, {
     state,
     handlers,
@@ -139,9 +154,30 @@ on('dockPopout', el => {
       else closeLayer()
     }
   })
+}
+
+on('dockWinMenu', el => {
+  openWinMenu(el, { onPopout: doPopout })
+})
+
+on('dockPopout', el => {
+  const box = el.closest('.drawer, .ppanel')
+  if (!box) return
+  doPopout(box)
 })
 
 on('dockBack', () => triggerDockBack())
+on('tbFocus', el => toggleWindowFromTaskbar(el.dataset.id))
+on('tbClose', el => closeFloatingWindow(el.dataset.id))
+on('tbFocusPop', el => focusPopout(el.dataset.id))
+on('tbClosePop', el => closePopout(el.dataset.id))
+on('tbMenu', () => toggleTaskbarMenu())
+on('tbShowCanvas', () => toggleShowCanvas())
+on('tbArrange', el => {
+  closeTaskbarMenu()
+  arrangeWindows(el.dataset.mode)
+})
+on('tbSnapActive', el => snapActiveWindow(el.dataset.zone))
 
 export const match = (q, ...fields) => !q || fields.join(' ').toLowerCase().includes(q.toLowerCase())
 
@@ -174,43 +210,50 @@ export function bindWrap(btn, editor, path) {
 }
 
 export async function openFile(path, { readonly = false, title, deletable = false } = {}) {
-  drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true })
+  if (focusWindowByKey(`file:${path}`)) return
+  const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true })
   let file
   try {
     file = await api(`/api/file?path=${encodeURIComponent(path)}`)
   } catch (e) {
-    $('.drawer-body').innerHTML = empty('alert', e.message)
+    const bodyEl = $('.drawer-body', loadDrawer)
+    if (bodyEl) bodyEl.innerHTML = empty('alert', e.message)
+    return
+  }
+  if (focusWindowByKey(`file:${file.path}`)) {
+    closeLayer()
     return
   }
   const isJson = /\.json$/i.test(path)
   let original = file.content
+  let editor = null
   const body = `<div class="editor">
     <div class="bar">
       ${file.exists ? `<span class="chip">${bytes(file.size)}</span><span class="chip">${ago(file.mtime)}</span>` : '<span class="chip on">New file</span>'}
-      ${isJson ? '<span class="chip" id="valid"></span>' : ''}
+      ${isJson ? '<span class="chip" data-role="valid"></span>' : ''}
       ${readonly ? `<span class="chip">${icon('eye')}Read only</span>` : ''}
       <div class="sp" style="flex:1"></div>
-      <button class="btn sm" id="askai" data-act="askLines" data-path="${esc(file.path)}" title="Ask AI about selected lines">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button>
-      ${wrapBtn().replace('data-wrap', 'id="wrap" data-wrap')}
+      <button class="btn sm" data-role="askai" data-act="askLines" data-path="${esc(file.path)}" title="Ask AI about selected lines">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button>
+      ${wrapBtn().replace('data-wrap', 'data-role="wrap" data-wrap')}
       ${deletable ? `<button class="btn sm icon danger" data-act="memDelete" data-path="${esc(path)}" title="Delete">${icon('trash')}</button>` : ''}
-      ${readonly ? '' : `<button class="btn primary sm" id="save" disabled>${icon('save')}Save</button>`}
+      ${readonly ? '' : `<button class="btn primary sm" data-role="save" disabled>${icon('save')}Save</button>`}
       ${fullBtn()}
     </div>
-    <div id="codebox" class="col" style="flex:1;min-height:0"></div>
+    <div data-role="codebox" class="col" style="flex:1;min-height:0"></div>
   </div>`
   const d = drawer(title || path.split('/').pop(), body, {
     sub: esc(file.path),
     docked: true,
     onClose: () => {
-      const dirty = !readonly && $('#code')?.value !== original
+      const dirty = !readonly && editor && editor.input.value !== original
       return dirty ? window.confirm('Discard changes?') : true
     }
   })
   d.dataset.filePath = file.path
   d.dataset.fileReadonly = readonly ? '1' : '0'
   d.dataset.fileTitle = title || ''
-  const askBtn = $('#askai', d)
-  const editor = createEditor($('#codebox', d), {
+  const askBtn = $('[data-role="askai"]', d)
+  editor = createEditor($('[data-role="codebox"]', d), {
     value: file.content,
     path: file.path,
     readonly,
@@ -220,12 +263,11 @@ export async function openFile(path, { readonly = false, title, deletable = fals
   })
   d.editor = editor
   const code = editor.input
-  code.id = 'code'
-  const save = $('#save', d)
-  bindWrap($('#wrap', d), editor, path)
+  const save = $('[data-role="save"]', d)
+  bindWrap($('[data-role="wrap"]', d), editor, path)
   const check = () => {
     if (save) save.disabled = code.value === original
-    const v = $('#valid', d)
+    const v = $('[data-role="valid"]', d)
     if (!v) return
     try {
       if (code.value.trim()) JSON.parse(code.value)

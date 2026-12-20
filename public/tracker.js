@@ -99,7 +99,7 @@ async function showProject(path) {
   const p = state.projects.find(x => x.path === path)
   if (!p) return
   state.openProject = path
-  drawer(p.name, loading(), { sub: esc(p.path) })
+  const d = drawer(p.name, loading(), { sub: esc(p.path) })
   const [sessions, tracker] = await Promise.all([api('/api/sessions'), api('/api/tracker')])
   const own = sessions.filter(s => sameProject(s.project, p.path))
   const logs = tracker.logs.filter(l => sameProject(l.project, p.path))
@@ -124,7 +124,8 @@ async function showProject(path) {
     ${follow.length || docs.length ? `<div class="section-title">${icon('target')}Open follow-ups</div><div class="card" style="margin-bottom:16px">${docs.map(x => check(x, `data-act="docFuToggle" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-line="${x.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-text="${esc(x.text)}"`)).join('')}${follow.map(x => check(x, `data-act="fuToggle" data-file="${esc(x.file)}" data-line="${x.line}" data-done="false"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-text="${esc(x.text)}"`)).join('')}</div>` : ''}
     ${logs.length ? `<div class="section-title">${icon('book')}Logs</div><div class="card list" style="margin-bottom:16px">${logs.map(l => `<div class="item" data-act="open" data-path="${esc(l.file)}" data-title="${esc(l.title)}">${dot(agentId(l.tool))}<span class="ellipsis" style="flex:1">${esc(l.title)}</span><span class="chip status-chip ${esc(l.status)}">${esc(l.status)}</span></div>`).join('')}</div>` : ''}
     ${own.length ? `<div class="section-title">${icon('history')}Sessions</div><div class="card list">${own.slice(0, 60).map(s => `<div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(p.path)}" data-title="${esc(s.title || s.firstPrompt || 'Session')}">${dot(s.agent)}<span class="ellipsis" style="flex:1">${esc(s.title || s.firstPrompt || 'Untitled')}</span><span class="chip">${usd(s.cost)}</span><span class="small muted">${ago(s.end)}</span></div>`).join('')}</div>` : ''}`
-  $('.drawer-body').innerHTML = body
+  const bodyEl = $('.drawer-body', d)
+  if (bodyEl) bodyEl.innerHTML = body
 }
 
 on('project', el => showProject(el.dataset.path))

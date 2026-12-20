@@ -36,6 +36,7 @@ const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
 const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
 let hooks = {}
 let current = null
+let activePanel = null
 let devicesCache = null
 let serialCache = null
 let serialAt = 0
@@ -589,13 +590,14 @@ on('ppStudyFile', el => {
   if (p) openInFiles(p, el.dataset.path)
 })
 
-function renderBody(p) {
-  const body = $('#ppbody')
+function renderBody(p, panel = activePanel) {
+  const root = panel || activePanel || $('#ppanel')
+  const body = root ? $('.pp-body', root) : $('#ppbody')
   if (!body) return
-  const slot = $('#ppheadacts')
+  const slot = root ? $('.pp-headacts', root) : $('#ppheadacts')
   if (slot) slot.innerHTML = ''
   placeActs()
-  syncFullBtns($('#ppanel'))
+  if (root) syncFullBtns(root)
   const tab = state.ui.panelTab
   if (tab === 'run') {
     body.innerHTML = runTab(p)
@@ -957,8 +959,13 @@ function laptopPanel(panel) {
 export function renderPanel(panel, p, { reload, soft = false } = {}) {
   reloadFn = reload
   panel.dataset.project = p?.path || ''
+  activePanel = panel
   if (!panel.fullBound) {
     panel.addEventListener('fullchange', onFullChange)
+    panel.addEventListener('pointerdown', () => {
+      activePanel = panel
+      if (panel.dataset.project) current = panel.dataset.project
+    }, true)
     panel.fullBound = true
   }
   if (!p) {
@@ -973,12 +980,12 @@ export function renderPanel(panel, p, { reload, soft = false } = {}) {
   if (current !== p.path && p.types.includes('kaggle')) state.ui.panelTab = 'kaggle'
   const tabs = tabsFor(p).map(t => t[0])
   if (!tabs.includes(state.ui.panelTab)) state.ui.panelTab = tabs[0]
-  const same = current === p.path && $('#ppbody', panel)
+  const same = current === p.path && $('.pp-body', panel)
   current = p.path
   if (soft && same) return softRender(panel, p)
   panel.innerHTML = `<div class="dock-grip"></div>${header(p)}<div class="pp-body" id="ppbody"></div>`
   ensurePopupHandles(panel)
-  renderBody(p)
+  renderBody(p, panel)
 }
 
 const editing = body => {
@@ -1261,10 +1268,13 @@ on('ppGitDelBranch', async () => {
 })
 
 on('ppTab', el => {
+  const root = el.closest('.ppanel') || activePanel || $('#ppanel')
+  activePanel = root
+  if (root?.dataset.project) current = root.dataset.project
   state.ui.panelTab = el.dataset.tab
-  $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t === el))
+  $$('.pp-tabs .tab', root).forEach(t => t.classList.toggle('on', t === el))
   const p = project()
-  if (p) renderBody(p)
+  if (p) renderBody(p, root)
 })
 on('ppStart', async el => {
   const p = project()

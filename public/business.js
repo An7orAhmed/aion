@@ -7,7 +7,7 @@ import { renderBusinessSettings } from './biz-channels.js'
 import { renderSales, renderInvoices, renderProducts, renderCustomers, renderPurchases, openSaleModal } from './biz-commerce.js'
 import { renderMarketing, renderSupport } from './biz-growth.js'
 import { renderDashboard, renderKpisPanel, renderChannelPanel } from './biz-panels.js'
-import { dockWinBtns, ensurePopupHandles, resetPopup } from './dockwin.js'
+import { dockWinBtns, ensurePopupHandles, resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.biz.layout.v1'
 const COLLAPSE_KEY = 'hub.biz.collapsed.v1'
@@ -559,27 +559,11 @@ function paintPanelBody() {
   renderDashboard(el)
 }
 
-function renderSidePanel() {
-  const panel = $('#bizpanel')
-  const home = $('.biz-canvas')
-  if (!panel || !home) return
-  if (!selectedNode || !B.data) {
-    resetPopup(panel)
-    panel.hidden = true
-    panel.dataset.node = ''
-    panel.classList.remove('full')
-    home.classList.remove('with-panel', 'panel-floating')
-    B.panelFull = false
-    return
-  }
-  const meta = nodeMeta(selectedNode)
-  B.panelFull = panelFull
+function renderBizInto(panel, nodeId) {
+  const meta = nodeMeta(nodeId)
   panel.hidden = false
-  panel.dataset.node = selectedNode
-  if (panelFull) resetPopup(panel)
-  panel.classList.toggle('full', panelFull)
+  panel.dataset.node = nodeId
   panel.style.setProperty('--dock-c', meta.color)
-  home.classList.add('with-panel')
   panel.innerHTML = `
     <div class="dock-grip"></div>
     <div class="pp-head biz-dock-head">
@@ -593,7 +577,6 @@ function renderSidePanel() {
       </div>
       <div class="row" style="gap:6px;flex:none">
         ${meta.actionHtml || ''}
-        <button class="btn sm icon" data-act="bizPanelFull" title="${panelFull ? 'Dock side panel' : 'Expand full screen'}">${icon(panelFull ? 'shrink' : 'expand')}</button>
         ${dockWinBtns({ sm: true, closeAct: 'bizPanelClose', closeTitle: 'Close panel' })}
       </div>
     </div>
@@ -605,13 +588,49 @@ function renderSidePanel() {
     </div>`
   ensurePopupHandles(panel)
 
+  const paintThis = () => {
+    const el = $('#bizview', panel)
+    if (!el || !B.data) return
+    if (meta.tab === 'dashboard') return renderDashboard(el)
+    if (meta.tab === 'kpis') return renderKpis(el)
+    if (meta.tab === 'channel') return renderChannelPanel(el, meta.channelId)
+    if (meta.tab === 'settings') return renderBusinessSettings(el)
+    if (meta.tab === 'sales') return renderSales(el)
+    if (meta.tab === 'invoices') return renderInvoices(el)
+    if (meta.tab === 'products') return renderProducts(el)
+    if (meta.tab === 'customers') return renderCustomers(el)
+    if (meta.tab === 'purchases') return renderPurchases(el)
+    if (meta.tab === 'marketing') return renderMarketing(el)
+    if (meta.tab === 'support') return renderSupport(el)
+    renderDashboard(el)
+  }
   if (meta.searchable) {
     $('#bizpq', panel).addEventListener('input', e => {
       B.q = e.target.value
-      paintPanelBody()
+      paintThis()
     })
   }
-  paintPanelBody()
+  paintThis()
+}
+
+function renderSidePanel() {
+  const panel = $('#bizpanel')
+  const home = $('.biz-canvas')
+  if (!panel || !home) return
+  if (!selectedNode || !B.data) {
+    resetPopup(panel)
+    panel.hidden = true
+    panel.dataset.node = ''
+    panel.classList.remove('full')
+    home.classList.remove('with-panel', 'panel-floating')
+    B.panelFull = false
+    return
+  }
+  B.panelFull = panelFull
+  if (panelFull) resetPopup(panel)
+  panel.classList.toggle('full', panelFull)
+  home.classList.add('with-panel')
+  renderBizInto(panel, selectedNode)
 }
 
 function revealNode(id) {
@@ -622,8 +641,20 @@ function revealNode(id) {
   }
 }
 
-function openNodePanel(id, { focus = false, full } = {}) {
+function openNodePanel(id, { focus = false, full, forceDock = false } = {}) {
   if (!B.data) return
+  if (!forceDock && focusWindowByKey(`business:${id}`)) return
+  const dockedPanel = $('#bizpanel')
+  const stage = $('#win-stage')
+  const inWinMode = !forceDock && !full && stage && hasFloatingWindows() && (!dockedPanel || dockedPanel.hidden)
+  if (inWinMode) {
+    const winEl = document.createElement('aside')
+    winEl.className = 'ppanel biz-panel'
+    stage.append(winEl)
+    renderBizInto(winEl, id)
+    setPopup(winEl, true)
+    return
+  }
   if (typeof full === 'boolean') panelFull = full
   if (selectedNode !== id) B.q = ''
   selectedNode = id
@@ -635,6 +666,12 @@ function openNodePanel(id, { focus = false, full } = {}) {
     if (pos) canvas.focus(pos.x, pos.y, Math.max(canvas.view.k, 0.9), innerWidth < 900 ? 0.2 : 0.5)
   }
 }
+
+addEventListener('dock:redock', e => {
+  if (e.detail?.kind === 'business' && $('.biz-canvas') && e.detail.node) {
+    openNodePanel(e.detail.node, { forceDock: true })
+  }
+})
 
 function closeSidePanel() {
   selectedNode = null
@@ -739,7 +776,11 @@ addEventListener('wheel', closeBizMenu, { passive: true })
 
 on('bizNodeOpen', el => openNodePanel(el.dataset.id, { focus: true }))
 on('bizNodeFull', el => openNodePanel(el.dataset.id, { full: true }))
-on('bizPanelClose', () => closeSidePanel())
+on('bizPanelClose', el => {
+  const floatWin = el?.closest?.('#win-stage .biz-panel.is-popup')
+  if (floatWin) return closeFloatingWindow(floatWin)
+  closeSidePanel()
+})
 on('bizPanelFull', () => {
   panelFull = !panelFull
   renderSidePanel()

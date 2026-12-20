@@ -1,12 +1,15 @@
-import { $, $$, esc, toast, closeLayer } from './core.js'
+import { $, $$, esc, toast, closeLayer, takeLayerCloseHandler, setLayerCloseHandler } from './core.js'
 import { icon } from './icons.js'
 
-const RECT_KEY = 'hub.popup.rect'
+const RECT_KEY = 'hub.popup.rects'
+const LEGACY_RECT_KEY = 'hub.popup.rect'
 const MIN_W = 340
-const MIN_H = 260
+const MIN_H = 240
 const MARGIN = 12
+const GAP = 10
+const BASE_Z = 34
 const DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
-const INTERACTIVE = 'button, a, input, select, textarea, .btn, .chip, .pp-copy, .dw-rh'
+const INTERACTIVE = 'button, a, input, select, textarea, .btn, .chip, .pp-copy, .dw-rh, .dw-capsule'
 
 function parsePopout() {
   const q = new URLSearchParams(location.search)
@@ -29,43 +32,176 @@ export const isPopoutMode = () => Boolean(POPOUT)
 export function dockWinBtns({ sm = false, popout = true, closeAct = 'close', closeTitle = 'Close', extra = '' } = {}) {
   const inner = POPOUT
     ? `<button class="dw-btn" data-act="dockBack" title="Dock back in main window" aria-label="Dock back in main window">${icon('dockRight')}</button>${extra}<button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
-    : `<button class="dw-btn" data-act="dockPopup" title="Float as window" aria-label="Float as window">${icon('winPopup')}</button>${
-        popout ? `<button class="dw-btn" data-act="dockPopout" title="Pop out to new window" aria-label="Pop out to new window">${icon('external')}</button>` : ''
-      }${extra}<button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
+    : `<button class="dw-btn" data-act="dockMin" title="Minimize to taskbar" aria-label="Minimize to taskbar">${icon('minus')}</button><button class="dw-btn dw-menu-btn" data-act="dockWinMenu" data-popout="${popout ? '1' : '0'}" title="Window options" aria-label="Window options">${icon('winPopup')}</button><button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
   return `<div class="dw-capsule${sm ? ' sm' : ''}">${inner}</div>`
 }
 
-function readRect() {
-  try {
-    const r = JSON.parse(localStorage.getItem(RECT_KEY) || 'null')
-    if (r && Number.isFinite(r.w) && Number.isFinite(r.h)) return r
-  } catch {}
-  return null
+const wins = new Map()
+const popouts = new Map()
+let winSeq = 0
+let zSeq = BASE_Z
+let activeWinId = null
+let tbMenuOpen = false
+let runProvider = null
+let hiddenBeforeCanvas = null
+
+export function setTaskbarRunProvider(fn) {
+  runProvider = fn
+  renderTaskbar()
 }
 
-function saveRect(rect) {
+function readRects() {
   try {
-    localStorage.setItem(RECT_KEY, JSON.stringify(rect))
+    const raw = JSON.parse(localStorage.getItem(RECT_KEY) || 'null')
+    if (raw && typeof raw === 'object') return raw
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_RECT_KEY) || 'null')
+    if (legacy && Number.isFinite(legacy.w)) return { default: legacy }
   } catch {}
+  return {}
+}
+
+function saveKindRect(kind, rect) {
+  try {
+    const all = readRects()
+    all[kind || 'default'] = rect
+    localStorage.setItem(RECT_KEY, JSON.stringify(all))
+  } catch {}
+}
+
+function getKindRect(kind) {
+  const all = readRects()
+  const r = all[kind] || all.default
+  return r && Number.isFinite(r.w) && Number.isFinite(r.h) ? r : null
+}
+
+function hasTaskbarItems() {
+  if (wins.size > 0 || popouts.size > 0) return true
+  return (runProvider?.()?.length || 0) > 0
+}
+
+export function workArea() {
+  const sideEl = !POPOUT ? $('#side') : null
+  const sideRect = sideEl && getComputedStyle(sideEl).display !== 'none' ? sideEl.getBoundingClientRect() : null
+  const left = Math.round((sideRect?.right || 0) + MARGIN)
+  const top = MARGIN
+  const right = Math.max(left + MIN_W, innerWidth - MARGIN)
+  const tbSpace = hasTaskbarItems() ? 66 : MARGIN
+  const bottom = Math.max(top + MIN_H, innerHeight - tbSpace)
+  return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
 function clampRect(r) {
-  const maxW = Math.max(MIN_W, innerWidth - MARGIN * 2)
-  const maxH = Math.max(MIN_H, innerHeight - MARGIN * 2)
+  const wa = workArea()
+  const maxW = Math.max(MIN_W, wa.w)
+  const maxH = Math.max(MIN_H, wa.h)
   const w = Math.round(Math.min(maxW, Math.max(MIN_W, r.w)))
   const h = Math.round(Math.min(maxH, Math.max(MIN_H, r.h)))
-  const x = Math.round(Math.min(Math.max(MARGIN, innerWidth - 80), Math.max(MARGIN - w + 80, r.x)))
-  const y = Math.round(Math.min(Math.max(MARGIN, innerHeight - 56), Math.max(MARGIN, r.y)))
+  const minX = Math.max(MARGIN - w + 96, wa.left - w + 120)
+  const maxX = Math.max(wa.left, innerWidth - 96)
+  const x = Math.round(Math.min(maxX, Math.max(minX, r.x)))
+  const y = Math.round(Math.min(Math.max(wa.top, wa.bottom - 44), Math.max(wa.top, r.y)))
   return { x, y, w, h }
 }
 
-function defaultRect(el) {
-  const saved = readRect()
-  if (saved) return clampRect(saved)
+function inferMeta(el) {
+  if (el.id === 'bizpanel' || el.classList.contains('biz-panel')) {
+    const node = el.dataset.node || 'business'
+    const title = $('.pp-head b', el)?.textContent?.trim() || 'Business'
+    return {
+      kind: 'business',
+      key: `business:${node}`,
+      title,
+      sub: $('.pp-head .small', el)?.textContent?.trim() || 'Business panel',
+      iconName: 'store',
+      isPanel: el.id === 'bizpanel'
+    }
+  }
+  if (el.id === 'ppanel' || el.classList.contains('ppanel')) {
+    const proj = el.dataset.project || ''
+    const title = $('.pp-head b', el)?.textContent?.trim() || (proj ? proj.split('/').pop() : 'My PC')
+    return {
+      kind: proj ? 'project' : 'machine',
+      key: proj ? `project:${proj}` : 'machine',
+      title,
+      sub: proj || 'Machine overview',
+      iconName: proj ? 'folder' : 'laptop',
+      isPanel: el.id === 'ppanel'
+    }
+  }
+  if (el.classList.contains('run-drawer') || el.dataset.run) {
+    const runId = el.dataset.run || ''
+    const title = $('.run-head .rh-top b, .drawer-head .t', el)?.textContent?.trim() || 'Agent Run'
+    const sub = $('.drawer-head .small', el)?.textContent?.trim() || ''
+    const dotEl = $('.run-head .agent-dot', el)
+    const accent = dotEl?.style?.background || ''
+    return {
+      kind: 'run',
+      key: runId ? `run:${runId}` : `win:${Date.now()}`,
+      title,
+      sub,
+      iconName: 'bot',
+      accent,
+      runId,
+      isPanel: false
+    }
+  }
+  if (el.dataset.filePath) {
+    const fp = el.dataset.filePath
+    const title = el.dataset.fileTitle || $('.drawer-head .t', el)?.textContent?.trim() || fp.split('/').pop()
+    return {
+      kind: 'file',
+      key: `file:${fp}`,
+      title,
+      sub: fp,
+      iconName: 'file',
+      isPanel: false
+    }
+  }
+  const title = $('.drawer-head .t', el)?.textContent?.trim() || 'Window'
+  const sub = $('.drawer-head .small', el)?.textContent?.trim() || ''
+  return {
+    kind: 'drawer',
+    key: el.dataset.winKey || `drawer:${title}:${++winSeq}`,
+    title,
+    sub,
+    iconName: 'winPopup',
+    isPanel: false
+  }
+}
+
+function cascadeRect(base, ignoreId = null) {
+  const wa = workArea()
+  let { x, y, w, h } = clampRect(base)
+  const visible = [...wins.values()].filter(r => !r.minimized && r.id !== ignoreId && r.el.isConnected)
+  for (let tries = 0; tries < 10; tries++) {
+    const hit = visible.some(other => {
+      const or = other.el.getBoundingClientRect()
+      return Math.abs(or.left - x) < 22 && Math.abs(or.top - y) < 22
+    })
+    if (!hit) break
+    x += 28
+    y += 28
+    if (x + w > wa.right) x = wa.left + 16
+    if (y + h > wa.bottom) y = wa.top + 16
+  }
+  return clampRect({ x, y, w, h })
+}
+
+function defaultRect(el, kind) {
+  const wa = workArea()
+  const saved = getKindRect(kind)
+  if (saved) return cascadeRect(saved, el.dataset.winId)
   const cur = el.getBoundingClientRect()
-  const w = Math.min(720, Math.max(520, Math.round(cur.width || 620)), innerWidth - MARGIN * 2)
-  const h = Math.min(680, Math.max(460, Math.round(innerHeight * 0.82)), innerHeight - MARGIN * 2)
-  return clampRect({ x: Math.round((innerWidth - w) / 2), y: Math.round((innerHeight - h) / 2), w, h })
+  const prefW = kind === 'file' ? 760 : kind === 'run' ? 600 : 680
+  const w = Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
+  const h = Math.min(680, Math.max(440, Math.round(wa.h * 0.82)), wa.h)
+  const base = {
+    x: Math.round(wa.left + (wa.w - w) / 2),
+    y: Math.round(wa.top + (wa.h - h) / 2),
+    w,
+    h
+  }
+  return cascadeRect(base, el.dataset.winId)
 }
 
 function applyRect(el, rect) {
@@ -75,6 +211,25 @@ function applyRect(el, rect) {
   el.style.width = `${r.w}px`
   el.style.height = `${r.h}px`
   return r
+}
+
+function rectOf(el) {
+  const r = el.getBoundingClientRect()
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
+}
+
+function snapTargetRect(zone) {
+  const wa = workArea()
+  const halfW = Math.floor((wa.w - GAP) / 2)
+  const halfH = Math.floor((wa.h - GAP) / 2)
+  if (zone === 'max') return { x: wa.left, y: wa.top, w: wa.w, h: wa.h }
+  if (zone === 'left') return { x: wa.left, y: wa.top, w: halfW, h: wa.h }
+  if (zone === 'right') return { x: wa.left + halfW + GAP, y: wa.top, w: wa.w - halfW - GAP, h: wa.h }
+  if (zone === 'tl') return { x: wa.left, y: wa.top, w: halfW, h: halfH }
+  if (zone === 'tr') return { x: wa.left + halfW + GAP, y: wa.top, w: wa.w - halfW - GAP, h: halfH }
+  if (zone === 'bl') return { x: wa.left, y: wa.top + halfH + GAP, w: halfW, h: wa.h - halfH - GAP }
+  if (zone === 'br') return { x: wa.left + halfW + GAP, y: wa.top + halfH + GAP, w: wa.w - halfW - GAP, h: wa.h - halfH - GAP }
+  return null
 }
 
 function ensureHandles(el) {
@@ -93,57 +248,507 @@ function syncHost(el, on) {
   if (el.matches('.ppanel')) {
     el.closest('.home')?.classList.toggle('panel-floating', on)
   } else if (el.matches('.drawer')) {
-    document.body.classList.toggle('dock-floating', on)
-    const ov = el.previousElementSibling
-    if (ov?.classList.contains('overlay')) ov.hidden = on
+    const inLayer = $('#layer')?.contains(el)
+    if (inLayer) {
+      document.body.classList.toggle('dock-floating', on)
+      const ov = el.previousElementSibling
+      if (ov?.classList.contains('overlay')) ov.hidden = on
+    }
   }
 }
 
 export function syncPopupBtns(el) {
   if (!el) return
   const on = el.classList.contains('is-popup')
-  el.querySelectorAll('[data-act="dockPopup"]').forEach(b => {
-    b.innerHTML = icon(on ? 'dockRight' : 'winPopup')
-    b.title = on ? 'Dock to side' : 'Float as window'
+  const rec = wins.get(el.dataset.winId)
+  const isMax = Boolean(rec?.snap === 'max')
+  el.querySelectorAll('[data-act="dockWinMenu"]').forEach(b => {
+    b.innerHTML = icon(on ? (isMax ? 'winRestore' : 'winMax') : 'winPopup')
+    b.title = on ? 'Window options (Maximize, Dock, Snap, Pop out)' : 'Window options (Float, Pop out)'
     b.setAttribute('aria-label', b.title)
     b.classList.toggle('on', on)
   })
 }
 
+let activeWinMenu = null
+export function closeWinMenu() {
+  if (activeWinMenu) {
+    activeWinMenu.remove()
+    activeWinMenu = null
+  }
+}
+
+export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
+  const box = btn?.closest('.drawer, .ppanel')
+  if (!box) return
+  if (activeWinMenu?.dataset.forWin === (box.dataset.winId || box.id || 'dock')) {
+    closeWinMenu()
+    return
+  }
+  closeWinMenu()
+  const on = box.classList.contains('is-popup')
+  const rec = wins.get(box.dataset.winId)
+  const isMax = Boolean(rec?.snap === 'max')
+  const allowPopout = btn.dataset.popout !== '0'
+  const m = document.createElement('div')
+  m.className = 'dw-win-menu'
+  m.dataset.forWin = box.dataset.winId || box.id || 'dock'
+  const items = on
+    ? [
+        `<button type="button" class="dw-wm-item" data-wm="max">${icon(isMax ? 'winRestore' : 'winMax')}<span>${isMax ? 'Restore' : 'Maximize'}</span></button>`,
+        `<button type="button" class="dw-wm-item" data-wm="popup">${icon('dockRight')}<span>Dock to side</span></button>`,
+        `<div class="dw-wm-sep"></div>`,
+        `<button type="button" class="dw-wm-item" data-wm="left">${icon('columns')}<span>Snap left</span></button>`,
+        `<button type="button" class="dw-wm-item" data-wm="right">${icon('columns')}<span>Snap right</span></button>`,
+        allowPopout ? `<div class="dw-wm-sep"></div><button type="button" class="dw-wm-item" data-wm="popout">${icon('external')}<span>Pop out to browser</span></button>` : ''
+      ]
+    : [
+        `<button type="button" class="dw-wm-item" data-wm="popup">${icon('winPopup')}<span>Float as window</span></button>`,
+        allowPopout ? `<button type="button" class="dw-wm-item" data-wm="popout">${icon('external')}<span>Pop out to browser</span></button>` : ''
+      ]
+  m.innerHTML = items.join('')
+  document.body.append(m)
+  const r = btn.getBoundingClientRect()
+  const mr = m.getBoundingClientRect()
+  const left = Math.max(8, Math.min(innerWidth - mr.width - 8, r.right - mr.width))
+  const top = Math.min(innerHeight - mr.height - 8, r.bottom + 6)
+  m.style.left = `${Math.round(left)}px`
+  m.style.top = `${Math.round(top)}px`
+  activeWinMenu = m
+  m.addEventListener('click', e => {
+    const item = e.target.closest('[data-wm]')
+    if (!item) return
+    const act = item.dataset.wm
+    closeWinMenu()
+    if (act === 'popup') onPopup ? onPopup(box) : setPopup(box, !on)
+    else if (act === 'max') onMax ? onMax(box) : toggleMaximize(box)
+    else if (act === 'left' || act === 'right') onSnap ? onSnap(box, act) : snapWindow(box, act)
+    else if (act === 'popout') onPopout?.(box)
+  })
+}
+
+document.addEventListener('pointerdown', e => {
+  if (activeWinMenu && !e.target.closest('.dw-win-menu, [data-act="dockWinMenu"]')) closeWinMenu()
+}, true)
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeWinMenu()
+})
+
+function syncActiveClasses() {
+  for (const rec of wins.values()) {
+    const active = rec.id === activeWinId && !rec.minimized
+    rec.el.classList.toggle('dw-active', active)
+  }
+}
+
+function topVisibleWinId(excludeId = null) {
+  let best = null
+  for (const rec of wins.values()) {
+    if (rec.id === excludeId || rec.minimized || !rec.el.isConnected) continue
+    if (!best || rec.z > best.z) best = rec
+  }
+  return best?.id || null
+}
+
+export function focusWindow(idOrEl) {
+  const id = typeof idOrEl === 'string' ? idOrEl : idOrEl?.dataset?.winId
+  const rec = wins.get(id)
+  if (!rec) return false
+  if (rec.minimized) {
+    rec.minimized = false
+    rec.el.classList.remove('dw-minimized')
+    rec.el.hidden = false
+  }
+  rec.z = ++zSeq
+  rec.el.style.zIndex = String(rec.z)
+  activeWinId = rec.id
+  syncActiveClasses()
+  renderTaskbar()
+  return true
+}
+
+export function findWindowByKey(key) {
+  if (!key) return null
+  for (const rec of wins.values()) {
+    if (rec.key === key && rec.el.isConnected) return rec
+  }
+  return null
+}
+
+export function focusWindowByKey(key) {
+  const rec = findWindowByKey(key)
+  if (!rec) return false
+  focusWindow(rec.id)
+  rec.el.classList.remove('dw-pulse')
+  void rec.el.offsetWidth
+  rec.el.classList.add('dw-pulse')
+  return true
+}
+
+export function updateWindowMeta(el) {
+  const rec = wins.get(el?.dataset?.winId)
+  if (!rec) return
+  const meta = inferMeta(el)
+  Object.assign(rec, { title: meta.title, sub: meta.sub, iconName: meta.iconName, accent: meta.accent || rec.accent, runId: meta.runId || rec.runId, key: meta.key })
+  renderTaskbar()
+}
+
+export function minimizeWindow(elOrId) {
+  const el = typeof elOrId === 'string' ? wins.get(elOrId)?.el : elOrId
+  if (!el || POPOUT) return
+  if (!el.classList.contains('is-popup')) {
+    setPopup(el, true)
+  }
+  const rec = wins.get(el.dataset.winId)
+  if (!rec) return
+  rec.minimized = true
+  rec.el.classList.add('dw-minimized')
+  if (activeWinId === rec.id) activeWinId = topVisibleWinId(rec.id)
+  syncActiveClasses()
+  renderTaskbar()
+}
+
+export function toggleWindowFromTaskbar(id) {
+  const rec = wins.get(id)
+  if (!rec) return
+  if (rec.minimized || activeWinId !== rec.id) {
+    focusWindow(id)
+  } else {
+    minimizeWindow(id)
+  }
+}
+
+export function snapWindow(elOrId, zone) {
+  const rec = typeof elOrId === 'string' ? wins.get(elOrId) : wins.get(elOrId?.dataset?.winId)
+  if (!rec) return
+  if (rec.minimized) focusWindow(rec.id)
+  if (!zone || rec.snap === zone) {
+    const target = rec.restoreRect || defaultRect(rec.el, rec.kind)
+    rec.snap = null
+    rec.el.classList.remove('dw-snapped', 'dw-maximized')
+    applyRect(rec.el, target)
+    syncPopupBtns(rec.el)
+    return
+  }
+  if (!rec.snap) rec.restoreRect = rectOf(rec.el)
+  const target = snapTargetRect(zone)
+  if (!target) return
+  rec.snap = zone
+  rec.el.classList.toggle('dw-snapped', zone !== 'max')
+  rec.el.classList.toggle('dw-maximized', zone === 'max')
+  applyRect(rec.el, target)
+  focusWindow(rec.id)
+  syncPopupBtns(rec.el)
+}
+
+export function toggleMaximize(elOrId) {
+  const rec = typeof elOrId === 'string' ? wins.get(elOrId) : wins.get(elOrId?.dataset?.winId)
+  if (!rec) return
+  snapWindow(rec.id, rec.snap === 'max' ? null : 'max')
+}
+
+export function closeFloatingWindow(elOrId, { force = false } = {}) {
+  const id = typeof elOrId === 'string' ? elOrId : elOrId?.dataset?.winId
+  const rec = wins.get(id)
+  if (!rec) return false
+  if (!force && rec.onClose && rec.onClose() === false) return false
+  const { el, isPanel } = rec
+  wins.delete(id)
+  if (activeWinId === id) activeWinId = topVisibleWinId()
+  if (isPanel) {
+    resetPopup(el)
+    if (el.id === 'ppanel') {
+      el.hidden = true
+      el.closest('.home')?.classList.remove('with-panel', 'panel-floating')
+    } else if (el.id === 'bizpanel') {
+      el.hidden = true
+      el.dataset.node = ''
+      el.closest('.biz-canvas')?.classList.remove('with-panel', 'panel-floating')
+    }
+  } else {
+    el.remove()
+  }
+  syncActiveClasses()
+  renderTaskbar()
+  return true
+}
+
 export function resetPopup(el) {
   if (!el) return
-  el.classList.remove('is-popup')
+  const id = el.dataset.winId
+  if (id && wins.has(id)) {
+    wins.delete(id)
+    if (activeWinId === id) activeWinId = topVisibleWinId()
+  }
+  delete el.dataset.winId
+  el.classList.remove('is-popup', 'dw-active', 'dw-minimized', 'dw-snapped', 'dw-maximized', 'dw-pulse')
   el.style.left = ''
   el.style.top = ''
   el.style.width = ''
   el.style.height = ''
+  el.style.zIndex = ''
   syncHost(el, false)
   syncPopupBtns(el)
+  syncActiveClasses()
+  renderTaskbar()
 }
 
-export function setPopup(el, on) {
+export function setPopup(el, on, { onClose: customOnClose } = {}) {
   if (!el || POPOUT) return
+  closeWinMenu()
   if (on) {
     if (el.classList.contains('full')) {
       el.classList.remove('full')
       el.dispatchEvent(new CustomEvent('fullchange'))
     }
+    let onClose = customOnClose || null
+    const layer = $('#layer')
+    const stage = $('#win-stage')
+    if (el.matches('.drawer') && layer?.contains(el) && stage) {
+      onClose = onClose || takeLayerCloseHandler()
+      const ov = $('.overlay', layer)
+      if (ov) ov.remove()
+      stage.append(el)
+      document.body.classList.remove('has-dock', 'dock-floating')
+    } else if (el.id === 'ppanel' && stage) {
+      const host = el.parentElement
+      const fresh = document.createElement('aside')
+      fresh.className = 'ppanel'
+      fresh.id = 'ppanel'
+      fresh.hidden = true
+      el.removeAttribute('id')
+      host?.append(fresh)
+      host?.classList.remove('with-panel', 'panel-floating')
+      stage.append(el)
+    } else if (el.id === 'bizpanel' && stage) {
+      const host = el.parentElement
+      const fresh = document.createElement('aside')
+      fresh.className = 'ppanel biz-panel'
+      fresh.id = 'bizpanel'
+      fresh.hidden = true
+      el.removeAttribute('id')
+      host?.append(fresh)
+      host?.classList.remove('with-panel', 'panel-floating')
+      stage.append(el)
+    }
+    const meta = inferMeta(el)
     el.classList.add('is-popup')
     ensureHandles(el)
-    applyRect(el, defaultRect(el))
+    const id = el.dataset.winId || `w${++winSeq}`
+    el.dataset.winId = id
+    const rec = wins.get(id) || {
+      id,
+      el,
+      ...meta,
+      minimized: false,
+      snap: null,
+      restoreRect: null,
+      z: ++zSeq,
+      onClose
+    }
+    if (onClose) rec.onClose = onClose
+    wins.set(id, rec)
+    applyRect(el, defaultRect(el, rec.kind))
     syncHost(el, true)
+    focusWindow(id)
   } else {
-    resetPopup(el)
+    const rec = wins.get(el.dataset.winId)
+    const stage = $('#win-stage')
+    const layer = $('#layer')
+    if (el.matches('.drawer') && stage?.contains(el) && layer) {
+      const existingDrawer = $('.drawer', layer)
+      if (existingDrawer && existingDrawer !== el) setPopup(existingDrawer, true)
+      const onClose = rec?.onClose || null
+      resetPopup(el)
+      layer.innerHTML = el.classList.contains('docked') ? '' : '<div class="overlay" data-act="close"></div>'
+      layer.append(el)
+      setLayerCloseHandler(onClose)
+      document.body.classList.toggle('has-dock', el.classList.contains('docked'))
+    } else if (el.classList.contains('ppanel') && stage?.contains(el)) {
+      const detail = el.classList.contains('biz-panel')
+        ? { kind: 'business', node: el.dataset.node || '' }
+        : { kind: 'project', project: el.dataset.project || null }
+      closeFloatingWindow(el.dataset.winId, { force: true })
+      window.dispatchEvent(new CustomEvent('dock:redock', { detail }))
+      return
+    } else {
+      resetPopup(el)
+    }
   }
   syncPopupBtns(el)
+  renderTaskbar()
   el.dispatchEvent(new CustomEvent('popupchange', { detail: { popup: on } }))
+}
+
+export function hasFloatingWindows() {
+  cleanupDetachedWindows()
+  return wins.size > 0
 }
 
 export function ensurePopupHandles(el) {
   if (el?.classList.contains('is-popup')) {
     ensureHandles(el)
     syncPopupBtns(el)
+    updateWindowMeta(el)
   }
+}
+
+export function cleanupDetachedWindows() {
+  let changed = false
+  for (const [id, rec] of wins) {
+    if (!rec.el.isConnected) {
+      wins.delete(id)
+      if (activeWinId === id) activeWinId = null
+      changed = true
+    }
+  }
+  if (changed) {
+    if (!activeWinId) activeWinId = topVisibleWinId()
+    syncActiveClasses()
+    renderTaskbar()
+  }
+}
+
+export function arrangeWindows(mode) {
+  cleanupDetachedWindows()
+  const all = [...wins.values()].filter(r => r.el.isConnected)
+  if (!all.length) return
+
+  if (mode === 'minimizeAll') {
+    for (const r of all) {
+      r.minimized = true
+      r.el.classList.add('dw-minimized')
+    }
+    activeWinId = null
+    syncActiveClasses()
+    renderTaskbar()
+    return
+  }
+
+  if (mode === 'restoreAll') {
+    for (const r of all) {
+      r.minimized = false
+      r.el.classList.remove('dw-minimized')
+      r.el.hidden = false
+    }
+    activeWinId = topVisibleWinId()
+    syncActiveClasses()
+    renderTaskbar()
+    return
+  }
+
+  if (mode === 'closeAll') {
+    for (const r of [...all]) closeFloatingWindow(r.id)
+    return
+  }
+
+  let list = all.filter(r => !r.minimized)
+  if (!list.length) {
+    for (const r of all) {
+      r.minimized = false
+      r.el.classList.remove('dw-minimized')
+      r.el.hidden = false
+    }
+    list = all
+  }
+  list.sort((a, b) => b.z - a.z)
+  const wa = workArea()
+
+  if (mode === 'split') {
+    const pair = list.slice(0, 2)
+    if (pair.length === 1) {
+      snapWindow(pair[0].id, 'left')
+    } else {
+      snapWindow(pair[0].id, 'left')
+      snapWindow(pair[1].id, 'right')
+      focusWindow(pair[0].id)
+    }
+    return
+  }
+
+  if (mode === 'tile') {
+    const n = list.length
+    const cols = Math.ceil(Math.sqrt(n))
+    const rows = Math.ceil(n / cols)
+    const rowH = Math.floor((wa.h - GAP * (rows - 1)) / rows)
+    list.forEach((rec, i) => {
+      const row = Math.floor(i / cols)
+      const col = i % cols
+      const inRow = row === rows - 1 ? n - row * cols : cols
+      const colW = Math.floor((wa.w - GAP * (inRow - 1)) / inRow)
+      if (!rec.snap) rec.restoreRect = rectOf(rec.el)
+      rec.snap = 'tile'
+      rec.el.classList.add('dw-snapped')
+      rec.el.classList.remove('dw-maximized')
+      applyRect(rec.el, {
+        x: wa.left + col * (colW + GAP),
+        y: wa.top + row * (rowH + GAP),
+        w: col === inRow - 1 ? wa.right - (wa.left + col * (colW + GAP)) : colW,
+        h: row === rows - 1 ? wa.bottom - (wa.top + row * (rowH + GAP)) : rowH
+      })
+      syncPopupBtns(rec.el)
+    })
+    focusWindow(list[0].id)
+    return
+  }
+
+  if (mode === 'cascade') {
+    const w = Math.round(Math.min(720, Math.max(460, wa.w * 0.66)))
+    const h = Math.round(Math.min(620, Math.max(400, wa.h * 0.78)))
+    const ordered = [...list].reverse()
+    ordered.forEach((rec, i) => {
+      rec.snap = null
+      rec.el.classList.remove('dw-snapped', 'dw-maximized')
+      const x = wa.left + 14 + (i * 30) % Math.max(30, wa.w - w - 20)
+      const y = wa.top + 14 + (i * 30) % Math.max(30, wa.h - h - 20)
+      applyRect(rec.el, { x, y, w, h })
+      rec.z = ++zSeq
+      rec.el.style.zIndex = String(rec.z)
+      syncPopupBtns(rec.el)
+    })
+    activeWinId = ordered[ordered.length - 1]?.id || null
+    syncActiveClasses()
+    renderTaskbar()
+  }
+}
+
+let snapOverlay = null
+function showSnapPreview(zone) {
+  if (!zone) {
+    if (snapOverlay) snapOverlay.hidden = true
+    return
+  }
+  const rect = snapTargetRect(zone)
+  if (!rect) return
+  if (!snapOverlay) {
+    snapOverlay = document.createElement('div')
+    snapOverlay.className = 'dw-snap-preview'
+    document.body.append(snapOverlay)
+  }
+  snapOverlay.hidden = false
+  snapOverlay.style.left = `${rect.x}px`
+  snapOverlay.style.top = `${rect.y}px`
+  snapOverlay.style.width = `${rect.w}px`
+  snapOverlay.style.height = `${rect.h}px`
+}
+
+function detectSnapZone(cx, cy) {
+  const wa = workArea()
+  const nearL = cx <= wa.left + 16
+  const nearR = cx >= wa.right - 16
+  const nearT = cy <= wa.top + 10
+  const nearCornerL = cx <= wa.left + 32
+  const nearCornerR = cx >= wa.right - 32
+  const nearCornerT = cy <= wa.top + 40
+  const nearCornerB = cy >= wa.bottom - 40
+  if (nearCornerL && nearCornerT) return 'tl'
+  if (nearCornerR && nearCornerT) return 'tr'
+  if (nearCornerL && nearCornerB) return 'bl'
+  if (nearCornerR && nearCornerB) return 'br'
+  if (nearT) return 'max'
+  if (nearL) return 'left'
+  if (nearR) return 'right'
+  return null
 }
 
 let activeBox = null
@@ -152,8 +757,21 @@ let activeDrag = null
 function startDrag(e, box) {
   e.preventDefault()
   const rect = box.getBoundingClientRect()
+  const rec = wins.get(box.dataset.winId)
   activeBox = box
-  activeDrag = { mode: 'move', sx: e.clientX, sy: e.clientY, x: rect.left, y: rect.top, w: rect.width, h: rect.height }
+  activeDrag = {
+    mode: 'move',
+    sx: e.clientX,
+    sy: e.clientY,
+    x: rect.left,
+    y: rect.top,
+    w: rect.width,
+    h: rect.height,
+    unsnapped: false,
+    wasSnapped: Boolean(rec?.snap),
+    ratioX: rect.width ? (e.clientX - rect.left) / rect.width : 0.5,
+    snapZone: null
+  }
   box.classList.add('dw-dragging')
   document.body.classList.add('dw-busy')
 }
@@ -161,6 +779,12 @@ function startDrag(e, box) {
 function startResize(e, box, dir) {
   e.preventDefault()
   const rect = box.getBoundingClientRect()
+  const rec = wins.get(box.dataset.winId)
+  if (rec?.snap) {
+    rec.snap = null
+    box.classList.remove('dw-snapped', 'dw-maximized')
+    syncPopupBtns(box)
+  }
   activeBox = box
   activeDrag = { mode: 'resize', dir, sx: e.clientX, sy: e.clientY, x: rect.left, y: rect.top, w: rect.width, h: rect.height }
   box.classList.add('dw-resizing')
@@ -168,7 +792,12 @@ function startResize(e, box, dir) {
 }
 
 document.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || POPOUT) return
+  if (POPOUT) return
+  const popBox = e.target.closest('.is-popup')
+  if (popBox?.dataset.winId && popBox.dataset.winId !== activeWinId) {
+    focusWindow(popBox.dataset.winId)
+  }
+  if (e.button !== 0) return
   const rh = e.target.closest('.dw-rh')
   if (rh) {
     const box = rh.closest('.is-popup')
@@ -178,14 +807,37 @@ document.addEventListener('pointerdown', e => {
   if (!head || e.target.closest(INTERACTIVE)) return
   const box = head.closest('.is-popup')
   if (box) startDrag(e, box)
-})
+}, true)
 
 document.addEventListener('pointermove', e => {
   if (!activeBox || !activeDrag) return
   const dx = e.clientX - activeDrag.sx
   const dy = e.clientY - activeDrag.sy
   if (activeDrag.mode === 'move') {
-    applyRect(activeBox, { x: activeDrag.x + dx, y: activeDrag.y + dy, w: activeDrag.w, h: activeDrag.h })
+    const rec = wins.get(activeBox.dataset.winId)
+    if (activeDrag.wasSnapped && !activeDrag.unsnapped && Math.hypot(dx, dy) > 6) {
+      activeDrag.unsnapped = true
+      const base = rec?.restoreRect || { w: Math.min(680, activeDrag.w), h: Math.min(580, activeDrag.h) }
+      activeDrag.w = base.w
+      activeDrag.h = base.h
+      activeDrag.x = Math.round(e.clientX - base.w * activeDrag.ratioX)
+      activeDrag.y = Math.round(e.clientY - 20)
+      activeDrag.sx = e.clientX
+      activeDrag.sy = e.clientY
+      if (rec) {
+        rec.snap = null
+        activeBox.classList.remove('dw-snapped', 'dw-maximized')
+        syncPopupBtns(activeBox)
+      }
+    }
+    const nx = activeDrag.x + (e.clientX - activeDrag.sx)
+    const ny = activeDrag.y + (e.clientY - activeDrag.sy)
+    applyRect(activeBox, { x: nx, y: ny, w: activeDrag.w, h: activeDrag.h })
+    const zone = detectSnapZone(e.clientX, e.clientY)
+    if (zone !== activeDrag.snapZone) {
+      activeDrag.snapZone = zone
+      showSnapPreview(zone)
+    }
     return
   }
   let { x, y, w, h, dir } = activeDrag
@@ -206,12 +858,21 @@ document.addEventListener('pointermove', e => {
 
 function finishDrag() {
   if (!activeBox || !activeDrag) return
-  const r = activeBox.getBoundingClientRect()
-  saveRect({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) })
-  activeBox.classList.remove('dw-dragging', 'dw-resizing')
+  const box = activeBox
+  const drag = activeDrag
+  const rec = wins.get(box.dataset.winId)
+  showSnapPreview(null)
+  box.classList.remove('dw-dragging', 'dw-resizing')
   document.body.classList.remove('dw-busy')
   activeBox = null
   activeDrag = null
+  if (drag.mode === 'move' && drag.snapZone && rec) {
+    rec.restoreRect = { x: Math.round(drag.x), y: Math.round(drag.y), w: Math.round(drag.w), h: Math.round(drag.h) }
+    snapWindow(rec.id, drag.snapZone)
+    return
+  }
+  const r = rectOf(box)
+  if (rec) saveKindRect(rec.kind, r)
 }
 
 document.addEventListener('pointerup', finishDrag)
@@ -222,22 +883,32 @@ document.addEventListener('dblclick', e => {
   const head = e.target.closest('.is-popup > .pp-head, .is-popup > .drawer-head, .is-popup .run-head')
   if (!head || e.target.closest(INTERACTIVE)) return
   const box = head.closest('.is-popup')
-  if (!box) return
-  const fullBtn = $('[data-act="fullscreen"], [data-act="bizPanelFull"]', box)
-  if (fullBtn) fullBtn.click()
-  else setPopup(box, false)
+  if (box?.dataset.winId) toggleMaximize(box.dataset.winId)
 })
 
 window.addEventListener('resize', () => {
-  $$('.is-popup').forEach(box => {
-    const r = box.getBoundingClientRect()
-    applyRect(box, { x: r.left, y: r.top, w: r.width, h: r.height })
-  })
+  for (const rec of wins.values()) {
+    if (!rec.el.isConnected || rec.minimized) continue
+    if (rec.snap && rec.snap !== 'tile') {
+      const target = snapTargetRect(rec.snap)
+      if (target) applyRect(rec.el, target)
+    } else {
+      applyRect(rec.el, rectOf(rec.el))
+    }
+  }
+})
+
+document.addEventListener('click', e => {
+  if (tbMenuOpen && !e.target.closest('#taskbar')) {
+    tbMenuOpen = false
+    renderTaskbar()
+  }
 })
 
 function popupFeatures(box) {
   const isFloat = box.classList.contains('is-popup')
-  const r = isFloat ? box.getBoundingClientRect() : defaultRect(box)
+  const meta = inferMeta(box)
+  const r = isFloat ? box.getBoundingClientRect() : defaultRect(box, meta.kind)
   const w = Math.round(Math.max(MIN_W, isFloat ? r.width : r.w))
   const h = Math.round(Math.max(MIN_H, isFloat ? r.height : r.h))
   const chromeY = Math.max(0, (window.outerHeight || innerHeight) - innerHeight)
@@ -261,6 +932,7 @@ if (channel) {
   channel.addEventListener('message', e => {
     if (e.data?.type === 'dock-back' && !POPOUT && onDockBackCb) {
       onDockBackCb(e.data.popout)
+      prunePopouts()
     }
   })
 }
@@ -276,80 +948,102 @@ export function triggerDockBack() {
   window.close()
 }
 
-let livePopWin = null
-let livePopBox = null
+let popPollTimer = null
+function prunePopouts() {
+  let changed = false
+  for (const [id, p] of popouts) {
+    if (!p.win || p.win.closed) {
+      popouts.delete(id)
+      changed = true
+    }
+  }
+  if (!popouts.size && popPollTimer) {
+    clearInterval(popPollTimer)
+    popPollTimer = null
+  }
+  if (changed) renderTaskbar()
+}
 
-function redockLiveDrawer(closeIt = false) {
-  const win = livePopWin
-  const box = livePopBox
-  livePopWin = null
-  livePopBox = null
+function trackPopout(entry) {
+  const id = `pop${++winSeq}`
+  popouts.set(id, { id, ...entry })
+  if (!popPollTimer) popPollTimer = setInterval(prunePopouts, 1500)
+  renderTaskbar()
+  return id
+}
+
+function redockLiveDrawer(popId, closeIt = false) {
+  const rec = popouts.get(popId)
+  if (!rec) return
+  popouts.delete(popId)
+  const { win, box, onClose } = rec
   if (box && !closeIt) {
     box.classList.remove('popout-live-box')
     const backBtn = $('[data-act="liveDockBack"]', box)
     if (backBtn) {
-      backBtn.dataset.act = 'dockPopout'
-      backBtn.innerHTML = icon('external')
-      backBtn.title = 'Pop out to new window'
-      backBtn.setAttribute('aria-label', 'Pop out to new window')
+      backBtn.dataset.act = 'dockWinMenu'
+      backBtn.innerHTML = icon('winMax')
+      backBtn.title = 'Window options'
+      backBtn.setAttribute('aria-label', 'Window options')
     }
-    const popBtn = $('[data-act="dockPopup"]', box)
-    if (popBtn) popBtn.hidden = false
-    const layer = $('#layer')
-    if (layer && !layer.contains(box)) {
-      layer.append(box)
-      const ov = $('.overlay', layer)
-      if (ov) ov.hidden = false
-      if (box.classList.contains('docked')) document.body.classList.add('has-dock')
+    const minBtn = $('[data-act="dockMin"]', box)
+    if (minBtn) minBtn.hidden = false
+    const stage = $('#win-stage')
+    if (stage && !stage.contains(box)) {
+      stage.append(document.adoptNode(box))
+      setPopup(box, true)
+      const wrec = wins.get(box.dataset.winId)
+      if (wrec && onClose) wrec.onClose = onClose
     }
   } else if (closeIt) {
-    closeLayer()
+    box?.remove()
   }
   if (win && !win.closed) {
     try {
       win.close()
     } catch {}
   }
+  prunePopouts()
+  renderTaskbar()
 }
 
 function popoutLiveDrawer(box, handlers) {
-  if (livePopWin && !livePopWin.closed) redockLiveDrawer(false)
+  const meta = inferMeta(box)
+  const onClose = wins.get(box.dataset.winId)?.onClose || ($('#layer')?.contains(box) ? takeLayerCloseHandler() : null)
   const win = window.open('', '_blank', popupFeatures(box))
   if (!win) {
     toast('Pop-up blocked — allow pop-ups for this site', 'bad')
     return false
   }
-  const title = $('.drawer-head .t', box)?.textContent?.trim() || 'Agent Hub'
   const root = document.documentElement
   const d = win.document
   d.open()
-  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · Agent Hub</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${location.origin}/app.css"></head><body class="popout-mode popout-live"></body></html>`)
+  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · Agent Hub</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${location.origin}/app.css"></head><body class="popout-mode popout-live"></body></html>`)
   d.close()
 
   for (const attr of root.attributes) {
     if (attr.name.startsWith('data-') || attr.name === 'style') d.documentElement.setAttribute(attr.name, attr.value)
   }
 
+  const ov = box.previousElementSibling
+  if (ov?.classList.contains('overlay')) ov.remove()
   resetPopup(box)
   box.classList.remove('full')
   box.classList.add('popout-live-box')
-  const ov = box.previousElementSibling
-  if (ov?.classList.contains('overlay')) ov.hidden = true
   document.body.classList.remove('has-dock', 'dock-floating')
 
-  const popBtn = $('[data-act="dockPopup"]', box)
-  if (popBtn) popBtn.hidden = true
-  const outBtn = $('[data-act="dockPopout"]', box)
-  if (outBtn) {
-    outBtn.dataset.act = 'liveDockBack'
-    outBtn.innerHTML = icon('dockRight')
-    outBtn.title = 'Dock back in main window'
-    outBtn.setAttribute('aria-label', 'Dock back in main window')
+  const minBtn = $('[data-act="dockMin"]', box)
+  if (minBtn) minBtn.hidden = true
+  const menuBtn = $('[data-act="dockWinMenu"]', box)
+  if (menuBtn) {
+    menuBtn.dataset.act = 'liveDockBack'
+    menuBtn.innerHTML = icon('dockRight')
+    menuBtn.title = 'Dock back in main window'
+    menuBtn.setAttribute('aria-label', 'Dock back in main window')
   }
 
   d.body.append(d.adoptNode(box))
-  livePopWin = win
-  livePopBox = box
+  const popId = trackPopout({ win, box, onClose, isLive: true, ...meta })
 
   d.addEventListener('click', e => {
     const el = e.target.closest('[data-act]')
@@ -357,13 +1051,13 @@ function popoutLiveDrawer(box, handlers) {
     const act = el.dataset.act
     if (act === 'liveDockBack') {
       e.preventDefault()
-      redockLiveDrawer(false)
+      redockLiveDrawer(popId, false)
       window.focus()
       return
     }
     if (act === 'close') {
       e.preventDefault()
-      redockLiveDrawer(true)
+      redockLiveDrawer(popId, true)
       return
     }
     const fn = handlers?.[act]
@@ -373,21 +1067,22 @@ function popoutLiveDrawer(box, handlers) {
   })
 
   win.addEventListener('beforeunload', () => {
-    if (livePopWin === win) redockLiveDrawer(false)
+    if (popouts.has(popId)) redockLiveDrawer(popId, false)
   })
   return true
 }
 
 export function popoutDock(box, { state, handlers, closeSource } = {}) {
   if (!box || POPOUT) return false
+  const meta = inferMeta(box)
   let params = null
 
-  if (box.id === 'ppanel') {
+  if (box.id === 'bizpanel' || box.classList.contains('biz-panel')) {
+    if (box.dataset.node) params = new URLSearchParams({ popout: 'business', node: box.dataset.node })
+  } else if (box.id === 'ppanel' || box.classList.contains('ppanel')) {
     params = box.dataset.project
       ? new URLSearchParams({ popout: 'project', path: box.dataset.project, tab: state?.ui?.panelTab || 'run' })
       : new URLSearchParams({ popout: 'machine' })
-  } else if (box.id === 'bizpanel' && box.dataset.node) {
-    params = new URLSearchParams({ popout: 'business', node: box.dataset.node })
   } else if (box.classList.contains('run-drawer') && box.dataset.run) {
     params = new URLSearchParams({ popout: 'run', id: box.dataset.run })
   } else if (box.dataset.filePath) {
@@ -406,8 +1101,14 @@ export function popoutDock(box, { state, handlers, closeSource } = {}) {
       toast('Pop-up blocked — allow pop-ups for this site', 'bad')
       return false
     }
-    resetPopup(box)
-    closeSource?.(box)
+    const wasFloating = box.classList.contains('is-popup')
+    if (wasFloating && !meta.isPanel) {
+      closeFloatingWindow(box.dataset.winId, { force: true })
+    } else {
+      resetPopup(box)
+      closeSource?.(box)
+    }
+    trackPopout({ win, box: null, isLive: false, ...meta })
     return true
   }
 
@@ -415,4 +1116,146 @@ export function popoutDock(box, { state, handlers, closeSource } = {}) {
     return popoutLiveDrawer(box, handlers)
   }
   return false
+}
+
+export function focusPopout(popId) {
+  const rec = popouts.get(popId)
+  if (!rec) return
+  if (!rec.win || rec.win.closed) return prunePopouts()
+  try {
+    rec.win.focus()
+  } catch {}
+}
+
+export function closePopout(popId) {
+  const rec = popouts.get(popId)
+  if (!rec) return
+  if (rec.isLive) return redockLiveDrawer(popId, true)
+  popouts.delete(popId)
+  try {
+    rec.win?.close()
+  } catch {}
+  prunePopouts()
+  renderTaskbar()
+}
+
+export function toggleTaskbarMenu() {
+  tbMenuOpen = !tbMenuOpen
+  renderTaskbar()
+}
+
+export function toggleShowCanvas() {
+  cleanupDetachedWindows()
+  const all = [...wins.values()].filter(r => r.el.isConnected)
+  if (!all.length) return
+  const visible = all.filter(r => !r.minimized)
+  if (visible.length) {
+    hiddenBeforeCanvas = new Set(visible.map(r => r.id))
+    for (const r of visible) {
+      r.minimized = true
+      r.el.classList.add('dw-minimized')
+    }
+    activeWinId = null
+  } else {
+    const toRestore = hiddenBeforeCanvas?.size
+      ? all.filter(r => hiddenBeforeCanvas.has(r.id))
+      : all
+    hiddenBeforeCanvas = null
+    for (const r of (toRestore.length ? toRestore : all)) {
+      r.minimized = false
+      r.el.classList.remove('dw-minimized')
+      r.el.hidden = false
+    }
+    activeWinId = topVisibleWinId()
+  }
+  tbMenuOpen = false
+  syncActiveClasses()
+  renderTaskbar()
+}
+
+export function renderTaskbar() {
+  if (POPOUT) return
+  const bar = $('#taskbar')
+  if (!bar) return
+
+  const winList = [...wins.values()].filter(r => r.el.isConnected)
+  const popList = [...popouts.values()].filter(p => p.win && !p.win.closed)
+  const runList = (runProvider?.() || []).filter(r => !winList.some(w => w.runId === r.id) && !popList.some(p => p.runId === r.id))
+  const total = winList.length + popList.length + runList.length
+
+  bar.hidden = total === 0
+  document.body.classList.toggle('has-taskbar', total > 0)
+  if (!total) {
+    tbMenuOpen = false
+    bar.innerHTML = ''
+    return
+  }
+
+  const winItemsHtml = winList.map(r => {
+    const active = r.id === activeWinId && !r.minimized
+    const dotHtml = r.accent ? `<span class="tb-dot" style="background:${esc(r.accent)}"></span>` : icon(r.iconName || 'winPopup')
+    const tip = r.sub && r.sub !== r.title ? `${r.title} — ${r.sub}` : r.title
+    return `<div class="tb-item ${active ? 'active' : ''} ${r.minimized ? 'minimized' : ''}" data-win="${esc(r.id)}">
+      <button class="tb-open" data-act="tbFocus" data-id="${esc(r.id)}" title="${esc(tip)}">${dotHtml}<span class="ellipsis">${esc(r.title)}</span>${r.snap === 'max' ? `<span class="tb-tag" title="Maximized">MAX</span>` : ''}</button>
+      <button class="tb-x" data-act="tbClose" data-id="${esc(r.id)}" title="Close" aria-label="Close ${esc(r.title)}">${icon('x')}</button>
+    </div>`
+  }).join('')
+
+  const popItemsHtml = popList.map(p => {
+    const dotHtml = p.accent ? `<span class="tb-dot" style="background:${esc(p.accent)}"></span>` : icon(p.iconName || 'external')
+    return `<div class="tb-item popout" data-pop="${esc(p.id)}">
+      <button class="tb-open" data-act="tbFocusPop" data-id="${esc(p.id)}" title="${esc(p.title)} (Popped out window)">${dotHtml}<span class="ellipsis">${esc(p.title)}</span><span class="tb-ext">${icon('external')}</span></button>
+      <button class="tb-x" data-act="tbClosePop" data-id="${esc(p.id)}" title="Close window" aria-label="Close ${esc(p.title)}">${icon('x')}</button>
+    </div>`
+  }).join('')
+
+  const runItemsHtml = runList.map(r => {
+    return `<div class="tb-item minimized ${r.live ? 'live' : ''} ${r.alert ? `glow ${r.alert}` : ''}">
+      <button class="tb-open" data-act="homeRestoreRun" data-id="${esc(r.id)}" title="${esc(r.title)}"><span class="tb-dot" style="background:${esc(r.color)}"></span><span class="ellipsis">${esc(r.name)}</span></button>
+      <button class="tb-x" data-act="homeDropRun" data-id="${esc(r.id)}" title="Dismiss" aria-label="Dismiss ${esc(r.name)}">${icon('x')}</button>
+    </div>`
+  }).join('')
+
+  const hasVisibleWins = winList.some(r => !r.minimized)
+  const hasMinWins = winList.some(r => r.minimized)
+  const showTools = winList.length > 0
+
+  const toolsHtml = showTools ? `
+    <span class="tb-sep"></span>
+    <div class="tb-tools">
+      <button class="tb-tool ${!hasVisibleWins ? 'on' : ''}" data-act="tbShowCanvas" title="${hasVisibleWins ? 'Show canvas (hide all windows)' : 'Restore windows'}" aria-label="${hasVisibleWins ? 'Show canvas' : 'Restore windows'}">${icon('laptop')}</button>
+      ${winList.length >= 2 ? `<button class="tb-tool" data-act="tbArrange" data-mode="tile" title="Tile all windows">${icon('grid')}</button>` : ''}
+      <button class="tb-tool ${tbMenuOpen ? 'on' : ''}" data-act="tbMenu" title="Window layouts & actions" aria-label="Window layouts">
+        ${icon('layers')}<span class="tb-cnt">${winList.length}</span>
+      </button>
+    </div>
+    ${tbMenuOpen ? `<div class="tb-menu">
+      <div class="tb-menu-head">Smart Windows</div>
+      <button class="tb-mi" data-act="tbArrange" data-mode="split">${icon('columns')}<span>Split side-by-side</span></button>
+      <button class="tb-mi" data-act="tbArrange" data-mode="tile">${icon('grid')}<span>Tile all windows</span></button>
+      <button class="tb-mi" data-act="tbArrange" data-mode="cascade">${icon('winCascade')}<span>Cascade windows</span></button>
+      ${activeWinId ? `<div class="tb-msep"></div>
+      <button class="tb-mi" data-act="tbSnapActive" data-zone="left">${icon('sidebar')}<span>Snap active left</span></button>
+      <button class="tb-mi" data-act="tbSnapActive" data-zone="right">${icon('dockRight')}<span>Snap active right</span></button>
+      <button class="tb-mi" data-act="tbSnapActive" data-zone="max">${icon('winMax')}<span>Maximize active</span></button>` : ''}
+      <div class="tb-msep"></div>
+      ${hasVisibleWins ? `<button class="tb-mi" data-act="tbArrange" data-mode="minimizeAll">${icon('minus')}<span>Minimize all</span></button>` : ''}
+      ${hasMinWins ? `<button class="tb-mi" data-act="tbArrange" data-mode="restoreAll">${icon('winRestore')}<span>Restore all</span></button>` : ''}
+      <button class="tb-mi danger" data-act="tbArrange" data-mode="closeAll">${icon('x')}<span>Close all windows</span></button>
+    </div>` : ''}` : ''
+
+  bar.innerHTML = `<div class="tb-pill"><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div>${toolsHtml}</div>`
+}
+
+export function snapActiveWindow(zone) {
+  if (!activeWinId) return
+  snapWindow(activeWinId, zone)
+  tbMenuOpen = false
+  renderTaskbar()
+}
+
+export function closeTaskbarMenu() {
+  if (!tbMenuOpen) return
+  tbMenuOpen = false
+  renderTaskbar()
 }

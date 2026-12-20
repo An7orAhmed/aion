@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, ago, bytes, run, modal, drawer, closeLayer, empty, toast, confirmBox, loading } from './core.js'
-import { on, state, dot, pages, themeButton } from './shared.js'
+import { on, state, dot, agentOf, pages, themeButton } from './shared.js'
 import { typeBadge } from './types.js'
 import { createCanvas } from './canvas.js'
 import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared, getRunMeta } from './live.js'
@@ -9,7 +9,7 @@ import { openRunDrawer } from './runs.js'
 import './clone.js'
 import { addKaggleTab } from './kaggle.js'
 import { addCircuitTab } from './design.js'
-import { resetPopup } from './dockwin.js'
+import { resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow, setTaskbarRunProvider, renderTaskbar } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.layout.v2'
 const COLLAPSE_KEY = 'hub.collapsed.v1'
@@ -438,7 +438,7 @@ const runSign = r => `${r.status}:${r.turns || 0}:${r.asks?.length || 0}`
 const runAlert = r => r.asks?.length ? 'ask' : ['failed', 'interrupted'].includes(r.status) ? 'bad' : r.status === 'done' ? 'ok' : ''
 
 function minimizeRun(except) {
-  const id = $('.drawer.run-drawer')?.dataset.run
+  const id = $('#layer .drawer.run-drawer')?.dataset.run
   if (!id || id === except) return
   closeLayer()
   state.ui.minRuns = [id, ...minRuns().filter(x => x !== id)].slice(0, 8)
@@ -453,36 +453,59 @@ function openRun(id) {
   openRunDrawer(id)
 }
 
-function paintDock() {
-  const dock = $('#mindock')
-  if (!dock) return
-  const list = minRuns()
-  dock.hidden = !list.length
-  dock.innerHTML = list.map(id => {
+function taskbarRuns() {
+  return minRuns().map(id => {
     const r = getRunMeta(id)
     const name = data?.projects.find(x => x.path === r.project)?.name || String(r.project || '').split('/').pop() || r.title
     const alert = runSign(r) !== state.ui.minSeen?.[id] && runAlert(r)
-    return `<div class="min-chip ${ACTIVE.has(r.status) ? 'live' : ''} ${alert ? `glow ${alert}` : ''}"><button class="min-open" data-act="homeRestoreRun" data-id="${esc(id)}" data-tip="${esc(r.title)}">${dot(r.agent)}<span class="ellipsis">${esc(name)}</span></button><button class="pp-copy" data-act="homeDropRun" data-id="${esc(id)}" data-tip="Remove" aria-label="Remove">${icon('x')}</button></div>`
-  }).join('')
+    return { id, name, title: r.title, color: agentOf(r.agent).color, live: ACTIVE.has(r.status), alert }
+  })
 }
 
-function openPanel(path, tab) {
+setTaskbarRunProvider(taskbarRuns)
+
+function paintDock() {
+  const dock = $('#mindock')
+  if (dock) dock.hidden = true
+  renderTaskbar()
+}
+
+function openPanel(path, tab, { forceDock = false } = {}) {
   const p = data?.projects.find(x => x.path === path)
   if (!p && path !== null) return
+  const key = path ? `project:${path}` : 'machine'
+  if (!forceDock && focusWindowByKey(key)) return
   minimizeRun()
   if (p && hidden(p.path)) reveal(p.path)
-  state.ui.homeSel = path
   if (tab) state.ui.panelTab = tab
-  const panel = $('#ppanel')
-  panel.hidden = false
+  const dockedPanel = $('#ppanel')
+  const stage = $('#win-stage')
+  const inWinMode = !forceDock && stage && hasFloatingWindows() && (!dockedPanel || dockedPanel.hidden)
+  if (inWinMode) {
+    const winEl = document.createElement('aside')
+    winEl.className = 'ppanel'
+    stage.append(winEl)
+    renderPanel(winEl, p, { reload: load })
+    setPopup(winEl, true)
+    render()
+    return
+  }
+  state.ui.homeSel = path
+  dockedPanel.hidden = false
   $('.home').classList.add('with-panel')
-  renderPanel(panel, p, { reload: load })
+  renderPanel(dockedPanel, p, { reload: load })
   render()
   if (innerWidth < 900 && canvas) {
     const pos = p ? positions[p.path] : { x: 0, y: 0 }
     canvas.focus(pos.x, pos.y, canvas.view.k, 0.16)
   }
 }
+
+addEventListener('dock:redock', e => {
+  if (e.detail?.kind === 'project' && onHome()) {
+    openPanel(e.detail.project ?? null, null, { forceDock: true })
+  }
+})
 
 function closePanel() {
   state.ui.homeSel = null
@@ -823,7 +846,11 @@ on('homeRun', async el => {
   if (proc) state.ui.panelProc = proc.id
 })
 on('homeStop', el => run(api(`/api/procs/${el.dataset.proc}/stop`, { method: 'POST' }), 'Stopping'))
-on('homeClose', () => closePanel())
+on('homeClose', el => {
+  const floatWin = el?.closest?.('#win-stage .ppanel.is-popup')
+  if (floatWin) return closeFloatingWindow(floatWin)
+  closePanel()
+})
 
 function addFolderTab(m, list) {
   $('#addbody', m).innerHTML = `
