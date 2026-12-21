@@ -32,7 +32,44 @@ const drafts = new Map()
 const eventFrom = new Map()
 const expanded = new Set()
 const olderReq = new Set()
+const msgStore = new Map()
+let msgSeq = 0
 let options = null
+
+function trackMsg(text, t = 0) {
+  const key = `m${++msgSeq}`
+  msgStore.set(key, { text: String(text ?? ''), t: Number(t) || 0 })
+  if (msgStore.size > 2000) {
+    const first = msgStore.keys().next().value
+    if (first) msgStore.delete(first)
+  }
+  return key
+}
+
+async function copyText(text, btn) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+    document.body.append(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+  if (btn) {
+    btn.classList.add('done')
+    btn.innerHTML = icon('check')
+    clearTimeout(btn._cpTimer)
+    btn._cpTimer = setTimeout(() => {
+      if (!btn.isConnected) return
+      btn.classList.remove('done')
+      btn.innerHTML = icon('copy')
+    }, 1200)
+  }
+  toast('Copied')
+}
 const quotaCache = new Map()
 const quotaReq = new Map()
 
@@ -111,10 +148,16 @@ const elapsed = r => {
 }
 
 function eventHtml(e, agent) {
-  if (e.kind === 'user') return `<div class="msg user"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}</div>${esc(e.text)}${filesHtml(e.files)}</div>`
+  if (e.kind === 'user') {
+    const mid = trackMsg(e.text, e.t)
+    return `<div class="msg user" data-mid="${mid}" data-t="${e.t || ''}"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}<span class="msg-acts"><button type="button" class="msg-act" data-act="msgEdit" data-mid="${mid}" title="Edit &amp; resend" aria-label="Edit and resend">${icon('pencil')}</button><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div><div class="msg-body">${esc(e.text)}</div>${filesHtml(e.files)}</div>`
+  }
   if (e.kind === 'ask') return `<div class="msg tool">${icon('bell')} <b>${esc(e.ask.kind === 'question' ? 'Question' : e.ask.name)}</b> ${esc(e.ask.kind === 'question' ? e.ask.questions.map(q => q.question).join(' · ') : e.ask.text.slice(0, 300))}</div>`
   if (e.kind === 'answer') return `<div class="msg tool">${icon(e.allow ? 'check' : 'x')} <b>${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}</b> ${esc(e.text || e.name || '')}</div>`
-  if (e.kind === 'text') return `<div class="msg assistant md"><div class="who">${icon('bot')}${esc(agentName(e.agent || agent))}</div>${md(e.text)}</div>`
+  if (e.kind === 'text') {
+    const mid = trackMsg(e.text, e.t)
+    return `<div class="msg assistant md" data-mid="${mid}"><div class="who">${icon('bot')}${esc(agentName(e.agent || agent))}<span class="msg-acts"><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div>${md(e.text)}</div>`
+  }
   if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
   if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`
   if (e.kind === 'error') return `<div class="msg result err">${icon('alert')} ${esc(e.text)}</div>`
@@ -403,7 +446,7 @@ function cfgHtml(r) {
 }
 
 function panelHtml(r, opts) {
-  return `<div class="run-panel" data-run="${r.id}">${headHtml(r, opts)}<div class="run-bar">${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}</div><div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
+  return `<div class="run-panel${ACTIVE.has(r.status) ? ' is-running' : ''}" data-run="${r.id}">${headHtml(r, opts)}<div class="run-bar">${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}</div><div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
 }
 
 const scrollDown = el => {
@@ -451,6 +494,7 @@ function refreshPanel(id) {
   const r = getRunMeta(id)
   $$(`.run-panel[data-run="${id}"]`).forEach(panel => {
     if (!r) return panel.remove()
+    panel.classList.toggle('is-running', ACTIVE.has(r.status))
     const compact = panel.closest('.run-grid') != null
     const inDrawer = panel.closest('.run-drawer') != null
     const head = $('.run-head', panel)
@@ -562,6 +606,17 @@ subscribe('run.event', ({ id, event }) => {
   frame ||= requestAnimationFrame(paintStreams)
 })
 
+subscribe('run.reset', ({ id, events: nextEvents }) => {
+  events.set(id, nextEvents || [])
+  eventFrom.set(id, 0)
+  drafts.delete(id)
+  const meta = getRunMeta(id)
+  $$(`[data-stream="${id}"]`).forEach(stream => {
+    stream.innerHTML = streamHtml(id, meta?.agent)
+    scrollDown(stream)
+  })
+})
+
 subscribe('run.update', ({ run: r }) => {
   if (!$(`[data-run="${r.id}"]`)) return
   refreshPanel(r.id)
@@ -603,6 +658,62 @@ setInterval(() => {
 }, 1000)
 
 on('runOpen', el => openRunDrawer(el.dataset.id))
+on('msgCopy', el => {
+  const entry = msgStore.get(el.dataset.mid)
+  if (!entry) return
+  copyText(entry.text, el)
+})
+on('msgEdit', el => {
+  const msg = el.closest('.msg.user')
+  const panel = el.closest('[data-run]')
+  const id = panel?.dataset.run
+  const r = getRunMeta(id)
+  if (!msg || !id || !r) return
+  if (ACTIVE.has(r.status)) return toast('Stop the run before editing a message', 'bad')
+  if ($('.msg-edit-box', msg)) return
+  const entry = msgStore.get(el.dataset.mid) || { text: $('.msg-body', msg)?.textContent || '', t: Number(msg.dataset.t) || 0 }
+  const bodyEl = $('.msg-body', msg)
+  if (bodyEl) bodyEl.hidden = true
+  const box = document.createElement('form')
+  box.className = 'msg-edit-box'
+  box.innerHTML = `<textarea class="input msg-edit-ta" rows="3"></textarea>
+    <div class="msg-edit-bar">
+      <button type="button" class="btn sm" data-edit-cancel>Cancel</button>
+      <button type="submit" class="btn sm primary">${icon('send')}Resend</button>
+    </div>`
+  const ta = $('textarea', box)
+  ta.value = entry.text
+  const closeEdit = () => {
+    box.remove()
+    if (bodyEl) bodyEl.hidden = false
+  }
+  $('[data-edit-cancel]', box).addEventListener('click', closeEdit)
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      closeEdit()
+    } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      box.requestSubmit()
+    }
+  })
+  box.addEventListener('submit', async e => {
+    e.preventDefault()
+    const nextText = ta.value.trim()
+    if (!nextText) return toast('Write a message', 'bad')
+    const btn = $('button[type="submit"]', box)
+    btn.disabled = true
+    const out = await run(api(`/api/runs/${id}/edit`, { method: 'POST', body: { t: entry.t, text: nextText } })).catch(() => null)
+    if (!out) {
+      btn.disabled = false
+      return
+    }
+    box.remove()
+  })
+  msg.append(box)
+  ta.focus()
+  ta.setSelectionRange(ta.value.length, ta.value.length)
+})
 on('runCompact', el => run(api(`/api/runs/${el.dataset.id}/reply`, { method: 'POST', body: { text: '/compact' } }), 'Compacting'))
 on('runStop', el => run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping'))
 on('runDelete', async el => {

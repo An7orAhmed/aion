@@ -8,7 +8,7 @@ import { renderSales, renderInvoices, renderProducts, renderCustomers, renderPur
 import { renderMarketing, renderSupport } from './biz-growth.js'
 import { renderDashboard, renderKpisPanel, renderChannelPanel } from './biz-panels.js'
 import { renderAiChatPanel, primeBizAiChat } from './biz-aichat.js'
-import { dockWinBtns, ensurePopupHandles, resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow } from './dockwin.js'
+import { dockWinBtns, ensurePopupHandles, resetPopup, setPopup, snapWindow, hasFloatingWindows, focusWindowByKey, closeFloatingWindow } from './dockwin.js'
 
 const LAYOUT_KEY = 'hub.biz.layout.v1'
 const COLLAPSE_KEY = 'hub.biz.collapsed.v1'
@@ -682,9 +682,9 @@ function openNodePanel(id, { focus = false, full, forceDock = false } = {}) {
 }
 
 addEventListener('dock:redock', e => {
-  if (e.detail?.kind === 'business' && $('.biz-canvas') && e.detail.node) {
-    openNodePanel(e.detail.node, { forceDock: true })
-  }
+  if (e.detail?.kind !== 'business' || !e.detail.node) return
+  if ($('.biz-canvas')) openNodePanel(e.detail.node, { forceDock: true })
+  else location.hash = `#/business/${encodeURIComponent(e.detail.node)}`
 })
 
 function closeSidePanel() {
@@ -789,7 +789,11 @@ addEventListener('blur', closeBizMenu)
 addEventListener('wheel', closeBizMenu, { passive: true })
 
 on('bizNodeOpen', el => openNodePanel(el.dataset.id, { focus: true }))
-on('bizNodeFull', el => openNodePanel(el.dataset.id, { full: true }))
+on('bizNodeFull', el => {
+  openNodePanel(el.dataset.id, { focus: true })
+  const win = $(`#win-stage .biz-panel[data-node="${CSS.escape(el.dataset.id)}"]`) || $('#bizpanel')
+  if (win && !win.hidden) snapWindow(win, 'max')
+})
 on('bizPanelClose', el => {
   const floatWin = el?.closest?.('#win-stage .biz-panel.is-popup')
   if (floatWin) return closeFloatingWindow(floatWin)

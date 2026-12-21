@@ -8,6 +8,10 @@ const MIN_H = 240
 const MARGIN = 12
 const GAP = 10
 const BASE_Z = 34
+const TASKBAR_H = 46
+const HOVER_DELAY = 380
+const HOLD_DELAY = 340
+const LEAVE_DELAY = 220
 const DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
 const INTERACTIVE = 'button, a, input, select, textarea, .btn, .chip, .pp-copy, .dw-rh, .dw-capsule'
 
@@ -31,7 +35,7 @@ export const POPOUT = parsePopout()
 export function dockWinBtns({ sm = false, popout = true, closeAct = 'close', closeTitle = 'Close', extra = '' } = {}) {
   const inner = POPOUT
     ? `<button class="dw-btn" data-act="dockBack" title="Dock back in main window" aria-label="Dock back in main window">${icon('dockRight')}</button>${extra}<button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
-    : `<button class="dw-btn" data-act="dockMin" title="Minimize to taskbar" aria-label="Minimize to taskbar">${icon('minus')}</button><button class="dw-btn dw-menu-btn" data-act="dockWinMenu" data-popout="${popout ? '1' : '0'}" title="Window options" aria-label="Window options">${icon('winPopup')}</button><button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
+    : `<button class="dw-btn" data-act="dockMin" title="Minimize to taskbar" aria-label="Minimize to taskbar">${icon('minus')}</button><button class="dw-btn dw-menu-btn" data-act="dockWinMenu" data-popout="${popout ? '1' : '0'}" title="Float as window (hold or hover for options)" aria-label="Float as window">${icon('winPopup')}</button><button class="dw-btn dw-close" data-act="${esc(closeAct)}" title="${esc(closeTitle)}" aria-label="${esc(closeTitle)}">${icon('x')}</button>`
   return `<div class="dw-capsule${sm ? ' sm' : ''}">${inner}</div>`
 }
 
@@ -42,11 +46,16 @@ let zSeq = BASE_Z
 let activeWinId = null
 let tbMenuOpen = false
 let runProvider = null
+let popoutHandler = null
 let hiddenBeforeCanvas = null
 
 export function setTaskbarRunProvider(fn) {
   runProvider = fn
   renderTaskbar()
+}
+
+export function setPopoutHandler(fn) {
+  popoutHandler = fn
 }
 
 function readRects() {
@@ -73,19 +82,24 @@ function getKindRect(kind) {
   return r && Number.isFinite(r.w) && Number.isFinite(r.h) ? r : null
 }
 
-function hasTaskbarItems() {
-  if (wins.size > 0 || popouts.size > 0) return true
-  return (runProvider?.()?.length || 0) > 0
+function tileArea() {
+  const sideEl = !POPOUT ? $('#side') : null
+  const sideRect = sideEl && getComputedStyle(sideEl).display !== 'none' && getComputedStyle(sideEl).position !== 'fixed'
+    ? sideEl.getBoundingClientRect()
+    : null
+  const left = Math.round(sideRect?.right || 0)
+  const top = 0
+  const right = Math.max(left + MIN_W, innerWidth)
+  const bottom = Math.max(top + MIN_H, innerHeight - (POPOUT ? 0 : TASKBAR_H))
+  return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
 export function workArea() {
-  const sideEl = !POPOUT ? $('#side') : null
-  const sideRect = sideEl && getComputedStyle(sideEl).display !== 'none' ? sideEl.getBoundingClientRect() : null
-  const left = Math.round((sideRect?.right || 0) + MARGIN)
-  const top = MARGIN
-  const right = Math.max(left + MIN_W, innerWidth - MARGIN)
-  const tbSpace = hasTaskbarItems() ? 54 : MARGIN
-  const bottom = Math.max(top + MIN_H, innerHeight - tbSpace)
+  const ta = tileArea()
+  const left = ta.left + MARGIN
+  const top = ta.top + MARGIN
+  const right = Math.max(left + MIN_W, ta.right - MARGIN)
+  const bottom = Math.max(top + MIN_H, ta.bottom - MARGIN)
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
@@ -203,8 +217,10 @@ function defaultRect(el, kind) {
   return cascadeRect(base, el.dataset.winId)
 }
 
-function applyRect(el, rect) {
-  const r = clampRect(rect)
+function applyRect(el, rect, { flush = false } = {}) {
+  const r = flush
+    ? { x: Math.round(rect.x), y: Math.round(rect.y), w: Math.round(rect.w), h: Math.round(rect.h) }
+    : clampRect(rect)
   el.style.left = `${r.x}px`
   el.style.top = `${r.y}px`
   el.style.width = `${r.w}px`
@@ -218,16 +234,16 @@ function rectOf(el) {
 }
 
 function snapTargetRect(zone) {
-  const wa = workArea()
-  const halfW = Math.floor((wa.w - GAP) / 2)
-  const halfH = Math.floor((wa.h - GAP) / 2)
-  if (zone === 'max') return { x: wa.left, y: wa.top, w: wa.w, h: wa.h }
-  if (zone === 'left') return { x: wa.left, y: wa.top, w: halfW, h: wa.h }
-  if (zone === 'right') return { x: wa.left + halfW + GAP, y: wa.top, w: wa.w - halfW - GAP, h: wa.h }
-  if (zone === 'tl') return { x: wa.left, y: wa.top, w: halfW, h: halfH }
-  if (zone === 'tr') return { x: wa.left + halfW + GAP, y: wa.top, w: wa.w - halfW - GAP, h: halfH }
-  if (zone === 'bl') return { x: wa.left, y: wa.top + halfH + GAP, w: halfW, h: wa.h - halfH - GAP }
-  if (zone === 'br') return { x: wa.left + halfW + GAP, y: wa.top + halfH + GAP, w: wa.w - halfW - GAP, h: wa.h - halfH - GAP }
+  const ta = tileArea()
+  const halfW = Math.floor(ta.w / 2)
+  const halfH = Math.floor(ta.h / 2)
+  if (zone === 'max') return { x: ta.left, y: ta.top, w: ta.w, h: ta.h }
+  if (zone === 'left') return { x: ta.left, y: ta.top, w: halfW, h: ta.h }
+  if (zone === 'right') return { x: ta.left + halfW, y: ta.top, w: ta.w - halfW, h: ta.h }
+  if (zone === 'tl') return { x: ta.left, y: ta.top, w: halfW, h: halfH }
+  if (zone === 'tr') return { x: ta.left + halfW, y: ta.top, w: ta.w - halfW, h: halfH }
+  if (zone === 'bl') return { x: ta.left, y: ta.top + halfH, w: halfW, h: ta.h - halfH }
+  if (zone === 'br') return { x: ta.left + halfW, y: ta.top + halfH, w: ta.w - halfW, h: ta.h - halfH }
   return null
 }
 
@@ -259,61 +275,92 @@ function syncHost(el, on) {
 export function syncPopupBtns(el) {
   if (!el) return
   const on = el.classList.contains('is-popup')
-  const rec = wins.get(el.dataset.winId)
-  const isMax = Boolean(rec?.snap === 'max')
   el.querySelectorAll('[data-act="dockWinMenu"]').forEach(b => {
-    b.innerHTML = icon(on ? (isMax ? 'winRestore' : 'winMax') : 'winPopup')
-    b.title = on ? 'Window options (Maximize, Dock, Snap, Pop out)' : 'Window options (Float, Pop out)'
-    b.setAttribute('aria-label', b.title)
+    b.innerHTML = icon(on ? 'dockRight' : 'winPopup')
+    b.title = on ? 'Dock to side (hold or hover for options)' : 'Float as window (hold or hover for options)'
+    b.setAttribute('aria-label', on ? 'Dock to side' : 'Float as window')
     b.classList.toggle('on', on)
   })
 }
 
 let activeWinMenu = null
+let activeWinMenuBtn = null
+let hoverTimer = null
+let leaveTimer = null
+let holdTimer = null
+let holdOrigin = null
+let suppressNextClick = false
+
+function clearWinMenuTimers() {
+  clearTimeout(hoverTimer)
+  clearTimeout(leaveTimer)
+  clearTimeout(holdTimer)
+  hoverTimer = null
+  leaveTimer = null
+  holdTimer = null
+  holdOrigin = null
+}
+
 export function closeWinMenu() {
+  clearTimeout(leaveTimer)
+  leaveTimer = null
   if (activeWinMenu) {
     activeWinMenu.remove()
     activeWinMenu = null
+    activeWinMenuBtn = null
   }
 }
 
 export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
+  if (POPOUT) return
   const box = btn?.closest('.drawer, .ppanel')
-  if (!box) return
-  if (activeWinMenu?.dataset.forWin === (box.dataset.winId || box.id || 'dock')) {
-    closeWinMenu()
-    return
-  }
+  if (!box || !btn.isConnected) return
+  const winKey = box.dataset.winId || box.id || 'dock'
+  if (activeWinMenu && activeWinMenuBtn === btn && activeWinMenu.dataset.forWin === winKey) return
   closeWinMenu()
   const on = box.classList.contains('is-popup')
   const rec = wins.get(box.dataset.winId)
-  const isMax = Boolean(rec?.snap === 'max')
+  const isMax = Boolean(rec?.snap === 'max' || box.classList.contains('full'))
   const allowPopout = btn.dataset.popout !== '0'
+  const popoutFn = onPopout || popoutHandler
   const m = document.createElement('div')
   m.className = 'dw-win-menu'
-  m.dataset.forWin = box.dataset.winId || box.id || 'dock'
-  const items = on
-    ? [
-        `<button type="button" class="dw-wm-item" data-wm="max">${icon(isMax ? 'winRestore' : 'winMax')}<span>${isMax ? 'Restore' : 'Maximize'}</span></button>`,
-        `<button type="button" class="dw-wm-item" data-wm="popup">${icon('dockRight')}<span>Dock to side</span></button>`,
-        `<div class="dw-wm-sep"></div>`,
-        `<button type="button" class="dw-wm-item" data-wm="left">${icon('columns')}<span>Snap left</span></button>`,
-        `<button type="button" class="dw-wm-item" data-wm="right">${icon('columns')}<span>Snap right</span></button>`,
-        allowPopout ? `<div class="dw-wm-sep"></div><button type="button" class="dw-wm-item" data-wm="popout">${icon('external')}<span>Pop out to browser</span></button>` : ''
-      ]
-    : [
-        `<button type="button" class="dw-wm-item" data-wm="popup">${icon('winPopup')}<span>Float as window</span></button>`,
-        allowPopout ? `<button type="button" class="dw-wm-item" data-wm="popout">${icon('external')}<span>Pop out to browser</span></button>` : ''
-      ]
-  m.innerHTML = items.join('')
+  m.dataset.forWin = winKey
+
+  const groups = [
+    `<div class="dw-wm-group" role="group" aria-label="Window mode">
+      <button type="button" class="dw-wm-icon${on ? ' on' : ''}" data-wm="popup" title="${on ? 'Dock to side' : 'Float as window'}" aria-label="${on ? 'Dock to side' : 'Float as window'}">${icon(on ? 'dockRight' : 'winPopup')}</button>
+      <button type="button" class="dw-wm-icon${isMax ? ' on' : ''}" data-wm="max" title="${isMax ? 'Restore' : 'Maximize'}" aria-label="${isMax ? 'Restore' : 'Maximize'}">${icon(isMax ? 'winRestore' : 'winMax')}</button>
+    </div>`,
+    `<div class="dw-wm-group" role="group" aria-label="Snap layout">
+      <button type="button" class="dw-wm-icon${rec?.snap === 'left' ? ' on' : ''}" data-wm="left" title="Snap left" aria-label="Snap left">${icon('snapLeft')}</button>
+      <button type="button" class="dw-wm-icon${rec?.snap === 'right' ? ' on' : ''}" data-wm="right" title="Snap right" aria-label="Snap right">${icon('snapRight')}</button>
+    </div>`
+  ]
+  if (allowPopout) {
+    groups.push(`<div class="dw-wm-group" role="group" aria-label="Browser window">
+      <button type="button" class="dw-wm-icon" data-wm="popout" title="Pop out to browser" aria-label="Pop out to browser">${icon('external')}</button>
+    </div>`)
+  }
+  m.innerHTML = groups.join('<span class="dw-wm-vsep"></span>')
   document.body.append(m)
   const r = btn.getBoundingClientRect()
   const mr = m.getBoundingClientRect()
-  const left = Math.max(8, Math.min(innerWidth - mr.width - 8, r.right - mr.width))
-  const top = Math.min(innerHeight - mr.height - 8, r.bottom + 6)
+  const maxBottom = innerHeight - TASKBAR_H - 8
+  const left = Math.max(8, Math.min(innerWidth - mr.width - 8, r.left + (r.width - mr.width) / 2))
+  const top = r.bottom + 6 + mr.height <= maxBottom ? r.bottom + 6 : Math.max(8, r.top - mr.height - 6)
   m.style.left = `${Math.round(left)}px`
   m.style.top = `${Math.round(top)}px`
   activeWinMenu = m
+  activeWinMenuBtn = btn
+  m.addEventListener('pointerenter', () => {
+    clearTimeout(leaveTimer)
+    leaveTimer = null
+  })
+  m.addEventListener('pointerleave', e => {
+    if (e.relatedTarget?.closest?.('[data-act="dockWinMenu"]') === btn) return
+    leaveTimer = setTimeout(closeWinMenu, LEAVE_DELAY)
+  })
   m.addEventListener('click', e => {
     const item = e.target.closest('[data-wm]')
     if (!item) return
@@ -322,13 +369,93 @@ export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
     if (act === 'popup') onPopup ? onPopup(box) : setPopup(box, !on)
     else if (act === 'max') onMax ? onMax(box) : toggleMaximize(box)
     else if (act === 'left' || act === 'right') onSnap ? onSnap(box, act) : snapWindow(box, act)
-    else if (act === 'popout') onPopout?.(box)
+    else if (act === 'popout') popoutFn?.(box)
   })
 }
 
+export function handleCenterBtnClick(btn) {
+  if (POPOUT) return
+  if (suppressNextClick) {
+    suppressNextClick = false
+    return
+  }
+  clearWinMenuTimers()
+  closeWinMenu()
+  const box = btn?.closest('.drawer, .ppanel')
+  if (!box) return
+  setPopup(box, !box.classList.contains('is-popup'))
+}
+
+document.addEventListener('pointerover', e => {
+  if (POPOUT || e.pointerType === 'touch') return
+  const btn = e.target.closest?.('[data-act="dockWinMenu"]')
+  if (!btn) return
+  clearTimeout(leaveTimer)
+  leaveTimer = null
+  if (activeWinMenu && activeWinMenuBtn === btn) return
+  clearTimeout(hoverTimer)
+  hoverTimer = setTimeout(() => {
+    hoverTimer = null
+    if (btn.isConnected && btn.matches(':hover')) openWinMenu(btn)
+  }, HOVER_DELAY)
+})
+
+document.addEventListener('pointerout', e => {
+  if (POPOUT || e.pointerType === 'touch') return
+  const btn = e.target.closest?.('[data-act="dockWinMenu"]')
+  if (!btn) return
+  if (btn.contains(e.relatedTarget)) return
+  clearTimeout(hoverTimer)
+  hoverTimer = null
+  if (activeWinMenu && !e.relatedTarget?.closest?.('.dw-win-menu')) {
+    clearTimeout(leaveTimer)
+    leaveTimer = setTimeout(closeWinMenu, LEAVE_DELAY)
+  }
+})
+
 document.addEventListener('pointerdown', e => {
+  if (POPOUT) return
   if (activeWinMenu && !e.target.closest('.dw-win-menu, [data-act="dockWinMenu"]')) closeWinMenu()
+  if (e.button !== 0) return
+  const btn = e.target.closest?.('[data-act="dockWinMenu"]')
+  if (!btn) return
+  clearTimeout(hoverTimer)
+  hoverTimer = null
+  clearTimeout(leaveTimer)
+  leaveTimer = null
+  suppressNextClick = false
+  holdOrigin = { btn, x: e.clientX, y: e.clientY }
+  clearTimeout(holdTimer)
+  holdTimer = setTimeout(() => {
+    holdTimer = null
+    if (!holdOrigin || !btn.isConnected) return
+    suppressNextClick = true
+    openWinMenu(btn)
+  }, HOLD_DELAY)
 }, true)
+
+document.addEventListener('pointermove', e => {
+  if (!holdOrigin || !holdTimer) return
+  if (Math.hypot(e.clientX - holdOrigin.x, e.clientY - holdOrigin.y) > 8) {
+    clearTimeout(holdTimer)
+    holdTimer = null
+    holdOrigin = null
+  }
+})
+
+const endHold = () => {
+  if (holdTimer) {
+    clearTimeout(holdTimer)
+    holdTimer = null
+  }
+  holdOrigin = null
+  if (suppressNextClick) {
+    setTimeout(() => { suppressNextClick = false }, 250)
+  }
+}
+document.addEventListener('pointerup', endHold, true)
+document.addEventListener('pointercancel', endHold, true)
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeWinMenu()
 })
@@ -357,6 +484,14 @@ export function focusWindow(idOrEl) {
     rec.minimized = false
     rec.el.classList.remove('dw-minimized')
     rec.el.hidden = false
+  }
+  if (zSeq >= 850) {
+    const sorted = [...wins.values()].sort((a, b) => a.z - b.z)
+    zSeq = BASE_Z
+    for (const item of sorted) {
+      item.z = ++zSeq
+      item.el.style.zIndex = String(item.z)
+    }
   }
   rec.z = ++zSeq
   rec.el.style.zIndex = String(rec.z)
@@ -396,7 +531,9 @@ export function minimizeWindow(elOrId) {
   const el = typeof elOrId === 'string' ? wins.get(elOrId)?.el : elOrId
   if (!el || POPOUT) return
   if (!el.classList.contains('is-popup')) {
+    const wasFull = el.classList.contains('full')
     setPopup(el, true)
+    if (wasFull) snapWindow(el, 'max')
   }
   const rec = wins.get(el.dataset.winId)
   if (!rec) return
@@ -418,29 +555,56 @@ export function toggleWindowFromTaskbar(id) {
 }
 
 export function snapWindow(elOrId, zone) {
-  const rec = typeof elOrId === 'string' ? wins.get(elOrId) : wins.get(elOrId?.dataset?.winId)
+  let rec = typeof elOrId === 'string' ? wins.get(elOrId) : wins.get(elOrId?.dataset?.winId)
+  let fromDock = false
+  if (!rec && elOrId instanceof Element && !POPOUT && zone) {
+    fromDock = !elOrId.classList.contains('is-popup')
+    setPopup(elOrId, true)
+    rec = wins.get(elOrId.dataset.winId)
+  }
   if (!rec) return
   if (rec.minimized) focusWindow(rec.id)
+  const prevMax = rec.el.classList.contains('dw-maximized')
   if (!zone || rec.snap === zone) {
+    if (rec.restoreToDock && prevMax) {
+      rec.restoreToDock = false
+      setPopup(rec.el, false)
+      return
+    }
     const target = rec.restoreRect || defaultRect(rec.el, rec.kind)
     rec.snap = null
+    rec.restoreToDock = false
     rec.el.classList.remove('dw-snapped', 'dw-maximized')
     applyRect(rec.el, target)
     syncPopupBtns(rec.el)
+    if (prevMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
     return
   }
   if (!rec.snap) rec.restoreRect = rectOf(rec.el)
+  if (fromDock && zone === 'max') rec.restoreToDock = true
+  else if (zone !== 'max') rec.restoreToDock = false
   const target = snapTargetRect(zone)
   if (!target) return
   rec.snap = zone
   rec.el.classList.toggle('dw-snapped', zone !== 'max')
   rec.el.classList.toggle('dw-maximized', zone === 'max')
-  applyRect(rec.el, target)
+  applyRect(rec.el, target, { flush: true })
   focusWindow(rec.id)
   syncPopupBtns(rec.el)
+  const nextMax = rec.el.classList.contains('dw-maximized')
+  if (prevMax !== nextMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
 }
 
 export function toggleMaximize(elOrId) {
+  if (elOrId instanceof Element && !elOrId.classList.contains('is-popup')) {
+    if (elOrId.classList.contains('full')) {
+      elOrId.classList.remove('full')
+      elOrId.dispatchEvent(new CustomEvent('fullchange'))
+      return
+    }
+    snapWindow(elOrId, 'max')
+    return
+  }
   const rec = typeof elOrId === 'string' ? wins.get(elOrId) : wins.get(elOrId?.dataset?.winId)
   if (!rec) return
   snapWindow(rec.id, rec.snap === 'max' ? null : 'max')
@@ -474,6 +638,7 @@ export function closeFloatingWindow(elOrId, { force = false } = {}) {
 
 export function resetPopup(el) {
   if (!el) return
+  const wasMax = el.classList.contains('dw-maximized') || el.classList.contains('full')
   const id = el.dataset.winId
   if (id && wins.has(id)) {
     wins.delete(id)
@@ -490,6 +655,7 @@ export function resetPopup(el) {
   syncPopupBtns(el)
   syncActiveClasses()
   renderTaskbar()
+  if (wasMax) el.dispatchEvent(new CustomEvent('fullchange'))
 }
 
 export function setPopup(el, on, { onClose: customOnClose } = {}) {
@@ -666,25 +832,26 @@ export function arrangeWindows(mode) {
   }
 
   if (mode === 'tile') {
+    const ta = tileArea()
     const n = list.length
     const cols = Math.ceil(Math.sqrt(n))
     const rows = Math.ceil(n / cols)
-    const rowH = Math.floor((wa.h - GAP * (rows - 1)) / rows)
+    const rowH = Math.floor(ta.h / rows)
     list.forEach((rec, i) => {
       const row = Math.floor(i / cols)
       const col = i % cols
       const inRow = row === rows - 1 ? n - row * cols : cols
-      const colW = Math.floor((wa.w - GAP * (inRow - 1)) / inRow)
+      const colW = Math.floor(ta.w / inRow)
       if (!rec.snap) rec.restoreRect = rectOf(rec.el)
       rec.snap = 'tile'
       rec.el.classList.add('dw-snapped')
       rec.el.classList.remove('dw-maximized')
       applyRect(rec.el, {
-        x: wa.left + col * (colW + GAP),
-        y: wa.top + row * (rowH + GAP),
-        w: col === inRow - 1 ? wa.right - (wa.left + col * (colW + GAP)) : colW,
-        h: row === rows - 1 ? wa.bottom - (wa.top + row * (rowH + GAP)) : rowH
-      })
+        x: ta.left + col * colW,
+        y: ta.top + row * rowH,
+        w: col === inRow - 1 ? ta.right - (ta.left + col * colW) : colW,
+        h: row === rows - 1 ? ta.bottom - (ta.top + row * rowH) : rowH
+      }, { flush: true })
       syncPopupBtns(rec.el)
     })
     focusWindow(list[0].id)
@@ -780,9 +947,12 @@ function startResize(e, box, dir) {
   const rect = box.getBoundingClientRect()
   const rec = wins.get(box.dataset.winId)
   if (rec?.snap) {
+    const wasMax = box.classList.contains('dw-maximized')
     rec.snap = null
+    rec.restoreToDock = false
     box.classList.remove('dw-snapped', 'dw-maximized')
     syncPopupBtns(box)
+    if (wasMax) box.dispatchEvent(new CustomEvent('fullchange'))
   }
   activeBox = box
   activeDrag = { mode: 'resize', dir, sx: e.clientX, sy: e.clientY, x: rect.left, y: rect.top, w: rect.width, h: rect.height }
@@ -829,9 +999,12 @@ function applyDragMove() {
       activeDrag.sx = e.clientX
       activeDrag.sy = e.clientY
       if (rec) {
+        const wasMax = activeBox.classList.contains('dw-maximized')
         rec.snap = null
+        rec.restoreToDock = false
         activeBox.classList.remove('dw-snapped', 'dw-maximized')
         syncPopupBtns(activeBox)
+        if (wasMax) activeBox.dispatchEvent(new CustomEvent('fullchange'))
       }
     }
     const nx = activeDrag.x + (e.clientX - activeDrag.sx)
@@ -902,22 +1075,30 @@ document.addEventListener('dblclick', e => {
   if (box?.dataset.winId) toggleMaximize(box.dataset.winId)
 })
 
+export function relayoutWindows() {
+  const updates = []
+  let hasTiled = false
+  for (const rec of wins.values()) {
+    if (!rec.el.isConnected || rec.minimized) continue
+    if (rec.snap === 'tile') {
+      hasTiled = true
+    } else if (rec.snap) {
+      const target = snapTargetRect(rec.snap)
+      if (target) updates.push([rec.el, target, true])
+    } else {
+      updates.push([rec.el, rectOf(rec.el), false])
+    }
+  }
+  for (const [el, rect, flush] of updates) applyRect(el, rect, { flush })
+  if (hasTiled) arrangeWindows('tile')
+}
+
 let resizeRaf = 0
 window.addEventListener('resize', () => {
   if (resizeRaf) return
   resizeRaf = requestAnimationFrame(() => {
     resizeRaf = 0
-    const updates = []
-    for (const rec of wins.values()) {
-      if (!rec.el.isConnected || rec.minimized) continue
-      if (rec.snap && rec.snap !== 'tile') {
-        const target = snapTargetRect(rec.snap)
-        if (target) updates.push([rec.el, target])
-      } else {
-        updates.push([rec.el, rectOf(rec.el)])
-      }
-    }
-    for (const [el, rect] of updates) applyRect(el, rect)
+    relayoutWindows()
   })
 })
 
@@ -1005,9 +1186,9 @@ function redockLiveDrawer(popId, closeIt = false) {
     const backBtn = $('[data-act="liveDockBack"]', box)
     if (backBtn) {
       backBtn.dataset.act = 'dockWinMenu'
-      backBtn.innerHTML = icon('winMax')
-      backBtn.title = 'Window options'
-      backBtn.setAttribute('aria-label', 'Window options')
+      backBtn.innerHTML = icon('dockRight')
+      backBtn.title = 'Dock to side (hold or hover for options)'
+      backBtn.setAttribute('aria-label', 'Dock to side')
     }
     const minBtn = $('[data-act="dockMin"]', box)
     if (minBtn) minBtn.hidden = false
@@ -1196,6 +1377,29 @@ export function toggleShowCanvas() {
   renderTaskbar()
 }
 
+function formatClock(now = new Date()) {
+  return {
+    time: now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    date: now.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }),
+    full: now.toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  }
+}
+
+let clockTimer = null
+function ensureClockTimer() {
+  if (POPOUT || clockTimer) return
+  clockTimer = setInterval(() => {
+    const clock = $('#taskbar .tb-clock')
+    if (!clock) return
+    const c = formatClock()
+    const t = $('.tb-time', clock)
+    const d = $('.tb-date', clock)
+    if (t && t.textContent !== c.time) t.textContent = c.time
+    if (d && d.textContent !== c.date) d.textContent = c.date
+    clock.title = c.full
+  }, 1000)
+}
+
 export function renderTaskbar() {
   if (POPOUT) return
   const bar = $('#taskbar')
@@ -1204,15 +1408,10 @@ export function renderTaskbar() {
   const winList = [...wins.values()].filter(r => r.el.isConnected)
   const popList = [...popouts.values()].filter(p => p.win && !p.win.closed)
   const runList = (runProvider?.() || []).filter(r => !winList.some(w => w.runId === r.id) && !popList.some(p => p.runId === r.id))
-  const total = winList.length + popList.length + runList.length
 
-  bar.hidden = total === 0
-  document.body.classList.toggle('has-taskbar', total > 0)
-  if (!total) {
-    tbMenuOpen = false
-    bar.innerHTML = ''
-    return
-  }
+  bar.hidden = false
+  document.body.classList.add('has-taskbar')
+  if (!winList.length) tbMenuOpen = false
 
   const winItemsHtml = winList.map(r => {
     const active = r.id === activeWinId && !r.minimized
@@ -1258,8 +1457,8 @@ export function renderTaskbar() {
       <button class="tb-mi" data-act="tbArrange" data-mode="tile">${icon('grid')}<span>Tile all windows</span></button>
       <button class="tb-mi" data-act="tbArrange" data-mode="cascade">${icon('winCascade')}<span>Cascade windows</span></button>
       ${activeWinId ? `<div class="tb-msep"></div>
-      <button class="tb-mi" data-act="tbSnapActive" data-zone="left">${icon('sidebar')}<span>Snap active left</span></button>
-      <button class="tb-mi" data-act="tbSnapActive" data-zone="right">${icon('dockRight')}<span>Snap active right</span></button>
+      <button class="tb-mi" data-act="tbSnapActive" data-zone="left">${icon('snapLeft')}<span>Snap active left</span></button>
+      <button class="tb-mi" data-act="tbSnapActive" data-zone="right">${icon('snapRight')}<span>Snap active right</span></button>
       <button class="tb-mi" data-act="tbSnapActive" data-zone="max">${icon('winMax')}<span>Maximize active</span></button>` : ''}
       <div class="tb-msep"></div>
       ${hasVisibleWins ? `<button class="tb-mi" data-act="tbArrange" data-mode="minimizeAll">${icon('minus')}<span>Minimize all</span></button>` : ''}
@@ -1267,8 +1466,14 @@ export function renderTaskbar() {
       <button class="tb-mi danger" data-act="tbArrange" data-mode="closeAll">${icon('x')}<span>Close all windows</span></button>
     </div>` : ''}` : ''
 
-  bar.innerHTML = `<div class="tb-pill"><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div>${toolsHtml}</div>`
+  const c = formatClock()
+  const clockHtml = `<div class="tb-clock" title="${esc(c.full)}"><span class="tb-time">${esc(c.time)}</span><span class="tb-date">${esc(c.date)}</span></div>`
+
+  bar.innerHTML = `<div class="tb-pill"><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${clockHtml}</div></div>`
+  ensureClockTimer()
 }
+
+if (!POPOUT) queueMicrotask(() => { if ($('#taskbar')) renderTaskbar() })
 
 export function snapActiveWindow(zone) {
   if (!activeWinId) return

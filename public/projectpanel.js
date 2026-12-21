@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from './core.js'
-import { on, handlers, state, dot, agentName, fullBtn, wrapBtn, bindWrap, syncFullBtns } from './shared.js'
+import { on, handlers, state, dot, agentName, wrapBtn, bindWrap } from './shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead } from './live.js'
 import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect, modelSelect } from './runs.js'
 import { bindSlashCommands } from './slash.js'
@@ -219,7 +219,7 @@ async function showDir(p, rel, list) {
 const treeOpen = new Map()
 const treeCache = new Map()
 const treeSeed = new Map()
-const isFull = () => $('#ppanel')?.classList.contains('full')
+const isFull = (panel = activePanel || $('#ppanel')) => Boolean(panel?.matches?.('.full, .dw-maximized'))
 
 function fileMain(body) {
   if (!$('.pp-filewrap', body)) body.innerHTML = '<div class="pp-filewrap"><aside class="pp-tree" id="pptree"></aside><div class="pp-filemain"></div></div>'
@@ -227,18 +227,16 @@ function fileMain(body) {
 }
 
 function fullNav() {
-  const back = state.ui.fileOpen?.[current] ? `<button class="btn sm" data-act="ppBackToFile">${icon('left')}Back</button>` : ''
-  return `${back}${fullBtn()}`
+  return state.ui.fileOpen?.[current] ? `<button class="btn sm" data-act="ppBackToFile">${icon('left')}Back</button>` : ''
 }
 
-function placeActs() {
-  const panel = $('#ppanel')
-  const slot = $('#ppheadacts', panel)
+function placeActs(panel = activePanel || $('#ppanel')) {
+  const slot = $('.pp-headacts', panel)
   const acts = $('.pp-fileacts', panel)
   const bar = $('.pp-filebar', panel)
   if (!slot) return
-  if (!acts || !bar) return (slot.innerHTML = isFull() && state.ui.panelTab !== 'files' ? fullNav() : '')
-  const target = isFull() ? slot : bar
+  if (!acts || !bar) return (slot.innerHTML = isFull(panel) && state.ui.panelTab !== 'files' ? fullNav() : '')
+  const target = isFull(panel) ? slot : bar
   if (acts.parentElement !== target) target.append(acts)
 }
 
@@ -263,10 +261,10 @@ async function treeHtml(p, dir, depth, open, active) {
   return rows.join('')
 }
 
-async function renderTree(p) {
-  const el = $('#pptree')
+async function renderTree(p, panel = activePanel || $('#ppanel')) {
+  const el = $('.pp-tree', panel || document)
   const active = state.ui.fileOpen?.[p.path]
-  if (!el || !isFull() || !active) return
+  if (!el || !isFull(panel) || !active) return
   if (!treeOpen.has(p.path)) treeOpen.set(p.path, new Set())
   const open = treeOpen.get(p.path)
   if (treeSeed.get(p.path) !== active) {
@@ -278,17 +276,17 @@ async function renderTree(p) {
 }
 
 async function fileView(p, rel, body, crumbHtml) {
+  const panel = body.closest('.ppanel') || activePanel || $('#ppanel')
   const main = fileMain(body)
   main.innerHTML = crumbHtml + loading()
-  renderTree(p)
+  renderTree(p, panel)
   const f = await api(`/api/fs/read?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
   if (current !== p.path || state.ui.panelTab !== 'files' || state.ui.fileOpen?.[p.path] !== rel || !main.isConnected) return
-  const acts = `<span class="pp-fileacts">${f.content != null ? `${wrapBtn()}<button class="btn sm" data-act="ppAskFile" data-path="${esc(rel)}">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn sm primary" id="ppsave" disabled>${icon('save')}Save</button>` : ''}${fullBtn()}</span>`
+  const acts = `<span class="pp-fileacts">${f.content != null ? `${wrapBtn()}<button class="btn sm" data-act="ppAskFile" data-path="${esc(rel)}">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn sm primary" id="ppsave" disabled>${icon('save')}Save</button>` : ''}</span>`
   const bar = `<div class="row pp-filebar"><button class="btn sm pp-back" data-act="ppFileClose">${icon('left')}Back</button>${crumbHtml}${f.size != null ? `<span class="chip">${bytes(f.size)}</span><span class="chip">${ago(f.mtime)}</span>` : ''}<span class="sp" style="flex:1"></span>${acts}</div>`
   const show = html => {
     main.innerHTML = bar + html
-    syncFullBtns($('#ppanel'))
-    placeActs()
+    placeActs(panel)
   }
   if (f.error) return show(empty('alert', f.error))
   if (f.image) return show(`<div class="pp-image"><img src="/api/fs/raw?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}" alt="${esc(rel)}"></div>`)
@@ -304,8 +302,7 @@ async function fileView(p, rel, body, crumbHtml) {
     }
   })
   bindWrap($('[data-wrap]', main), fileEditor, rel)
-  syncFullBtns($('#ppanel'))
-  placeActs()
+  placeActs(panel)
   const ta = fileEditor.input
   let original = f.content
   ta.addEventListener('input', () => {
@@ -325,14 +322,15 @@ async function fileView(p, rel, body, crumbHtml) {
   }
 }
 
-function onFullChange() {
-  placeActs()
+function onFullChange(e) {
+  const panel = e?.currentTarget || activePanel || $('#ppanel')
+  placeActs(panel)
   const p = project()
-  if (p && state.ui.panelTab === 'files') renderTree(p)
+  if (p && state.ui.panelTab === 'files') renderTree(p, panel)
 }
 
 const fileDirty = () => {
-  const save = $('#ppsave')
+  const save = $('#ppsave', activePanel || $('#ppanel') || document)
   return save?.isConnected && !save.disabled
 }
 
@@ -539,7 +537,7 @@ async function readerView(p, rel, body) {
   body.innerHTML = busyBox('Loading')
   const f = await api(`/api/fs/read?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
   if (current !== p.path || state.ui.panelTab !== 'study') return
-  const bar = `<div class="row st-bar"><button class="btn sm" data-act="ppReadClose">${icon('left')}Back</button><b class="ellipsis" style="flex:1">${esc(rel.split('/').pop())}</b>${f.content != null ? `<button class="btn sm icon" data-act="ppAskFile" data-path="${esc(rel)}" title="Ask AI">${icon('sparkles')}</button><button class="btn sm icon" data-act="ppReadEdit" data-path="${esc(rel)}" title="Edit">${icon('code')}</button>` : ''}${fullBtn()}</div>`
+  const bar = `<div class="row st-bar"><button class="btn sm" data-act="ppReadClose">${icon('left')}Back</button><b class="ellipsis" style="flex:1">${esc(rel.split('/').pop())}</b>${f.content != null ? `<button class="btn sm icon" data-act="ppAskFile" data-path="${esc(rel)}" title="Ask AI">${icon('sparkles')}</button><button class="btn sm icon" data-act="ppReadEdit" data-path="${esc(rel)}" title="Edit">${icon('code')}</button>` : ''}</div>`
   if (f.error) return (body.innerHTML = bar + empty('alert', f.error))
   if (f.content == null) return (body.innerHTML = bar + empty('file', 'Cannot show this file'))
   body.innerHTML = bar + `<article class="reader md">${md(f.content)}</article>`
@@ -596,8 +594,7 @@ function renderBody(p, panel = activePanel) {
   if (!body) return
   const slot = root ? $('.pp-headacts', root) : $('#ppheadacts')
   if (slot) slot.innerHTML = ''
-  placeActs()
-  if (root) syncFullBtns(root)
+  placeActs(root)
   const tab = state.ui.panelTab
   if (tab === 'run') {
     body.innerHTML = runTab(p)

@@ -2,9 +2,10 @@ import { icon } from './icons.js'
 import { nextTheme } from './appearance.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
+import { getRunMeta } from './live.js'
 import {
-  resetPopup, popoutDock, triggerDockBack, openWinMenu,
-  minimizeWindow, toggleWindowFromTaskbar, closeFloatingWindow,
+  resetPopup, popoutDock, triggerDockBack, handleCenterBtnClick, setPopoutHandler, toggleMaximize,
+  minimizeWindow, toggleWindowFromTaskbar, closeFloatingWindow, updateWindowMeta,
   arrangeWindows, toggleTaskbarMenu, closeTaskbarMenu, snapActiveWindow, toggleShowCanvas,
   focusPopout, closePopout, focusWindowByKey
 } from './dockwin.js'
@@ -102,28 +103,17 @@ export function bindSearch(render) {
   }))
 }
 
-export const fullBtn = () => `<button class="btn sm icon" data-act="fullscreen" title="Fill screen (Esc to exit)">${icon('expand')}</button>`
-
-export function syncFullBtns(el) {
-  const full = el.classList.contains('full')
-  el.querySelectorAll('[data-act="fullscreen"]').forEach(b => {
-    b.innerHTML = icon(full ? 'shrink' : 'expand')
-    b.title = full ? 'Minimize (Esc)' : 'Fill screen (Esc to exit)'
-    b.classList.toggle('on', full)
-  })
-}
-
 export function setFull(el, full) {
   if (!el) return
+  if (el.classList.contains('dw-maximized') && !full) return toggleMaximize(el)
   if (full) resetPopup(el)
   el.classList.toggle('full', full)
-  syncFullBtns(el)
   el.dispatchEvent(new CustomEvent('fullchange'))
 }
 
 on('fullscreen', el => {
   const box = el.closest('.drawer, .ppanel')
-  setFull(box, !box?.classList.contains('full'))
+  if (box) toggleMaximize(box)
 })
 
 on('dockMin', el => {
@@ -144,8 +134,10 @@ function doPopout(box) {
   })
 }
 
+setPopoutHandler(doPopout)
+
 on('dockWinMenu', el => {
-  openWinMenu(el, { onPopout: doPopout })
+  handleCenterBtnClick(el)
 })
 
 on('dockBack', () => triggerDockBack())
@@ -191,9 +183,15 @@ export function bindWrap(btn, editor, path) {
   }
 }
 
-export async function openFile(path, { readonly = false, title, deletable = false } = {}) {
-  if (focusWindowByKey(`file:${path}`)) return
-  const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true })
+export async function openFile(path, { readonly = false, title, deletable = false, newWindow = false, line = 0 } = {}) {
+  if (focusWindowByKey(`file:${path}`)) {
+    if (line > 0) {
+      const existing = $(`#win-stage .drawer[data-file-path="${CSS.escape(path)}"]`)
+      existing?.editor?.scrollToLine?.(line)
+    }
+    return
+  }
+  const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true, newWindow })
   let file
   try {
     file = await api(`/api/file?path=${encodeURIComponent(path)}`)
@@ -203,7 +201,12 @@ export async function openFile(path, { readonly = false, title, deletable = fals
     return
   }
   if (focusWindowByKey(`file:${file.path}`)) {
-    closeLayer()
+    if (loadDrawer.classList.contains('is-popup')) closeFloatingWindow(loadDrawer, { force: true })
+    else closeLayer()
+    if (line > 0) {
+      const existing = $(`#win-stage .drawer[data-file-path="${CSS.escape(file.path)}"]`)
+      existing?.editor?.scrollToLine?.(line)
+    }
     return
   }
   const isJson = /\.json$/i.test(path)
@@ -219,21 +222,31 @@ export async function openFile(path, { readonly = false, title, deletable = fals
       ${wrapBtn().replace('data-wrap', 'data-role="wrap" data-wrap')}
       ${deletable ? `<button class="btn sm icon danger" data-act="memDelete" data-path="${esc(path)}" title="Delete">${icon('trash')}</button>` : ''}
       ${readonly ? '' : `<button class="btn primary sm" data-role="save" disabled>${icon('save')}Save</button>`}
-      ${fullBtn()}
     </div>
     <div data-role="codebox" class="col" style="flex:1;min-height:0"></div>
   </div>`
-  const d = drawer(title || path.split('/').pop(), body, {
-    sub: esc(file.path),
-    docked: true,
-    onClose: () => {
-      const dirty = !readonly && editor && editor.input.value !== original
-      return dirty ? window.confirm('Discard changes?') : true
-    }
-  })
+  let d = loadDrawer
+  const onCloseGuard = () => {
+    const dirty = !readonly && editor && editor.input.value !== original
+    return dirty ? window.confirm('Discard changes?') : true
+  }
+  if (newWindow && loadDrawer.classList.contains('is-popup')) {
+    const bodyEl = $('.drawer-body', loadDrawer)
+    if (bodyEl) bodyEl.innerHTML = body
+    const subEl = $('.drawer-head .small', loadDrawer)
+    if (subEl) subEl.textContent = file.path
+  } else {
+    d = drawer(title || path.split('/').pop(), body, {
+      sub: esc(file.path),
+      docked: true,
+      newWindow,
+      onClose: onCloseGuard
+    })
+  }
   d.dataset.filePath = file.path
   d.dataset.fileReadonly = readonly ? '1' : '0'
   d.dataset.fileTitle = title || ''
+  updateWindowMeta(d)
   const askBtn = $('[data-role="askai"]', d)
   editor = createEditor($('[data-role="codebox"]', d), {
     value: file.content,
@@ -244,6 +257,7 @@ export async function openFile(path, { readonly = false, title, deletable = fals
     }
   })
   d.editor = editor
+  if (line > 0) requestAnimationFrame(() => editor.scrollToLine?.(line))
   const code = editor.input
   const save = $('[data-role="save"]', d)
   bindWrap($('[data-role="wrap"]', d), editor, path)
@@ -289,3 +303,18 @@ export function bindPicker(root) {
 export const pages = {}
 
 export const nav = { route: () => {} }
+
+document.addEventListener('click', e => {
+  const ref = e.target.closest?.('.md-file-ref')
+  if (!ref) return
+  e.preventDefault()
+  let fp = ref.dataset.fileRef || ''
+  if (!fp) return
+  if (!fp.startsWith('/') && !fp.startsWith('~/')) {
+    const runId = ref.closest('[data-run]')?.dataset.run
+    const base = (runId && getRunMeta(runId)?.project) || ref.closest('.ppanel')?.dataset.project || state.ui.lastProject || ''
+    if (base) fp = `${base.replace(/\/$/, '')}/${fp.replace(/^\.\//, '')}`
+  }
+  const line = Number(ref.dataset.fileLine) || 0
+  openFile(fp, { newWindow: true, line })
+})

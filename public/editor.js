@@ -226,7 +226,14 @@ export function createEditor(host, { value = '', path = '', readonly = false, on
     lang,
     selection,
     refresh: paint,
-    setWrap: on => box.classList.toggle('wrap', on)
+    setWrap: on => box.classList.toggle('wrap', on),
+    scrollToLine: line => {
+      const idx = Math.max(0, Math.min(pre.children.length - 1, Number(line) - 1))
+      const row = pre.children[idx]
+      if (!row) return
+      selectLines(idx, idx)
+      box.scrollTop = Math.max(0, row.offsetTop - 80)
+    }
   }
 }
 

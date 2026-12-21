@@ -213,13 +213,15 @@ function renderMessagesHtml(thread, st) {
   }
 
   let html = msgs.map(m => {
+    const copyBtn = `<button type="button" class="msg-act biz-chat-copy" data-act="bizChatCopy" data-mid="${esc(m.id)}" title="Copy message" aria-label="Copy message">${icon('copy')}</button>`
     if (m.role === 'user') {
       return `<div class="biz-chat-msg user">
-        <div class="biz-chat-bubble user">${esc(m.text)}</div>
+        <div class="biz-chat-bubble user">${copyBtn}${esc(m.text)}</div>
       </div>`
     }
     return `<div class="biz-chat-msg ai">
       <div class="biz-chat-bubble ai">
+        ${copyBtn}
         ${renderResearchBadges(m)}
         <div class="md">${md(m.text)}</div>
         ${renderActionsHtml(thread.id, m)}
@@ -466,6 +468,32 @@ on('bizChatStarter', el => {
 })
 
 on('bizChatMemory', () => openMemoryModal())
+
+on('bizChatCopy', async el => {
+  const th = activeThread()
+  const msg = th?.messages?.find(m => m.id === el.dataset.mid)
+  if (!msg) return
+  try {
+    await navigator.clipboard.writeText(msg.text || '')
+  } catch {
+    const ta = document.createElement('textarea')
+    ta.value = msg.text || ''
+    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+    document.body.append(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+  }
+  el.classList.add('done')
+  el.innerHTML = icon('check')
+  clearTimeout(el._cpTimer)
+  el._cpTimer = setTimeout(() => {
+    if (!el.isConnected) return
+    el.classList.remove('done')
+    el.innerHTML = icon('copy')
+  }, 1200)
+  toast('Copied')
+})
 
 on('bizChatApply', async el => {
   const { tid, mid, aid } = el.dataset

@@ -16,7 +16,7 @@ import { openHomePanel } from './home.js'
 import './learn.js'
 import { openBizNode } from './business.js'
 import './media.js'
-import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows } from './dockwin.js'
+import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
 import { setGlobalAi, setLearnAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
@@ -657,6 +657,7 @@ on('toggleSide', () => {
   document.documentElement.dataset.side = next
   localStorage.setItem('side', next)
   window.dispatchEvent(new Event('resize'))
+  setTimeout(relayoutWindows, 220)
 })
 on('agentTab', el => {
   state.ui.agentTab = el.dataset.tab
@@ -721,6 +722,7 @@ async function route() {
     main.innerHTML = top('Error') + empty('alert', e.message)
   }
   cleanupDetachedWindows()
+  renderTaskbar()
 }
 
 window.addEventListener('hashchange', () => {

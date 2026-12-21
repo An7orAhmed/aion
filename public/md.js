@@ -1,16 +1,57 @@
 import { esc } from './core.js'
 
-const safeUrl = url => /^(https?:|mailto:|#|\/)/i.test(url) ? url : '#'
+const safeUrl = url => /^(https?:|mailto:|#)/i.test(url) ? url : '#'
+
+const FILE_EXT_RX = /\.(?:[cm]?[jt]sx?|json[5c]?|css|scss|less|html?|xml|svg|md|mdx|markdown|py|pyi|sh|bash|zsh|rs|go|c|h|cc|cpp|hpp|cs|java|kt|kts|swift|dart|rb|php|sql|lua|ya?ml|toml|ini|cfg|conf|env|txt|csv|vue|svelte|astro|graphql|gql|proto|dockerfile|makefile|plist|gradle|zig)$/i
+
+function parseFileRef(raw) {
+  let s = String(raw || '').trim()
+  if (!s) return null
+  if (/^(https?:|mailto:|javascript:|data:|#)/i.test(s)) return null
+  let isFileUri = false
+  if (/^file:\/\//i.test(s)) {
+    isFileUri = true
+    s = s.replace(/^file:\/\//i, '')
+    try { s = decodeURIComponent(s) } catch {}
+  }
+  let line = 0
+  const hashLine = s.match(/#L(\d+)(?:-L?\d+)?$/i)
+  if (hashLine) {
+    line = Number(hashLine[1]) || 0
+    s = s.slice(0, -hashLine[0].length)
+  } else {
+    const colonLine = s.match(/:(\d+)(?::\d+)?(?:-\d+)?$/)
+    if (colonLine) {
+      line = Number(colonLine[1]) || 0
+      s = s.slice(0, -colonLine[0].length)
+    }
+  }
+  if (!s || /\s/.test(s)) return null
+  if (isFileUri) return { path: s, line }
+  if ((s.startsWith('/') || s.startsWith('~/') || s.startsWith('./') || s.startsWith('../') || s.includes('/')) && FILE_EXT_RX.test(s)) {
+    return { path: s, line }
+  }
+  return null
+}
 
 function inline(text) {
   const codes = []
   let out = esc(text).replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
   out = out
-    .replace(/!?\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${label}</a>`)
+    .replace(/!?\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+      const ref = parseFileRef(url)
+      if (ref) return `<a href="#" class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${label}</a>`
+      return `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${label}</a>`
+    })
     .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<b>${a || b}</b>`)
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)|(^|\W)_([^_\n]+)_(?!\w)/g, (_, p1, a, p2, b) => `${p1 ?? p2}<i>${a || b}</i>`)
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`)
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => {
+    const raw = codes[i]
+    const ref = parseFileRef(raw)
+    if (ref) return `<code class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${raw}</code>`
+    return `<code>${raw}</code>`
+  })
 }
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())

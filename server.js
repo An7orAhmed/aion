@@ -22,7 +22,7 @@ import { getPrices, setPrices } from './lib/pricing.js'
 import { PACKAGES, detect, agentStatus, install, uninstall, resetConfig, clearConfig, removeLeftovers, getJob, listJobs } from './lib/manager.js'
 import { listTrash, restoreTrash, purgeTrash } from './lib/trash.js'
 import { saveProvider, deleteProvider } from './lib/providers.js'
-import { createRun, reply, configureRun, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
+import { createRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { listCommands } from './lib/commands.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
 import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
@@ -169,6 +169,7 @@ route('GET', '/api/runs/commands', ({ query }) => listCommands({ agent: query.ge
 route('POST', '/api/runs', async ({ body }) => Promise.all((Array.isArray(body.agents) ? body.agents : [body]).slice(0, 8).map(a => createRun({ ...body, ...a }))))
 route('GET', '/api/runs/:id', ({ params, query }) => getRun(params.id, query.get('before')))
 route('POST', '/api/runs/:id/reply', ({ params, body }) => reply(params.id, body.text, body.attachments))
+route('POST', '/api/runs/:id/edit', ({ params, body }) => editAndResend(params.id, body || {}))
 route('POST', '/api/runs/:id/config', ({ params, body }) => configureRun(params.id, body))
 route('POST', '/api/runs/:id/answer', ({ params, body }) => answerRun(params.id, body))
 route('POST', '/api/attachments', ({ body }) => saveAttachment(body))

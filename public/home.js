@@ -508,8 +508,11 @@ function openPanel(path, tab, { forceDock = false } = {}) {
 }
 
 addEventListener('dock:redock', e => {
-  if (e.detail?.kind === 'project' && onHome()) {
-    openPanel(e.detail.project ?? null, null, { forceDock: true })
+  if (e.detail?.kind !== 'project') return
+  if (onHome()) openPanel(e.detail.project ?? null, null, { forceDock: true })
+  else {
+    state.ui.homeSel = e.detail.project ?? '__pc__'
+    location.hash = '#/home'
   }
 })
 
