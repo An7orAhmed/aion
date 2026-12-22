@@ -100,10 +100,10 @@ function quotaBuckets(agent, model, data) {
 function usageStripInner(agent, model) {
   const has = quotaCache.has(agent)
   const { buckets, group } = quotaBuckets(agent, model, quotaCache.get(agent))
-  const refreshBtn = agent === 'claude' ? '' : `<button type="button" class="ru-ref" data-act="quotaRefresh" data-agent="${esc(agent)}" title="Refresh ${esc(agentName(agent))} limits">${icon('refresh')}</button>`
+  const refreshBtn = `<button type="button" class="ru-ref" data-act="quotaRefresh" data-agent="${esc(agent)}" title="Refresh ${esc(agentName(agent))} limits">${icon('refresh')}</button>`
   if (!has) return `<span class="ru-empty">Limits…</span>${refreshBtn}`
   if (!buckets.length) {
-    const hint = agent === 'claude' ? 'Claude limits update automatically after a turn' : 'Usage limit unavailable'
+    const hint = agent === 'claude' ? 'Sign in to Claude Code to see limits' : 'Usage limit unavailable'
     return `<span class="ru-empty" title="${esc(hint)}">5h – · Wk –</span>${refreshBtn}`
   }
   const items = buckets.map(b => {

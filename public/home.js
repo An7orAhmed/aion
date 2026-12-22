@@ -161,27 +161,29 @@ function layout(projects) {
   }
   const keys = [...groups.map(g => g.id), ...projects.map(p => p.path)]
   for (const key of keys.filter(k => positions[k])) put(key, positions[key])
-  for (const key of keys.filter(k => !positions[k])) {
+  const place = key => {
+    if (positions[key]) return
     const parent = parentOf[key]
     if (parent?.startsWith('p:')) {
-      const base = posOf(parent)
+      place(keyOf(parent))
+      const base = posOf(parent) || { x: 0, y: 0 }
       const len = Math.hypot(base.x, base.y) || 1
       put(key, { x: base.x + (base.x / len) * 220, y: base.y + (base.y / len) * 150 })
     } else put(key, spots[key] || { x: 0, y: 0 })
   }
+  keys.filter(k => !positions[k]).forEach(place)
   if (changed) writeLayout()
   return changed
 }
 
 function satItems(p) {
-  const procs = projectProcs(p).filter(x => x.status === 'running' || (Date.now() - (x.endedAt || 0) < RECENT && !cleared(x.id))).slice(0, 4)
-  const runs = projectRuns(p).filter(r => ACTIVE.has(r.status) || (Date.now() - (r.endedAt || r.createdAt) < RECENT && !cleared(r.id))).slice(0, 4)
-  return [...projectExternal(p).map(x => ({ kind: 'ext', item: { ...x, status: 'running' } })), ...procs.map(x => ({ kind: 'proc', item: x })), ...runs.map(r => ({ kind: 'run', item: r }))].slice(0, 7)
+  const procs = projectProcs(p).filter(x => x.status === 'running' || (Date.now() - (x.endedAt || 0) < RECENT && !cleared(x.id)))
+  const runs = projectRuns(p).filter(r => ACTIVE.has(r.status) || (Date.now() - (r.endedAt || r.createdAt) < RECENT && !cleared(r.id)))
+  return [...projectExternal(p).map(x => ({ kind: 'ext', item: { ...x, status: 'running' } })), ...procs.map(x => ({ kind: 'proc', item: x })), ...runs.map(r => ({ kind: 'run', item: r }))]
 }
 
-const satText = s => s.kind === 'ext' ? `${s.item.self ? 'Agent Hub' : s.item.command} :${s.item.ports.join(', :')}` : s.kind === 'proc' ? `${s.item.label} ${(s.item.urls[0] || '').replace(/^https?:\/\/[^:/]+/, '')}` : `${s.item.title} ${s.item.status}`
-const satWidth = s => Math.min(230, 40 + satText(s).length * 7.2)
-const SAT_H = 30
+const satWidth = () => SAT_H
+const SAT_H = 34
 const GAP = 12
 
 function cardBox(path) {
@@ -332,20 +334,92 @@ function projectHtml(p, q) {
   </div>`
 }
 
+const procTone = s => s.kind === 'run'
+  ? ACTIVE.has(s.item.status) ? 'agent' : s.item.status === 'done' ? 'done' : 'bad'
+  : s.item.status === 'running' ? 'live' : s.item.status === 'failed' ? 'bad' : 'done'
+
+function ringHtml(items) {
+  const r = 14
+  const len = 2 * Math.PI * r
+  const gap = items.length > 1 ? 2.5 : 0
+  const seg = len / items.length
+  return `<svg class="pring" viewBox="0 0 34 34"><circle class="pring-bg" cx="17" cy="17" r="${r}"/>${items.map((s, i) => `<circle class="pring-seg ${procTone(s)}" cx="17" cy="17" r="${r}" stroke-dasharray="${Math.max(1, seg - gap)} ${len}" stroke-dashoffset="${-i * seg}"/>`).join('')}</svg>`
+}
+
 function satHtml(s) {
+  const tones = new Set(s.items.map(procTone))
+  const state = tones.has('agent') ? 'agent' : tones.has('live') ? 'live' : tones.has('bad') ? 'bad' : 'done'
+  return `<div class="node snode pcount ${state} side-${s.side}" data-node="s:hub:${esc(s.project)}" data-pop="${esc(s.project)}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
+    ${ringHtml(s.items)}<b>${s.items.length}</b></div>`
+}
+
+const uptime = ts => ts ? ago(ts).replace(/ ago$/, '') : ''
+
+function procRow(s) {
+  const x = s.item
+  const tone = procTone(s)
   if (s.kind === 'ext') {
-    const x = s.item
-    return `<div class="node snode running ext side-${s.side}" data-node="s:ext:${x.pid}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px" title="pid ${x.pid}${x.self ? ' · Agent Hub' : ''}">
-      <span class="live-dot"></span><span class="ellipsis">${esc(x.self ? 'Agent Hub' : x.command)}</span><span class="muted">:${x.ports.join(', :')}</span></div>`
+    return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${icon('globe')}
+      <div class="col"><b class="ellipsis">${esc(x.self ? 'Agent Hub' : x.command)}</b><span class="small muted">:${esc(x.ports.join(', :'))} · pid ${x.pid}</span></div>
+      ${x.self ? '' : `<button class="btn sm icon danger" data-act="popStopExt" data-pid="${x.pid}" data-name="${esc(x.command)}" title="Terminate">${icon('power')}</button>`}</div>`
   }
   if (s.kind === 'proc') {
-    const x = s.item
-    return `<div class="node snode ${x.status} side-${s.side}" data-node="s:proc:${x.id}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
-      ${x.status === 'running' ? '<span class="live-dot"></span>' : icon(x.status === 'failed' ? 'alert' : 'check')}<span class="ellipsis">${esc(x.label)}</span>${x.urls[0] ? `<span class="muted">${esc(x.urls[0].replace(/^https?:\/\/[^:/]+/, ''))}</span>` : ''}</div>`
+    const url = x.urls[0] || ''
+    return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${icon('terminal')}
+      <div class="col"><b class="ellipsis">${esc(x.label)}</b><span class="small muted">${[url.replace(/^https?:\/\/[^:/]+/, ''), x.pid ? `pid ${x.pid}` : '', x.status === 'running' ? uptime(x.startedAt) : x.status].filter(Boolean).map(esc).join(' · ')}</span></div>
+      <button class="btn sm icon" data-act="popOpen" data-kind="proc" data-id="${esc(x.id)}" title="Logs">${icon('list')}</button>
+      ${x.status === 'running' ? `<button class="btn sm icon danger" data-act="popStopProc" data-id="${esc(x.id)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
   }
-  const r = s.item
-  return `<div class="node snode run ${r.status} side-${s.side}" data-node="s:run:${r.id}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
-    ${dot(r.agent)}<span class="ellipsis">${esc(r.title)}</span><span class="muted">${esc(r.status)}</span></div>`
+  return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${dot(x.agent)}
+    <div class="col"><b class="ellipsis">${esc(x.title)}</b><span class="small muted">${esc(x.status)} · ${esc(uptime(x.createdAt))}</span></div>
+    <button class="btn sm icon" data-act="popOpen" data-kind="run" data-id="${esc(x.id)}" title="Open">${icon('msg')}</button>
+    ${ACTIVE.has(x.status) ? `<button class="btn sm icon danger" data-act="popStopRun" data-id="${esc(x.id)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
+}
+
+let popFor = null
+let popTimer = 0
+
+function paintPop() {
+  const pop = $('#procpop')
+  const anchor = popFor && $(`[data-pop="${CSS.escape(popFor)}"]`)
+  const p = popFor && data?.projects.find(x => x.path === popFor)
+  const items = p ? satItems(p) : []
+  if (!pop || !anchor || !items.length) return hidePop()
+  const live = items.filter(s => ['live', 'agent'].includes(procTone(s))).length
+  pop.innerHTML = `<div class="pp-head">${icon('pulse')}<b class="ellipsis">${esc(p.name)}</b><span class="sp"></span><span class="chip ${live ? 'ok' : ''}">${live}/${items.length}</span></div>${items.map(procRow).join('')}`
+  const r = anchor.getBoundingClientRect()
+  const w = pop.offsetWidth
+  const h = pop.offsetHeight
+  const right = r.right + 8 + w < innerWidth
+  pop.style.left = `${right ? r.right + 8 : Math.max(6, r.left - 8 - w)}px`
+  pop.style.top = `${Math.max(6, Math.min(innerHeight - h - 6, r.top + r.height / 2 - h / 2))}px`
+}
+
+function showPop(project) {
+  clearTimeout(popTimer)
+  if (!$('#procpop')) {
+    const pop = document.createElement('div')
+    pop.id = 'procpop'
+    pop.className = 'proc-pop'
+    pop.addEventListener('mouseenter', () => clearTimeout(popTimer))
+    pop.addEventListener('mouseleave', () => schedHidePop())
+    document.body.append(pop)
+  }
+  popFor = project
+  paintPop()
+}
+
+function hidePop() {
+  clearTimeout(popTimer)
+  popFor = null
+  $('#procpop')?.remove()
+}
+
+addEventListener('hashchange', () => hidePop())
+
+const schedHidePop = () => {
+  clearTimeout(popTimer)
+  popTimer = setTimeout(hidePop, 220)
 }
 
 function edgePath(ax, ay, bx, by) {
@@ -378,13 +452,15 @@ function renderLinks() {
   for (const p of shown) {
     const items = satItems(p)
     if (!items.length) continue
-    for (const s of placeSats(p, items, blockers, lines)) {
-      edges += `<path class="edge sat ${s.item.status}" d="${edgePath(s.from[0], s.from[1], s.x, s.y)}"/>`
+    for (const s of placeSats(p, [{ kind: 'hub', project: p.path, items }], blockers, lines)) {
+      const live = items.some(x => ['live', 'agent'].includes(procTone(x)))
+      edges += `<path class="edge sat ${live ? 'running' : ''}" d="${edgePath(s.from[0], s.from[1], s.x, s.y)}"/>`
       sats += satHtml(s)
     }
   }
   $('#edges').innerHTML = edges
   $('#sats').innerHTML = sats
+  if (popFor) paintPop()
 }
 
 let renderFrame = 0
@@ -613,6 +689,10 @@ pages.home = async main => {
       if (id === 'center') return openPanel(null)
       if (id.startsWith('g:')) return toggleGroup(id)
       if (id.startsWith('p:')) return openPanel(id.slice(2))
+      if (id.startsWith('s:hub:')) {
+        const path = id.slice(6)
+        return popFor === path && $('#procpop') ? hidePop() : showPop(path)
+      }
       const [, kind, sid] = id.split(':')
       if (kind === 'run') openRun(sid)
       if (kind === 'ext') {
@@ -626,6 +706,15 @@ pages.home = async main => {
       }
     }
   })
+  $('#sats').addEventListener('mouseover', e => {
+    const el = e.target.closest('[data-pop]')
+    if (el && el.dataset.pop !== popFor) showPop(el.dataset.pop)
+    else if (el) clearTimeout(popTimer)
+  })
+  $('#sats').addEventListener('mouseout', e => {
+    if (e.target.closest('[data-pop]') && !e.relatedTarget?.closest?.('[data-pop], #procpop')) schedHidePop()
+  })
+  vp.addEventListener('wheel', hidePop, { passive: true })
   vp.addEventListener('contextmenu', e => {
     e.preventDefault()
     openMenu(e)
@@ -854,6 +943,20 @@ on('homeRun', async el => {
   const web = cmd.web ? webPref(p, cmd) : {}
   const proc = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
   if (proc) state.ui.panelProc = proc.id
+})
+on('popOpen', el => {
+  hidePop()
+  if (el.dataset.kind === 'run') return openRun(el.dataset.id)
+  const proc = allProcs().find(x => x.id === el.dataset.id)
+  state.ui.panelProc = el.dataset.id
+  if (proc) openPanel(proc.project, 'logs')
+})
+on('popStopProc', el => run(api(`/api/procs/${el.dataset.id}/stop`, { method: 'POST' }), 'Terminating'))
+on('popStopRun', el => run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping agent'))
+on('popStopExt', async el => {
+  clearTimeout(popTimer)
+  if (!await confirmBox('Terminate process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside Agent Hub.`, 'Stop')) return
+  await run(api('/api/listeners/stop', { method: 'POST', body: { pid: Number(el.dataset.pid) } }), 'Terminated')
 })
 on('homeStop', el => run(api(`/api/procs/${el.dataset.proc}/stop`, { method: 'POST' }), 'Stopping'))
 on('homeClose', el => {

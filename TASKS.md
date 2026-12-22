@@ -221,7 +221,7 @@
 - [x] Claude limits meter: handle missing utilization, expire past windows, extra usage bucket
 - [x] Chat turn cost from session log with hub price table
 - [x] Git tab: discard all button, Changes and History cards
-- [ ] Claude limits from OAuth usage endpoint (needs keychain access)
+- [x] Claude limits from OAuth usage endpoint
 - [x] Diff viewer keeps sidebar and taskbar visible
 - [x] Canvas AI chat head: auto pick project, ask when unsure, PC chats on My PC card
 - [ ] Test chat head routing in the browser with real projects
@@ -233,3 +233,9 @@
 - [x] New dark themes: Midnight, Forest, Mocha
 - [x] Settings picker grouped by Light and Dark
 - [ ] Browser check every theme on Home, Usage, Settings
+
+## Home process ring
+- [x] Claude 5h and weekly limits from the Claude usage endpoint (keychain token), stream events as fallback
+- [x] One ring counter per project instead of process pills
+- [x] Hover popover: process list with port, pid, uptime, logs, terminate
+- [x] Fix Home crash when a nested project is placed before its parent
