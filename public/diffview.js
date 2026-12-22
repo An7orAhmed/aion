@@ -221,6 +221,7 @@ export async function openDiffView(project, { to = WORKTREE, from = '', file = n
       <div class="dv-cmp" id="dvcmp"></div>
       <span class="sp"></span>
       <span class="dv-sum" id="dvsum"></span>
+      <button class="btn sm danger dv-discard" data-dv="discard-all" title="Discard all uncommitted changes" hidden>${icon('restore')}<span>Discard all</span></button>
       <div class="tabs dv-mode"><button class="tab" data-dv="split" title="Side by side">${icon('columns')}<span class="hide-sm">Split</span></button><button class="tab" data-dv="unified" title="Unified">${icon('rows')}<span class="hide-sm">Unified</span></button></div>
       <button class="btn sm" data-dv="wrap" title="Wrap lines">${icon('wrap')}<span class="hide-sm">Wrap</span></button>
       <button class="btn sm icon" data-dv="close" title="Close (Esc)">${icon('x')}</button>
@@ -275,6 +276,7 @@ async function loadLog(append = false) {
 
 async function loadCompare() {
   const v = view
+  $('[data-dv="discard-all"]', v.el).hidden = true
   $('#dvdiff', v.el).innerHTML = loading()
   $('#dvflist', v.el).innerHTML = ''
   $('#dvinfo', v.el).innerHTML = ''
@@ -379,6 +381,8 @@ function renderInfo() {
   } else html = `<div class="dv-subj">Uncommitted changes</div><div class="small muted">Against ${d.head ? 'HEAD' : 'empty repo'}</div>`
   box.innerHTML = html
   $('#dvsum', v.el).innerHTML = `<span class="muted">${d.files.length} file${d.files.length === 1 ? '' : 's'}</span><span class="add">+${d.add}</span><span class="del">−${d.del}</span>`
+  const discard = $('[data-dv="discard-all"]', v.el)
+  discard.hidden = v.to !== WORKTREE || Boolean(v.from) || d.files.length === 0
 }
 
 function renderFiles() {
@@ -502,6 +506,25 @@ async function onClick(e) {
     v.wrap = !v.wrap
     savePref('wrap', v.wrap ? 'on' : 'off')
     return syncToggles()
+  }
+  if (act === 'discard-all') {
+    if (v.to !== WORKTREE || v.from || !v.data?.files.length) return
+    const count = v.data.files.length
+    if (!await confirmBox('Discard all changes', `Throw away all changes in ${count} file${count === 1 ? '' : 's'}? This cannot be undone.`, 'Discard all')) return
+    el.disabled = true
+    try {
+      const paths = [...new Set(v.data.files.flatMap(f => [f.from, f.path]).filter(Boolean))]
+      await api('/api/git/discard', { method: 'POST', body: { project: v.project, paths } })
+      if (view !== v) return
+      toast('All changes discarded')
+      v.file = null
+      await loadCompare()
+    } catch (err) {
+      toast(err.message, 'bad')
+    } finally {
+      if (view === v) el.disabled = false
+    }
+    return
   }
   if (act === 'more') return loadLog(true)
   if (act === 'pick') {

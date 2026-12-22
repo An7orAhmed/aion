@@ -216,3 +216,12 @@
 - [ ] Open exports in real KiCad and a Gerber viewer
 - [ ] Import Altium, EasyEDA, old KiCad .lib
 
+
+## Fixes: chat usage and git tab
+- [x] Claude limits meter: handle missing utilization, expire past windows, extra usage bucket
+- [x] Chat turn cost from session log with hub price table
+- [x] Git tab: discard all button, Changes and History cards
+- [ ] Claude limits from OAuth usage endpoint (needs keychain access)
+- [x] Diff viewer keeps sidebar and taskbar visible
+- [x] Canvas AI chat head: auto pick project, ask when unsure, PC chats on My PC card
+- [ ] Test chat head routing in the browser with real projects

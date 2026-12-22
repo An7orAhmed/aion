@@ -24,6 +24,7 @@ import { listTrash, restoreTrash, purgeTrash } from './lib/trash.js'
 import { saveProvider, deleteProvider } from './lib/providers.js'
 import { createRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { listCommands } from './lib/commands.js'
+import { routeChat } from './lib/chatroute.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
 import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
 import { workspace, suggest, scanComputer, importProjects, system, knownProjects, knownProjectPaths, pinProject, hideProject, setMediaFolder, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
@@ -165,6 +166,7 @@ route('GET', '/api/jobs/:id', ({ params }) => getJob(params.id))
 
 route('GET', '/api/runs', () => listRuns())
 route('GET', '/api/runs/options', () => runOptions())
+route('POST', '/api/chat/route', ({ body }) => routeChat(body || {}))
 route('GET', '/api/runs/commands', ({ query }) => listCommands({ agent: query.get('agent') || 'claude', project: query.get('project') || '' }))
 route('POST', '/api/runs', async ({ body }) => Promise.all((Array.isArray(body.agents) ? body.agents : [body]).slice(0, 8).map(a => createRun({ ...body, ...a }))))
 route('GET', '/api/runs/:id', ({ params, query }) => getRun(params.id, query.get('before')))

@@ -107,9 +107,13 @@ function usageStripInner(agent, model) {
     return `<span class="ru-empty" title="${esc(hint)}">5h – · Wk –</span>${refreshBtn}`
   }
   const items = buckets.map(b => {
+    const reset = resetIn(b.resetAt)
+    if (b.remaining == null) {
+      const tip = `${b.name || b.label}: under warning level${reset ? ` · ${reset}` : ''}`
+      return `<span class="ru-item" title="${esc(tip)}"><span class="ru-lbl">${esc(b.label)}</span><span class="ru-bar"><i style="width:100%"></i></span><span class="ru-val">OK</span></span>`
+    }
     const rem = Math.max(0, Math.min(100, Math.round(b.remaining)))
     const cls = rem <= 10 ? 'bad' : rem <= 25 ? 'warn' : ''
-    const reset = resetIn(b.resetAt)
     const tip = `${group ? `${group} · ` : ''}${b.name || b.label}: ${rem}% left${reset ? ` · ${reset}` : ''}`
     return `<span class="ru-item" title="${esc(tip)}"><span class="ru-lbl">${esc(b.label)}</span><span class="ru-bar ${cls}"><i style="width:${rem}%"></i></span><span class="ru-val">${rem}%</span></span>`
   }).join('')

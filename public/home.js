@@ -6,6 +6,7 @@ import { createCanvas } from './canvas.js'
 import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared, getRunMeta } from './live.js'
 import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from './runs.js'
+import { mountChatHead } from './chathead.js'
 import './clone.js'
 import { addKaggleTab } from './kaggle.js'
 import { addCircuitTab } from './design.js'
@@ -574,6 +575,7 @@ pages.home = async main => {
     <aside class="ppanel" id="ppanel" hidden></aside>
   </div>`
   main.classList.add('canvas-page')
+  mountChatHead($('.home'), () => data?.projects || [])
   const restore = savedView
   const vp = $('#vp')
   canvas = createCanvas(vp, $('#world'), {

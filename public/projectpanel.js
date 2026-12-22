@@ -373,6 +373,13 @@ function projectRunsHtml(p) {
   return runs.length ? `<div class="list">${runs.map(runItemHtml).join('')}</div>` : '<div class="small muted">No runs yet</div>'
 }
 
+const isHomeRun = r => r.project === '~' || r.project === '~/'
+
+function pcChatsHtml() {
+  const runs = allRuns().filter(isHomeRun).slice(0, 12)
+  return runs.length ? `<div class="list">${runs.map(runItemHtml).join('')}</div>` : '<div class="small muted">No chats yet</div>'
+}
+
 function activeRunsHtml() {
   const runs = allRuns().filter(r => ACTIVE.has(r.status))
   return runs.length ? `<div class="list">${runs.map(runItemHtml).join('')}</div>` : '<div class="small muted">None</div>'
@@ -785,7 +792,9 @@ async function gitTab(p, body) {
       ${g.conflicts.length ? `<div class="list" style="margin-top:8px">${g.conflicts.map(f => `<div class="item gfile" data-act="ppResolve" data-path="${esc(f.path)}"><span class="chip bad" style="min-width:24px;justify-content:center">U</span><span class="mono ellipsis" style="flex:1">${esc(f.path)}</span><span class="btn sm warn">${icon('merge')}Resolve</span></div>`).join('')}</div>` : ''}
       <div class="row" style="gap:6px;margin-top:8px;justify-content:flex-end"><button class="btn sm danger" data-act="ppMergeOp" data-op="abort">${icon('x')}Abort</button><button class="btn sm primary" data-act="ppMergeOp" data-op="continue" ${g.conflicts.length ? 'disabled' : ''}>${icon('check')}Continue</button></div>
     </div>` : ''}
-    <div class="pp-section">
+    <section class="git-card">
+      <div class="git-card-head">${icon('pencil')}<b>Changes</b><span class="chip">${g.files.length}</span><span class="sp" style="flex:1"></span>${g.files.length ? `<button class="btn sm icon danger" data-act="ppGit" data-op="discard-all" title="Discard all changes">${icon('restore')}</button>` : ''}</div>
+      <div class="git-card-body">
       <textarea id="gmsg" class="mono" rows="3" placeholder="Commit message">${esc(msg)}</textarea>
       <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">
         <button class="btn sm" data-act="ppGitAi" title="Write message with Claude Haiku">${icon('sparkles')}<span class="hide-sm">Write</span></button>
@@ -794,18 +803,22 @@ async function gitTab(p, body) {
         <button class="btn sm" data-act="ppGitCommit" data-push="0" ${g.files.length ? '' : 'disabled'}>${icon('check')}Commit</button>
         ${g.remotes.length ? `<button class="btn sm primary" data-act="ppGitCommit" data-push="1" ${g.files.length ? '' : 'disabled'}>${icon('out')}Commit &amp; push</button>` : ''}
       </div>
-    </div>
     ${g.staged.length ? `<div class="pp-section"><div class="pp-title row">Staged · ${g.staged.length}<span class="sp" style="flex:1"></span><button class="btn sm" data-act="ppGit" data-op="unstage-all">Unstage all</button></div><div class="list">${g.staged.map(f => gitFile(f, true)).join('')}</div></div>` : ''}
-    <div class="pp-section"><div class="pp-title row">Changes · ${g.changes.length}<span class="sp" style="flex:1"></span>${g.changes.length ? `<button class="btn sm" data-act="ppGit" data-op="stage-all">Stage all</button>` : ''}${g.changes.length ? `<button class="btn sm" data-act="ppGit" data-op="stash" title="Stash all changes">${icon('archive')}Stash</button>` : ''}</div>
+    <div class="pp-section"><div class="pp-title row">Unstaged · ${g.changes.length}<span class="sp" style="flex:1"></span>${g.changes.length ? `<button class="btn sm" data-act="ppGit" data-op="stage-all">Stage all</button>` : ''}${g.changes.length ? `<button class="btn sm" data-act="ppGit" data-op="stash" title="Stash all changes">${icon('archive')}Stash</button>` : ''}</div>
       ${g.changes.length ? `<div class="list">${g.changes.map(f => gitFile(f, false)).join('')}</div>` : '<div class="small muted">Working tree clean</div>'}</div>
     ${g.stashes.length ? `<div class="pp-section"><div class="pp-title row">Stash · ${g.stashes.length}<span class="sp" style="flex:1"></span><button class="btn sm" data-act="ppGit" data-op="unstash">${icon('restore')}Pop latest</button></div>${g.stashes.slice(0, 5).map(s => `<div class="small muted ellipsis">${esc(s.ref)} · ${esc(s.subject)}</div>`).join('')}</div>` : ''}
     <div id="gdiff"></div>
-    <div class="pp-section"><div class="pp-title row">History<span class="sp" style="flex:1"></span>${g.log.length ? `<button class="btn sm" data-act="ppDiffView">${icon('diff')}Browse</button>` : ''}</div><div class="list">${g.log.map(c => `
+      </div>
+    </section>
+    <section class="git-card">
+      <div class="git-card-head">${icon('history')}<b>History</b><span class="sp" style="flex:1"></span>${g.log.length ? `<button class="btn sm" data-act="ppDiffView">${icon('diff')}Browse</button>` : ''}</div>
+      <div class="git-card-body"><div class="list">${g.log.map(c => `
       <div class="item" style="align-items:flex-start" title="${esc(c.hash)}" data-act="ppDiffView" data-to="${esc(c.hash)}">
         <span class="mono small muted">${esc(c.short)}</span>
         <div class="col" style="flex:1;min-width:0"><span class="ellipsis">${esc(c.subject)}</span><span class="small muted">${esc(c.author)} · ${ago(c.time)}</span></div>
         <div class="chips" style="justify-content:flex-end">${c.refs.slice(0, 3).map(r => `<span class="chip ${r.startsWith('HEAD') ? 'on' : ''}">${esc(r.replace('HEAD -> ', ''))}</span>`).join('')}</div>
       </div>`).join('') || '<div class="small muted">No commits yet</div>'}</div></div>
+    </section>
   </div>`
   body.scrollTop = scroll
   const ta = $('#gmsg', body)
@@ -947,6 +960,7 @@ function laptopPanel(panel) {
       </div>` : ''}
       <div class="pp-section"><div class="pp-title">Running servers</div>${ext.map(x => extRow(x, true)).join('')}${procs.length || ext.length ? procs.map(x => `<div class="pp-cmd running"><div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(x.name)} · ${esc(x.label)}</b>${x.urls[0] ? `<a class="small" href="${esc(x.urls[0])}" target="_blank" rel="noopener">${esc(x.urls[0])}</a>` : ''}</div><button class="btn sm danger" data-act="ppStop" data-proc="${x.id}">${icon('stop')}</button></div>`).join('') : '<div class="small muted">None</div>'}</div>
       <div class="pp-section"><div class="pp-title">Agents working</div><div id="ppagents">${activeRunsHtml()}</div></div>
+      <div class="pp-section"><div class="pp-title row">${icon('msg')}AI chats<span class="sp" style="flex:1"></span><button class="btn sm icon" data-act="chatHeadOpen" data-project="~" title="New chat">${icon('plus')}</button></div><div id="pppcchats">${pcChatsHtml()}</div></div>
       <div class="pp-section"><div class="pp-title">Projects on this PC</div><button class="btn sm primary" data-act="ppAutoScan">${icon('search')}Auto scan</button></div>
       <div class="pp-section"><div class="pp-title">Free up space</div><button class="btn sm primary" data-act="ppFreeScan">${icon('broom')}Scan caches and temp files</button></div>
       <div class="pp-section row" style="gap:8px"><button class="btn sm primary" data-act="runNew">${icon('play')}New run</button><button class="btn sm" data-act="homeAdd">${icon('plus')}Add project</button></div>
@@ -1104,7 +1118,7 @@ on('ppRemoteEdit', el => {
   })
 })
 
-const GIT_DONE = { init: 'Repository created', stage: 'Staged', 'stage-all': 'All staged', unstage: 'Unstaged', 'unstage-all': 'All unstaged', discard: 'Changes discarded', fetch: 'Fetched', pull: 'Pulled', 'pull-rebase': 'Rebased', push: 'Pushed', stash: 'Stashed', unstash: 'Stash applied' }
+const GIT_DONE = { init: 'Repository created', stage: 'Staged', 'stage-all': 'All staged', unstage: 'Unstaged', 'unstage-all': 'All unstaged', discard: 'Changes discarded', 'discard-all': 'All changes discarded', fetch: 'Fetched', pull: 'Pulled', 'pull-rebase': 'Rebased', push: 'Pushed', stash: 'Stashed', unstash: 'Stash applied' }
 const GIT_REMOTE_OPS = new Set(['fetch', 'pull', 'pull-rebase', 'push'])
 
 async function gitRemoteAction(op, body, okText) {
@@ -1135,14 +1149,18 @@ async function gitRemoteAction(op, body, okText) {
 on('ppGit', async el => {
   const p = project()
   const { op, path: file } = el.dataset
+  if (op === 'discard-all') {
+    const count = (lastGit?.files || []).length
+    if (!await confirmBox('Discard all changes', `Throw away all changes in ${count} file${count === 1 ? '' : 's'}, staged and new files too? This cannot be undone.`, 'Discard all')) return
+  }
   if (op === 'discard' && !await confirmBox('Discard changes', `Throw away all changes in ${file}? This cannot be undone.`, 'Discard')) return
   if (op === 'pull-rebase' && !await confirmBox('Rebase', 'Replay your local commits on top of the remote branch? Uncommitted changes are stashed and put back.', 'Rebase')) return
   const payload = { project: p.path, paths: file ? [file] : undefined }
   const out = await gitBusy(el, '', () => GIT_REMOTE_OPS.has(op) ? gitRemoteAction(op, payload, GIT_DONE[op]) : run(api(`/api/git/${op}`, { method: 'POST', body: payload }), GIT_DONE[op]))
   if (out?.output && ['push', 'pull', 'fetch'].includes(op)) toast(out.output.split('\n').pop())
-  if (op === 'discard' && state.ui.gitDiff?.path === file) state.ui.gitDiff = null
+  if ((op === 'discard' && state.ui.gitDiff?.path === file) || op === 'discard-all') state.ui.gitDiff = null
   renderBody(p)
-  if (['init', 'pull', 'pull-rebase', 'unstash', 'discard'].includes(op)) refresh()
+  if (['init', 'pull', 'pull-rebase', 'unstash', 'discard', 'discard-all'].includes(op)) refresh()
 })
 on('ppGitDiff', el => {
   const p = project()
@@ -1424,6 +1442,8 @@ subscribe('proc.update', ({ proc }) => {
 function refreshRunLists() {
   const agents = document.getElementById('ppagents')
   if (agents) agents.innerHTML = activeRunsHtml()
+  const chats = document.getElementById('pppcchats')
+  if (chats) chats.innerHTML = pcChatsHtml()
   const list = document.getElementById('pprunlist')
   const p = project()
   if (list && p) list.innerHTML = projectRunsHtml(p)
