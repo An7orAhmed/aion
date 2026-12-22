@@ -39,10 +39,11 @@ function appearanceHtml() {
   const known = swatches.some(([c]) => c.toLowerCase() === accent.toLowerCase())
   return `<div class="card">
     <h3>${icon('palette')}Appearance</h3>
-    <div class="theme-picks">${THEMES.map(([id, ic, label]) => `<button type="button" class="theme-pick ${id === theme ? 'on' : ''}" data-act="pickTheme" data-theme="${id}">
+    ${[['light', 'sun', 'Light'], ['dark', 'moon', 'Dark']].map(([mode, mic, mlabel]) => `<div class="theme-group">${icon(mic)}${mlabel}</div>
+    <div class="theme-picks">${THEMES.filter(t => t[3] === mode).map(([id, ic, label]) => `<button type="button" class="theme-pick ${id === theme ? 'on' : ''}" data-act="pickTheme" data-theme="${id}">
       <span class="theme-prev tp-${id}"><i></i><i></i><i></i></span>
       <span class="row">${icon(ic)}${label}</span>
-    </button>`).join('')}</div>
+    </button>`).join('')}</div>`).join('')}
     ${row('target', theme === 'jarvis' ? 'HUD color' : 'Accent color', `<div class="hud-swatches">${swatches.map(([c, label]) => `<button type="button" class="hud-sw ${c.toLowerCase() === accent.toLowerCase() ? 'on' : ''}" style="--c:${c}" title="${label}" data-act="pickAccent" data-color="${c}"></button>`).join('')}<label class="hud-sw custom ${custom && !known ? 'on' : ''}" title="Custom" style="--c:${accent}"><input type="color" id="accentcustom" value="${accent}"></label>${custom ? `<button type="button" class="btn sm" data-act="resetAccent" title="Reset to theme default">Reset</button>` : ''}</div>`)}
   </div>`
 }

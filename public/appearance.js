@@ -1,20 +1,36 @@
 const root = document.documentElement
 
 export const THEMES = [
-  ['dark', 'moon', 'Dark'],
-  ['light', 'sun', 'Light'],
-  ['jarvis', 'hud', 'JARVIS'],
-  ['oled', 'eclipse', 'OLED Pitch'],
-  ['hc', 'contrast', 'High Contrast'],
-  ['phosphor', 'terminal', 'Phosphor'],
-  ['amber', 'gauge', 'Amber Deck'],
-  ['crimson', 'target', 'Crimson Ops'],
-  ['synthwave', 'zap', 'Synthwave']
+  ['light', 'sun', 'Light', 'light'],
+  ['paper', 'book', 'Paper', 'light'],
+  ['frost', 'snow', 'Frost', 'light'],
+  ['mint', 'leaf', 'Mint', 'light'],
+  ['sakura', 'flower', 'Sakura', 'light'],
+  ['dark', 'moon', 'Dark', 'dark'],
+  ['midnight', 'eclipse', 'Midnight', 'dark'],
+  ['forest', 'tree', 'Forest', 'dark'],
+  ['mocha', 'coffee', 'Mocha', 'dark'],
+  ['oled', 'eclipse', 'OLED Pitch', 'dark'],
+  ['hc', 'contrast', 'High Contrast', 'dark'],
+  ['jarvis', 'hud', 'JARVIS', 'dark'],
+  ['phosphor', 'terminal', 'Phosphor', 'dark'],
+  ['amber', 'gauge', 'Amber Deck', 'dark'],
+  ['crimson', 'target', 'Crimson Ops', 'dark'],
+  ['synthwave', 'zap', 'Synthwave', 'dark']
 ]
 
+export const isLightTheme = theme => THEMES.some(([id, , , mode]) => id === theme && mode === 'light')
+
 export const THEME_DEFAULTS = {
-  dark: '#3987e5',
-  light: '#2a78d6',
+  dark: '#4b8ff0',
+  light: '#2468d8',
+  paper: '#b5541c',
+  frost: '#0f7bd8',
+  mint: '#0f9d6e',
+  sakura: '#d23f78',
+  midnight: '#6d8dff',
+  forest: '#4cc38a',
+  mocha: '#e0915a',
   jarvis: '#00e5ff',
   oled: '#4ea8ff',
   hc: '#ffd400',
@@ -37,7 +53,7 @@ export const ACCENT_COLORS = [
 ]
 
 export const accentSwatches = theme =>
-  theme === 'light'
+  isLightTheme(theme)
     ? ACCENT_COLORS.map(([c, label]) => c === '#f0f4ff' ? ['#18181b', 'Ink'] : [c, label])
     : ACCENT_COLORS
 
@@ -108,9 +124,4 @@ export function setAccent(color, theme = currentTheme()) {
   }
   saveAccents(map)
   applyAccent(theme)
-}
-
-export function nextTheme() {
-  const index = THEMES.findIndex(([id]) => id === currentTheme())
-  return THEMES[(index + 1) % THEMES.length]
 }

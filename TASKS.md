@@ -225,3 +225,11 @@
 - [x] Diff viewer keeps sidebar and taskbar visible
 - [x] Canvas AI chat head: auto pick project, ask when unsure, PC chats on My PC card
 - [ ] Test chat head routing in the browser with real projects
+
+## Themes
+- [x] Remove theme toggle from page headers, theme only in Settings
+- [x] Revise Dark and Light palettes
+- [x] New light themes: Paper, Frost, Mint, Sakura
+- [x] New dark themes: Midnight, Forest, Mocha
+- [x] Settings picker grouped by Light and Dark
+- [ ] Browser check every theme on Home, Usage, Settings

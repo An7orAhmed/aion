@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, ago, bytes, toast, run, loading, empty, shortPath } from './core.js'
-import { pages, on, state, nav, themeButton } from './shared.js'
+import { pages, on, state, nav } from './shared.js'
 import { subscribe, ACTIVE, allRuns } from './live.js'
 import { openRunDrawer } from './runs.js'
 import { learnPrefs } from './aiprefs.js'
@@ -92,7 +92,7 @@ const aiState = () => (ui().ai ||= { topic: '', known: '', level: 'New', goal: '
 let busyTimer = null
 
 async function hub(main) {
-  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div><div class="top-end">${themeButton()}</div></div>${loading()}`
+  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div></div>${loading()}`
   const mine = await api('/api/learn').catch(() => [])
   const a = aiState()
   const course = c => `<a class="card ln-course" href="#/learn/${enc(c.path)}">
@@ -101,7 +101,7 @@ async function hub(main) {
       ${c.streak ? `<span class="chip on" title="Day streak">${icon('flame')}${c.streak}</span>` : ''}
       <span class="small muted">${c.last ? ago(c.last) : ''}</span>
     </a>`
-  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div><div class="top-end">${themeButton()}</div></div>
+  main.innerHTML = `<div class="top"><h1>Learn</h1><div class="sp"></div></div>
     <div class="ln-hub ${mine.length ? '' : 'fresh'}">
     ${mine.length ? `<div class="pp-title">${icon('book')}My courses</div><div class="ln-courses">${mine.map(course).join('')}</div>` : ''}
     <div class="pp-title">${icon('sparkles')}AI coach</div>
@@ -318,8 +318,7 @@ function paintTop() {
     <div class="sp"></div>
     <div class="top-end"><span id="lnbusy"></span>
     <button class="chip" title="Learn AI, change in Settings › AI" data-act="lnAiSet">${icon('bot')}${esc(a.agent)}${a.model ? ` · ${esc(a.model)}` : ''}</button>
-    <button class="btn icon" data-act="lnReload" title="Refresh">${icon('refresh')}</button>
-    ${themeButton()}</div>`
+    <button class="btn icon" data-act="lnReload" title="Refresh">${icon('refresh')}</button></div>`
   paintBusy()
 }
 

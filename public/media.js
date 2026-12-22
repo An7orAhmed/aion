@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox, empty, loading } from './core.js'
-import { pages, on, state, themeButton } from './shared.js'
+import { pages, on, state } from './shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 import './clone.js'
 
@@ -737,7 +737,7 @@ pages.media = async main => {
     main.innerHTML = `<div class="top"><h1>Media</h1></div>${empty('folder', 'Open a media folder from Home')}`
     return
   }
-  main.innerHTML = `<div class="md-page"><div class="md-pagehead"><a class="btn sm icon" href="#/home" title="Home">${icon('left')}</a><b class="ellipsis">${esc(project)}</b><span class="sp"></span>${themeButton()}</div><div class="md-pagebody" id="mdpage"></div></div>`
+  main.innerHTML = `<div class="md-page"><div class="md-pagehead"><a class="btn sm icon" href="#/home" title="Home">${icon('left')}</a><b class="ellipsis">${esc(project)}</b><span class="sp"></span></div><div class="md-pagebody" id="mdpage"></div></div>`
   await mountMedia($('#mdpage'), { project, path: rest.join('/'), full: true })
 }
 

@@ -1,5 +1,4 @@
 import { icon } from './icons.js'
-import { nextTheme } from './appearance.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
 import { getRunMeta } from './live.js'
@@ -69,11 +68,6 @@ export function renderSide(page) {
     <div class="status"><span class="dot live"></span><span id="livetext">${document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'}</span></div>`
 }
 
-export const themeButton = () => {
-  const [, ic, label] = nextTheme()
-  return `<button class="btn icon" data-act="theme" title="${label}">${icon(ic)}</button>`
-}
-
 export function top(title, { search, actions = '', back = '' } = {}) {
   const aiTab = aiTabOf(pageOf())
   if (aiTab) {
@@ -89,7 +83,6 @@ export function top(title, { search, actions = '', back = '' } = {}) {
     <div class="top-end">
       ${actions}
       <button class="btn icon" data-act="refresh" title="Refresh">${icon('refresh')}</button>
-      ${themeButton()}
     </div>
   </div>`
 }

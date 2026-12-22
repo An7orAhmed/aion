@@ -1,10 +1,9 @@
 import './drafts.js'
 import './tips.js'
-import { setTheme, nextTheme } from './appearance.js'
 import { icon } from './icons.js'
 import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty, debounce } from './core.js'
 import { stackedBars, hbars } from './charts.js'
-import { lastAiTab, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, themeButton, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
+import { lastAiTab, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, renderSide, bindSearch, openFile, agentPicker, bindPicker, nav, handlers, setFull } from './shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
 import './tracker.js'
 import { openRunDrawer } from './runs.js'
@@ -662,12 +661,6 @@ on('toggleSide', () => {
 on('agentTab', el => {
   state.ui.agentTab = el.dataset.tab
   route()
-})
-on('theme', () => {
-  setTheme(nextTheme()[0])
-  if (lastPage === 'settings') return route()
-  const btn = themeButton()
-  $$('[data-act="theme"]').forEach(el => { el.outerHTML = btn })
 })
 on('refresh', async () => {
   await run(api('/api/rescan', { method: 'POST' }))

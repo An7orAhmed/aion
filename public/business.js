@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, esc, safeHref, api, fmt, run, modal, closeLayer, confirmBox, empty } from './core.js'
-import { pages, on, top, state, renderSide, themeButton } from './shared.js'
+import { pages, on, top, state, renderSide } from './shared.js'
 import { createCanvas } from './canvas.js'
 import { B, CH_COLORS, chIcon, money, chOptions, datalist } from './biz-shared.js'
 import { renderBusinessSettings } from './biz-channels.js'
@@ -981,7 +981,6 @@ pages.business = async (main, arg) => {
         <button class="btn icon" data-act="bizZoom" data-z="1.25" title="Zoom in">+</button>
       </div>
       <button class="btn icon" data-act="bizResetLayout" title="Reset layout">${icon('grid')}</button>
-      ${themeButton()}
     </div>
     <div class="canvas-loading" id="bizload"><div class="loader-orbit"><span></span><span></span><span></span>${icon('store')}</div><div class="small muted">Loading business hub</div></div>
     <div class="hud bl min-dock biz-ticker" id="bizticker"></div>
