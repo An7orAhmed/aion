@@ -5,7 +5,11 @@ import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { allRuns } from './live.js'
 import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
+import { trackCornerRadius, trackSvgPath, ringsSvgPath } from './circuit/geometry.js'
+import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, shapeBounds, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
+import { autoRoute } from './circuit/router.js'
+import { createPcb3DView } from './circuit/view3d.js'
 
 const POLL_MS = 1500
 const HISTORY = 100
@@ -16,7 +20,7 @@ const splitDir = () => {
   return innerWidth <= 1100 ? 'rows' : 'cols'
 }
 const GRIDS = { sch: [1.27, 2.54], pcb: [0.25, 0.5, 1, 1.27, 2.54] }
-const TRACK_WIDTHS = [0.2, 0.25, 0.4, 0.6, 1]
+const TRACK_WIDTHS = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.5, 2, 3]
 const TOOLS = {
   sch: [['select', 'target', 'Select (V)'], ['part', 'plus', 'Add part (A)'], ['wire', 'branch', 'Wire (W)'], ['label', 'bookmark', 'Net label (L)'], ['text', 'pencil', 'Text note (N)'], ['measure', 'hud', 'Measure (D)']],
   pcb: [['select', 'target', 'Select (V)'], ['part', 'plus', 'Add footprint (A)'], ['track', 'branch', 'Track (T)'], ['via', 'coins', 'Via (X)'], ['text', 'pencil', 'Silkscreen text (N)'], ['measure', 'hud', 'Measure (D)']]
@@ -28,6 +32,8 @@ let active = null
 let shared = []
 let activeNet = ''
 let poll = null
+let viewer3d = null
+let currentFiles = []
 let uidSeq = 0
 let clip = null
 
@@ -281,7 +287,7 @@ function createView(host, project, file) {
     <div class="cv-bar">
       <span class="chip on">${kind === 'sch' ? 'SCH' : 'PCB'}</span>
       ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width"></button><button class="btn sm icon" data-do="flip" title="Flip side (B)">${icon('swap')}</button><button class="btn sm" data-do="pour" title="Copper pour zone">Pour</button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest">${icon('eye')}</button><button class="btn sm icon" data-do="outline" title="Board size">${icon('square')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror (X)">${icon('swap')}</button>`}
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width"></button><button class="btn sm icon" data-do="flip" title="Flip side (B)">${icon('swap')}</button><button class="btn sm" data-do="pour" title="Copper pour zone">Pour</button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('zap')}Route</button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest">${icon('eye')}</button><button class="btn sm icon" data-do="outline" title="Board size">${icon('square')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror (X)">${icon('swap')}</button>`}
       <span class="cv-sep"></span>
       <button class="btn sm icon" data-do="rotate" title="Rotate (R)">${icon('refresh')}</button>
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
@@ -390,23 +396,31 @@ function createView(host, project, file) {
       }
     }
     if (kind === 'pcb') {
-      if (d.pour?.layer) {
-        const inset = 0.6
-        const pdim = d.pour.layer !== view.layer ? 'dim' : ''
-        out.push(`<rect class="cv-pour ${d.pour.layer === 'B.Cu' ? 'back' : ''} ${pdim}" x="${d.outline.x + inset}" y="${d.outline.y + inset}" width="${Math.max(0, d.outline.w - inset * 2)}" height="${Math.max(0, d.outline.h - inset * 2)}"/>`)
+      const br = round(d.outline.radius ?? 0.8)
+      out.push(`<rect class="cv-substrate" x="${d.outline.x}" y="${d.outline.y}" width="${d.outline.w}" height="${d.outline.h}" rx="${br}"/>`)
+      const computedPours = computeAllPours(d, bstate.pads, { step: 0.25 })
+        .sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))
+      for (const p of computedPours) {
+        if (!p.rings.length) continue
+        const pdim = p.pour.layer !== view.layer ? 'dim' : ''
+        const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
+        out.push(`<path class="cv-pour-fill ${p.pour.layer === 'B.Cu' ? 'back' : ''} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
       }
-      out.push(`<rect class="cv-outline" x="${d.outline.x}" y="${d.outline.y}" width="${d.outline.w}" height="${d.outline.h}"/>`)
-      out.push(textSvg(d.outline.x + d.outline.w / 2, d.outline.y - 1.2, `${d.outline.w} × ${d.outline.h} mm${d.pour?.layer ? ` · Pour ${d.pour.layer} (${d.pour.net || 'GND'})` : ''}`, 1.2, 'cv-dim'))
+      out.push(`<rect class="cv-outline" x="${d.outline.x}" y="${d.outline.y}" width="${d.outline.w}" height="${d.outline.h}" rx="${br}"/>`)
+      const pourList = normalizePours(d)
+      const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${p.layer}(${p.net})`).join(' + ')}` : ''
+      out.push(textSvg(d.outline.x + d.outline.w / 2, d.outline.y - 1.2, `${d.outline.w} × ${d.outline.h} mm${pourLabel}`, 1.2, 'cv-dim'))
     }
-    const lineSvg = (item, base, width, hitW) => {
+    const lineSvg = (item, base, width, hitW, smooth = false) => {
       const segs = selectedSegs(view.selected, item)
+      const dAttr = smooth ? trackSvgPath(item.points, trackCornerRadius(item)) : pathData(item.points)
       const overlay = segs?.length ? segs.map(i => `<path class="cv-segsel" stroke-width="${width}" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('') : ''
-      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` stroke-width="${width}"` : ''} d="${pathData(item.points)}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${pathData(item.points)}"/></g>`
+      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` stroke-width="${width}"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
     }
     const track = item => {
       const dim = item.layer !== view.layer ? 'dim' : ''
       const nh = activeNet && (item.net === activeNet || activeRoots?.has(bstate.groups.find(item.id))) ? 'net-hl' : ''
-      return lineSvg(item, `cv-track ${item.layer === 'B.Cu' ? 'back' : ''} ${dim} ${nh}`, item.width, Math.max(item.width + 0.5, 0.9))
+      return lineSvg(item, `cv-track ${item.layer === 'B.Cu' ? 'back' : ''} ${dim} ${nh}`, item.width, Math.max(item.width + 0.5, 0.9), true)
     }
     for (const item of [...(d.tracks || [])].sort((a, b) => (a.layer === view.layer) - (b.layer === view.layer))) out.push(track(item))
     for (const wire of d.wires || []) out.push(lineSvg(wire, `cv-wire ${activeWireIds.has(wire.id) ? 'net-hl' : ''}`, 0.25, 1.1))
@@ -458,7 +472,8 @@ function createView(host, project, file) {
     if (kind === 'pcb' && view.showRats) for (const line of bstate.ratsnest) out.push(`<path class="cv-rats ${activeNet && line.net === activeNet ? 'net-hl' : ''}" d="${pathData([[line.from.x, line.from.y], [line.to.x, line.to.y]])}"/>`)
     if (view.draft) {
       const preview = appendPoints(view.draft, routeBend(view.draft.at(-1), view.cursor, kind, view.flipBend, view.freeAngle))
-      out.push(`<path class="cv-draft" stroke-width="${kind === 'pcb' ? view.trackWidth : 0.25}" d="${pathData(preview)}"/>`)
+      const dAttr = kind === 'pcb' ? trackSvgPath(preview, Math.max(0.45, view.trackWidth * 1.4)) : pathData(preview)
+      out.push(`<path class="cv-draft" stroke-width="${kind === 'pcb' ? view.trackWidth : 0.25}" d="${dAttr}"/>`)
     }
     if (view.ruler) {
       const [[ax, ay], [bx, by]] = view.ruler
@@ -498,8 +513,9 @@ function createView(host, project, file) {
     if (widthButton) widthButton.textContent = `${view.trackWidth}mm`
     const pourButton = $('[data-do="pour"]', host)
     if (pourButton) {
-      pourButton.textContent = d.pour?.layer ? `Pour ${d.pour.layer[0]}` : 'Pour'
-      pourButton.classList.toggle('primary', Boolean(d.pour?.layer))
+      const pours = normalizePours(d)
+      pourButton.textContent = pours.length > 1 ? 'Pour F+B' : pours.length === 1 ? `Pour ${pours[0].layer[0]}` : 'Pour'
+      pourButton.classList.toggle('primary', pours.length > 0)
     }
     const ratsButton = $('[data-do="rats"]', host)
     if (ratsButton) ratsButton.classList.toggle('primary', view.showRats)
@@ -1064,16 +1080,18 @@ function createView(host, project, file) {
     const m = modal(tracks.length > 1 ? `${tracks.length} tracks` : 'Track', `
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS.map(w => `<option value="${w}">`).join('')}</datalist></div>
+        <div class="field" style="flex:1"><label>Corner radius (mm)</label><input class="input mono" id="cvtr" type="number" step="0.1" min="0" max="5" value="${trackCornerRadius(line)}" data-nodraft></div>
         <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${LAYERS.map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>Net</label><input class="input mono" id="cvtn" value="${esc(line.net || '')}" list="cvtns" data-nodraft><datalist id="cvtns">${Object.keys(d.nets || {}).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="small muted">Length ${tracks.reduce((s, t) => s + lineLength(t.points), 0).toFixed(2)} mm</div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
     $('#ok', m).addEventListener('click', () => {
       const width = Number($('#cvtw', m).value)
+      const radius = Math.max(0, Number($('#cvtr', m).value) || 0)
       const layer = $('#cvtl', m).value
       const net = $('#cvtn', m).value.trim()
       const ids = new Set((tracks.length ? tracks : [line]).map(t => t.id))
-      change(design => design.tracks.filter(t => ids.has(t.id)).forEach(t => Object.assign(t, { layer, net, ...(width > 0 ? { width } : {}) })))
+      change(design => design.tracks.filter(t => ids.has(t.id)).forEach(t => Object.assign(t, { layer, net, radius, ...(width > 0 ? { width } : {}) })))
       closeLayer()
     })
   }
@@ -1111,11 +1129,32 @@ function createView(host, project, file) {
     },
     pour: () => {
       change(design => {
-        const cur = design.pour?.layer
-        if (!cur) design.pour = { layer: 'B.Cu', net: 'GND' }
-        else if (cur === 'B.Cu') design.pour = { layer: 'F.Cu', net: 'GND' }
-        else delete design.pour
+        const cur = normalizePours(design)
+        if (!cur.length) {
+          design.pour = { layer: 'B.Cu', net: 'GND' }
+          design.pours = [{ id: 'pour_b', layer: 'B.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }]
+        } else if (cur.length === 1 && cur[0].layer === 'B.Cu') {
+          design.pour = { layer: 'F.Cu', net: 'GND' }
+          design.pours = [{ id: 'pour_f', layer: 'F.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }]
+        } else if (cur.length === 1 && cur[0].layer === 'F.Cu') {
+          design.pour = { layer: 'B.Cu', layers: ['F.Cu', 'B.Cu'], net: 'GND' }
+          design.pours = [
+            { id: 'pour_f', layer: 'F.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true },
+            { id: 'pour_b', layer: 'B.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }
+          ]
+        } else {
+          delete design.pour
+          delete design.pours
+        }
       })
+    },
+    autoroute: event => {
+      const reroute = Boolean(event?.shiftKey) || !boardState(view.design).ratsnest.length
+      let res = { routed: 0, failed: [], verification: null }
+      change(design => { res = autoRoute(design, { reroute, verifyPasses: 2 }) })
+      const v = res.verification
+      const vNote = v ? ` · ${v.shorts} shorts (${v.passes}× verified)` : ''
+      toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} smooth tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
     },
     nets: () => {
       const d = view.design
@@ -1219,7 +1258,7 @@ function createView(host, project, file) {
     const unmark = event.target.closest('[data-unmark]')
     if (unmark) return change(design => removeItems(design, [unmark.dataset.unmark]))
     const action = event.target.closest('[data-do]')
-    if (action) actions[action.dataset.do]()
+    if (action) actions[action.dataset.do](event)
   })
 
   let drag = null
@@ -1577,6 +1616,7 @@ addEventListener('keyup', event => active?.keyUp?.(event))
 
 pages.design = async main => {
   clearInterval(poll)
+  if (viewer3d) { viewer3d.destroy(); viewer3d = null }
   const [, , encoded, wanted] = location.hash.split('/')
   const project = decodeURIComponent(encoded || '')
   const name = project.split('/').pop()
@@ -1584,9 +1624,30 @@ pages.design = async main => {
   const info = await api(`/api/circuit/files?project=${encodeURIComponent(project)}`).catch(error => ({ error: error.message }))
   const sch = info.files?.find(file => file.endsWith('.ahsch'))
   const pcb = info.files?.find(file => file.endsWith('.ahpcb'))
+  currentFiles = [sch, pcb].filter(Boolean)
   if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
-  const modes = [sch && ['sch', 'SCH'], pcb && ['pcb', 'PCB'], sch && pcb && ['split', 'Split']].filter(Boolean)
+  const modes = [sch && ['sch', 'SCH'], pcb && ['pcb', 'PCB'], sch && pcb && ['split', 'Split'], pcb && ['3d', '3D']].filter(Boolean)
   const mode = modes.some(([id]) => id === wanted) ? wanted : modes[0][0]
+  if (mode === '3d') {
+    main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button><div class="tabs">${modes.map(([id, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${label}</a>`).join('')}</div>` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
+    views = []
+    active = null
+    shared = []
+    const host = $('.cv-host', main)
+    const v3d = createPcb3DView(host)
+    viewer3d = v3d
+    let stamp = ''
+    const load3d = async () => {
+      if (viewer3d !== v3d || !location.hash.startsWith('#/design/')) return clearInterval(poll)
+      const data = await api(query(project, pcb, stamp ? `&stamp=${stamp}` : '')).catch(() => null)
+      if (!data?.design || viewer3d !== v3d) return
+      stamp = data.stamp
+      v3d.update(data.design)
+    }
+    await load3d()
+    poll = setInterval(load3d, POLL_MS)
+    return
+  }
   const shown = [mode !== 'pcb' && sch, mode !== 'sch' && pcb].filter(Boolean)
   const dir = shown.length > 1 ? splitDir() : 'cols'
   const layoutToggle = shown.length > 1
@@ -1650,6 +1711,17 @@ on('designAi', () => {
   const last = allRuns().find(item => item.project === project)
   if (last) return openRunDrawer(last.id)
   const marks = views.flatMap(view => view.design?.highlights || []).map(mark => `- ${mark.targets.join(' ')}: ${mark.note}`).join('\n')
-  const files = views.map(view => view.file).join(' and ')
-  openNewRun({ project, prompt: `Work on ${files}. Follow AGENTS.md. Keep schematic and PCB clean: group schematic into spaced, titled sections (e.g. Power Supply, Sensing, MCU, Output) connected with real orthogonal wires (not floating net-label-only parts); keep PCB spacing generous with orthogonal/45° tracks aligned to exact pad coordinates from show, GND pour on B.Cu when appropriate, no overlapping labels, and zero check errors.${shared.length ? `\nSelected: ${shared.join(' ')}` : ''}${marks ? `\nHighlights:\n${marks}` : ''}\n\n` })
+  const files = (views.length ? views.map(view => view.file) : currentFiles).join(' and ')
+  const preset = [
+    `Work on ${files}. Follow AGENTS.md.`,
+    shared.length ? `Selected: ${shared.join(' ')}` : '',
+    marks ? `Highlights:\n${marks}` : ''
+  ].filter(Boolean).join('\n')
+  const postset = [
+    'Design & manufacturing requirements:',
+    '- Schematic: group into spaced, titled sections connected with real orthogonal wires (not floating net-label-only parts), no overlapping text or symbols.',
+    '- Trace width: automatically calculate safe trace widths from schematic power/current consumption (IPC-2221 1 oz Cu): <0.3A signals 0.20–0.25mm, 0.3–0.5A rails 0.35–0.50mm, 0.5–1A 0.50–0.80mm, 1–2A 1.0–1.5mm, 2–3A 1.5–2.5mm, 3–5A 2.5–3.5mm; keep >=2.5mm clearance on AC mains/HV nets.',
+    '- PCB routing (JLCPCB 2-layer rules): NEVER allow same-layer tracks to cross or overlap. Use the obstacle-avoiding CLI `route` or `autoroute` commands, keep >=0.20mm copper clearance (>=0.127mm min), >=0.30mm board edge clearance, >=0.30mm via drill with >=0.13mm annular ring, GND pour on B.Cu when appropriate, and verify `check` returns 0 errors and 0 unrouted nets.'
+  ].join('\n')
+  openNewRun({ project, prompt: '', preset, postset, placeholder: 'Describe what you want to build or change in this schematic / PCB...' })
 })

@@ -6,7 +6,9 @@ import { readDesign, writeDesign, fillDefs, place, syncFiles, connect, removeIte
 import { importParts } from '../lib/circuit/import.js'
 import { exportDesigns } from '../lib/circuit/export.js'
 import path from 'node:path'
-import { check, pinsOf, schematicNets, boardState, snap, findPin, GRID, LAYERS } from '../public/circuit/core.js'
+import { check, verifyBoard, pinsOf, schematicNets, boardState, snap, findPin, GRID, LAYERS, JLCPCB } from '../public/circuit/core.js'
+import { routeConnection, autoRoute, suggestTrackWidth } from '../public/circuit/router.js'
+import { computeAllPours } from '../public/circuit/pour.js'
 
 const HELP = `design <command>
   search <words> [--footprint]
@@ -18,18 +20,22 @@ const HELP = `design <command>
   add <file> <partId> [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
   set <file> <ref> [--value v] [--footprint id] [--at x,y] [--rot deg] [--side F|B]
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
-  route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width 0.25]
+  route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
+  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2]
+  pour <pcb> [--layer F.Cu|B.Cu|both] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
   outline <pcb> <width> <height>
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
-  check <file>`
+  check <file> [--passes 2]`
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
-    net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
+    net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
+    radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' },
+    direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
 })
@@ -105,13 +111,67 @@ const commands = {
   connect: () => edit(args[0], design => `net ${connect(design, args[1], args[2], flags.net)}`),
   route: () => edit(args[0], design => {
     const [from, to] = [findPin(design, args[1]), findPin(design, args[2])]
-    const layer = flags.layer || 'F.Cu'
-    if (!LAYERS.includes(layer)) throw new Error('Layer is F.Cu or B.Cu')
+    const layer = flags.layer || null
+    if (layer && !LAYERS.includes(layer)) throw new Error('Layer is F.Cu or B.Cu')
     const net = Object.keys(design.nets).find(name => design.nets[name].includes(args[1])) || ''
-    const id = newId(design, 't')
-    design.tracks.push({ id, net, layer, width: Number(flags.width) || 0.25, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] })
+    const state = boardState(design)
+    const fromPad = state.pads.find(p => p.key === from.key) || { ...from, layers: LAYERS }
+    const toPad = state.pads.find(p => p.key === to.key) || { ...to, layers: LAYERS }
+    const width = Number(flags.width) || suggestTrackWidth(net, state.pads)
+    const clearance = Number(flags.clearance) || JLCPCB.clearance
+    if (flags.direct || flags.via?.length) {
+      const id = newId(design, 't')
+      design.tracks.push({ id, net, layer: layer || 'F.Cu', width, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] })
+      const issues = check(design).filter(issue => issue.level === 'error')
+      return [`track ${id} (${width}mm)`, ...issues.map(issue => issue.text)].join('\n')
+    }
+    const res = routeConnection(design, fromPad, toPad, { net, layer, width, clearance, radius: flags.radius !== undefined ? Number(flags.radius) : undefined, pads: state.pads })
+    if (!res) throw new Error(`No collision-free JLCPCB route found between ${args[1]} and ${args[2]} (width ${width}mm, clearance ${clearance}mm)`)
+    const ids = []
+    for (const t of res.tracks) {
+      const id = newId(design, 't')
+      design.tracks.push({ id, ...t })
+      ids.push(id)
+    }
+    for (const v of res.vias) design.vias.push({ id: newId(design, 'v'), ...v })
     const issues = check(design).filter(issue => issue.level === 'error')
-    return [`track ${id}`, ...issues.map(issue => issue.text)].join('\n')
+    return [`routed ${ids.join(', ')} (${width}mm${res.vias.length ? `, ${res.vias.length} via` : ''})`, ...issues.map(issue => issue.text)].join('\n')
+  }),
+  autoroute: () => edit(args[0], design => {
+    const passes = Number(flags.passes) || 2
+    const res = autoRoute(design, {
+      reroute: Boolean(flags.reroute),
+      clearance: Number(flags.clearance) || JLCPCB.clearance,
+      width: flags.width ? Number(flags.width) : undefined,
+      verifyPasses: passes
+    })
+    const { issues, summary } = verifyBoard(design, { passes })
+    const errs = issues.filter(i => i.level === 'error')
+    return [
+      `routed ${res.routed}, failed ${res.failed.length}, shorts ${summary.shorts}, errors ${errs.length} (${summary.passes} passes · ${summary.algorithms.length} algorithms)`,
+      ...res.failed.map(f => `failed: ${f}`),
+      ...errs.slice(0, 20).map(e => `error: ${e.text}`)
+    ].join('\n')
+  }),
+  pour: () => edit(args[0], design => {
+    if (flags.off) {
+      delete design.pour
+      delete design.pours
+      return 'pours removed'
+    }
+    const layerArg = flags.layer || 'both'
+    const layers = layerArg === 'both' ? ['F.Cu', 'B.Cu'] : [layerArg]
+    for (const l of layers) if (!LAYERS.includes(l)) throw new Error('Layer is F.Cu, B.Cu, or both')
+    const net = flags.net || 'GND'
+    const clearance = Math.max(0.2, Number(flags.clearance) || 0.3)
+    const cornerRadius = Math.max(0, Number(flags.radius ?? 0.9))
+    design.pour = layers.length === 2 ? { layer: 'B.Cu', layers, net } : { layer: layers[0], net }
+    design.pours = layers.map(layer => ({
+      id: `pour_${layer === 'F.Cu' ? 'f' : 'b'}`,
+      layer, net, clearance, cornerRadius, thermalRelief: true, removeIslands: true
+    }))
+    const computed = computeAllPours(design, boardState(design).pads, { step: 0.25 })
+    return computed.map(p => `pour ${p.pour.layer} (${p.pour.net}): ${p.stats.areaMm2}mm², ${p.stats.rings} rounded rings, ${p.stats.islandsRemoved} dead-copper cells removed`).join('\n')
   }),
   outline: () => edit(args[0], design => {
     design.outline = { ...design.outline, w: Number(args[1]), h: Number(args[2]) }
@@ -126,8 +186,13 @@ const commands = {
   },
   async check() {
     const { design } = await readDesign(args[0])
-    const issues = check(await fillDefs(design))
-    console.log(issues.map(issue => `${issue.level}: ${issue.text}`).join('\n') || 'clean')
+    const passes = Number(flags.passes) || 2
+    const { issues, summary } = verifyBoard(await fillDefs(design), { passes })
+    if (!issues.length) {
+      console.log(`clean (verified ${summary.passes} passes · ${summary.algorithms.length} algorithms: ${summary.algorithms.join(', ')})`)
+    } else {
+      console.log(issues.map(issue => `${issue.level}: ${issue.text}`).join('\n'))
+    }
   }
 }
 

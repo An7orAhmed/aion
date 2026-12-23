@@ -750,9 +750,13 @@ export async function openNewRun(prefill = {}) {
   const startProject = prefill.project || state.ui.lastProject || ''
   const savedRow = (project, agent) => agent ? agentPrefs(project, agent) : projectPrefs(project)
   const rows = (prefill.agents || [{ agent: prefill.agent }]).map(r => ({ ...savedRow(startProject, r.agent), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v)) }))
+  const hasWrap = Boolean(prefill.preset || prefill.postset)
+  const wrapHint = hasWrap
+    ? `<div class="row small muted" style="gap:8px;margin-top:4px"><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="rwrap" checked>Auto-add preset &amp; postset instructions on Start</label><button type="button" class="btn sm" id="rwrapview" style="padding:2px 8px">Preview</button></div><div id="rwrapprev" class="small mono muted" style="display:none;margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:6px;max-height:140px;overflow:auto;white-space:pre-wrap">${prefill.preset ? `<b>[Preset]</b>\n${esc(prefill.preset)}` : ''}${prefill.preset && prefill.postset ? '\n\n' : ''}${prefill.postset ? `<b>[Postset]</b>\n${esc(prefill.postset)}` : ''}</div>`
+    : ''
   const m = modal('New run', `
     <div class="field"><label>${icon('folder')} Project</label><input class="input mono" id="rproject" list="rprojects" value="${esc(startProject)}" placeholder="~/MyWork/..."><datalist id="rprojects">${projects.filter(p => p.exists !== false).map(p => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('')}</datalist></div>
-    <div class="field"><label class="row" style="gap:6px">${icon('msg')} Prompt<span class="sp" style="flex:1"></span>${attachButton()}</label><textarea id="rprompt" rows="6">${esc(prefill.prompt || '')}</textarea>${attachList()}</div>
+    <div class="field"><label class="row" style="gap:6px">${icon('msg')} Prompt<span class="sp" style="flex:1"></span>${attachButton()}</label><textarea id="rprompt" rows="6" placeholder="${esc(prefill.placeholder || 'What should the agent do?')}">${esc(prefill.prompt || '')}</textarea>${attachList()}${wrapHint}</div>
     <div class="field"><label>${icon('bot')} Agents</label><div id="rrows">${rows.map(r => agentRow(o, r)).join('')}</div>
       <button type="button" class="btn sm" id="radd" style="width:fit-content;margin-top:6px">${icon('plus')}Add agent</button></div>
     <div class="row" style="gap:16px;flex-wrap:wrap">
@@ -828,13 +832,22 @@ export async function openNewRun(prefill = {}) {
     placement: 'below',
     allowHub: false
   })
+  if (hasWrap) {
+    $('#rwrapview', m).onclick = () => {
+      const box = $('#rwrapprev', m)
+      box.style.display = box.style.display === 'none' ? '' : 'none'
+    }
+  }
   $('#rprompt', m).focus()
   const files = bindAttach({ button: $('.attach-btn', m), list: $('.attach-list', m), field: $('#rprompt', m), items: prefill.files || [] })
   $('#ok', m).onclick = async () => {
     if (files.busy()) return toast('Still uploading', 'bad')
     const project = $('#rproject', m).value.trim()
     const agents = $$('[data-row]', m).map(rowValue)
-    const body = { project, prompt: $('#rprompt', m).value, attachments: files.paths(), worktree: wt.classList.contains('on'), resume: agents.length === 1 ? $('#rresume', m).value || null : null, source: prefill.source || null, agents }
+    const raw = $('#rprompt', m).value.trim()
+    const useWrap = hasWrap && $('#rwrap', m).checked
+    const prompt = useWrap ? [prefill.preset, raw, prefill.postset].filter(Boolean).join('\n\n') : $('#rprompt', m).value
+    const body = { project, prompt, attachments: files.paths(), worktree: wt.classList.contains('on'), resume: agents.length === 1 ? $('#rresume', m).value || null : null, source: prefill.source || null, agents }
     const out = await run(api('/api/runs', { method: 'POST', body })).catch(() => null)
     if (!out) return
     state.ui.lastProject = project

@@ -2046,6 +2046,12 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
 .cv-svg { flex: 1; min-height: 0; width: 100%; touch-action: none; outline: none; user-select: none; cursor: crosshair; }
 .cv-svg.pcb { background: #0d1512; }
+.cv-3d-stage { flex: 1; min-height: 0; position: relative; background: #131820; overflow: hidden; }
+.cv-3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.cv-3d-canvas:active { cursor: grabbing; }
+.cv-3d-masks { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; }
+.cv-3d-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.cv-3d-dot.on { border-color: var(--accent); transform: scale(1.12); }
 .cv-svg path, .cv-svg circle, .cv-svg rect:not(.cv-grid):not(.cv-hit):not(.cv-pad) { fill: none; stroke: currentColor; stroke-width: .18; stroke-linecap: round; stroke-linejoin: round; }
 .cv-svg .cv-grid { stroke: none; pointer-events: none; }
 .cv-svg .cv-dot { fill: color-mix(in srgb, var(--text) 20%, transparent); stroke: none; }
@@ -2073,11 +2079,15 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .cv-pad.thru { fill: #c9a227; }
 .cv-svg .cv-num { fill: #fff; dominant-baseline: central; }
 .cv-svg .cv-drill { fill: #0d1512; stroke: none; }
-.cv-svg .cv-track { stroke: #d9534f; }
-.cv-svg .cv-track.back { stroke: #3f7fd9; }
-.cv-svg .cv-track.dim, .cv-svg .cv-part.dim, .cv-svg .cv-pour.dim { opacity: .28; }
+.cv-svg .cv-substrate { fill: #0c1411; stroke: none; pointer-events: none; }
+.cv-svg .cv-track { stroke: #e04f47; }
+.cv-svg .cv-track.back { stroke: #3b82e6; }
+.cv-svg .cv-track.dim, .cv-svg .cv-part.dim, .cv-svg .cv-pour.dim, .cv-svg .cv-pour-fill.dim { opacity: .24; }
 .cv-svg .cv-pour { fill: rgba(217, 83, 79, .14); stroke: rgba(217, 83, 79, .45); stroke-width: .15; stroke-dasharray: 1 .6; pointer-events: none; }
 .cv-svg .cv-pour.back { fill: rgba(63, 127, 217, .14); stroke: rgba(63, 127, 217, .45); }
+.cv-svg .cv-pour-fill { fill: rgba(217, 75, 67, .32); stroke: rgba(235, 106, 98, .78); stroke-width: .14; stroke-linejoin: round; pointer-events: none; }
+.cv-svg .cv-pour-fill.back { fill: rgba(45, 111, 214, .32); stroke: rgba(88, 152, 245, .78); }
+.cv-svg .cv-pour-fill.net-hl { fill: rgba(0, 229, 255, .28); stroke: #00e5ff; stroke-width: .2; }
 .cv-svg .cv-via circle:first-child { fill: #c9a227; stroke: none; }
 .cv-svg .cv-outline { stroke: #e9d66b; stroke-width: .25; }
 .cv-svg .cv-rats { stroke: #9aa5b1; stroke-width: .1; stroke-dasharray: .6 .4; }

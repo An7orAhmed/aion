@@ -1,7 +1,21 @@
+import { trackCornerRadius, tessellateTrack } from './geometry.js'
+import { runMultiAlgorithmDrc } from './drc.js'
+
 export const GRID = { sch: 1.27, pcb: 0.25 }
 export const LAYERS = ['F.Cu', 'B.Cu']
 const EPS = 0.01
-const CLEARANCE = 0.2
+export const JLCPCB = {
+  minTrackWidth: 0.127,
+  recommendedTrackWidth: 0.2,
+  minClearance: 0.127,
+  clearance: 0.2,
+  minViaDrill: 0.3,
+  minViaSize: 0.6,
+  minAnnularRing: 0.13,
+  minHoleClearance: 0.5,
+  minEdgeClearance: 0.3
+}
+const CLEARANCE = JLCPCB.clearance
 
 export const round = value => Math.round(value * 1000) / 1000
 export const snap = (value, grid) => round(Math.round(value / grid) * grid)
@@ -65,6 +79,82 @@ export function segmentDistance([px, py], [ax, ay], [bx, by]) {
   const length = (bx - ax) ** 2 + (by - ay) ** 2
   const ratio = length ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length)) : 0
   return Math.hypot(px - ax - ratio * (bx - ax), py - ay - ratio * (by - ay))
+}
+
+const orient = ([ax, ay], [bx, by], [cx, cy]) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+
+const onSegment = ([px, py], [ax, ay], [bx, by]) =>
+  px >= Math.min(ax, bx) - 1e-9 && px <= Math.max(ax, bx) + 1e-9 &&
+  py >= Math.min(ay, by) - 1e-9 && py <= Math.max(ay, by) + 1e-9
+
+export function segmentsIntersect(a, b, c, d) {
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
+  if (((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) && ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))) return true
+  if (Math.abs(o1) < 1e-9 && onSegment(c, a, b)) return true
+  if (Math.abs(o2) < 1e-9 && onSegment(d, a, b)) return true
+  if (Math.abs(o3) < 1e-9 && onSegment(a, c, d)) return true
+  if (Math.abs(o4) < 1e-9 && onSegment(b, c, d)) return true
+  return false
+}
+
+export function segSegDistance(a, b, c, d) {
+  if (segmentsIntersect(a, b, c, d)) return 0
+  return Math.min(
+    segmentDistance(a, c, d),
+    segmentDistance(b, c, d),
+    segmentDistance(c, a, b),
+    segmentDistance(d, a, b)
+  )
+}
+
+export function padDimensions(part, pad) {
+  const rot = (((part?.rot || 0) % 180) + 180) % 180
+  return rot === 90 ? [pad.h, pad.w] : [pad.w, pad.h]
+}
+
+export function pointToPadDistance([px, py], pad) {
+  const rw = pad.rw ?? pad.w
+  const rh = pad.rh ?? pad.h
+  const shape = pad.shape || (rw === rh ? 'circle' : 'oval')
+  if (shape === 'circle') return Math.max(0, Math.hypot(px - pad.x, py - pad.y) - Math.min(rw, rh) / 2)
+  if (shape === 'rect') {
+    const dx = Math.max(0, Math.abs(px - pad.x) - rw / 2)
+    const dy = Math.max(0, Math.abs(py - pad.y) - rh / 2)
+    return Math.hypot(dx, dy)
+  }
+  const r = Math.min(rw, rh) / 2
+  const dx = Math.max(0, Math.abs(px - pad.x) - (rw / 2 - r))
+  const dy = Math.max(0, Math.abs(py - pad.y) - (rh / 2 - r))
+  return Math.max(0, Math.hypot(dx, dy) - r)
+}
+
+export function segmentToPadDistance(a, b, pad) {
+  const rw = pad.rw ?? pad.w
+  const rh = pad.rh ?? pad.h
+  const shape = pad.shape || (rw === rh ? 'circle' : 'oval')
+  if (shape === 'circle') return Math.max(0, segmentDistance([pad.x, pad.y], a, b) - Math.min(rw, rh) / 2)
+  if (shape === 'rect') {
+    const x0 = pad.x - rw / 2, x1 = pad.x + rw / 2
+    const y0 = pad.y - rh / 2, y1 = pad.y + rh / 2
+    if (a[0] >= x0 && a[0] <= x1 && a[1] >= y0 && a[1] <= y1) return 0
+    if (b[0] >= x0 && b[0] <= x1 && b[1] >= y0 && b[1] <= y1) return 0
+    const tl = [x0, y0], tr = [x1, y0], br = [x1, y1], bl = [x0, y1]
+    return Math.min(
+      segSegDistance(a, b, tl, tr),
+      segSegDistance(a, b, tr, br),
+      segSegDistance(a, b, br, bl),
+      segSegDistance(a, b, bl, tl)
+    )
+  }
+  const r = Math.min(rw, rh) / 2
+  const hx = Math.max(0, rw / 2 - r)
+  const hy = Math.max(0, rh / 2 - r)
+  const s1 = [pad.x - hx, pad.y - hy]
+  const s2 = [pad.x + hx, pad.y + hy]
+  return Math.max(0, segSegDistance(a, b, s1, s2) - r)
 }
 
 const segmentsOf = points => points.slice(1).map((point, index) => [points[index], point])
@@ -159,21 +249,68 @@ export function syncBoard(sch, pcb, footprintDef) {
   return { added, missing: sch.parts.filter(part => !part.footprint || !footprintDef(part.footprint)).map(part => part.ref) }
 }
 
-const padRadius = pad => Math.min(pad.w, pad.h) / 2
+function padToPadDistance(a, b) {
+  const dx = Math.max(0, Math.abs(a.x - b.x) - ((a.rw ?? a.w) + (b.rw ?? b.w)) / 2)
+  const dy = Math.max(0, Math.abs(a.y - b.y) - ((a.rh ?? a.h) + (b.rh ?? b.h)) / 2)
+  return Math.hypot(dx, dy)
+}
 
 export function boardState(pcb) {
   const netByPin = new Map(Object.entries(pcb.nets).flatMap(([net, pins]) => pins.map(pin => [pin, net])))
-  const pads = pcb.parts.flatMap(part => pinsOf(pcb, part).map(pad => ({ ...pad, net: netByPin.get(pad.key) || '', layers: pad.drill ? LAYERS : [part.side === 'B' ? 'B.Cu' : 'F.Cu'] })))
+  const pads = pcb.parts.flatMap(part => pinsOf(pcb, part).map(pad => {
+    const [rw, rh] = padDimensions(part, pad)
+    return { ...pad, rw, rh, net: netByPin.get(pad.key) || '', layers: pad.drill ? LAYERS : [part.side === 'B' ? 'B.Cu' : 'F.Cu'] }
+  }))
   const groups = unionFind()
-  const points = [
-    ...pads.map(pad => ({ key: `pad:${pad.key}`, at: [pad.x, pad.y], layers: pad.layers, reach: padRadius(pad) })),
-    ...pcb.vias.map(via => ({ key: via.id, at: [via.x, via.y], layers: LAYERS, reach: via.size / 2 })),
-    ...pcb.tracks.flatMap(track => track.points.map(at => ({ key: track.id, at, layers: [track.layer], reach: track.width / 2 })))
-  ]
-  for (const point of points) {
-    for (const track of pcb.tracks) if (point.layers.includes(track.layer) && segmentsOf(track.points).some(([a, b]) => segmentDistance(point.at, a, b) <= point.reach)) groups.join(point.key, track.id)
-    for (const other of points) if (point !== other && point.layers.some(layer => other.layers.includes(layer)) && Math.hypot(point.at[0] - other.at[0], point.at[1] - other.at[1]) <= Math.max(point.reach, other.reach)) groups.join(point.key, other.key)
+  const tracks = pcb.tracks || []
+  const vias = pcb.vias || []
+  const trackSegs = tracks.map(track => segmentsOf(tessellateTrack(track.points || [], trackCornerRadius(track), 0.025)))
+
+  for (let i = 0; i < tracks.length; i++) {
+    const t1 = tracks[i], segs1 = trackSegs[i]
+    for (let j = i + 1; j < tracks.length; j++) {
+      const t2 = tracks[j]
+      if (t1.layer !== t2.layer) continue
+      const reach = (t1.width + t2.width) / 2 + EPS
+      const segs2 = trackSegs[j]
+      let hit = false
+      for (const [a, b] of segs1) {
+        for (const [c, d] of segs2) {
+          if (segSegDistance(a, b, c, d) <= reach) { hit = true; break }
+        }
+        if (hit) break
+      }
+      if (hit) groups.join(t1.id, t2.id)
+    }
+    for (const pad of pads) {
+      if (!pad.layers.includes(t1.layer)) continue
+      const reach = t1.width / 2 + EPS
+      if (segs1.some(([a, b]) => segmentToPadDistance(a, b, pad) <= reach)) groups.join(`pad:${pad.key}`, t1.id)
+    }
+    for (const via of vias) {
+      const reach = via.size / 2 + t1.width / 2 + EPS
+      if (segs1.some(([a, b]) => segmentDistance([via.x, via.y], a, b) <= reach)) groups.join(via.id, t1.id)
+    }
   }
+  for (let i = 0; i < vias.length; i++) {
+    const v1 = vias[i]
+    for (let j = i + 1; j < vias.length; j++) {
+      const v2 = vias[j]
+      if (Math.hypot(v1.x - v2.x, v1.y - v2.y) <= (v1.size + v2.size) / 2 + EPS) groups.join(v1.id, v2.id)
+    }
+    for (const pad of pads) {
+      if (pointToPadDistance([v1.x, v1.y], pad) <= v1.size / 2 + EPS) groups.join(v1.id, `pad:${pad.key}`)
+    }
+  }
+  for (let i = 0; i < pads.length; i++) {
+    const p1 = pads[i]
+    for (let j = i + 1; j < pads.length; j++) {
+      const p2 = pads[j]
+      if (p1.ref === p2.ref || !p1.layers.some(layer => p2.layers.includes(layer))) continue
+      if (padToPadDistance(p1, p2) <= EPS) groups.join(`pad:${p1.key}`, `pad:${p2.key}`)
+    }
+  }
+
   const ratsnest = []
   for (const [net, keys] of Object.entries(pcb.nets)) {
     const members = pads.filter(pad => keys.includes(pad.key))
@@ -189,7 +326,7 @@ export function boardState(pcb) {
   return { pads, ratsnest, groups }
 }
 
-export function check(design) {
+export function verifyBoard(design, options = {}) {
   const issues = []
   const report = (level, text, ids = []) => issues.push({ level, text, ids })
   const refs = design.parts.map(part => part.ref)
@@ -202,20 +339,29 @@ export function check(design) {
       const open = pinsOf(design, part).filter(pin => !connected.has(pin.key) && pin.type !== 'no_connect')
       if (open.length) report('warn', `${part.ref} open pins: ${open.map(pin => pin.num).join(', ')}`, [part.id])
     }
-    return issues
+    return { issues, summary: { passes: 1, algorithms: ['schematic-erc'], shorts: 0, errors: issues.filter(i => i.level === 'error').length, warnings: issues.filter(i => i.level === 'warn').length, clean: issues.length === 0 } }
   }
-  const { pads, ratsnest, groups } = boardState(design)
-  for (const line of ratsnest) report('warn', `Unrouted ${line.net}: ${line.from.key} to ${line.to.key}`)
-  const netOfGroup = new Map()
-  for (const pad of pads.filter(item => item.net)) {
-    const root = groups.find(`pad:${pad.key}`)
-    const other = netOfGroup.get(root)
-    if (other && other !== pad.net) report('error', `Short between ${other} and ${pad.net}`, [pad.ref])
-    netOfGroup.set(root, pad.net)
+  const state = boardState(design)
+  const drc = runMultiAlgorithmDrc(design, {
+    ...state,
+    JLCPCB,
+    round,
+    segmentDistance,
+    segSegDistance,
+    pointToPadDistance,
+    segmentToPadDistance
+  }, options)
+  return {
+    issues: [...issues, ...drc.issues],
+    summary: {
+      ...drc.summary,
+      errors: issues.filter(i => i.level === 'error').length + drc.summary.errors,
+      warnings: issues.filter(i => i.level === 'warn').length + drc.summary.warnings,
+      clean: issues.length === 0 && drc.summary.clean
+    }
   }
-  for (const track of design.tracks) for (const pad of pads) {
-    if (!pad.layers.includes(track.layer) || groups.find(track.id) === groups.find(`pad:${pad.key}`)) continue
-    if (segmentsOf(track.points).some(([a, b]) => segmentDistance([pad.x, pad.y], a, b) < padRadius(pad) + track.width / 2 + CLEARANCE)) report('error', `Track ${track.id} too close to ${pad.key}`, [track.id])
-  }
-  return issues
+}
+
+export function check(design, options = {}) {
+  return verifyBoard(design, options).issues
 }
