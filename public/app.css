@@ -2100,6 +2100,20 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .sel text:not(.cv-num) { fill: var(--accent); stroke: none; }
 .cv-svg .sel .cv-hit, .cv-svg .mark .cv-hit { fill: none; stroke: none; }
 .cv-svg .ghost { opacity: .6; pointer-events: none; }
+.cv-svg path.cv-hitline { stroke: transparent !important; fill: none; pointer-events: stroke; }
+.cv-svg .cv-line { cursor: pointer; }
+.cv-svg.t-select .cv-line:hover > path:not(.cv-hitline):not(.cv-segsel) { filter: brightness(1.45); opacity: 1; }
+.cv-svg path.cv-segsel { stroke: var(--accent); pointer-events: none; }
+.cv-svg.pcb path.cv-segsel { stroke: #fff; opacity: .85; }
+.cv-svg rect.cv-marquee.cross { fill: color-mix(in srgb, var(--good) 12%, transparent); stroke: var(--good); }
+.cv-svg rect.cv-marquee:not(.cross) { stroke-dasharray: none; }
+.cv-svg .cv-xhair { stroke: var(--accent); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .75; }
+.cv-svg.panning, .cv-svg.panning * { cursor: grabbing !important; }
+.cv-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; max-height: 65vh; overflow: auto; }
+.cv-help-h { font-weight: 600; margin-bottom: 6px; }
+.cv-help-r { display: flex; gap: 10px; align-items: baseline; padding: 2px 0; font-size: 12.5px; }
+.cv-help-r kbd { flex: none; min-width: 108px; font-family: ui-monospace, monospace; font-size: 11px; color: var(--accent); }
+.cv-help-r span { color: var(--text-2); }
 
 .modal.cv-bmodal { width: min(860px, 94vw); max-width: none; }
 .cv-browser { display: flex; flex-direction: column; gap: 10px; }
