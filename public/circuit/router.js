@@ -130,7 +130,9 @@ function buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads) {
   const plane = cols * rows
   const blocked = new Uint8Array(plane * 2)
   const viaBlocked = new Uint8Array(plane)
+  const sameVia = new Uint8Array(plane)
   const sameNet = new Uint8Array(plane * 2)
+  const sameNetVias = []
 
   const toGX = x => Math.max(0, Math.min(cols - 1, Math.round((x - ox) / step)))
   const toGY = y => Math.max(0, Math.min(rows - 1, Math.round((y - oy) / step)))
@@ -178,6 +180,12 @@ function buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads) {
     const isSame = Boolean(net && pad.net === net)
     const rx = (pad.rw ?? pad.w) / 2
     const ry = (pad.rh ?? pad.h) / 2
+    const vMargin = Math.max(viaPadClear, pad.drill ? pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety : 0)
+    markRect(viaBlocked, 0, pad.x - rx - vMargin, pad.x + rx + vMargin, pad.y - ry - vMargin, pad.y + ry + vMargin, (x, y) => {
+      if (pointToPadDistance([x, y], pad) < viaPadClear) return true
+      if (pad.drill && Math.hypot(x - pad.x, y - pad.y) < pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety) return true
+      return false
+    })
     if (isSame) {
       for (const layer of pad.layers) {
         const li = layer === 'B.Cu' ? 1 : 0
@@ -189,12 +197,6 @@ function buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads) {
       const li = layer === 'B.Cu' ? 1 : 0
       markRect(blocked, li * plane, pad.x - rx - trackPadClear, pad.x + rx + trackPadClear, pad.y - ry - trackPadClear, pad.y + ry + trackPadClear, (x, y) => pointToPadDistance([x, y], pad) < trackPadClear)
     }
-    const vMargin = Math.max(viaPadClear, pad.drill ? pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety : 0)
-    markRect(viaBlocked, 0, pad.x - rx - vMargin, pad.x + rx + vMargin, pad.y - ry - vMargin, pad.y + ry + vMargin, (x, y) => {
-      if (pointToPadDistance([x, y], pad) < viaPadClear) return true
-      if (pad.drill && Math.hypot(x - pad.x, y - pad.y) < pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety) return true
-      return false
-    })
   }
 
   for (const track of pcb.tracks || []) {
@@ -221,16 +223,21 @@ function buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads) {
     const isSame = Boolean(net && via.net === net)
     const vHalf = (via.size || 0.8) / 2
     const vDrill = (via.drill || 0.4) / 2
-    if (isSame) continue
-    const margin = vHalf + halfW + clearance + safety
     const vvMargin = Math.max(vHalf + halfVia + clearance + safety, vDrill + halfDrill + JLCPCB.minHoleClearance + safety)
+    markRect(viaBlocked, 0, via.x - vvMargin, via.x + vvMargin, via.y - vvMargin, via.y + vvMargin, (x, y) => Math.hypot(x - via.x, y - via.y) < vvMargin)
+    if (isSame) {
+      const vgx = toGX(via.x), vgy = toGY(via.y)
+      sameVia[vgy * cols + vgx] = 1
+      sameNetVias.push(via)
+      continue
+    }
+    const margin = vHalf + halfW + clearance + safety
     for (let li = 0; li < 2; li++) {
       markRect(blocked, li * plane, via.x - margin, via.x + margin, via.y - margin, via.y + margin, (x, y) => Math.hypot(x - via.x, y - via.y) < margin)
     }
-    markRect(viaBlocked, 0, via.x - vvMargin, via.x + vvMargin, via.y - vvMargin, via.y + vvMargin, (x, y) => Math.hypot(x - via.x, y - via.y) < vvMargin)
   }
 
-  return { cols, rows, plane, blocked, viaBlocked, sameNet, toGX, toGY, toX, toY, ox, oy, step }
+  return { cols, rows, plane, blocked, viaBlocked, sameVia, sameNetVias, sameNet, toGX, toGY, toX, toY, ox, oy, step }
 }
 
 function clearPadArea(grid, pad, allowLayers) {
@@ -353,11 +360,11 @@ export function routeConnection(pcb, fromPad, toPad, options = {}) {
       }
     }
 
-    if (allowSwitch && !grid.viaBlocked[rem]) {
+    if (allowSwitch && (!grid.viaBlocked[rem] || grid.sameVia[rem])) {
       const otherLi = 1 - li
       const vIdx = otherLi * grid.plane + rem
       if (!closed[vIdx] && !grid.blocked[vIdx]) {
-        const ng = curG + viaCost
+        const ng = curG + (grid.sameVia[rem] ? 0.5 : viaCost)
         if (ng < gScore[vIdx]) {
           gScore[vIdx] = ng
           parent[vIdx] = cur
@@ -384,15 +391,18 @@ export function routeConnection(pcb, fromPad, toPad, options = {}) {
 
   const runs = []
   const vias = []
+  const reuseTol = Math.max(step * 0.85, 0.25)
   let current = { layer: path[0].layer, points: [[fromPad.x, fromPad.y]] }
   for (let i = 0; i < path.length; i++) {
     const node = path[i]
     if (node.layer !== current.layer) {
       const prev = path[i - 1]
-      current.points.push([prev.x, prev.y])
+      const reused = grid.sameNetVias.find(v => Math.hypot(v.x - prev.x, v.y - prev.y) <= reuseTol)
+      const pt = reused ? [reused.x, reused.y] : [prev.x, prev.y]
+      current.points.push(pt)
       runs.push(current)
-      vias.push({ x: prev.x, y: prev.y, size: viaSize, drill: viaDrill, net })
-      current = { layer: node.layer, points: [[prev.x, prev.y]] }
+      if (!reused) vias.push({ x: prev.x, y: prev.y, size: viaSize, drill: viaDrill, net })
+      current = { layer: node.layer, points: [pt] }
     }
     current.points.push([node.x, node.y])
   }

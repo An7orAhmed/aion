@@ -217,10 +217,15 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     }
     for (let j = i + 1; j < vias.length; j++) {
       const v2 = vias[j], vn2 = viaNet[j]
-      if (vn && vn2 && vn === vn2) continue
+      const sameNet = Boolean(vn && vn2 && vn === vn2)
       const center = Math.hypot(v.x - v2.x, v.y - v2.y)
       const copperGap = center - (v.size + v2.size) / 2
       const holeGap = center - (v.drill + v2.drill) / 2
+      if (sameNet) {
+        if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm JLCPCB)`, [v.id, v2.id], 'analytic')
+        else if (copperGap < -EPS) report('error', `Via ${v.id} overlaps via ${v2.id}`, [v.id, v2.id], 'analytic')
+        continue
+      }
       if (copperGap <= EPS && vn && vn2 && vn !== vn2) {
         analyticHits++
         recordShort(vn, vn2, 'analytic', `${v.id}×${v2.id}`, [v.id, v2.id])
@@ -229,8 +234,19 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       else if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm JLCPCB)`, [v.id, v2.id], 'analytic')
     }
     for (const pad of pads) {
-      if (vn && pad.net && vn === pad.net) continue
+      const sameNet = Boolean(vn && pad.net && vn === pad.net)
       const copperGap = pointToPadDistance([v.x, v.y], pad) - v.size / 2
+      if (sameNet) {
+        if (pad.drill) {
+          const holeGap = Math.hypot(v.x - pad.x, v.y - pad.y) - (v.drill + pad.drill) / 2
+          if (holeGap < JLCPCB.minHoleClearance - 1e-4 || copperGap < -EPS) {
+            report('error', `Via ${v.id} collides with THT pad ${pad.key} (${round(Math.max(0, holeGap))}mm hole gap)`, [v.id, pad.ref], 'analytic')
+          }
+        } else if (copperGap < -EPS) {
+          report('error', `Via ${v.id} overlaps SMD pad ${pad.key} (via-in-pad)`, [v.id, pad.ref], 'analytic')
+        }
+        continue
+      }
       if (copperGap <= EPS && (!vn || !pad.net)) continue
       if (copperGap <= EPS && vn && pad.net && vn !== pad.net) {
         analyticHits++

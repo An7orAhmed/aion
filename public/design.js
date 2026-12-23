@@ -632,7 +632,7 @@ function createView(host, project, file) {
       else {
         const net = netAt(design, points[0], layer) || netAt(design, points.at(-1), layer)
         design.tracks.push({ id: newId(design, 't'), net, layer, width: view.trackWidth, points })
-        if (via) design.vias.push({ id: newId(design, 'v'), x: points.at(-1)[0], y: points.at(-1)[1], size: 0.8, drill: 0.4 })
+        if (via) design.vias.push({ id: newId(design, 'v'), net, x: points.at(-1)[0], y: points.at(-1)[1], size: 0.8, drill: 0.4 })
       }
     })
   }
@@ -1309,7 +1309,10 @@ function createView(host, project, file) {
     }
     if (view.tool === 'via') {
       const [x, y] = snapped(point)
-      return change(design => design.vias.push({ id: newId(design, 'v'), x, y, size: 0.8, drill: 0.4 }))
+      return change(design => {
+        const net = netAt(design, [x, y], view.layer) || netAt(design, [x, y], view.layer === 'F.Cu' ? 'B.Cu' : 'F.Cu')
+        design.vias.push({ id: newId(design, 'v'), net, x, y, size: 0.8, drill: 0.4 })
+      })
     }
     svg.setPointerCapture(event.pointerId)
     const plabel = event.target.closest('.cv-plabel')

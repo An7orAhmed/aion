@@ -36,7 +36,8 @@ function withDefaults(p, idx) {
     thermalGap: Math.max(0.18, Number(p.thermalGap) || 0.25),
     bounds: p.bounds || null,
     keepouts: Array.isArray(p.keepouts) ? p.keepouts : [],
-    removeIslands: p.removeIslands !== false
+    removeIslands: p.removeIslands === 'all' ? 'all' : p.removeIslands !== false,
+    minIslandArea: p.minIslandArea != null ? Math.max(0, Number(p.minIslandArea)) : 1.5
   }
 }
 
@@ -296,7 +297,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
       sameNetSeeds.push([pad.x, pad.y])
       if (pourDef.thermalRelief) {
         const tg = pourDef.thermalGap
-        const sw = pourDef.spokeWidth * 0.5
+        const sw = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
         const m = tg + padMargin
         applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
           const pd = padDist(x, y, pad)
@@ -323,11 +324,11 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   for (const track of pcb.tracks || []) {
     if (track.layer !== pourDef.layer || !track.points || track.points.length < 2) continue
     const isSame = Boolean(track.net && track.net === pourDef.net)
+    const pts = tessellateTrack(track.points, trackCornerRadius(track), 0.025)
     if (isSame) {
-      sameNetSeeds.push(track.points[0], track.points[track.points.length - 1])
+      for (let i = 0; i < pts.length; i++) sameNetSeeds.push(pts[i])
       continue
     }
-    const pts = tessellateTrack(track.points, trackCornerRadius(track), 0.025)
     const r = (track.width || 0.25) * 0.5 + clr
     const m = r + padMargin
     for (let i = 1; i < pts.length; i++) {
@@ -347,40 +348,44 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   }
 
   let islandsRemoved = 0
-  if (pourDef.removeIslands && sameNetSeeds.length) {
-    const visited = new Uint8Array(vCount)
-    const queue = new Int32Array(vCount)
-    let head = 0, tail = 0
+  if (pourDef.removeIslands) {
+    const strict = pourDef.removeIslands === 'all' && sameNetSeeds.length > 0
+    const minCells = Math.max(1, Math.round(pourDef.minIslandArea / (effStep * effStep)))
+    const seedMask = new Uint8Array(vCount)
     for (const [sx, sy] of sameNetSeeds) {
       const gx = Math.max(0, Math.min(cols, Math.round((sx - ox) / effStep)))
       const gy = Math.max(0, Math.min(rows, Math.round((sy - oy) / effStep)))
       for (let dy = -2; dy <= 2; dy++) {
         for (let dx = -2; dx <= 2; dx++) {
           const nx = gx + dx, ny = gy + dy
-          if (nx < 0 || nx > cols || ny < 0 || ny > rows) continue
-          const idx = ny * stride + nx
-          if (sdf[idx] > 0 && !visited[idx]) {
-            visited[idx] = 1
-            queue[tail++] = idx
-          }
+          if (nx >= 0 && nx <= cols && ny >= 0 && ny <= rows) seedMask[ny * stride + nx] = 1
         }
       }
     }
-    while (head < tail) {
-      const cur = queue[head++]
-      const cy = (cur / stride) | 0
-      const cx = cur - cy * stride
-      if (cx > 0) { const n = cur - 1; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
-      if (cx < cols) { const n = cur + 1; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
-      if (cy > 0) { const n = cur - stride; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
-      if (cy < rows) { const n = cur + stride; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
-    }
-    if (tail > 0) {
-      for (let i = 0; i < vCount; i++) {
-        if (sdf[i] > 0 && !visited[i]) {
-          sdf[i] = -Math.max(0.02, sdf[i])
-          islandsRemoved++
+    const visited = new Uint8Array(vCount)
+    const queue = new Int32Array(vCount)
+    for (let start = 0; start < vCount; start++) {
+      if (sdf[start] <= 0 || visited[start]) continue
+      let head = 0, tail = 0
+      let seeded = false
+      visited[start] = 1
+      queue[tail++] = start
+      while (head < tail) {
+        const cur = queue[head++]
+        if (seedMask[cur]) seeded = true
+        const cy = (cur / stride) | 0
+        const cx = cur - cy * stride
+        if (cx > 0) { const n = cur - 1; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
+        if (cx < cols) { const n = cur + 1; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
+        if (cy > 0) { const n = cur - stride; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
+        if (cy < rows) { const n = cur + stride; if (sdf[n] > 0 && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
+      }
+      if (!seeded && (strict || tail < minCells)) {
+        for (let k = 0; k < tail; k++) {
+          const idx = queue[k]
+          sdf[idx] = -Math.max(0.02, sdf[idx])
         }
+        islandsRemoved += tail
       }
     }
   }
