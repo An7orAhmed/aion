@@ -22,8 +22,8 @@ const splitDir = () => {
 const GRIDS = { sch: [1.27, 2.54], pcb: [0.25, 0.5, 1, 1.27, 2.54] }
 const TRACK_WIDTHS = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.5, 2, 3]
 const TOOLS = {
-  sch: [['select', 'target', 'Select (V)'], ['part', 'plus', 'Add part (A)'], ['wire', 'branch', 'Wire (W)'], ['label', 'bookmark', 'Net label (L)'], ['text', 'pencil', 'Text note (N)'], ['measure', 'hud', 'Measure (D)']],
-  pcb: [['select', 'target', 'Select (V)'], ['part', 'plus', 'Add footprint (A)'], ['track', 'branch', 'Track (T)'], ['via', 'coins', 'Via (X)'], ['text', 'pencil', 'Silkscreen text (N)'], ['measure', 'hud', 'Measure (D)']]
+  sch: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
+  pcb: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
 }
 const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', n: 'text', d: 'measure' }
 
@@ -285,24 +285,24 @@ function createView(host, project, file) {
 
   host.innerHTML = `<div class="cv-pane">
     <div class="cv-bar">
-      <span class="chip on">${kind === 'sch' ? 'SCH' : 'PCB'}</span>
+      <span class="chip on">${icon(kind === 'sch' ? 'schMode' : 'pcbMode')}${kind === 'sch' ? 'SCH' : 'PCB'}</span>
       ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width"></button><button class="btn sm icon" data-do="flip" title="Flip side (B)">${icon('swap')}</button><button class="btn sm" data-do="pour" title="Copper pour zone">Pour</button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('zap')}Route</button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest">${icon('eye')}</button><button class="btn sm icon" data-do="outline" title="Board size">${icon('square')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror (X)">${icon('swap')}</button>`}
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle copper pour zone">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
       <span class="cv-sep"></span>
-      <button class="btn sm icon" data-do="rotate" title="Rotate (R)">${icon('refresh')}</button>
+      <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
-      <button class="btn sm icon" data-do="mark" title="Highlight (H)">${icon('flame')}</button>
-      <button class="btn sm icon" data-do="delete" title="Delete">${icon('trash')}</button>
-      <button class="btn sm icon" data-do="undo" title="Undo (⌘Z)">${icon('restore')}</button>
-      <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)" style="transform:scaleX(-1)">${icon('restore')}</button>
-      <button class="btn sm icon" data-do="fit" title="Fit (0)">${icon('expand')}</button>
-      <button class="btn sm mono" data-do="grid" title="Grid size"></button>
-      <button class="btn sm" data-do="nets" title="Inspect & highlight nets">Nets</button>
-      <button class="btn sm" data-do="bom" title="Bill of Materials">BOM</button>
-      <span style="flex:1"></span>
-      ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Update PCB">${icon('swap')}PCB</button>` : ''}
-      <button class="btn sm icon" data-do="export" title="Export">${icon('upload')}</button>
-      <button class="btn sm icon" data-do="help" title="Shortcuts (?)"><b>?</b></button>
+      <button class="btn sm icon" data-do="mark" title="Highlight for AI (H)">${icon('flame')}</button>
+      <button class="btn sm icon" data-do="delete" title="Delete (Del)">${icon('trash')}</button>
+      <button class="btn sm icon" data-do="undo" title="Undo (⌘Z)">${icon('undo')}</button>
+      <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)">${icon('redo')}</button>
+      <button class="btn sm icon" data-do="fit" title="Fit view (0)">${icon('expand')}</button>
+      <button class="btn sm mono" data-do="grid" title="Grid snap size"></button>
+      <button class="btn sm" data-do="nets" title="Inspect & highlight nets">${icon('nets')}<span class="cv-blbl">Nets</span></button>
+      <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
+      <span class="cv-grow"></span>
+      ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">PCB</span></button>` : ''}
+      <button class="btn sm icon" data-do="export" title="Export KiCad / Gerber / BOM">${icon('upload')}</button>
+      <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
     </div>
     <svg class="cv-svg ${kind}" tabindex="0"></svg>
     <div class="cv-foot"><div class="chips" data-status></div><span style="flex:1"></span><span class="mono small muted cv-coords" data-coords></span></div>
@@ -514,7 +514,10 @@ function createView(host, project, file) {
     const pourButton = $('[data-do="pour"]', host)
     if (pourButton) {
       const pours = normalizePours(d)
-      pourButton.textContent = pours.length > 1 ? 'Pour F+B' : pours.length === 1 ? `Pour ${pours[0].layer[0]}` : 'Pour'
+      const label = pours.length > 1 ? 'Pour F+B' : pours.length === 1 ? `Pour ${pours[0].layer[0]}` : 'Pour'
+      const lbl = $('.cv-blbl', pourButton)
+      if (lbl) lbl.textContent = label
+      pourButton.title = `Copper pour: ${label}`
       pourButton.classList.toggle('primary', pours.length > 0)
     }
     const ratsButton = $('[data-do="rats"]', host)
@@ -1626,10 +1629,11 @@ pages.design = async main => {
   const pcb = info.files?.find(file => file.endsWith('.ahpcb'))
   currentFiles = [sch, pcb].filter(Boolean)
   if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
-  const modes = [sch && ['sch', 'SCH'], pcb && ['pcb', 'PCB'], sch && pcb && ['split', 'Split'], pcb && ['3d', '3D']].filter(Boolean)
+  const modes = [sch && ['sch', 'schMode', 'SCH'], pcb && ['pcb', 'pcbMode', 'PCB'], sch && pcb && ['split', 'columns', 'Split'], pcb && ['3d', 'box', '3D']].filter(Boolean)
   const mode = modes.some(([id]) => id === wanted) ? wanted : modes[0][0]
+  const modeTabs = `<div class="tabs">${modes.map(([id, ic, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>`
   if (mode === '3d') {
-    main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button><div class="tabs">${modes.map(([id, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${label}</a>`).join('')}</div>` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
+    main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${modeTabs}` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
     views = []
     active = null
     shared = []
@@ -1653,7 +1657,7 @@ pages.design = async main => {
   const layoutToggle = shown.length > 1
     ? `<div class="tabs cv-layout" role="group" aria-label="Split layout"><button type="button" class="tab ${dir === 'cols' ? 'on' : ''}" data-act="designLayout" data-dir="cols" title="2 columns" aria-pressed="${dir === 'cols'}">${icon('columns')}</button><button type="button" class="tab ${dir === 'rows' ? 'on' : ''}" data-act="designLayout" data-dir="rows" title="2 rows" aria-pressed="${dir === 'rows'}">${icon('rows')}</button></div>`
     : ''
-  main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}<div class="tabs">${modes.map(([id, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${label}</a>`).join('')}</div>` }) + `<div class="cv-wrap ${shown.length > 1 ? `split ${dir}` : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
+  main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}${modeTabs}` }) + `<div class="cv-wrap ${shown.length > 1 ? `split ${dir}` : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
   shared = []
   views = $$('.cv-host', main).map((host, index) => createView(host, project, shown[index]))
   active = views[0]

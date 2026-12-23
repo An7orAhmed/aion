@@ -114,7 +114,29 @@ const PATHS = {
   ch_daraz: '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   ch_instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/>',
   ch_linkedin: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 11v6M8 8h.01M12 17v-6M12 13a2.5 2.5 0 0 1 5 0v4"/>',
-  ch_youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>'
+  ch_youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+  cursor: '<path d="M5 3l14 7.5-6.2 1.8L10.5 19z"/>',
+  partAdd: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M12 9v6M9 12h6"/>',
+  wire: '<circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><path d="M7.2 18H12V6h4.8"/>',
+  netLabel: '<path d="M3 12h4l3-5h11v10H10l-3-5z"/><circle cx="11.5" cy="12" r="1" fill="currentColor" stroke="none"/>',
+  textNote: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+  ruler: '<path d="M16.5 3.5l4 4L7.5 20.5l-4-4zM13.5 6.5l2 2M10.5 9.5l2 2M7.5 12.5l2 2"/>',
+  pcbTrack: '<circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H11l5-5V7.2"/>',
+  pcbVia: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+  pcbPour: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9l6-6M3 15L15 3M5 21L21 5M11 21l10-10M17 21l4-4"/>',
+  pcbAutoRoute: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h4l3-4M17 6h-3l-2 3"/><path d="M17 13l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z"/>',
+  pcbRats: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6.2 7.8l4.6 8.4M17.8 7.8l-4.6 8.4" stroke-dasharray="2.5 2"/>',
+  pcbOutline: '<rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M2 5h2M2 19h2M5 2v2M19 2v2M20 5h2M20 19h2M5 20v2M19 20v2"/>',
+  flipSide: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7l-6 5 6 5zM15 7l6 5-6 5z"/>',
+  rotateCw: '<path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3v5.5h-5.5"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  schMode: '<path d="M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4"/>',
+  pcbMode: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><circle cx="16" cy="16" r="1.5"/><path d="M9.5 8H13l3 3v3.5M8 16h3"/>',
+  syncPcb: '<rect x="3" y="5" width="10" height="14" rx="1.5"/><path d="M6 9h4M6 13h4M15 12h6M18 9l3 3-3 3"/>',
+  bomList: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  nets: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 6h8M12 6v10"/>',
+  helpCircle: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2 1-1.2 1.8v.5M12 17.5h.01"/>'
 }
 
 export const icon = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name] || ''}</svg>`
