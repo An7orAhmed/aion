@@ -332,12 +332,58 @@ function createView(host, project, file) {
     applyBox()
   }
 
+  let cachedBstate = null
+  let cachedBstateDesign = null
+  let cachedSnets = null
+  let cachedSnetsDesign = null
+  const invalidateState = () => { cachedBstate = null; cachedSnets = null }
+  const getBoardState = d => {
+    if (!d) return null
+    if (!drag?.moved && !view.float && cachedBstate && cachedBstateDesign === d) return cachedBstate
+    const res = boardState(d)
+    if (!drag?.moved && !view.float) { cachedBstate = res; cachedBstateDesign = d }
+    return res
+  }
+  const getSchNets = d => {
+    if (!d) return null
+    if (!drag?.moved && !view.float && cachedSnets && cachedSnetsDesign === d) return cachedSnets
+    const res = schematicNets(d)
+    if (!drag?.moved && !view.float) { cachedSnets = res; cachedSnetsDesign = d }
+    return res
+  }
+
   const fit = () => {
     const d = view.design
-    const points = [...d.parts.flatMap(part => [[part.x - 8, part.y - 8], [part.x + 8, part.y + 8]]), ...(d.labels || []).map(label => [label.x, label.y]), ...(d.wires || []).flatMap(wire => wire.points), ...(d.outline ? [[d.outline.x - 4, d.outline.y - 4], [d.outline.x + d.outline.w + 4, d.outline.y + d.outline.h + 4]] : [])]
-    const xs = points.length ? points.map(point => point[0]) : [0, 100]
-    const ys = points.length ? points.map(point => point[1]) : [0, 70]
-    view.box = [Math.min(...xs), Math.min(...ys), Math.max(Math.max(...xs) - Math.min(...xs), 40), Math.max(Math.max(...ys) - Math.min(...ys), 30)]
+    if (!d) return
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    const addPt = (x, y) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+    if (d.outline) {
+      const ox = Number.isFinite(d.outline.x) ? d.outline.x : 0
+      const oy = Number.isFinite(d.outline.y) ? d.outline.y : 0
+      const ow = Number.isFinite(d.outline.w) ? d.outline.w : 50
+      const oh = Number.isFinite(d.outline.h) ? d.outline.h : 40
+      addPt(ox - 4, oy - 4)
+      addPt(ox + ow + 4, oy + oh + 4)
+    }
+    for (const part of d.parts || []) {
+      const pad = kind === 'pcb' ? 3 : 8
+      addPt(part.x - pad, part.y - pad)
+      addPt(part.x + pad, part.y + pad)
+    }
+    for (const label of d.labels || []) addPt(label.x, label.y)
+    for (const wire of d.wires || []) for (const [x, y] of wire.points || []) addPt(x, y)
+    for (const tr of d.tracks || []) for (const [x, y] of tr.points || []) addPt(x, y)
+    for (const via of d.vias || []) addPt(via.x, via.y)
+    if (!Number.isFinite(minX)) { minX = 0; minY = 0; maxX = 100; maxY = 70 }
+    const minW = kind === 'pcb' ? 20 : 40
+    const minH = kind === 'pcb' ? 15 : 30
+    view.box = [minX, minY, Math.max(maxX - minX, minW), Math.max(maxY - minY, minH)]
     applyBox()
   }
   const applyBox = () => {
@@ -369,8 +415,8 @@ function createView(host, project, file) {
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
     const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs><rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`]
-    const bstate = kind === 'pcb' ? boardState(d) : null
-    const snets = kind === 'sch' ? schematicNets(d) : null
+    const bstate = kind === 'pcb' ? getBoardState(d) : null
+    const snets = kind === 'sch' ? getSchNets(d) : null
     const connectedPins = snets ? new Set(Object.values(snets).flat()) : null
     const wireSegs = kind === 'sch' ? (d.wires || []).flatMap(w => w.points.slice(1).map((p, i) => [w.points[i], p])) : []
     const activePins = activeNet && snets ? new Set(snets[activeNet] || []) : null
@@ -396,8 +442,12 @@ function createView(host, project, file) {
       }
     }
     if (kind === 'pcb') {
-      const br = round(d.outline.radius ?? 0.8)
-      out.push(`<rect class="cv-substrate" x="${d.outline.x}" y="${d.outline.y}" width="${d.outline.w}" height="${d.outline.h}" rx="${br}"/>`)
+      const ox = Number.isFinite(d.outline?.x) ? d.outline.x : 0
+      const oy = Number.isFinite(d.outline?.y) ? d.outline.y : 0
+      const ow = d.outline?.w || 50
+      const oh = d.outline?.h || 40
+      const br = round(d.outline?.radius ?? 0.8)
+      out.push(`<rect class="cv-substrate" x="${ox}" y="${oy}" width="${ow}" height="${oh}" rx="${br}"/>`)
       const computedPours = computeAllPours(d, bstate.pads, { step: 0.25 })
         .sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))
       for (const p of computedPours) {
@@ -406,10 +456,10 @@ function createView(host, project, file) {
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
         out.push(`<path class="cv-pour-fill ${p.pour.layer === 'B.Cu' ? 'back' : ''} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
       }
-      out.push(`<rect class="cv-outline" x="${d.outline.x}" y="${d.outline.y}" width="${d.outline.w}" height="${d.outline.h}" rx="${br}"/>`)
+      out.push(`<rect class="cv-outline" x="${ox}" y="${oy}" width="${ow}" height="${oh}" rx="${br}"/>`)
       const pourList = normalizePours(d)
       const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${p.layer}(${p.net})`).join(' + ')}` : ''
-      out.push(textSvg(d.outline.x + d.outline.w / 2, d.outline.y - 1.2, `${d.outline.w} × ${d.outline.h} mm${pourLabel}`, 1.2, 'cv-dim'))
+      out.push(textSvg(ox + ow / 2, oy - 1.2, `${ow} × ${oh} mm${pourLabel}`, 1.2, 'cv-dim'))
     }
     const lineSvg = (item, base, width, hitW, smooth = false) => {
       const segs = selectedSegs(view.selected, item)
@@ -579,6 +629,7 @@ function createView(host, project, file) {
     if (view.undo.length > HISTORY) view.undo.shift()
     view.redo = []
     mutate(view.design)
+    invalidateState()
     view.dirty = true
     render()
     save()
@@ -588,6 +639,7 @@ function createView(host, project, file) {
     if (!from.length) return
     to.push(JSON.stringify(view.design))
     view.design = JSON.parse(from.pop())
+    invalidateState()
     view.dirty = true
     render()
     save()
@@ -602,6 +654,7 @@ function createView(host, project, file) {
     view.design = data.design
     view.stamp = data.stamp
     view.issues = data.issues
+    invalidateState()
     if (first) fit()
     render()
   }
@@ -617,7 +670,7 @@ function createView(host, project, file) {
   }
 
   const netAt = (design, [x, y], layer) => {
-    const pad = boardState(design).pads.find(p => p.net && Math.hypot(p.x - x, p.y - y) < 0.6)
+    const pad = getBoardState(design).pads.find(p => p.net && Math.hypot(p.x - x, p.y - y) < 0.6)
     if (pad) return pad.net
     return (design.tracks || []).find(t => t.net && t.layer === layer && t.points.slice(1).some((p, i) => segmentDistance([x, y], t.points[i], p) < 0.05))?.net || ''
   }

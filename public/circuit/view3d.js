@@ -1,4 +1,4 @@
-import { defOf, pinsOf, transform, padDimensions, round, boardState } from './core.js'
+import { defOf, pinsOf, transform, padDimensions, round, boardPads } from './core.js'
 import { trackCornerRadius, traceCanvasPath } from './geometry.js'
 import { computeAllPours } from './pour.js'
 
@@ -13,9 +13,9 @@ const MASKS = {
 
 const BOARD_THICKNESS = 1.6
 
-function drawBoardFace(design, side, mask) {
-  const ox = design.outline?.x ?? 0
-  const oy = design.outline?.y ?? 0
+function drawBoardFace(design, side, mask, allPours) {
+  const ox = Number.isFinite(design.outline?.x) ? design.outline.x : 0
+  const oy = Number.isFinite(design.outline?.y) ? design.outline.y : 0
   const ow = Math.max(10, design.outline?.w || 50)
   const oh = Math.max(10, design.outline?.h || 40)
   const maxDim = Math.max(ow, oh)
@@ -35,8 +35,7 @@ function drawBoardFace(design, side, mask) {
   ctx.scale(pxPerMm, pxPerMm)
   ctx.translate(-ox, -oy)
 
-  const bstate = boardState(design)
-  const pours = computeAllPours(design, bstate.pads, { step: 0.25 }).filter(p => p.pour.layer === layer)
+  const pours = allPours.filter(p => p.pour.layer === layer)
   for (const p of pours) {
     if (!p.rings.length) continue
     ctx.fillStyle = mask.cu
@@ -401,13 +400,16 @@ export function createPcb3DView(host) {
   const stage = host.querySelector('.cv-3d-stage')
   const infoEl = host.querySelector('[data-3d-info]')
   const angleEl = host.querySelector('[data-3d-angle]')
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true })
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false })
 
   let texProg = null, colProg = null
+  let texLoc = null, colLoc = null
   let topTex = null, botTex = null
   let topBuf = null, botBuf = null, edgeBuf = null, partBuf = null
   let edgeCount = 0, partCount = 0
   let fallbackTop = null
+  let cachedPours = []
+  let rafId = 0
 
   if (gl) {
     texProg = compileProgram(gl, `
@@ -464,6 +466,19 @@ export function createPcb3DView(host) {
         gl_FragColor = vec4(vCol * min(1.2, amb + d1 * 0.72 + d2), 1.0);
       }
     `)
+    texLoc = {
+      mvp: gl.getUniformLocation(texProg, 'uMvp'),
+      tex: gl.getUniformLocation(texProg, 'uTex'),
+      pos: gl.getAttribLocation(texProg, 'aPos'),
+      norm: gl.getAttribLocation(texProg, 'aNorm'),
+      uv: gl.getAttribLocation(texProg, 'aUv')
+    }
+    colLoc = {
+      mvp: gl.getUniformLocation(colProg, 'uMvp'),
+      pos: gl.getAttribLocation(colProg, 'aPos'),
+      norm: gl.getAttribLocation(colProg, 'aNorm'),
+      col: gl.getAttribLocation(colProg, 'aCol')
+    }
   }
 
   const makeBuf = arr => {
@@ -484,18 +499,32 @@ export function createPcb3DView(host) {
     return tex
   }
 
+  const rebuildTextures = () => {
+    if (!state.design) return
+    const d = state.design
+    const mask = MASKS[state.maskKey] || MASKS.green
+    const topImg = drawBoardFace(d, 'F', mask, cachedPours)
+    const botImg = drawBoardFace(d, 'B', mask, cachedPours)
+    fallbackTop = topImg
+    if (!gl) return draw()
+    topTex = uploadTex(topTex, topImg)
+    botTex = uploadTex(botTex, botImg)
+    draw()
+  }
+
   const rebuildGeometry = () => {
     if (!state.design) return
     const d = state.design
     const ow = Math.max(10, d.outline?.w || 50)
     const oh = Math.max(10, d.outline?.h || 40)
-    const ox = d.outline?.x ?? 0
-    const oy = d.outline?.y ?? 0
-    const mask = MASKS[state.maskKey] || MASKS.green
+    const ox = Number.isFinite(d.outline?.x) ? d.outline.x : 0
+    const oy = Number.isFinite(d.outline?.y) ? d.outline.y : 0
     infoEl.textContent = `${round(ow)}×${round(oh)}×${BOARD_THICKNESS}mm · ${(d.parts || []).length} parts`
 
-    const topImg = drawBoardFace(d, 'F', mask)
-    const botImg = drawBoardFace(d, 'B', mask)
+    cachedPours = computeAllPours(d, boardPads(d), { step: 0.25 })
+    const mask = MASKS[state.maskKey] || MASKS.green
+    const topImg = drawBoardFace(d, 'F', mask, cachedPours)
+    const botImg = drawBoardFace(d, 'B', mask, cachedPours)
     fallbackTop = topImg
 
     if (!gl) return draw()
@@ -599,33 +628,27 @@ export function createPcb3DView(host) {
 
     const drawTextured = (buf, tex) => {
       gl.useProgram(texProg)
-      gl.uniformMatrix4fv(gl.getUniformLocation(texProg, 'uMvp'), false, mvp)
+      gl.uniformMatrix4fv(texLoc.mvp, false, mvp)
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, tex)
-      gl.uniform1i(gl.getUniformLocation(texProg, 'uTex'), 0)
+      gl.uniform1i(texLoc.tex, 0)
       gl.bindBuffer(gl.ARRAY_BUFFER, buf)
       const stride = 8 * 4
-      const pLoc = gl.getAttribLocation(texProg, 'aPos')
-      const nLoc = gl.getAttribLocation(texProg, 'aNorm')
-      const uLoc = gl.getAttribLocation(texProg, 'aUv')
-      gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, stride, 0)
-      gl.enableVertexAttribArray(nLoc); gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, stride, 12)
-      gl.enableVertexAttribArray(uLoc); gl.vertexAttribPointer(uLoc, 2, gl.FLOAT, false, stride, 24)
+      gl.enableVertexAttribArray(texLoc.pos); gl.vertexAttribPointer(texLoc.pos, 3, gl.FLOAT, false, stride, 0)
+      gl.enableVertexAttribArray(texLoc.norm); gl.vertexAttribPointer(texLoc.norm, 3, gl.FLOAT, false, stride, 12)
+      gl.enableVertexAttribArray(texLoc.uv); gl.vertexAttribPointer(texLoc.uv, 2, gl.FLOAT, false, stride, 24)
       gl.drawArrays(gl.TRIANGLES, 0, 6)
     }
 
     const drawColored = (buf, count) => {
       if (!buf || !count) return
       gl.useProgram(colProg)
-      gl.uniformMatrix4fv(gl.getUniformLocation(colProg, 'uMvp'), false, mvp)
+      gl.uniformMatrix4fv(colLoc.mvp, false, mvp)
       gl.bindBuffer(gl.ARRAY_BUFFER, buf)
       const stride = 9 * 4
-      const pLoc = gl.getAttribLocation(colProg, 'aPos')
-      const nLoc = gl.getAttribLocation(colProg, 'aNorm')
-      const cLoc = gl.getAttribLocation(colProg, 'aCol')
-      gl.enableVertexAttribArray(pLoc); gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, stride, 0)
-      gl.enableVertexAttribArray(nLoc); gl.vertexAttribPointer(nLoc, 3, gl.FLOAT, false, stride, 12)
-      gl.enableVertexAttribArray(cLoc); gl.vertexAttribPointer(cLoc, 3, gl.FLOAT, false, stride, 24)
+      gl.enableVertexAttribArray(colLoc.pos); gl.vertexAttribPointer(colLoc.pos, 3, gl.FLOAT, false, stride, 0)
+      gl.enableVertexAttribArray(colLoc.norm); gl.vertexAttribPointer(colLoc.norm, 3, gl.FLOAT, false, stride, 12)
+      gl.enableVertexAttribArray(colLoc.col); gl.vertexAttribPointer(colLoc.col, 3, gl.FLOAT, false, stride, 24)
       gl.drawArrays(gl.TRIANGLES, 0, count)
     }
 
@@ -646,6 +669,14 @@ export function createPcb3DView(host) {
     else if (preset === 'side') { state.yaw = 0; state.pitch = 0.14 }
     else { state.yaw = -0.58; state.pitch = 0.72 }
     draw()
+  }
+
+  const scheduleDraw = () => {
+    if (rafId) return
+    rafId = requestAnimationFrame(() => {
+      rafId = 0
+      draw()
+    })
   }
 
   let drag = null
@@ -670,14 +701,14 @@ export function createPcb3DView(host) {
       state.yaw = drag.yaw + dx * 0.008
       state.pitch = Math.max(-1.55, Math.min(1.55, drag.pitch + dy * 0.008))
     }
-    draw()
+    scheduleDraw()
   })
   canvas.addEventListener('pointerup', () => { drag = null })
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('wheel', e => {
     e.preventDefault()
     state.dist = Math.max(12, Math.min(500, state.dist * Math.exp(e.deltaY * 0.0014)))
-    draw()
+    scheduleDraw()
   }, { passive: false })
 
   host.addEventListener('click', e => {
@@ -688,7 +719,7 @@ export function createPcb3DView(host) {
       state.maskKey = mask.dataset.mask
       localStorage.setItem('pcb-3d-mask', state.maskKey)
       host.querySelectorAll('[data-mask]').forEach(b => b.classList.toggle('on', b === mask))
-      return rebuildGeometry()
+      return rebuildTextures()
     }
     const tog = e.target.closest('[data-toggle="parts"]')
     if (tog) {
@@ -713,6 +744,7 @@ export function createPcb3DView(host) {
       resize()
     },
     destroy() {
+      if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
     }
   }

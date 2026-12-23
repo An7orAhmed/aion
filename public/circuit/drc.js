@@ -5,7 +5,14 @@ const EPS = 0.01
 
 function segsOf(pts) {
   const out = []
-  for (let i = 1; i < pts.length; i++) out.push([pts[i - 1], pts[i]])
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i]
+    out.push({
+      a, b,
+      x0: Math.min(a[0], b[0]), y0: Math.min(a[1], b[1]),
+      x1: Math.max(a[0], b[0]), y1: Math.max(a[1], b[1])
+    })
+  }
   return out
 }
 
@@ -50,25 +57,49 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   const trackSegs = tessTracks.map(segsOf)
   const trackBoxes = tracks.map((t, i) => bboxOfPoints(tessTracks[i], (t.width || 0.25) / 2))
 
+  const padBoxes = pads.map(pad => {
+    const prx = (pad.rw ?? pad.w) * 0.5, pry = (pad.rh ?? pad.h) * 0.5
+    return [pad.x - prx, pad.y - pry, pad.x + prx, pad.y + pry]
+  })
+
   const trackNet = tracks.map((t, idx) => {
     if (t.net) return t.net
-    const segs = trackSegs[idx]
+    const segs = trackSegs[idx], tb = trackBoxes[idx]
+    const reach = (t.width || 0.25) / 2 + EPS
     const touching = new Set()
-    for (const pad of pads) {
+    for (let p = 0; p < pads.length; p++) {
+      const pad = pads[p]
       if (!pad.net || !pad.layers.includes(t.layer)) continue
-      if (segs.some(([a, b]) => segmentToPadDistance(a, b, pad) <= (t.width || 0.25) / 2 + EPS)) touching.add(pad.net)
+      const pb = padBoxes[p]
+      if (!boxOverlap(tb, pb, EPS)) continue
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k]
+        if (s.x1 + reach < pb[0] || pb[2] + reach < s.x0 || s.y1 + reach < pb[1] || pb[3] + reach < s.y0) continue
+        if (segmentToPadDistance(s.a, s.b, pad) <= reach) { touching.add(pad.net); break }
+      }
     }
     return touching.size === 1 ? [...touching][0] : ''
   })
 
   const viaNet = vias.map(v => {
     if (v.net) return v.net
+    const vr = (v.size || 0.7) / 2
+    const vb = [v.x - vr, v.y - vr, v.x + vr, v.y + vr]
     const touching = new Set()
     for (let i = 0; i < tracks.length; i++) {
-      if (trackNet[i] && trackSegs[i].some(([a, b]) => segmentDistance([v.x, v.y], a, b) <= (v.size || 0.7) / 2 + (tracks[i].width || 0.25) / 2 + EPS)) touching.add(trackNet[i])
+      if (!trackNet[i] || !boxOverlap(trackBoxes[i], vb, EPS)) continue
+      const reach = vr + (tracks[i].width || 0.25) / 2 + EPS
+      const segs = trackSegs[i]
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k]
+        if (s.x1 + reach < v.x || v.x + reach < s.x0 || s.y1 + reach < v.y || v.y + reach < s.y0) continue
+        if (segmentDistance([v.x, v.y], s.a, s.b) <= reach) { touching.add(trackNet[i]); break }
+      }
     }
-    for (const pad of pads) {
-      if (pad.net && pointToPadDistance([v.x, v.y], pad) <= (v.size || 0.7) / 2 + EPS) touching.add(pad.net)
+    for (let p = 0; p < pads.length; p++) {
+      const pad = pads[p]
+      if (!pad.net || !boxOverlap(padBoxes[p], vb, EPS)) continue
+      if (pointToPadDistance([v.x, v.y], pad) <= vr + EPS) touching.add(pad.net)
     }
     return touching.size === 1 ? [...touching][0] : ''
   })
@@ -137,10 +168,14 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (n1 && n2 && n1 === n2) continue
       if (!boxOverlap(b1, trackBoxes[j], clearance + EPS)) continue
       const segs2 = trackSegs[j]
+      const limit = ((t1.width || 0.25) + (t2.width || 0.25)) / 2 + clearance + EPS
       let minDist = Infinity
-      for (const [a, b] of segs1) {
-        for (const [c, d] of segs2) {
-          const d0 = segSegDistance(a, b, c, d)
+      for (let aIdx = 0; aIdx < segs1.length; aIdx++) {
+        const s1 = segs1[aIdx]
+        for (let bIdx = 0; bIdx < segs2.length; bIdx++) {
+          const s2 = segs2[bIdx]
+          if (s1.x1 + limit < s2.x0 || s2.x1 + limit < s1.x0 || s1.y1 + limit < s2.y0 || s2.y1 + limit < s1.y0) continue
+          const d0 = segSegDistance(s1.a, s1.b, s2.a, s2.b)
           if (d0 < minDist) minDist = d0
           if (minDist === 0) break
         }
@@ -159,14 +194,18 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i], segs = trackSegs[i], tn = trackNet[i], tb = trackBoxes[i]
-    for (const pad of pads) {
+    const limit = (t.width || 0.25) / 2 + clearance + EPS
+    for (let p = 0; p < pads.length; p++) {
+      const pad = pads[p]
       if (!pad.layers.includes(t.layer)) continue
       if (tn && pad.net && tn === pad.net) continue
-      const prx = (pad.rw ?? pad.w) / 2, pry = (pad.rh ?? pad.h) / 2
-      if (!boxOverlap(tb, [pad.x - prx, pad.y - pry, pad.x + prx, pad.y + pry], clearance + EPS)) continue
+      const pb = padBoxes[p]
+      if (!boxOverlap(tb, pb, clearance + EPS)) continue
       let minDist = Infinity
-      for (const [a, b] of segs) {
-        const d0 = segmentToPadDistance(a, b, pad)
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k]
+        if (s.x1 + limit < pb[0] || pb[2] + limit < s.x0 || s.y1 + limit < pb[1] || pb[3] + limit < s.y0) continue
+        const d0 = segmentToPadDistance(s.a, s.b, pad)
         if (d0 < minDist) minDist = d0
         if (minDist === 0) break
       }
@@ -188,9 +227,12 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const v = vias[j], vn = viaNet[j], vr = (v.size || 0.7) / 2
       if (tn && vn && tn === vn) continue
       if (!boxOverlap(tb, [v.x - vr, v.y - vr, v.x + vr, v.y + vr], clearance + EPS)) continue
+      const limit = (t.width || 0.25) / 2 + vr + clearance + EPS
       let minDist = Infinity
-      for (const [a, b] of segs) {
-        const d0 = segmentDistance([v.x, v.y], a, b)
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k]
+        if (s.x1 + limit < v.x || v.x + limit < s.x0 || s.y1 + limit < v.y || v.y + limit < s.y0) continue
+        const d0 = segmentDistance([v.x, v.y], s.a, s.b)
         if (d0 < minDist) minDist = d0
       }
       const gap = minDist - (t.width || 0.25) / 2 - vr
@@ -346,15 +388,25 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const li = p.pour.layer === 'B.Cu' ? 1 : 0
       const nid = netIndex(p.pour.net) || anonId--
       const pg = p.grid
+      const pgMask = pg.mask
+      const pgCols = pg.cols, pgRows = pg.rows, pgOx = pg.ox, pgOy = pg.oy
+      const invPgStep = 1 / pg.step
+      const planeOff = li * plane
       for (let gy = 0; gy < rows; gy++) {
-        const y = ry0 + gy * baseStep
-        const pgy = Math.floor((y - pg.oy) / pg.step)
-        if (pgy < 0 || pgy >= pg.rows) continue
+        const pgy = Math.floor((ry0 + gy * baseStep - pgOy) * invPgStep)
+        if (pgy < 0 || pgy >= pgRows) continue
+        const pgRowOff = pgy * pgCols
+        const gridRowOff = planeOff + gy * cols
         for (let gx = 0; gx < cols; gx++) {
-          const x = rx0 + gx * baseStep
-          const pgx = Math.floor((x - pg.ox) / pg.step)
-          if (pgx < 0 || pgx >= pg.cols) continue
-          if (pg.mask[pgy * pg.cols + pgx]) paint(li, gx, gy, nid)
+          const pgx = Math.floor((rx0 + gx * baseStep - pgOx) * invPgStep)
+          if (pgx < 0 || pgx >= pgCols || !pgMask[pgRowOff + pgx]) continue
+          const idx = gridRowOff + gx
+          const prev = grid[idx]
+          if (prev === 0) grid[idx] = nid
+          else if (prev > 0 && nid > 0 && prev !== nid) {
+            recordShort(netNames[prev], netNames[nid], cfg.name, `${li ? 'B.Cu' : 'F.Cu'} @ ${round(rx0 + gx * baseStep)},${round(ry0 + gy * baseStep)}`)
+            passHits++
+          } else if (prev < 0 && nid > 0) grid[idx] = nid
         }
       }
     }
@@ -365,8 +417,34 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const nid = netIndex(trackNet[i]) || anonId--
       const rad = (t.width || 0.25) / 2 + cfg.bloat
       const rSq = rad * rad
-      for (const [a, b] of trackSegs[i]) {
-        paintBox(li, Math.min(a[0], b[0]) - rad, Math.max(a[0], b[0]) + rad, Math.min(a[1], b[1]) - rad, Math.max(a[1], b[1]) + rad, nid, (x, y) => segDistSq(x, y, a[0], a[1], b[0], b[1]) <= rSq)
+      const planeOff = li * plane
+      const segs = trackSegs[i]
+      for (let k = 0; k < segs.length; k++) {
+        const s = segs[k]
+        const ax = s.a[0], ay = s.a[1], bx = s.b[0], by = s.b[1]
+        const dx = bx - ax, dy = by - ay
+        const lenSq = dx * dx + dy * dy
+        const gx0 = Math.max(0, Math.floor((s.x0 - rad - rx0) / baseStep))
+        const gx1 = Math.min(cols - 1, Math.ceil((s.x1 + rad - rx0) / baseStep))
+        const gy0 = Math.max(0, Math.floor((s.y0 - rad - ry0) / baseStep))
+        const gy1 = Math.min(rows - 1, Math.ceil((s.y1 + rad - ry0) / baseStep))
+        for (let gy = gy0; gy <= gy1; gy++) {
+          const y = ry0 + gy * baseStep
+          const rowOff = planeOff + gy * cols
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const x = rx0 + gx * baseStep
+            const tPar = lenSq > 1e-12 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lenSq)) : 0
+            const cx = ax + tPar * dx - x, cy = ay + tPar * dy - y
+            if (cx * cx + cy * cy > rSq) continue
+            const idx = rowOff + gx
+            const prev = grid[idx]
+            if (prev === 0) grid[idx] = nid
+            else if (prev > 0 && nid > 0 && prev !== nid) {
+              recordShort(netNames[prev], netNames[nid], cfg.name, `${li ? 'B.Cu' : 'F.Cu'} @ ${round(x)},${round(y)}`)
+              passHits++
+            } else if (prev < 0 && nid > 0) grid[idx] = nid
+          }
+        }
       }
     }
 
@@ -409,11 +487,18 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       let head = 0, tail = 0
       visited[start] = 1
       queue[tail++] = start
-      const seenNets = new Set()
+      let firstNet = 0
+      let seenNets = null
       while (head < tail) {
         const cur = queue[head++]
         const val = grid[cur]
-        if (val > 0) seenNets.add(val)
+        if (val > 0) {
+          if (firstNet === 0) firstNet = val
+          else if (val !== firstNet) {
+            if (!seenNets) seenNets = new Set([firstNet])
+            seenNets.add(val)
+          }
+        }
         const li = cur >= plane ? 1 : 0
         const rem = cur - li * plane
         const gy = (rem / cols) | 0
@@ -427,7 +512,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
           if (grid[other] && !visited[other]) { visited[other] = 1; queue[tail++] = other }
         }
       }
-      if (seenNets.size > 1) {
+      if (seenNets) {
         const arr = [...seenNets].map(idx => netNames[idx])
         for (let a = 0; a < arr.length; a++) {
           for (let b = a + 1; b < arr.length; b++) {
@@ -470,9 +555,13 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         const reach = ((t1.width || 0.25) + (t2.width || 0.25)) / 2 + e
         if (!boxOverlap(b1, trackBoxes[j], e)) continue
         let hit = false
-        for (const [a, b] of s1) {
-          for (const [c, d] of trackSegs[j]) {
-            if (segSegDistance(a, b, c, d) <= reach) { hit = true; break }
+        for (let aIdx = 0; aIdx < s1.length; aIdx++) {
+          const seg1 = s1[aIdx]
+          const s2List = trackSegs[j]
+          for (let bIdx = 0; bIdx < s2List.length; bIdx++) {
+            const seg2 = s2List[bIdx]
+            if (seg1.x1 + reach < seg2.x0 || seg2.x1 + reach < seg1.x0 || seg1.y1 + reach < seg2.y0 || seg2.y1 + reach < seg1.y0) continue
+            if (segSegDistance(seg1.a, seg1.b, seg2.a, seg2.b) <= reach) { hit = true; break }
           }
           if (hit) break
         }
@@ -481,16 +570,24 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       for (let p = 0; p < pads.length; p++) {
         const pad = pads[p]
         if (!pad.layers.includes(t1.layer)) continue
-        const prx = (pad.rw ?? pad.w) / 2, pry = (pad.rh ?? pad.h) / 2
-        if (!boxOverlap(b1, [pad.x - prx, pad.y - pry, pad.x + prx, pad.y + pry], e)) continue
+        const pb = padBoxes[p]
+        if (!boxOverlap(b1, pb, e)) continue
         const reach = (t1.width || 0.25) / 2 + e
-        if (s1.some(([a, b]) => segmentToPadDistance(a, b, pad) <= reach)) link(trackOffset + i, padOffset + p)
+        for (let k = 0; k < s1.length; k++) {
+          const seg = s1[k]
+          if (seg.x1 + reach < pb[0] || pb[2] + reach < seg.x0 || seg.y1 + reach < pb[1] || pb[3] + reach < seg.y0) continue
+          if (segmentToPadDistance(seg.a, seg.b, pad) <= reach) { link(trackOffset + i, padOffset + p); break }
+        }
       }
       for (let v = 0; v < vias.length; v++) {
         const via = vias[v], vr = (via.size || 0.7) / 2
         if (!boxOverlap(b1, [via.x - vr, via.y - vr, via.x + vr, via.y + vr], e)) continue
         const reach = (t1.width || 0.25) / 2 + vr + e
-        if (s1.some(([a, b]) => segmentDistance([via.x, via.y], a, b) <= reach)) link(trackOffset + i, viaOffset + v)
+        for (let k = 0; k < s1.length; k++) {
+          const seg = s1[k]
+          if (seg.x1 + reach < via.x || via.x + reach < seg.x0 || seg.y1 + reach < via.y || via.y + reach < seg.y0) continue
+          if (segmentDistance([via.x, via.y], seg.a, seg.b) <= reach) { link(trackOffset + i, viaOffset + v); break }
+        }
       }
     }
 

@@ -24,7 +24,16 @@ export const emptyDesign = kind => kind === 'sch'
   ? { version: 1, kind, parts: [], wires: [], labels: [], texts: [], highlights: [], defs: {} }
   : { version: 1, kind, outline: { x: 0, y: 0, w: 50, h: 40 }, parts: [], tracks: [], vias: [], texts: [], nets: {}, highlights: [], defs: {} }
 
-export const normalize = design => ({ ...emptyDesign(design.kind), ...design })
+export const normalize = design => {
+  const base = emptyDesign(design.kind)
+  const out = { ...base, ...design }
+  if (design.kind === 'pcb') {
+    out.outline = { ...base.outline, ...(design.outline || {}) }
+    if (!Number.isFinite(out.outline.x)) out.outline.x = 0
+    if (!Number.isFinite(out.outline.y)) out.outline.y = 0
+  }
+  return out
+}
 
 export function newId(design, prefix) {
   const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights'].flatMap(key => (design[key] || []).map(item => item.id)))
@@ -181,13 +190,55 @@ export function schematicNets(design) {
     node(`label:${label.id}`, label.x, label.y, { label: label.name })
     groups.join(`label:${label.id}`, `name:${label.name}`)
   }
-  for (const wire of design.wires) wire.points.forEach(([x, y], index) => {
-    node(`${wire.id}:${index}`, x, y)
-    if (index) groups.join(`${wire.id}:${index}`, `${wire.id}:${index - 1}`)
-  })
-  for (const item of nodes) {
-    for (const other of nodes) if (item !== other && Math.abs(item.x - other.x) < EPS && Math.abs(item.y - other.y) < EPS) groups.join(item.key, other.key)
-    for (const wire of design.wires) for (const [index, [a, b]] of segmentsOf(wire.points).entries()) if (segmentDistance([item.x, item.y], a, b) < EPS) groups.join(item.key, `${wire.id}:${index}`)
+  const wireSegs = []
+  for (const wire of design.wires) {
+    const pts = wire.points
+    for (let index = 0; index < pts.length; index++) {
+      const [x, y] = pts[index]
+      node(`${wire.id}:${index}`, x, y)
+      if (index) {
+        groups.join(`${wire.id}:${index}`, `${wire.id}:${index - 1}`)
+        const a = pts[index - 1], b = pts[index]
+        wireSegs.push({
+          key: `${wire.id}:${index - 1}`,
+          a, b,
+          x0: Math.min(a[0], b[0]) - EPS,
+          x1: Math.max(a[0], b[0]) + EPS,
+          y0: Math.min(a[1], b[1]) - EPS,
+          y1: Math.max(a[1], b[1]) + EPS
+        })
+      }
+    }
+  }
+  const cellSize = 0.1
+  const grid = new Map()
+  for (let i = 0; i < nodes.length; i++) {
+    const item = nodes[i]
+    const cx = Math.floor(item.x / cellSize)
+    const cy = Math.floor(item.y / cellSize)
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const bucket = grid.get(`${cx + dx},${cy + dy}`)
+        if (!bucket) continue
+        for (let k = 0; k < bucket.length; k++) {
+          const other = bucket[k]
+          if (Math.abs(item.x - other.x) < EPS && Math.abs(item.y - other.y) < EPS) groups.join(item.key, other.key)
+        }
+      }
+    }
+    const ck = `${cx},${cy}`
+    let bucket = grid.get(ck)
+    if (!bucket) { bucket = []; grid.set(ck, bucket) }
+    bucket.push(item)
+  }
+  for (let i = 0; i < nodes.length; i++) {
+    const item = nodes[i]
+    const nx = item.x, ny = item.y
+    for (let j = 0; j < wireSegs.length; j++) {
+      const seg = wireSegs[j]
+      if (nx < seg.x0 || nx > seg.x1 || ny < seg.y0 || ny > seg.y1) continue
+      if (segmentDistance([nx, ny], seg.a, seg.b) < EPS) groups.join(item.key, seg.key)
+    }
   }
   const found = new Map()
   for (const item of nodes) {
@@ -255,65 +306,135 @@ function padToPadDistance(a, b) {
   return Math.hypot(dx, dy)
 }
 
-export function boardState(pcb) {
-  const netByPin = new Map(Object.entries(pcb.nets).flatMap(([net, pins]) => pins.map(pin => [pin, net])))
-  const pads = pcb.parts.flatMap(part => pinsOf(pcb, part).map(pad => {
+export function boardPads(pcb) {
+  const netByPin = new Map(Object.entries(pcb.nets || {}).flatMap(([net, pins]) => pins.map(pin => [pin, net])))
+  return (pcb.parts || []).flatMap(part => pinsOf(pcb, part).map(pad => {
     const [rw, rh] = padDimensions(part, pad)
     return { ...pad, rw, rh, net: netByPin.get(pad.key) || '', layers: pad.drill ? LAYERS : [part.side === 'B' ? 'B.Cu' : 'F.Cu'] }
   }))
+}
+
+export function boardState(pcb) {
+  const pads = boardPads(pcb)
   const groups = unionFind()
   const tracks = pcb.tracks || []
   const vias = pcb.vias || []
-  const trackSegs = tracks.map(track => segmentsOf(tessellateTrack(track.points || [], trackCornerRadius(track), 0.025)))
+
+  const trackData = tracks.map(track => {
+    const pts = tessellateTrack(track.points || [], trackCornerRadius(track), 0.025)
+    const half = (track.width || 0.25) * 0.5
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    const segs = []
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i]
+      const sx0 = Math.min(a[0], b[0]), sx1 = Math.max(a[0], b[0])
+      const sy0 = Math.min(a[1], b[1]), sy1 = Math.max(a[1], b[1])
+      if (sx0 < x0) x0 = sx0
+      if (sx1 > x1) x1 = sx1
+      if (sy0 < y0) y0 = sy0
+      if (sy1 > y1) y1 = sy1
+      segs.push({ a, b, x0: sx0, y0: sy0, x1: sx1, y1: sy1 })
+    }
+    return { segs, x0: x0 - half, y0: y0 - half, x1: x1 + half, y1: y1 + half, half }
+  })
+
+  const padBoxes = pads.map(pad => {
+    const hx = (pad.rw ?? pad.w) * 0.5
+    const hy = (pad.rh ?? pad.h) * 0.5
+    return [pad.x - hx, pad.y - hy, pad.x + hx, pad.y + hy]
+  })
 
   for (let i = 0; i < tracks.length; i++) {
-    const t1 = tracks[i], segs1 = trackSegs[i]
+    const t1 = tracks[i], d1 = trackData[i], segs1 = d1.segs
+    if (!segs1.length) continue
     for (let j = i + 1; j < tracks.length; j++) {
       const t2 = tracks[j]
       if (t1.layer !== t2.layer) continue
-      const reach = (t1.width + t2.width) / 2 + EPS
-      const segs2 = trackSegs[j]
+      const d2 = trackData[j]
+      if (!d2.segs.length) continue
+      if (d1.x1 + EPS < d2.x0 || d2.x1 + EPS < d1.x0 || d1.y1 + EPS < d2.y0 || d2.y1 + EPS < d1.y0) continue
+      if (groups.find(t1.id) === groups.find(t2.id)) continue
+      const reach = d1.half + d2.half + EPS
+      const segs2 = d2.segs
       let hit = false
-      for (const [a, b] of segs1) {
-        for (const [c, d] of segs2) {
-          if (segSegDistance(a, b, c, d) <= reach) { hit = true; break }
+      for (let aIdx = 0; aIdx < segs1.length; aIdx++) {
+        const s1 = segs1[aIdx]
+        for (let bIdx = 0; bIdx < segs2.length; bIdx++) {
+          const s2 = segs2[bIdx]
+          if (s1.x1 + reach < s2.x0 || s2.x1 + reach < s1.x0 || s1.y1 + reach < s2.y0 || s2.y1 + reach < s1.y0) continue
+          if (segSegDistance(s1.a, s1.b, s2.a, s2.b) <= reach) { hit = true; break }
         }
         if (hit) break
       }
       if (hit) groups.join(t1.id, t2.id)
     }
-    for (const pad of pads) {
+    const padReach = d1.half + EPS
+    for (let p = 0; p < pads.length; p++) {
+      const pad = pads[p]
       if (!pad.layers.includes(t1.layer)) continue
-      const reach = t1.width / 2 + EPS
-      if (segs1.some(([a, b]) => segmentToPadDistance(a, b, pad) <= reach)) groups.join(`pad:${pad.key}`, t1.id)
+      const pb = padBoxes[p]
+      if (d1.x1 + EPS < pb[0] || pb[2] + EPS < d1.x0 || d1.y1 + EPS < pb[1] || pb[3] + EPS < d1.y0) continue
+      for (let k = 0; k < segs1.length; k++) {
+        const s = segs1[k]
+        if (s.x1 + padReach < pb[0] || pb[2] + padReach < s.x0 || s.y1 + padReach < pb[1] || pb[3] + padReach < s.y0) continue
+        if (segmentToPadDistance(s.a, s.b, pad) <= padReach) {
+          groups.join(`pad:${pad.key}`, t1.id)
+          break
+        }
+      }
     }
-    for (const via of vias) {
-      const reach = via.size / 2 + t1.width / 2 + EPS
-      if (segs1.some(([a, b]) => segmentDistance([via.x, via.y], a, b) <= reach)) groups.join(via.id, t1.id)
+    for (let v = 0; v < vias.length; v++) {
+      const via = vias[v]
+      const vr = (via.size || 0.7) * 0.5
+      if (d1.x1 + vr + EPS < via.x || via.x + vr + EPS < d1.x0 || d1.y1 + vr + EPS < via.y || via.y + vr + EPS < d1.y0) continue
+      const reach = vr + d1.half + EPS
+      for (let k = 0; k < segs1.length; k++) {
+        const s = segs1[k]
+        if (s.x1 + reach < via.x || via.x + reach < s.x0 || s.y1 + reach < via.y || via.y + reach < s.y0) continue
+        if (segmentDistance([via.x, via.y], s.a, s.b) <= reach) {
+          groups.join(via.id, t1.id)
+          break
+        }
+      }
     }
   }
   for (let i = 0; i < vias.length; i++) {
     const v1 = vias[i]
+    const vr1 = (v1.size || 0.7) * 0.5
     for (let j = i + 1; j < vias.length; j++) {
       const v2 = vias[j]
-      if (Math.hypot(v1.x - v2.x, v1.y - v2.y) <= (v1.size + v2.size) / 2 + EPS) groups.join(v1.id, v2.id)
+      const reach = vr1 + (v2.size || 0.7) * 0.5 + EPS
+      if (Math.abs(v1.x - v2.x) <= reach && Math.abs(v1.y - v2.y) <= reach && Math.hypot(v1.x - v2.x, v1.y - v2.y) <= reach) {
+        groups.join(v1.id, v2.id)
+      }
     }
-    for (const pad of pads) {
-      if (pointToPadDistance([v1.x, v1.y], pad) <= v1.size / 2 + EPS) groups.join(v1.id, `pad:${pad.key}`)
+    const padReach = vr1 + EPS
+    for (let p = 0; p < pads.length; p++) {
+      const pb = padBoxes[p]
+      if (v1.x + padReach < pb[0] || v1.x - padReach > pb[2] || v1.y + padReach < pb[1] || v1.y - padReach > pb[3]) continue
+      const pad = pads[p]
+      if (pointToPadDistance([v1.x, v1.y], pad) <= padReach) groups.join(v1.id, `pad:${pad.key}`)
     }
   }
   for (let i = 0; i < pads.length; i++) {
-    const p1 = pads[i]
+    const p1 = pads[i], b1 = padBoxes[i]
     for (let j = i + 1; j < pads.length; j++) {
       const p2 = pads[j]
       if (p1.ref === p2.ref || !p1.layers.some(layer => p2.layers.includes(layer))) continue
+      const b2 = padBoxes[j]
+      if (b1[2] + EPS < b2[0] || b2[2] + EPS < b1[0] || b1[3] + EPS < b2[1] || b2[3] + EPS < b1[1]) continue
       if (padToPadDistance(p1, p2) <= EPS) groups.join(`pad:${p1.key}`, `pad:${p2.key}`)
     }
   }
 
+  const padsByKey = new Map(pads.map(p => [p.key, p]))
   const ratsnest = []
-  for (const [net, keys] of Object.entries(pcb.nets)) {
-    const members = pads.filter(pad => keys.includes(pad.key))
+  for (const [net, keys] of Object.entries(pcb.nets || {})) {
+    const members = []
+    for (const key of keys) {
+      const pad = padsByKey.get(key)
+      if (pad) members.push(pad)
+    }
     const joined = members.slice(0, 1)
     for (const pad of members.slice(1)) {
       if (!joined.some(other => groups.find(`pad:${other.key}`) === groups.find(`pad:${pad.key}`))) {
