@@ -5,6 +5,7 @@ import { stackedBars, meter } from './charts.js'
 import { B, CH_COLORS, chIcon, money, chBadge, statusPill, todayStr } from './biz-shared.js'
 import { CHANNEL_GUIDES, DEFAULT_GUIDE } from './biz-channels.js'
 import { loadFacebookLive } from './biz-growth.js'
+import { loadDarazLiveTab } from './biz-daraz.js'
 
 function panelChartWidth(el) {
   const w = el?.clientWidth || chartWidth()
@@ -280,6 +281,7 @@ export function renderChannelPanel(el, channelId) {
     .reduce((a, s) => a + Math.max(0, (s.total || 0) - (s.paidAmount || 0)), 0)
 
   const fbTab = c.id === 'facebook' ? (B.sub.fbDock || 'overview') : 'overview'
+  const drzTab = c.id === 'daraz' ? (B.sub.drzDock || 'overview') : 'overview'
 
   const setupStrip = `<div class="biz-ch-strip" style="--ch-c:${col}">
     <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -396,8 +398,28 @@ export function renderChannelPanel(el, channelId) {
     return
   }
 
+  const drzTabsBar = c.id === 'daraz' ? `<div class="biz-bar">
+    <div class="tabs">
+      <button class="tab ${drzTab === 'overview' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="overview">Overview</button>
+      <button class="tab ${drzTab === 'orders' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="orders">Orders</button>
+      <button class="tab ${drzTab === 'products' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="products">Products</button>
+      <button class="tab ${drzTab === 'payouts' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="payouts">Payouts</button>
+      <button class="tab ${drzTab === 'chat' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="chat">Chat</button>
+      <button class="tab ${drzTab === 'reviews' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="reviews">Reviews</button>
+      <button class="tab ${drzTab === 'promos' ? 'on' : ''}" data-act="bizDrzDockTab" data-v="promos">Promos</button>
+    </div>
+    <div class="sp"></div>
+    <button class="btn sm" data-act="bizChSync" data-id="daraz">${icon('refresh')}Sync</button>
+  </div>` : ''
+
+  if (c.id === 'daraz' && drzTab !== 'overview') {
+    el.innerHTML = `${drzTabsBar}<div id="bizchdrz" class="col" style="gap:12px"></div>`
+    loadDarazLiveTab($('#bizchdrz', el), drzTab)
+    return
+  }
+
   el.innerHTML = `
-    ${fbTabsBar}
+    ${fbTabsBar}${drzTabsBar}
     ${heroKpis}
     ${setupStrip}
     ${specialSection}
@@ -406,3 +428,4 @@ export function renderChannelPanel(el, channelId) {
 }
 
 on('bizFbDockTab', el => { B.sub.fbDock = el.dataset.v; B.reload(true) })
+on('bizDrzDockTab', el => { B.sub.drzDock = el.dataset.v; B.reload(true) })

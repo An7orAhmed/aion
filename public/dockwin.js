@@ -465,6 +465,12 @@ function syncActiveClasses() {
     const active = rec.id === activeWinId && !rec.minimized
     rec.el.classList.toggle('dw-active', active)
   }
+  const activeRec = activeWinId ? wins.get(activeWinId) : null
+  window.dispatchEvent(new CustomEvent('dock:active', {
+    detail: activeRec && !activeRec.minimized
+      ? { kind: activeRec.kind, node: activeRec.el.dataset.node || '', project: activeRec.el.dataset.project || '' }
+      : null
+  }))
 }
 
 function topVisibleWinId(excludeId = null) {

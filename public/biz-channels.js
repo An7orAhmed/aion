@@ -3,6 +3,7 @@ import { $, esc, safeHref, api, fmt, ago, run, modal, drawer, closeLayer, toast 
 import { on } from './shared.js'
 import { modelSelect } from './runs.js'
 import { B, CH_COLORS, chIcon, money, todayStr, datalist } from './biz-shared.js'
+import { renderDarazConnectCard } from './biz-daraz.js'
 
 export const CHANNEL_GUIDES = {
   facebook: {
@@ -346,6 +347,7 @@ on('bizChGuide', el => {
 
   const d = drawer(`Connect ${c.name}`, `
     <div class="biz-wizard">
+      ${c.id === 'daraz' ? `<div class="biz-wiz-step" id="bizdrzcard" style="border-color:color-mix(in srgb, #f85606 55%, var(--line))"></div>` : ''}
       <div class="biz-wiz-step" style="border-color:color-mix(in srgb, var(--accent) 45%, var(--line))">
         <div class="biz-wiz-head">
           <span class="biz-wiz-num">${icon('zap')}</span>
@@ -451,6 +453,8 @@ on('bizChGuide', el => {
     }
   }
 
+  if (c.id === 'daraz') renderDarazConnectCard($('#bizdrzcard', d))
+
   $('#bizautogo', d).onclick = async () => {
     const btn = $('#bizautogo', d)
     const out = $('#bizautores', d)
@@ -515,6 +519,14 @@ on('bizChGuide', el => {
 on('bizChSync', async el => {
   el.disabled = true
   try {
+    if (el.dataset.id === 'daraz') {
+      const st = await api('/api/business/daraz/status').catch(() => null)
+      if (st?.connected) {
+        await run(api('/api/business/daraz/sync', { method: 'POST', body: { days: B.days === 'all' ? 90 : B.days } }), 'Daraz store synced')
+        await B.reload()
+        return
+      }
+    }
     const updated = await run(api(`/api/business/channels/${el.dataset.id}/autoconnect`, { method: 'POST', body: {} }), 'Channel synced')
     if (updated) await B.reload()
   } finally {

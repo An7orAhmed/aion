@@ -534,7 +534,6 @@ function nodeMeta(id) {
       'm:purchases': `<button class="btn sm primary" data-act="bizPurEdit">${icon('plus')}<span>Expense</span></button>`,
       'm:marketing': `<button class="btn sm primary" data-act="bizMultiPost">${icon('send')}<span>Publish</span></button>`,
       'm:support': `<button class="btn sm primary" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button>`,
-      'm:aichat': `<button class="btn sm" data-act="bizChatMemory" title="Business Memory">${icon('brain')}<span>Memory</span></button>`,
       'm:kpis': `<button class="btn sm primary" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button>`,
       'm:settings': `<button class="btn sm primary" data-act="bizChEdit">${icon('plus')}<span>Channel</span></button>`
     }
@@ -655,13 +654,21 @@ function revealNode(id) {
   }
 }
 
-function openNodePanel(id, { focus = false, full, forceDock = false } = {}) {
+function openNodePanel(id, { full, forceDock = false } = {}) {
   if (!B.data) return
-  if (!forceDock && focusWindowByKey(`business:${id}`)) return
+  if (!forceDock && focusWindowByKey(`business:${id}`)) {
+    selectedNode = id
+    revealNode(id)
+    renderCanvas()
+    return
+  }
   const dockedPanel = $('#bizpanel')
   const stage = $('#win-stage')
   const inWinMode = !forceDock && !full && stage && hasFloatingWindows() && (!dockedPanel || dockedPanel.hidden)
   if (inWinMode) {
+    selectedNode = id
+    revealNode(id)
+    renderCanvas()
     const winEl = document.createElement('aside')
     winEl.className = 'ppanel biz-panel'
     stage.append(winEl)
@@ -675,16 +682,26 @@ function openNodePanel(id, { focus = false, full, forceDock = false } = {}) {
   revealNode(id)
   renderCanvas()
   renderSidePanel()
-  if (focus && canvas && !panelFull) {
-    const pos = posOf(id)
-    if (pos) canvas.focus(pos.x, pos.y, Math.max(canvas.view.k, 0.9), innerWidth < 900 ? 0.2 : 0.5)
-  }
 }
 
 addEventListener('dock:redock', e => {
   if (e.detail?.kind !== 'business' || !e.detail.node) return
   if ($('.biz-canvas')) openNodePanel(e.detail.node, { forceDock: true })
   else location.hash = `#/business/${encodeURIComponent(e.detail.node)}`
+})
+
+addEventListener('dock:active', e => {
+  if (!$('.biz-canvas') || !B.data) return
+  if (e.detail?.kind === 'business' && e.detail.node) {
+    if (selectedNode !== e.detail.node) {
+      selectedNode = e.detail.node
+      revealNode(selectedNode)
+      renderCanvas()
+    }
+  } else if ($('#bizpanel')?.hidden && selectedNode) {
+    selectedNode = null
+    renderCanvas()
+  }
 })
 
 function closeSidePanel() {
@@ -788,9 +805,9 @@ addEventListener('pointerdown', e => !e.target.closest('#bizctx') && closeBizMen
 addEventListener('blur', closeBizMenu)
 addEventListener('wheel', closeBizMenu, { passive: true })
 
-on('bizNodeOpen', el => openNodePanel(el.dataset.id, { focus: true }))
+on('bizNodeOpen', el => openNodePanel(el.dataset.id))
 on('bizNodeFull', el => {
-  openNodePanel(el.dataset.id, { focus: true })
+  openNodePanel(el.dataset.id)
   const win = $(`#win-stage .biz-panel[data-node="${CSS.escape(el.dataset.id)}"]`) || $('#bizpanel')
   if (win && !win.hidden) snapWindow(win, 'max')
 })
@@ -801,7 +818,7 @@ on('bizPanelClose', el => {
 })
 
 export function openBizNode(id) {
-  openNodePanel(id, { focus: true })
+  openNodePanel(id)
 }
 on('bizGroupToggle', el => toggleGroup(el.dataset.id))
 on('bizFocus', el => {
@@ -828,24 +845,24 @@ on('bizChQuickSale', el => {
 })
 on('bizGoPos', () => {
   B.sub.sales = 'pos'
-  openNodePanel('m:sales', { focus: true })
+  openNodePanel('m:sales')
 })
 on('bizPipeGo', el => {
   B.sub.sales = 'orders'
   B.sub.saleSt = el.dataset.st
-  openNodePanel('m:sales', { focus: true })
+  openNodePanel('m:sales')
 })
 on('bizOpenFbLive', () => {
   B.sub.mkt = 'fb'
-  openNodePanel('m:marketing', { focus: true })
+  openNodePanel('m:marketing')
 })
 on('bizOpenFbInbox', () => {
   B.sub.sup = 'fbmsg'
-  openNodePanel('m:support', { focus: true })
+  openNodePanel('m:support')
 })
 on('bizChFilter', el => {
   B.channelFilter = el.dataset.ch
-  openNodePanel(`m:${el.dataset.to}`, { focus: true })
+  openNodePanel(`m:${el.dataset.to}`)
 })
 
 on('bizKpiBump', async el => {
@@ -866,7 +883,7 @@ on('bizAiChat', el => {
   const prompt = el.dataset.prompt || ''
   const autoSend = el.dataset.send === '1'
   if (mode || prompt) primeBizAiChat({ mode, prompt, autoSend })
-  openNodePanel('m:aichat', { focus: true })
+  openNodePanel('m:aichat')
 })
 on('bizTaskToggle', async el => {
   await run(api('/api/business/tasks', { method: 'POST', body: { id: el.dataset.id, done: el.dataset.done !== '1' } }))
@@ -929,8 +946,8 @@ document.addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('#layer')?.innerHTML) return
   const k = e.key.toLowerCase()
   if (k === 'n') { e.preventDefault(); openSaleModal('') }
-  else if (k === 'p') { e.preventDefault(); B.sub.sales = 'pos'; openNodePanel('m:sales', { focus: true }) }
-  else if (k >= '1' && k <= '9' && QUICK_TABS[Number(k) - 1]) { openNodePanel(QUICK_TABS[Number(k) - 1][0], { focus: true }) }
+  else if (k === 'p') { e.preventDefault(); B.sub.sales = 'pos'; openNodePanel('m:sales') }
+  else if (k >= '1' && k <= '9' && QUICK_TABS[Number(k) - 1]) { openNodePanel(QUICK_TABS[Number(k) - 1][0]) }
 })
 
 pages.business = async (main, arg) => {
@@ -950,7 +967,7 @@ pages.business = async (main, arg) => {
   main.classList.add('canvas-page')
   if ($('#bizvp', main) && B.data) {
     const target = argToNode(arg)
-    if (target) openNodePanel(target, { focus: true })
+    if (target) openNodePanel(target)
     return
   }
 
@@ -1049,7 +1066,7 @@ pages.business = async (main, arg) => {
     const q = e.target.value.toLowerCase().trim()
     if (!q) return
     const match = allLeaves().find(n => n.name.toLowerCase().includes(q) || n.id.toLowerCase().includes(q))
-    if (match) openNodePanel(match.id, { focus: true })
+    if (match) openNodePanel(match.id)
   })
 
   try {
@@ -1074,5 +1091,5 @@ pages.business = async (main, arg) => {
   }
 
   const deepNode = argToNode(arg)
-  if (deepNode) openNodePanel(deepNode, { focus: true })
+  if (deepNode) openNodePanel(deepNode)
 }

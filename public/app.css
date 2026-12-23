@@ -2319,11 +2319,11 @@ body.dock-resizing { user-select: none; cursor: col-resize; }
 
 /* Business Canvas Mind Map & Side Panel */
 .biz-cnode { width: 244px; }
-.biz-cnode.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 8px 30px rgba(0, 0, 0, .25); }
+.biz-cnode.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px color-mix(in srgb, var(--accent) 32%, transparent), 0 8px 30px rgba(0, 0, 0, .25); }
 .biz-node { border-top: 2px solid color-mix(in srgb, var(--nc, var(--accent)) 55%, var(--line)); }
 .biz-node:hover { border-color: color-mix(in srgb, var(--nc, var(--accent)) 75%, var(--line)); }
-.biz-node.on { border-color: var(--accent); border-top-color: var(--nc, var(--accent)); }
 .biz-node.biz-alert { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.biz-node.on { border-color: var(--accent); border-top-color: var(--nc, var(--accent)); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px color-mix(in srgb, var(--nc, var(--accent)) 32%, transparent), 0 8px 30px rgba(0, 0, 0, .25); }
 .biz-node .tbadge svg.i { width: 14px; height: 14px; }
 .biz-range-hud .btn { font-size: 12px; height: 34px; padding: 0 10px; }
 .biz-range-hud .btn.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }

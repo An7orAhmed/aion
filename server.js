@@ -54,6 +54,7 @@ import { pruneThumbs } from './lib/thumbs.js'
 import { learnList, learnOverview, learnMark, learnSyllabus, learnTest, trackList } from './lib/learn.js'
 import * as biz from './lib/business.js'
 import * as bizAi from './lib/business-ai.js'
+import * as daraz from './lib/daraz.js'
 
 const PORT = Number(process.env.PORT || 9999)
 const HOST = '127.0.0.1'
@@ -341,6 +342,57 @@ route('DELETE', '/api/business/chat/threads/:id', ({ params }) => bizAi.deleteCh
 route('POST', '/api/business/chat/send', ({ body }) => bizAi.sendBusinessChat(body))
 route('POST', '/api/business/chat/apply', ({ body }) => bizAi.applyBusinessChatAction(body))
 route('PUT', '/api/business/chat/memory', ({ body }) => bizAi.saveAiMemory(body))
+route('GET', '/api/business/daraz/status', ({ req }) => daraz.getDarazStatus(req.headers.host || ''))
+route('POST', '/api/business/daraz/config', ({ body }) => daraz.saveDarazConfig(body))
+route('POST', '/api/business/daraz/exchange', ({ body }) => daraz.exchangeDarazCode(body.code))
+route('GET', '/api/business/daraz/callback', async ({ query }) => {
+  const code = query.get('code') || ''
+  try {
+    const out = await daraz.exchangeDarazCode(code)
+    return { __raw: { data: daraz.renderOAuthCallbackHtml({ ok: true, message: out.verifyMsg || 'Daraz store authorized and connected.' }), type: 'text/html; charset=utf-8' } }
+  } catch (e) {
+    return { __raw: { data: daraz.renderOAuthCallbackHtml({ ok: false, message: e.message || 'Authorization failed' }), type: 'text/html; charset=utf-8' } }
+  }
+})
+route('POST', '/api/business/daraz/refresh', () => daraz.refreshDarazToken())
+route('POST', '/api/business/daraz/disconnect', () => daraz.disconnectDaraz())
+route('POST', '/api/business/daraz/sync', ({ body }) => daraz.syncDarazStore(body || {}))
+route('GET', '/api/business/daraz/products', ({ query }) => daraz.getDarazProducts({
+  filter: query.get('filter') || 'all',
+  limit: query.get('limit') || 50,
+  offset: query.get('offset') || 0,
+  search: query.get('search') || ''
+}))
+route('GET', '/api/business/daraz/orders', ({ query }) => daraz.getDarazOrders({
+  days: query.get('days') || 30,
+  status: query.get('status') || '',
+  limit: query.get('limit') || 50,
+  offset: query.get('offset') || 0
+}))
+route('GET', '/api/business/daraz/finance', ({ query }) => daraz.getDarazFinance({ days: query.get('days') || 30 }))
+route('GET', '/api/business/daraz/categories', ({ query }) => daraz.getDarazCategories(query.get('q') || ''))
+route('GET', '/api/business/daraz/category-attrs', ({ query }) => daraz.getDarazCategoryAttributes(query.get('id') || ''))
+route('GET', '/api/business/daraz/brands', ({ query }) => daraz.getDarazBrands({ search: query.get('q') || '', startRow: query.get('startRow') || 0, pageSize: query.get('pageSize') || 50 }))
+route('POST', '/api/business/daraz/image/migrate', ({ body }) => daraz.migrateDarazImage(body.url))
+route('POST', '/api/business/daraz/products/price-qty', ({ body }) => daraz.updateDarazPriceQuantity(body))
+route('POST', '/api/business/daraz/products/create', ({ body }) => daraz.createDarazProduct(body))
+route('POST', '/api/business/daraz/products/update', ({ body }) => daraz.updateDarazProduct(body))
+route('POST', '/api/business/daraz/products/deactivate', ({ body }) => daraz.deactivateDarazProduct(body))
+route('POST', '/api/business/daraz/orders/providers', ({ body }) => daraz.getDarazShipmentProviders(body))
+route('POST', '/api/business/daraz/orders/pack', ({ body }) => daraz.packDarazOrder(body))
+route('POST', '/api/business/daraz/orders/document', ({ body }) => daraz.getDarazPackageDocument(body))
+route('POST', '/api/business/daraz/orders/rts', ({ body }) => daraz.readyToShipDarazPackage(body))
+route('POST', '/api/business/daraz/orders/cancel/validate', ({ body }) => daraz.validateDarazCancel(body))
+route('POST', '/api/business/daraz/orders/cancel', ({ body }) => daraz.cancelDarazOrder(body))
+route('GET', '/api/business/daraz/im/sessions', ({ query }) => daraz.getDarazImSessions({ days: query.get('days') || 30, pageSize: query.get('pageSize') || 20, lastSessionId: query.get('lastSessionId') || '' }))
+route('GET', '/api/business/daraz/im/messages', ({ query }) => daraz.getDarazImMessages({ sessionId: query.get('sessionId') || '', days: query.get('days') || 30, pageSize: query.get('pageSize') || 20 }))
+route('POST', '/api/business/daraz/im/send', ({ body }) => daraz.sendDarazImMessage(body))
+route('POST', '/api/business/daraz/im/read', ({ body }) => daraz.markDarazImRead(body))
+route('GET', '/api/business/daraz/reviews', ({ query }) => daraz.getDarazReviews({ itemId: query.get('itemId') || '', days: query.get('days') || 90, page: query.get('page') || 1 }))
+route('POST', '/api/business/daraz/reviews/reply', ({ body }) => daraz.replyDarazReview(body))
+route('GET', '/api/business/daraz/promotions', ({ query }) => daraz.getDarazPromotions({ status: query.get('status') || '' }))
+route('POST', '/api/business/daraz/promotions/voucher', ({ body }) => daraz.createDarazVoucher(body))
+route('POST', '/api/business/daraz/promotions/toggle', ({ body }) => daraz.toggleDarazPromotion(body))
 
 function match(parts, u) {
   if (parts.length !== u.length) return null
@@ -461,7 +513,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (handler) {
       const body = req.method === 'GET' ? {} : await readBody(req, url.pathname === '/api/attachments' ? 30 * 1024 * 1024 : undefined)
-      const out = await handler({ params, query: url.searchParams, body })
+      const out = await handler({ params, query: url.searchParams, body, req })
       if (out?.__raw) return send(req, res, 200, out.__raw.data, out.__raw.type, { sandbox: Boolean(out.__raw.sandbox) })
       return send(req, res, 200, out)
     }
