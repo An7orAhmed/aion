@@ -1,4 +1,4 @@
-import { JLCPCB, LAYERS, boardPads, newId, pointToPadDistance, round, segmentDistance, snap } from './core.js'
+import { copperLayers, fabRules, boardPads, newId, pointToPadDistance, round, segmentDistance, snap } from './core.js'
 import { moveKeys, parseKey, segKey } from './edit.js'
 import { FREE, createObstacles } from './obstacles.js'
 import { patterns } from './polish.js'
@@ -45,8 +45,8 @@ function targetOf(design, keys) {
 }
 
 const clashCounter = (design, pads) => {
-  const obstacles = createObstacles(design, pads, JLCPCB.clearance)
-  const count = (track, points) => legsOf(points).filter(([from, to]) => obstacles.trackLevel(from, to, LAYERS.indexOf(track.layer), track.width, track.net, {}) !== FREE).length
+  const obstacles = createObstacles(design, pads, fabRules(design).clearance)
+  const count = (track, points) => legsOf(points).filter(([from, to]) => obstacles.trackLevel(from, to, copperLayers(design).indexOf(track.layer), track.width, track.net, {}) !== FREE).length
   return { obstacles, count }
 }
 
@@ -242,7 +242,7 @@ function moveWithTracks(design, keys, dx, dy, options) {
   const movedVias = (design.vias || []).filter(via => whole.has(via.id)).map(via => ({ net: via.net, x: via.x, y: via.y, size: via.size }))
   const movers = [
     ...movedPads.filter(pad => pad.net).map(pad => ({ net: pad.net, layers: pad.layers, at: [pad.x, pad.y], reach: Math.min(pad.rw, pad.rh) / 2 })),
-    ...movedVias.filter(via => via.net).map(via => ({ net: via.net, layers: LAYERS, at: [via.x, via.y], reach: via.size / 2 }))
+    ...movedVias.filter(via => via.net).map(via => ({ net: via.net, layers: copperLayers(design), at: [via.x, via.y], reach: via.size / 2 }))
   ]
   splitAtMovers(design, isSelected, movers)
   const movedLegs = parsed.flatMap(({ id, seg }) => {

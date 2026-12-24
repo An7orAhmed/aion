@@ -67,12 +67,14 @@ export function updateZone(pcb, id, { points, ...values }) {
 export function plainPours(pcb) {
   if (pcb.pours?.length) return pcb.pours.filter(pour => !pour.points)
   const layers = pcb.pour?.layers?.length ? pcb.pour.layers : pcb.pour?.layer ? [pcb.pour.layer] : []
-  return layers.map(layer => ({ net: pcb.pour.net, id: `pour_${layer === 'F.Cu' ? 'f' : 'b'}`, layer }))
+  return layers.map(layer => ({ net: pcb.pour.net, id: pourId(layer), layer }))
 }
+
+export const pourId = layer => `pour_${layer === 'F.Cu' ? 'f' : layer === 'B.Cu' ? 'b' : layer.split('.')[0].toLowerCase()}`
 
 export function setBoardPours(pcb, layers, settings) {
   const zones = zonesOf(pcb)
   delete pcb.pour
-  pcb.pours = [...layers.map(layer => ({ id: `pour_${layer === 'F.Cu' ? 'f' : 'b'}`, layer, thermalRelief: true, ...settings })), ...zones]
+  pcb.pours = [...layers.map(layer => ({ id: pourId(layer), layer, thermalRelief: true, ...settings })), ...zones]
   if (!pcb.pours.length) delete pcb.pours
 }

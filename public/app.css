@@ -1948,6 +1948,30 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .cv-substrate { fill: #0c1411; stroke: none; pointer-events: none; }
 .cv-svg .cv-track { stroke: #e04f47; }
 .cv-svg .cv-track.back { stroke: #3b82e6; }
+.cv-svg .cv-track.in1 { stroke: #e0b23f; }
+.cv-svg .cv-pour-fill.in1 { fill: #e0b23f3d; stroke: #e0b23fa0; }
+.cv-svg .cv-zone.in1 path { stroke: #e0b23f; }
+.cv-bar [data-do="layer"].in1 { border-color: #e0b23f; color: #e0b23f; }
+.cv-svg .cv-track.in2 { stroke: #46b86a; }
+.cv-svg .cv-pour-fill.in2 { fill: #46b86a3d; stroke: #46b86aa0; }
+.cv-svg .cv-zone.in2 path { stroke: #46b86a; }
+.cv-bar [data-do="layer"].in2 { border-color: #46b86a; color: #46b86a; }
+.cv-svg .cv-track.in3 { stroke: #b46be0; }
+.cv-svg .cv-pour-fill.in3 { fill: #b46be03d; stroke: #b46be0a0; }
+.cv-svg .cv-zone.in3 path { stroke: #b46be0; }
+.cv-bar [data-do="layer"].in3 { border-color: #b46be0; color: #b46be0; }
+.cv-svg .cv-track.in4 { stroke: #3fc4c4; }
+.cv-svg .cv-pour-fill.in4 { fill: #3fc4c43d; stroke: #3fc4c4a0; }
+.cv-svg .cv-zone.in4 path { stroke: #3fc4c4; }
+.cv-bar [data-do="layer"].in4 { border-color: #3fc4c4; color: #3fc4c4; }
+.cv-svg .cv-track.in5 { stroke: #e07f3f; }
+.cv-svg .cv-pour-fill.in5 { fill: #e07f3f3d; stroke: #e07f3fa0; }
+.cv-svg .cv-zone.in5 path { stroke: #e07f3f; }
+.cv-bar [data-do="layer"].in5 { border-color: #e07f3f; color: #e07f3f; }
+.cv-svg .cv-track.in6 { stroke: #d65f9a; }
+.cv-svg .cv-pour-fill.in6 { fill: #d65f9a3d; stroke: #d65f9aa0; }
+.cv-svg .cv-zone.in6 path { stroke: #d65f9a; }
+.cv-bar [data-do="layer"].in6 { border-color: #d65f9a; color: #d65f9a; }
 .cv-svg .cv-track.dim, .cv-svg .cv-part.dim, .cv-svg .cv-pour.dim, .cv-svg .cv-pour-fill.dim { opacity: .24; }
 .cv-svg .cv-pour { fill: rgba(217, 83, 79, .14); stroke: rgba(217, 83, 79, .45); stroke-width: .15; stroke-dasharray: 1 .6; pointer-events: none; }
 .cv-svg .cv-pour.back { fill: rgba(63, 127, 217, .14); stroke: rgba(63, 127, 217, .45); }

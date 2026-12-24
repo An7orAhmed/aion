@@ -5,7 +5,7 @@ import { computeAllPours, joinPours } from './pour.js'
 import { newSheet, normalizeSheets, sheetIssues } from './sheets.js'
 
 export const GRID = { sch: 1.27, pcb: 0.25 }
-export const LAYERS = ['F.Cu', 'B.Cu']
+export const LAYER_COUNTS = [2, 4, 6, 8]
 const EPS = 0.01
 export const JLCPCB = {
   minTrackWidth: 0.127,
@@ -16,8 +16,28 @@ export const JLCPCB = {
   minViaSize: 0.6,
   minAnnularRing: 0.13,
   minHoleClearance: 0.5,
-  minEdgeClearance: 0.3
+  minEdgeClearance: 0.3,
+  holeToPour: 0.5,
+  holeToCopper: 0.25,
+  viaSize: 0.6,
+  viaDrill: 0.3
 }
+export const MULTILAYER = {
+  minTrackWidth: 0.09,
+  recommendedTrackWidth: 0.1,
+  minClearance: 0.09,
+  clearance: 0.1,
+  minViaDrill: 0.2,
+  minViaSize: 0.4,
+  minAnnularRing: 0.1,
+  minHoleClearance: 0.2,
+  holeToPour: 0.35,
+  holeToCopper: 0.2,
+  viaSize: 0.45,
+  viaDrill: 0.2
+}
+export const copperLayers = pcb => ['F.Cu', ...Array.from({ length: Math.max(0, (Number(pcb?.layers) || 2) - 2) }, (_, index) => `In${index + 1}.Cu`), 'B.Cu']
+export const fabRules = pcb => ({ ...JLCPCB, ...(Number(pcb?.layers) > 2 && MULTILAYER), ...pcb?.fab })
 const CLEARANCE = JLCPCB.clearance
 
 export const round = value => Math.round(value * 1000) / 1000
@@ -315,9 +335,10 @@ function padToPadDistance(a, b) {
 
 export function boardPads(pcb) {
   const netByPin = new Map(Object.entries(pcb.nets || {}).flatMap(([net, pins]) => pins.map(pin => [pin, net])))
+  const through = copperLayers(pcb)
   return (pcb.parts || []).flatMap(part => pinsOf(pcb, part).map(pad => {
     const [rw, rh] = padDimensions(part, pad)
-    return { ...pad, rw, rh, net: netByPin.get(pad.key) || '', layers: pad.drill ? LAYERS : [part.side === 'B' ? 'B.Cu' : 'F.Cu'] }
+    return { ...pad, rw, rh, net: netByPin.get(pad.key) || '', layers: pad.drill ? through : [part.side === 'B' ? 'B.Cu' : 'F.Cu'] }
   }))
 }
 
@@ -475,7 +496,8 @@ export function verifyBoard(design, options = {}) {
   const state = boardState(design, { pours: true })
   const drc = runMultiAlgorithmDrc(design, {
     ...state,
-    JLCPCB,
+    JLCPCB: fabRules(design),
+    layers: copperLayers(design),
     round,
     segmentDistance,
     segSegDistance,

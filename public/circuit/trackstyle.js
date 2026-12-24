@@ -1,4 +1,4 @@
-import { JLCPCB, LAYERS, boardPads, boardState, segmentDistance } from './core.js'
+import { copperLayers, fabRules, boardPads, boardState, segmentDistance } from './core.js'
 import { tessellateTrack, trackCornerRadius } from './geometry.js'
 import { cornerRadius, matchesNet, netStyle } from './netclass.js'
 import { FREE, createObstacles } from './obstacles.js'
@@ -17,7 +17,7 @@ function jointsOf(pcb, pads, track, path) {
   return [...ends, ...vias, ...centers].map(at => ({ at, away: distanceToPath(at, path) })).filter(({ away }) => away <= track.width / 2)
 }
 
-export function fitCorners(pcb, tracks = pcb.tracks, { clearance = JLCPCB.clearance } = {}) {
+export function fitCorners(pcb, tracks = pcb.tracks, { clearance = fabRules(pcb).clearance } = {}) {
   const pads = boardPads(pcb)
   const obstacles = createObstacles(pcb, pads, clearance)
   const result = { changed: 0, curved: 0, straight: 0, limited: [] }
@@ -30,7 +30,7 @@ export function fitCorners(pcb, tracks = pcb.tracks, { clearance = JLCPCB.cleara
     if (track.points.length > 2) {
       const oldPath = tessellateTrack(track.points, old, 0.02)
       const joints = jointsOf(pcb, pads, track, oldPath)
-      const layer = LAYERS.indexOf(track.layer)
+      const layer = copperLayers(pcb).indexOf(track.layer)
       const isClear = path => obstacles.pathLevel(path, layer, track.width, track.net, {}) === FREE
       const holds = path => joints.every(({ at, away }) => distanceToPath(at, path) <= Math.max(away, track.width / 4) + 1e-3)
       const options = isCurved ? CURVE_SCALES.map(scale => roundRadius(wanted * scale)) : STRAIGHT_RADII

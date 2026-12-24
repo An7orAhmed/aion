@@ -1,8 +1,9 @@
-import { LAYERS, JLCPCB, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
+import { copperLayers, fabRules, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
 import { createObstacles, FREE, SOFT, HARD } from './obstacles.js'
 import { cornerRadius, netWidth, routeRank } from './netclass.js'
 import { normalizePours } from './pour.js'
 
+const PLANE_COST = 6
 const DIRS = [
   [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
   [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]
@@ -15,11 +16,12 @@ const NECK = 0.85
 const padSpan = pad => Math.min(pad.rw ?? pad.w, pad.rh ?? pad.h)
 
 export function suggestTrackWidth(net, pads = [], design = {}) {
+  const rules = fabRules(design)
   const wanted = netWidth(design, net)
   const own = pads.filter(pad => pad.net === net)
   const narrowest = own.length ? Math.min(...own.map(padSpan)) : Infinity
-  const width = wanted > narrowest * 0.9 ? Math.max(JLCPCB.recommendedTrackWidth, round(narrowest * NECK)) : wanted
-  return Math.max(JLCPCB.minTrackWidth, width)
+  const width = wanted > narrowest * 0.9 ? Math.max(rules.recommendedTrackWidth, round(narrowest * NECK)) : wanted
+  return Math.max(rules.minTrackWidth, width)
 }
 
 class MinHeap {
@@ -92,9 +94,14 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
   const cols = Math.max(8, Math.ceil(w / step) + 1)
   const rows = Math.max(8, Math.ceil(h / step) + 1)
   const plane = cols * rows
+  const layerNames = copperLayers(pcb)
+  const depth = layerNames.length
+  const layerOf = index => (index / plane) | 0
+  const pouredNames = new Set(normalizePours(pcb).map(pour => pour.layer))
+  const layerCost = layerNames.map(name => name.startsWith('In') && pouredNames.has(name) ? PLANE_COST : 1)
   const obstacles = createObstacles(pcb, pads, clearance)
-  const [score, parent, stamp, closed] = [new Float32Array(plane * 2), new Int32Array(plane * 2), new Int32Array(plane * 2), new Int32Array(plane * 2)]
-  const [trackMemo, trackStamp, viaMemo, viaStamp] = [new Uint8Array(plane * 2), new Int32Array(plane * 2), new Uint8Array(plane), new Int32Array(plane)]
+  const [score, parent, stamp, closed] = [new Float32Array(plane * depth), new Int32Array(plane * depth), new Int32Array(plane * depth), new Int32Array(plane * depth)]
+  const [trackMemo, trackStamp, viaMemo, viaStamp] = [new Uint8Array(plane * depth), new Int32Array(plane * depth), new Uint8Array(plane), new Int32Array(plane)]
   let search = 0
 
   const pointAt = index => {
@@ -118,7 +125,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       if (!access.has(index) || access.get(index).length > length) access.set(index, { stub, length })
     }
     for (const name of layers) {
-      const layer = LAYERS.indexOf(name)
+      const layer = layerNames.indexOf(name)
       for (const cell of near(center, Math.max(hx, hy))) {
         const point = pointAt(cell)
         if (pointToPadDistance(point, pad) > 1e-6 || obstacles.trackLevel(center, point, layer, width, pad.net, options) !== FREE) continue
@@ -147,7 +154,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       if (trackStamp[index] !== search) {
         trackStamp[index] = search
         const point = pointAt(index)
-        trackMemo[index] = banned?.has(index) ? HARD : obstacles.trackLevel(point, point, index >= plane ? 1 : 0, width, net, options)
+        trackMemo[index] = banned?.has(index) ? HARD : obstacles.trackLevel(point, point, layerOf(index), width, net, options)
       }
       return trackMemo[index]
     }
@@ -185,7 +192,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       if (closed[current] === search) continue
       closed[current] = search
       expansions++
-      const layer = current >= plane ? 1 : 0
+      const layer = layerOf(current)
       const cell = current - layer * plane
       if (goals?.has(current) || isGoal?.(current, cell, viaAt)) {
         const path = []
@@ -195,7 +202,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       const [gx, gy] = [cell % cols, Math.floor(cell / cols)]
       const from = parent[current]
       let [lastDx, lastDy] = [0, 0]
-      if (from >= 0 && (from >= plane ? 1 : 0) === layer) [lastDx, lastDy] = [gx - (from % plane) % cols, gy - Math.floor(from % plane / cols)]
+      if (from >= 0 && layerOf(from) === layer) [lastDx, lastDy] = [gx - (from % plane) % cols, gy - Math.floor(from % plane / cols)]
       for (const [dx, dy, length] of DIRS) {
         const [nx, ny] = [gx + dx, gy + dy]
         if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || (lastDx || lastDy) && dx * lastDx + dy * lastDy < 0) continue
@@ -203,16 +210,19 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
         if (closed[next] === search) continue
         const level = trackAt(next)
         if (level === HARD) continue
-        let cost = length * (layer ? dy ? 1 : bias : dx ? 1 : bias)
+        let cost = layerCost[layer] * length * (layer % 2 ? dy ? 1 : bias : dx ? 1 : bias)
         if ((lastDx || lastDy) && (dx !== lastDx || dy !== lastDy)) cost += dx * lastDx + dy * lastDy ? bendCost : bendCost * 3
         if (level === SOFT) cost += ripCost
         visit(next, score[current] + cost, current, nx, ny)
       }
       if (!allowSwitch) continue
       const via = viaAt(cell)
-      const other = (1 - layer) * plane + cell
-      if (via === HARD || closed[other] === search || trackAt(other) === HARD) continue
-      visit(other, score[current] + viaCost + (via === SOFT ? ripCost * 4 : 0), current, gx, gy)
+      if (via === HARD) continue
+      for (let target = 0; target < depth; target++) {
+        const other = target * plane + cell
+        if (target === layer || closed[other] === search || trackAt(other) === HARD) continue
+        visit(other, score[current] + viaCost + (via === SOFT ? ripCost * 4 : 0), current, gx, gy)
+      }
     }
     return null
   }
@@ -220,9 +230,9 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
   const build = (path, starts, goals, net, width, preferredRadius) => {
     const runs = []
     const vias = []
-    let run = { layer: path[0] >= plane ? 1 : 0, points: [...(starts.get(path[0])?.stub || [])] }
+    let run = { layer: layerOf(path[0]), points: [...(starts.get(path[0])?.stub || [])] }
     path.forEach((index, position) => {
-      const layer = index >= plane ? 1 : 0
+      const layer = layerOf(index)
       if (layer !== run.layer) {
         const at = pointAt(path[position - 1])
         vias.push({ x: at[0], y: at[1], size: viaSize, drill: viaDrill, net })
@@ -235,11 +245,11 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
     runs.push(run)
     return {
       vias,
-      tracks: runs.map(({ layer, points }) => ({ layer: LAYERS[layer], net, width, radius: preferredRadius, points: simplifyPoints(squarePoints(points)) })).filter(track => track.points.length > 1)
+      tracks: runs.map(({ layer, points }) => ({ layer: layerNames[layer], net, width, radius: preferredRadius, points: simplifyPoints(squarePoints(points)) })).filter(track => track.points.length > 1)
     }
   }
 
-  const connect = ({ net, width, starts, goals, isGoal, radius, canRip, ripCost, allowSwitch, maxExpansions = plane * 2 }) => {
+  const connect = ({ net, width, starts, goals, isGoal, radius, canRip, ripCost, allowSwitch, maxExpansions = plane * depth }) => {
     const banned = new Set()
     for (let attempt = 0; attempt < FIX_TRIES; attempt++) {
       const path = findPath({ starts, goals, isGoal, net, width, canRip, ripCost, banned, allowSwitch, maxExpansions })
@@ -249,7 +259,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       const options = { canRip, hits }
       let clean = true
       for (const track of result.tracks) {
-        const layer = LAYERS.indexOf(track.layer)
+        const layer = layerNames.indexOf(track.layer)
         for (let index = 1; index < track.points.length; index++) {
           const [a, b] = [track.points[index - 1], track.points[index]]
           if (obstacles.trackLevel(a, b, layer, width, net, options) !== HARD) continue
@@ -266,7 +276,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
         for (const node of path) if (segmentDistance(pointAt(node), [via.x, via.y], [via.x, via.y]) < 1e-3) banned.add(-1 - node % plane)
       }
       if (clean) {
-        for (const track of result.tracks) track.radius = obstacles.safeRadius(track.points, LAYERS.indexOf(track.layer), width, net, radius, { canRip: null, skip: undefined })
+        for (const track of result.tracks) track.radius = obstacles.safeRadius(track.points, layerNames.indexOf(track.layer), width, net, radius, { canRip: null, skip: undefined })
         return { ...result, hits, path }
       }
       if (!banned.size) return null
@@ -280,12 +290,13 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
 const radiusFor = (pcb, net, width, wanted) => wanted ?? cornerRadius(pcb, net, width, Math.max(0.5, Math.min(2, width * 1.5)))
 
 export function routeConnection(pcb, fromPad, toPad, options = {}) {
+  const rules = fabRules(pcb)
   const pads = options.pads || boardState(pcb).pads
   const net = options.net ?? fromPad.net ?? toPad.net ?? ''
-  const clearance = Math.max(JLCPCB.minClearance, options.clearance ?? JLCPCB.clearance)
-  const width = Math.max(JLCPCB.minTrackWidth, options.width ?? suggestTrackWidth(net, [fromPad, toPad].map(pad => ({ ...pad, net })), pcb))
-  const router = createRouter(pcb, pads, { step: options.step ?? 0.25, clearance, viaSize: options.viaSize ?? 0.6, viaDrill: options.viaDrill ?? 0.3, viaCost: options.viaCost })
-  const only = options.layer && LAYERS.includes(options.layer) ? options.layer : null
+  const clearance = Math.max(rules.minClearance, options.clearance ?? rules.clearance)
+  const width = Math.max(rules.minTrackWidth, options.width ?? suggestTrackWidth(net, [fromPad, toPad].map(pad => ({ ...pad, net })), pcb))
+  const router = createRouter(pcb, pads, { step: options.step ?? (copperLayers(pcb).length > 2 ? 0.2 : 0.25), clearance, viaSize: options.viaSize ?? rules.viaSize, viaDrill: options.viaDrill ?? rules.viaDrill, viaCost: options.viaCost })
+  const only = options.layer && copperLayers(pcb).includes(options.layer) ? options.layer : null
   const layersOf = (pad, strict) => only && pad.layers.includes(only) && strict ? [only] : pad.layers
   const starts = router.accessPoints({ ...fromPad, net }, width, layersOf(fromPad, true), {})
   const goals = router.accessPoints({ ...toPad, net }, width, layersOf(toPad, options.allowSwitch === false), {})
@@ -318,7 +329,8 @@ function spanningJobs(pads, nets, groupOf) {
 }
 
 export function autoRoute(pcb, options = {}) {
-  const clearance = Math.max(JLCPCB.minClearance, options.clearance ?? JLCPCB.clearance)
+  const rules = fabRules(pcb)
+  const clearance = Math.max(rules.minClearance, options.clearance ?? rules.clearance)
   const verifyPasses = Math.max(2, options.verifyPasses ?? 2)
   const deadline = Date.now() + (options.timeMs ?? 60000)
   if (options.reroute) {
@@ -328,7 +340,7 @@ export function autoRoute(pcb, options = {}) {
   pcb.tracks ||= []
   pcb.vias ||= []
   const pads = boardState(pcb).pads
-  const router = createRouter(pcb, pads, { step: options.step ?? 0.25, clearance, viaSize: options.viaSize ?? 0.6, viaDrill: options.viaDrill ?? 0.3 })
+  const router = createRouter(pcb, pads, { step: options.step ?? (copperLayers(pcb).length > 2 ? 0.2 : 0.25), clearance, viaSize: options.viaSize ?? rules.viaSize, viaDrill: options.viaDrill ?? rules.viaDrill })
   const { obstacles } = router
   const used = new Set([...pcb.tracks, ...pcb.vias].map(item => item.id))
   let counter = 0
@@ -381,8 +393,8 @@ export function autoRoute(pcb, options = {}) {
   const widthsFor = job => {
     const wanted = options.width ?? netWidth(pcb, job.net)
     const ends = [job.from, job.to].filter(Boolean)
-    const fits = Math.max(JLCPCB.recommendedTrackWidth, round(Math.min(wanted, ...ends.map(pad => padSpan(pad) * NECK))))
-    return [...new Set([fits, JLCPCB.recommendedTrackWidth])]
+    const fits = Math.max(rules.recommendedTrackWidth, round(Math.min(wanted, ...ends.map(pad => padSpan(pad) * NECK))))
+    return [...new Set([fits, rules.recommendedTrackWidth])]
   }
 
   const settle = (job, dropped) => {
@@ -397,8 +409,8 @@ export function autoRoute(pcb, options = {}) {
       const goals = job.to ? router.accessPoints(job.to, width, job.to.layers, access) : null
       if (goals) for (const host of target.jobs) for (const [index, entry] of copperOf(host)) if (!goals.has(index)) goals.set(index, entry)
       if (goals && !goals.size) continue
-      const side = LAYERS.indexOf(job.from.layers[0])
-      const plane = job.stitch && pouredLayers.get(job.net).some(layer => LAYERS.indexOf(layer) !== side)
+      const side = job.from.layers[0]
+      const plane = job.stitch && pouredLayers.get(job.net).some(layer => layer !== side)
       const found = router.connect({
         net: job.net, width, starts, goals, radius: radiusFor(pcb, job.net, width, options.radius),
         canRip: soft ? canRip : undefined, ripCost: 3 * (1 + job.rips),
@@ -408,7 +420,7 @@ export function autoRoute(pcb, options = {}) {
       if (!found) continue
       if (job.stitch) {
         const [x, y] = router.pointAt(found.path.at(-1))
-        found.vias.push({ x, y, size: options.viaSize ?? 0.6, drill: options.viaDrill ?? 0.3, net: job.net })
+        found.vias.push({ x, y, size: options.viaSize ?? rules.viaSize, drill: options.viaDrill ?? rules.viaDrill, net: job.net })
       }
       const host = goals?.get(found.path.at(-1))?.host
       if (host && !found.hits.has(host)) found.hosts = new Set([host])

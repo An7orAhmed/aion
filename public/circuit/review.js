@@ -2,12 +2,14 @@ import { boardPads, defOf, pinsOf, pointToPadDistance, schematicNets, segmentDis
 import { shapeBounds } from './edit.js'
 import { isGround, isPower, netWidth } from './netclass.js'
 import { normalizePours } from './pour.js'
+import { localNets } from './wire.js'
 import { copperQuality, qualityTotals } from './quality.js'
 
 const CAP_REACH = 5
 const MANY_VIAS = 6
 const SECTION_SIZE = 12
 const SHORT_LEG = 0.3
+const LOOSE_SHARE = 0.4
 const isIc = part => /^(U|IC)\d/i.test(part.ref)
 const isCap = ref => /^C\d/i.test(ref)
 const refOf = key => key.slice(0, key.indexOf('.'))
@@ -106,6 +108,9 @@ function reviewSheet(sch) {
       if (!pins.some(pin => isCap(refOf(pin)) && grounded.has(refOf(pin)))) found.push(`${part.ref} has no capacitor from ${name} to ground`)
     }
   }
+  const local = localNets(sch)
+  const loose = local.filter(net => !net.wired)
+  if (loose.length > 2 && loose.length > local.length * LOOSE_SHARE) found.unshift(`${loose.length} of ${local.length} local nets have labels but no wire, draw them with connect: ${loose.slice(0, 8).map(net => net.name).join(', ')}`)
   const sections = Math.ceil(sch.parts.length / SECTION_SIZE)
   if (sections > 1 && (sch.texts || []).length < sections) found.push(`${sch.parts.length} parts but ${(sch.texts || []).length} section titles, use about ${sections}`)
   return found

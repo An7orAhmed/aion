@@ -43,7 +43,7 @@ function segDistSq(px, py, ax, ay, bx, by) {
 
 export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   const {
-    pads, ratsnest, groups,
+    pads, ratsnest, groups, layers,
     JLCPCB, round,
     segmentDistance, segSegDistance, pointToPadDistance, segmentToPadDistance
   } = ctx
@@ -356,7 +356,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   // --- Algorithm 2: Independent Multi-Pass Raster Copper-Mask & Flood-Fill Short Detector ---
   const ow = Math.max(4, design.outline?.w || 50)
   const oh = Math.max(4, design.outline?.h || 40)
-  const baseStep = options.rasterStep ?? (ow * oh > 40000 ? 0.15 : 0.1)
+  const baseStep = options.rasterStep ?? (JLCPCB.minClearance < 0.127 ? 0.06 : ow * oh > 40000 ? 0.15 : 0.1)
   const netNames = ['']
   const netToIdx = new Map()
   const netIndex = name => {
@@ -381,7 +381,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     const cols = Math.max(8, Math.ceil(ow / baseStep) + 2)
     const rows = Math.max(8, Math.ceil(oh / baseStep) + 2)
     const plane = cols * rows
-    const grid = new Int32Array(plane * 2)
+    const grid = new Int32Array(plane * layers.length)
     const rx0 = ox0 - baseStep + cfg.offX
     const ry0 = oy0 - baseStep + cfg.offY
     let passHits = 0
@@ -394,7 +394,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (prev === 0) {
         grid[idx] = id
       } else if (prev > 0 && id > 0 && prev !== id) {
-        recordShort(netNames[prev], netNames[id], cfg.name, `${li ? 'B.Cu' : 'F.Cu'} @ ${round(rx0 + gx * baseStep)},${round(ry0 + gy * baseStep)}`)
+        recordShort(netNames[prev], netNames[id], cfg.name, `${layers[li]} @ ${round(rx0 + gx * baseStep)},${round(ry0 + gy * baseStep)}`)
         passHits++
       } else if (prev < 0 && id > 0) {
         grid[idx] = id
@@ -416,7 +416,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     }
 
     for (const p of pours) {
-      const li = p.pour.layer === 'B.Cu' ? 1 : 0
+      const li = layers.indexOf(p.pour.layer)
+      if (li < 0) continue
       const nid = netIndex(p.pour.net) || anonId--
       const pg = p.grid
       const pgMask = pg.mask
@@ -435,7 +436,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
           const prev = grid[idx]
           if (prev === 0) grid[idx] = nid
           else if (prev > 0 && nid > 0 && prev !== nid) {
-            recordShort(netNames[prev], netNames[nid], cfg.name, `${li ? 'B.Cu' : 'F.Cu'} @ ${round(rx0 + gx * baseStep)},${round(ry0 + gy * baseStep)}`)
+            recordShort(netNames[prev], netNames[nid], cfg.name, `${layers[li]} @ ${round(rx0 + gx * baseStep)},${round(ry0 + gy * baseStep)}`)
             passHits++
           } else if (prev < 0 && nid > 0) grid[idx] = nid
         }
@@ -444,7 +445,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
     for (let i = 0; i < tracks.length; i++) {
       const t = tracks[i]
-      const li = t.layer === 'B.Cu' ? 1 : 0
+      const li = Math.max(0, layers.indexOf(t.layer))
       const nid = netIndex(trackNet[i]) || anonId--
       const rad = (t.width || 0.25) / 2 + cfg.bloat
       const rSq = rad * rad
@@ -471,7 +472,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
             const prev = grid[idx]
             if (prev === 0) grid[idx] = nid
             else if (prev > 0 && nid > 0 && prev !== nid) {
-              recordShort(netNames[prev], netNames[nid], cfg.name, `${li ? 'B.Cu' : 'F.Cu'} @ ${round(x)},${round(y)}`)
+              recordShort(netNames[prev], netNames[nid], cfg.name, `${layers[li]} @ ${round(x)},${round(y)}`)
               passHits++
             } else if (prev < 0 && nid > 0) grid[idx] = nid
           }
@@ -485,7 +486,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const rx = (pad.rw ?? pad.w) / 2 + cfg.bloat
       const ry = (pad.rh ?? pad.h) / 2 + cfg.bloat
       for (const layer of pad.layers) {
-        const li = layer === 'B.Cu' ? 1 : 0
+        const li = layers.indexOf(layer)
         paintBox(li, pad.x - rx, pad.x + rx, pad.y - ry, pad.y + ry, nid, (x, y) => pointToPadDistance([x, y], pad) <= cfg.bloat)
       }
       if (pad.drill) {
@@ -500,7 +501,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const nid = netIndex(viaNet[i]) || anonId--
       const r = (v.size || 0.7) / 2 + cfg.bloat
       const rSq = r * r
-      for (let li = 0; li < 2; li++) {
+      for (let li = 0; li < layers.length; li++) {
         paintBox(li, v.x - r, v.x + r, v.y - r, v.y + r, nid, (x, y) => (x - v.x) ** 2 + (y - v.y) ** 2 <= rSq)
       }
       const gx = Math.round((v.x - rx0) / baseStep)
@@ -511,9 +512,9 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     const bridgeMask = new Uint8Array(plane)
     for (const bIdx of bridges) bridgeMask[bIdx] = 1
 
-    const visited = new Uint8Array(plane * 2)
-    const queue = new Int32Array(plane * 2)
-    for (let start = 0; start < plane * 2; start++) {
+    const visited = new Uint8Array(plane * layers.length)
+    const queue = new Int32Array(plane * layers.length)
+    for (let start = 0; start < plane * layers.length; start++) {
       if (!grid[start] || visited[start]) continue
       let head = 0, tail = 0
       visited[start] = 1
@@ -530,7 +531,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
             seenNets.add(val)
           }
         }
-        const li = cur >= plane ? 1 : 0
+        const li = (cur / plane) | 0
         const rem = cur - li * plane
         const gy = (rem / cols) | 0
         const gx = rem - gy * cols
@@ -539,8 +540,10 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (gy > 0) { const n = cur - cols; if (grid[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
         if (gy + 1 < rows) { const n = cur + cols; if (grid[n] && !visited[n]) { visited[n] = 1; queue[tail++] = n } }
         if (bridgeMask[rem]) {
-          const other = (1 - li) * plane + rem
-          if (grid[other] && !visited[other]) { visited[other] = 1; queue[tail++] = other }
+          for (let target = 0; target < layers.length; target++) {
+            const other = target * plane + rem
+            if (target !== li && grid[other] && !visited[other]) { visited[other] = 1; queue[tail++] = other }
+          }
         }
       }
       if (seenNets) {

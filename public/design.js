@@ -4,7 +4,7 @@ import { pages, top, state, on } from './shared.js'
 import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { ACTIVE, allRuns } from './live.js'
-import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
+import { GRID, copperLayers, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
@@ -25,6 +25,11 @@ import { diffBoards } from './circuit/diff.js'
 import { askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
+const layerClass = layer => layer === 'B.Cu' ? 'back' : layer?.startsWith('In') ? `inner ${layer.split('.')[0].toLowerCase()}` : ''
+const nextLayer = (design, layer) => {
+  const layers = copperLayers(design)
+  return layers[(layers.indexOf(layer) + 1) % layers.length]
+}
 const HISTORY = 100
 const SPLIT_KEY = 'design-split-dir'
 const UNIT_KEY = 'design-unit'
@@ -622,6 +627,7 @@ function createView(host, project, file) {
 
   function render() {
     const d = view.design
+    if (kind === 'pcb' && !copperLayers(d).includes(view.layer)) view.layer = 'F.Cu'
     if (!d) return
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
@@ -670,7 +676,7 @@ function createView(host, project, file) {
         if (!p.rings.length) continue
         const pdim = p.pour.layer !== view.layer ? 'dim' : ''
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
-        out.push(`<path class="cv-pour-fill ${p.pour.layer === 'B.Cu' ? 'back' : ''} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
+        out.push(`<path class="cv-pour-fill ${layerClass(p.pour.layer)} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
       }
       out.push(`<path class="cv-outline" d="${boardPath}"/>`)
       const pourList = normalizePours(d)
@@ -686,7 +692,7 @@ function createView(host, project, file) {
     const track = item => {
       const dim = item.layer !== view.layer ? 'dim' : ''
       const nh = activeNet && (item.net === activeNet || activeRoots?.has(bstate.groups.find(item.id))) ? 'net-hl' : ''
-      return lineSvg(item, `cv-track ${item.layer === 'B.Cu' ? 'back' : ''} ${dim} ${nh}`, item.width, Math.max(item.width + 0.5, 0.9), true)
+      return lineSvg(item, `cv-track ${layerClass(item.layer)} ${dim} ${nh}`, item.width, Math.max(item.width + 0.5, 0.9), true)
     }
     for (const item of [...(d.tracks || [])].sort((a, b) => (a.layer === view.layer) - (b.layer === view.layer))) out.push(track(item))
     for (const wire of d.wires || []) out.push(lineSvg(wire, `cv-wire ${activeWireIds.has(wire.id) ? 'net-hl' : ''}`, 0.25, 1.1))
@@ -738,7 +744,7 @@ function createView(host, project, file) {
         const next = points[(index + 1) % points.length]
         return `<circle class="cv-zmid" data-zedge="${index}" cx="${round((corner[0] + next[0]) / 2)}" cy="${round((corner[1] + next[1]) / 2)}" r="0.6"/><circle class="cv-zcorner" data-zcorner="${index}" cx="${corner[0]}" cy="${corner[1]}" r="0.8"/>`
       }).join('') : ''
-      out.push(`<g data-id="${zone.id}" class="${classes(zone, 'cv-zone')} ${zone.layer === 'B.Cu' ? 'back' : ''} ${zone.layer !== view.layer && !view.selected.has(zone.id) ? 'dim' : ''}"><path d="${path}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${path}"/>${handles}</g>`)
+      out.push(`<g data-id="${zone.id}" class="${classes(zone, 'cv-zone')} ${layerClass(zone.layer)} ${zone.layer !== view.layer && !view.selected.has(zone.id) ? 'dim' : ''}"><path d="${path}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${path}"/>${handles}</g>`)
     }
     if (view.zoneDraft) {
       const points = [...view.zoneDraft, view.raw]
@@ -779,7 +785,7 @@ function createView(host, project, file) {
     const layerButton = $('[data-do="layer"]', host)
     if (layerButton) {
       layerButton.textContent = view.layer
-      layerButton.classList.toggle('back', view.layer === 'B.Cu')
+      layerButton.className = `btn sm ${layerClass(view.layer)}`
     }
     const widthButton = $('[data-do="width"]', host)
     if (widthButton) widthButton.textContent = size(view.trackWidth)
@@ -793,7 +799,7 @@ function createView(host, project, file) {
     const pourButton = $('[data-do="pour"]', host)
     if (pourButton) {
       const pours = plainPours(d)
-      const label = pours.length > 1 ? 'Pour F+B' : pours.length === 1 ? `Pour ${pours[0].layer[0]}` : 'Pour'
+      const label = pours.length ? `Pour ${pours.map(pour => pour.layer.split('.')[0]).join('+')}` : 'Pour'
       const lbl = $('.cv-blbl', pourButton)
       if (lbl) lbl.textContent = label
       pourButton.title = `Copper pour: ${label}`
@@ -935,7 +941,7 @@ function createView(host, project, file) {
     const m = modal('Copper zone', `
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label for="cvzn">Net</label><select class="input" id="cvzn">${nets.map(net => `<option ${net === now.net ? 'selected' : ''}>${esc(net)}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${LAYERS.map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${copperLayers(view.design).map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
         <div class="field" style="flex:1"><label for="cvzt">Pads</label><select class="input" id="cvzt"><option value="thermal">Thermal</option><option value="solid" ${now.thermalRelief ? '' : 'selected'}>Solid</option></select></div>
       </div>
       <div class="row" style="gap:8px">${number('cvzc', 'Clearance (mm)', now.clearance)}${number('cvzw', 'Min width (mm)', now.minWidth)}</div>`, `<button class="btn primary" id="ok" aria-label="Save zone">${icon('check')}</button>`)
@@ -1004,7 +1010,7 @@ function createView(host, project, file) {
     const end = pts.at(-1)
     view.draft = pts
     if (pts.length > 1) finishDraft({ via: true })
-    view.layer = LAYERS[1 - LAYERS.indexOf(view.layer)]
+    view.layer = nextLayer(view.design, view.layer)
     view.draft = [end]
     render()
   }
@@ -1444,7 +1450,7 @@ function createView(host, project, file) {
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS[unit].map(w => `<option value="${w}">`).join('')}</datalist></div>
         <div class="field" style="flex:1"><label>Corner radius (mm)</label><input class="input mono" id="cvtr" type="number" step="0.1" min="0" max="5" value="${trackCornerRadius(line)}" data-nodraft></div>
-        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${LAYERS.map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${copperLayers(view.design).map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>Net</label><input class="input mono" id="cvtn" value="${esc(line.net || '')}" list="cvtns" data-nodraft><datalist id="cvtns">${Object.keys(d.nets || {}).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="small muted">Length ${tracks.reduce((s, t) => s + lineLength(t.points), 0).toFixed(2)} mm</div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
@@ -1516,7 +1522,7 @@ function createView(host, project, file) {
     redo: () => step(view.redo, view.undo),
     fit: () => fit(),
     layer: () => {
-      view.layer = LAYERS[1 - LAYERS.indexOf(view.layer)]
+      view.layer = nextLayer(view.design, view.layer)
       render()
     },
     width: event => {
@@ -1529,9 +1535,12 @@ function createView(host, project, file) {
     unit: toggleUnit,
     pour: () => {
       change(design => {
-        const cur = plainPours(design)
+        const isInner = pour => pour.layer.startsWith('In')
+        const inner = plainPours(design).filter(isInner)
+        const cur = plainPours(design).filter(pour => !isInner(pour))
         const layers = !cur.length ? ['B.Cu'] : cur.length > 1 ? [] : cur[0].layer === 'B.Cu' ? ['F.Cu'] : ['F.Cu', 'B.Cu']
         setBoardPours(design, layers, { net: 'GND', clearance: 0.3, cornerRadius: 0.9 })
+        if (inner.length) design.pours = [...inner, ...(design.pours || [])]
       })
     },
     autoroute: event => {
@@ -1718,7 +1727,7 @@ function createView(host, project, file) {
     if (view.tool === 'via') {
       const [x, y] = snapped(point)
       return change(design => {
-        const net = netAt(design, [x, y], view.layer) || netAt(design, [x, y], view.layer === 'F.Cu' ? 'B.Cu' : 'F.Cu')
+        const net = netAt(design, [x, y], view.layer) || copperLayers(design).map(layer => netAt(design, [x, y], layer)).find(Boolean)
         design.vias.push({ id: newId(design, 'v'), net, x, y, size: 0.8, drill: 0.4 })
       })
     }
@@ -2252,6 +2261,7 @@ on('designAi', () => {
   const postset = [
     'Design & manufacturing requirements:',
     '- Run the CLI `rules` command first and follow it, it has the current schematic, placement, routing and mains safety rules.',
+    '- Schematic: real wires between parts of a block, parts in signal order. Labels only for supplies, buses and links between blocks.',
     '- Over 25 parts: plan blocks, power tree and net names before drawing, then build and check one block at a time.',
     '- Finish with `clean`, `check --passes 3` and `review`. Report 0 errors and 0 unrouted only when `check` shows it.'
   ].join('\n')

@@ -366,3 +366,20 @@
 - [x] A track under a part body can be clicked and dragged alone, a click on one of many selected items keeps only that item
 - [x] Copper pour is refilled once on drop, not on every move
 - [ ] A footprint can still be dropped on other copper, `check` shows it
+
+## Multilayer boards
+- [x] Core, router, check, clean, polish, slide, pour on N layers
+- [x] CLI `layers`, `fab`, rules text
+- [x] Gerber and KiCad inner layers, KiCad DRC clean on 4 and 6 layers
+- [x] Canvas layer switch and colors, checked in a browser
+- [x] Pour button keeps the inner planes, router stays off poured inner layers when it can
+- [x] Router clearance matches `check` to 0.1 um, pour hole gap 0.35mm above 2 layers
+- [ ] Set the layer count from the canvas, now only `layers <pcb> 4`
+- [ ] PDF print of inner layers
+- [ ] Blind vias, length matching
+
+## Schematic wiring
+- [x] `connect` draws a real wire when both pins are close on one sheet, labels only for supplies and far pins
+- [x] `review` flags sheets made of labels without wires
+- [x] Rules and AI prompt ask for wired blocks in signal order
+- [ ] Turn an old label only sheet into a wired one

@@ -154,3 +154,20 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🎯 KiCad match | `public/circuit/labels.js` holds text and junction layout for canvas and export. Pour holes joined by `solidPolygons`, round tracks by `trackPieces` in `geometry.js` |
 | ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG export, 4 layers |
 
+
+## Phase 13: multilayer boards
+
+| Area | How |
+|---|---|
+| 🧱 Stack | `layers` on the board (2, 4, 6, 8). `copperLayers()` in `core.js`: F.Cu, In1.Cu…, B.Cu |
+| 📏 Fab rules | `fabRules()`: JLCPCB 2 layer values, finer ones above 2 layers, `fab` on the board overrides |
+| 🧭 Router, check, pour | N planes, through vias only. `PLANE_COST` in `router.js` keeps signals off poured inner layers, pour gap stays 0.2mm or more since the pour grid is coarse |
+| 📤 Export | Inner Gerbers, KiCad inner layers |
+| ⏭️ Later | Blind and buried vias, length matching, impedance, inner layers in PDF |
+
+## Phase 14: wired schematics
+
+| Area | How |
+|---|---|
+| 〰️ Wires | `wirePins()` in `public/circuit/wire.js`: grid search around parts, keeps the netlist or falls back to labels |
+| 🔎 Review | `localNets()` counts near pins joined only by labels |

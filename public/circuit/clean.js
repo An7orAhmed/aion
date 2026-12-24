@@ -1,4 +1,4 @@
-import { LAYERS, JLCPCB, boardState, pinsOf, pointToPadDistance, round, schematicNets, segmentDistance, segmentToPadDistance, verifyBoard } from './core.js'
+import { copperLayers, fabRules, boardState, pinsOf, pointToPadDistance, round, schematicNets, segmentDistance, segmentToPadDistance, verifyBoard } from './core.js'
 import { cornerRadius, isPower, netWidth } from './netclass.js'
 import { createObstacles, FREE } from './obstacles.js'
 import { computeAllPours, normalizePours } from './pour.js'
@@ -131,7 +131,7 @@ function trimLoose(pcb) {
     else pcb.tracks.splice(pcb.tracks.indexOf(track), 1)
     return true
   }
-  const isOrphan = via => via.net && LAYERS.filter(layer => covered(via.net, layer, [via.x, via.y])
+  const isOrphan = via => via.net && copperLayers(pcb).filter(layer => covered(via.net, layer, [via.x, via.y])
     || pads.some(pad => pad.layers.includes(layer) && pointToPadDistance([via.x, via.y], pad) <= via.size / 2 + TOUCH)
     || pcb.tracks.some(track => track.layer === layer && onPath([via.x, via.y], track.points, (via.size + track.width) / 2 + TOUCH))).length < 2
 
@@ -215,7 +215,7 @@ function straighten(pcb, clearance) {
   const obstacles = createObstacles(pcb, pads, clearance)
   let improved = 0
   for (const track of pcb.tracks) {
-    const layer = LAYERS.indexOf(track.layer)
+    const layer = copperLayers(pcb).indexOf(track.layer)
     const clear = points => obstacles.pathLevel(points, layer, track.width, track.net, {}) === FREE
     const isFine = end => pads.some(pad => pad.net === track.net && Math.min(pad.rw, pad.rh) < FINE_PAD && pointToPadDistance(end, pad) <= TOUCH)
     if (!track.net || track.points.length < 3 || !clear(track.points)) continue
@@ -270,7 +270,7 @@ function widenSupply(pcb, clearance, net) {
   for (const track of [...pcb.tracks]) {
     const wanted = netWidth(pcb, net)
     if (track.net !== net || track.width >= wanted - 0.01) continue
-    const layer = LAYERS.indexOf(track.layer)
+    const layer = copperLayers(pcb).indexOf(track.layer)
     const total = lengthOf(track.points)
     const count = Math.ceil(total / PIECE)
     const fits = Array.from({ length: count }, (_, index) => {
@@ -435,7 +435,7 @@ function cleanSheet(sch) {
   return { steps, before, after: totals() }
 }
 
-export function cleanDesign(design, { clearance = JLCPCB.clearance } = {}) {
+export function cleanDesign(design, { clearance = fabRules(design).clearance } = {}) {
   const result = design.kind === 'sch' ? cleanSheet(design) : cleanBoard(design, clearance)
   const pruned = pruneDefs(design)
   if (pruned) result.steps.push({ name: 'unused part data', count: pruned })

@@ -1,14 +1,17 @@
-import { JLCPCB, LAYERS, pointToPadDistance, segmentDistance, segmentToPadDistance, segSegDistance } from './core.js'
+import { copperLayers, fabRules, pointToPadDistance, segmentDistance, segmentToPadDistance, segSegDistance } from './core.js'
 import { outlineProbe, tessellateTrack, trackCornerRadius } from './geometry.js'
 import { isolationGap, netClearance } from './netclass.js'
 
 const BUCKET = 2
-const TOLERANCE = 1e-3
+const TOLERANCE = 1e-4
 const EDGE_SAMPLE = 0.2
 export const [FREE, SOFT, HARD] = [0, 1, 2]
 
 export function createObstacles(pcb, pads, clearance) {
-  const buckets = [new Map(), new Map()]
+  const layerNames = copperLayers(pcb)
+  const everyLayer = layerNames.map((_, index) => index)
+  const rules = fabRules(pcb)
+  const buckets = layerNames.map(() => new Map())
   const byOwner = new Map()
   const clearances = new Map()
   const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = pcb.outline || {}
@@ -42,7 +45,7 @@ export function createObstacles(pcb, pads, clearance) {
   }
 
   const insert = item => {
-    item.gap = gapOf(item.net)
+    item.gap = Math.max(gapOf(item.net), item.pad?.drill && !item.pad.num ? rules.minEdgeClearance : 0)
     widest = Math.max(widest, item.gap)
     for (const layer of item.layers) eachBucket(item.box, key => {
       const list = buckets[layer].get(key)
@@ -57,7 +60,7 @@ export function createObstacles(pcb, pads, clearance) {
 
   const addTrack = (track, owner = track.id) => {
     const half = (track.width || 0.25) / 2
-    const layers = [LAYERS.indexOf(track.layer)]
+    const layers = [layerNames.indexOf(track.layer)]
     const points = tessellateTrack(track.points || [], trackCornerRadius(track), 0.02)
     for (let index = 1; index < points.length; index++) {
       const [a, b] = [points[index - 1], points[index]]
@@ -67,7 +70,7 @@ export function createObstacles(pcb, pads, clearance) {
 
   const addVia = (via, owner = via.id) => {
     const half = (via.size || 0.7) / 2
-    insert({ kind: 'via', net: via.net || '', owner, half, drill: via.drill || 0.35, a: [via.x, via.y], layers: [0, 1], box: [via.x - half, via.y - half, via.x + half, via.y + half] })
+    insert({ kind: 'via', net: via.net || '', owner, half, drill: via.drill || 0.35, a: [via.x, via.y], layers: everyLayer, box: [via.x - half, via.y - half, via.x + half, via.y + half] })
   }
 
   const remove = owner => {
@@ -81,7 +84,7 @@ export function createObstacles(pcb, pads, clearance) {
 
   for (const pad of pads) {
     const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
-    insert({ kind: 'pad', net: pad.net || '', pad, drill: pad.drill || 0, layers: pad.layers.map(layer => LAYERS.indexOf(layer)), box: [pad.x - hx, pad.y - hy, pad.x + hx, pad.y + hy] })
+    insert({ kind: 'pad', net: pad.net || '', pad, drill: pad.drill || 0, layers: pad.layers.map(layer => layerNames.indexOf(layer)), box: [pad.x - hx, pad.y - hy, pad.x + hx, pad.y + hy] })
   }
 
   const distanceTo = (item, a, b) => {
@@ -106,7 +109,7 @@ export function createObstacles(pcb, pads, clearance) {
     const steps = a === b ? 0 : Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / EDGE_SAMPLE)
     for (let index = 0; index <= steps; index++) {
       const ratio = steps ? index / steps : 0
-      if (edgeDistance(a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio) - half < JLCPCB.minEdgeClearance - TOLERANCE) return false
+      if (edgeDistance(a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio) - half < rules.minEdgeClearance - TOLERANCE) return false
     }
     return true
   }
@@ -133,13 +136,13 @@ export function createObstacles(pcb, pads, clearance) {
   const viaLevel = (point, size, drill, net, options = {}) => {
     if (!edgeFree(point, point, size / 2)) return HARD
     let level = FREE
-    for (const layer of [0, 1]) {
+    for (const layer of everyLayer) {
       level = Math.max(level, copperLevel(point, point, layer, size / 2, net, options))
       if (level === HARD) return HARD
-      scan(point, point, layer, size / 2 + JLCPCB.minHoleClearance + 1.5, item => {
+      scan(point, point, layer, size / 2 + rules.minHoleClearance + 1.5, item => {
         if (item.kind === 'track') return false
         const center = item.kind === 'pad' ? [item.pad.x, item.pad.y] : item.a
-        const holeClash = item.drill && Math.hypot(point[0] - center[0], point[1] - center[1]) - (drill + item.drill) / 2 < JLCPCB.minHoleClearance + TOLERANCE
+        const holeClash = item.drill && Math.hypot(point[0] - center[0], point[1] - center[1]) - (drill + item.drill) / 2 < rules.minHoleClearance + TOLERANCE
         const inPad = item.kind === 'pad' && net && item.net === net && distanceTo(item, point, point) < size / 2 + 0.02
         if (!holeClash && !inPad) return false
         if (item.owner === undefined || !options.canRip?.(item.owner)) {

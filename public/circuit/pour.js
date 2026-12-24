@@ -1,5 +1,6 @@
 import { trackCornerRadius, tessellateTrack, outlineProbe, ringProbe } from './geometry.js'
 import { netClearance } from './netclass.js'
+import { fabRules } from './core.js'
 
 const pourCache = new Map()
 const MAX_CACHE = 24
@@ -287,7 +288,7 @@ function pourSignature(pcb, pourDef, step) {
     (pcb.parts || []).map(p => [p.id, p.x, p.y, p.rot, p.side, p.footprint]),
     (pcb.tracks || []).filter(t => t.layer === pourDef.layer).map(t => [t.id, t.net, t.width, t.radius, t.points]),
     (pcb.vias || []).map(v => [v.id, v.net, v.x, v.y, v.size, v.drill]),
-    pcb.nets, pcb.classes, zonesAbove(pcb, pourDef)
+    pcb.nets, pcb.classes, fabRules(pcb).holeToPour, zonesAbove(pcb, pourDef)
   ])
 }
 
@@ -381,6 +382,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
   const clearanceTo = net => netClearance(pcb, net, ownClearance)
   const padMargin = effStep * 1.5
+  const { holeToPour, minEdgeClearance } = fabRules(pcb)
   for (const { net, points, clearance } of zonesAbove(pcb, pourDef)) {
     const probe = ringProbe(points)
     const gap = Math.max(clearanceTo(net), clearance)
@@ -400,8 +402,8 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
       if (pourDef.thermalRelief) ownPads.push([pad, rx, ry])
       continue
     }
-    const drillR = pad.drill ? pad.drill * 0.5 + 0.5 : 0
-    const clr = clearanceTo(pad.net)
+    const drillR = pad.drill ? pad.drill * 0.5 + holeToPour : 0
+    const clr = Math.max(clearanceTo(pad.net), pad.drill && !pad.num ? minEdgeClearance : 0)
     const m = Math.max(clr, drillR) + padMargin
     applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
       let d = padDist(x, y, pad) - clr
@@ -434,7 +436,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
       sameNetSeeds.push([via.x, via.y])
       continue
     }
-    const r = Math.max((via.size || 0.7) * 0.5 + clearanceTo(via.net), (via.drill || 0.35) * 0.5 + 0.5)
+    const r = Math.max((via.size || 0.7) * 0.5 + clearanceTo(via.net), (via.drill || 0.35) * 0.5 + holeToPour)
     const m = r + padMargin
     applyRect(via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
   }

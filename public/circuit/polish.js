@@ -1,4 +1,4 @@
-import { JLCPCB, LAYERS, boardPads, boardState, pointToPadDistance, round, segmentDistance } from './core.js'
+import { copperLayers, fabRules, boardPads, boardState, pointToPadDistance, round, segmentDistance } from './core.js'
 import { tessellateTrack, trackCornerRadius } from './geometry.js'
 import { FREE } from './obstacles.js'
 import { copperQuality, jointProblems, trackProblems } from './quality.js'
@@ -79,10 +79,10 @@ export function pullTaut(points, startReach, endReach) {
   return isForward ? simplifyPoints(next) : points
 }
 
-export function polishBoard(pcb, { clearance = JLCPCB.clearance, step = 0.2, rounds = 4, widths = {}, timeMs = 300000, log = () => {} } = {}) {
+export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0.2, rounds = 4, widths = {}, timeMs = 300000, log = () => {} } = {}) {
   const deadline = Date.now() + timeMs
   const pads = boardPads(pcb)
-  const router = createRouter(pcb, pads, { step, clearance, viaSize: JLCPCB.minViaSize, viaDrill: JLCPCB.minViaDrill, bendCost: BEND_COST / step / 2, bias: 1 })
+  const router = createRouter(pcb, pads, { step, clearance, viaSize: fabRules(pcb).viaSize, viaDrill: fabRules(pcb).viaDrill, bendCost: BEND_COST / step / 2, bias: 1 })
   const { obstacles } = router
   const viaNets = new Set((pcb.vias || []).map(via => via.net))
   const byNet = new Map()
@@ -112,7 +112,7 @@ export function polishBoard(pcb, { clearance = JLCPCB.clearance, step = 0.2, rou
     const problems = tracks.reduce((sum, track) => sum + trackProblems(track, own).length, 0) + jointProblems(tracks, own).length
     const wanted = widthsFor(net)[0]
     const clashes = tracks.filter(track => hasClash(net, [track])).length
-    const open = clustersOf(net, tracks.find(track => track)?.layer || LAYERS[1], tracks).length - 1
+    const open = clustersOf(net, tracks.find(track => track)?.layer || 'B.Cu', tracks).length - 1
     return (clashes + Math.max(0, open)) * CLASH_COST + problems * PROBLEM_COST + tracks.reduce((sum, track) => sum + costOf(track.points) + Math.max(0, wanted - track.width) * lengthOf(track.points) * THIN_COST, 0)
   }
   const widthsFor = net => widths[net] || [netWidth(pcb, net)]
@@ -130,7 +130,7 @@ export function polishBoard(pcb, { clearance = JLCPCB.clearance, step = 0.2, rou
     return [...groups.values()].filter(group => group.pads.some(pad => pad.layers.includes(layer)))
   }
 
-  const fits = (points, layer, width, net) => obstacles.pathLevel(points, LAYERS.indexOf(layer), width, net, {}) === FREE
+  const fits = (points, layer, width, net) => obstacles.pathLevel(points, copperLayers(pcb).indexOf(layer), width, net, {}) === FREE
 
   const patternRoute = (group, others, layer, width, net) => {
     const own = padsOf.get(net) || []
@@ -170,7 +170,7 @@ export function polishBoard(pcb, { clearance = JLCPCB.clearance, step = 0.2, rou
       const [x0, x1, y0, y1] = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[1], b[1])]
       for (let gy = Math.max(0, Math.ceil((y0 - reach - oy) / step)); gy * step + oy <= y1 + reach; gy++) for (let gx = Math.max(0, Math.ceil((x0 - reach - ox) / step)); gx * step + ox <= x1 + reach; gx++) {
         const point = [round(ox + gx * step), round(oy + gy * step)]
-        if (segmentDistance(point, a, b) <= reach) cells.set((track.layer === LAYERS[1] ? router.plane : 0) + gy * cols + gx, { stub: [], length: TEE_COST / step, host: track })
+        if (segmentDistance(point, a, b) <= reach) cells.set(copperLayers(pcb).indexOf(track.layer) * router.plane + gy * cols + gx, { stub: [], length: TEE_COST / step, host: track })
       }
     }
     return cells
@@ -244,7 +244,7 @@ export function polishBoard(pcb, { clearance = JLCPCB.clearance, step = 0.2, rou
       if (!choice) return false
       const points = shorten(choice.points, layer, choice.width, net)
       const track = { id: freshId(), layer, net, width: choice.width, points }
-      track.radius = obstacles.safeRadius(points, LAYERS.indexOf(layer), track.width, net, cornerRadius(pcb, net, track.width, Math.max(0.5, Math.min(2, track.width * 1.4))))
+      track.radius = obstacles.safeRadius(points, copperLayers(pcb).indexOf(layer), track.width, net, cornerRadius(pcb, net, track.width, Math.max(0.5, Math.min(2, track.width * 1.4))))
       obstacles.addTrack(track)
       byNet.get(net).push(track)
     }
