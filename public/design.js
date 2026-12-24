@@ -18,20 +18,24 @@ import { openPdfExport } from './pdfexport.js'
 import { ORIENTATIONS, PAPERS, addSheet, moveSheet, nearestSheet, removeSheet, sheetBox, sheetFrame, sheetSize, splitSheets, updateSheet } from './circuit/sheets.js'
 import { cleanDesign } from './circuit/clean.js'
 import { TRACK_STYLES, fitCorners, setTrackStyle } from './circuit/trackstyle.js'
-import { cornerRadius, netStyle } from './circuit/netclass.js'
+import { classOf, cornerRadius, netStyle } from './circuit/netclass.js'
+import { GRIDS, TRACK_WIDTHS, UNITS, boardWidths, formatLength, nearest, otherUnit, parseLength, stepValue } from './circuit/units.js'
 import { diffBoards } from './circuit/diff.js'
 import { askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
 const HISTORY = 100
 const SPLIT_KEY = 'design-split-dir'
+const UNIT_KEY = 'design-unit'
+const HOLD_MS = 450
+const COARSE = { mm: 2, th: 0 }
+let unit = UNITS.includes(localStorage.getItem(UNIT_KEY)) ? localStorage.getItem(UNIT_KEY) : 'mm'
+const size = (mm, digits) => formatLength(mm, unit, digits)
 const splitDir = () => {
   const saved = localStorage.getItem(SPLIT_KEY)
   if (saved === 'rows' || saved === 'cols') return saved
   return innerWidth <= 1100 ? 'rows' : 'cols'
 }
-const GRIDS = { sch: [1.27, 2.54], pcb: [0.25, 0.5, 1, 1.27, 2.54] }
-const TRACK_WIDTHS = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.5, 2, 3]
 const STYLE_LABELS = { curved: ['trackCurved', 'Curved'], straight: ['trackStraight', '45°'], mixed: ['trackMixed', 'Mixed'] }
 const TOOLS = {
   sch: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
@@ -55,7 +59,7 @@ let compareProject = ''
 const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
-  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
+  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -68,6 +72,46 @@ function setActiveNet(name) {
   for (const v of views) v.render()
 }
 
+function toggleUnit() {
+  unit = otherUnit(unit)
+  localStorage.setItem(UNIT_KEY, unit)
+  for (const view of views) {
+    view.grid = nearest(GRIDS[view.kind][unit], view.grid)
+    if (view.design) view.render()
+  }
+}
+
+function askLength(title, value, [low, high], apply) {
+  const m = modal(title, `
+    <div class="row" style="gap:8px">
+      <input class="input mono" id="cvlen" style="flex:1" value="${size(value)}" aria-label="${title}" placeholder="40th, 1mm" autocomplete="off" data-nodraft>
+      <span class="chip mono" id="cvlenmatch"></span>
+    </div>`, `<button class="btn primary" id="ok" aria-label="Apply">${icon('check')}</button>`)
+  const input = $('#cvlen', m)
+  const read = () => {
+    const mm = parseLength(input.value, unit)
+    return mm >= low && mm <= high ? mm : null
+  }
+  const show = () => {
+    const mm = read()
+    $('#cvlenmatch', m).textContent = mm === null ? `${size(low)} to ${size(high)}` : `${formatLength(mm, 'mm')} = ${formatLength(mm, 'th')}`
+    $('#cvlenmatch', m).classList.toggle('bad', mm === null)
+    $('#ok', m).disabled = mm === null
+  }
+  const submit = () => {
+    const mm = read()
+    if (mm === null) return
+    closeLayer()
+    apply(mm)
+  }
+  input.addEventListener('input', show)
+  input.addEventListener('keydown', event => event.key === 'Enter' && submit())
+  $('#ok', m).addEventListener('click', submit)
+  show()
+  input.focus()
+  input.select()
+}
+
 function closeCtx() {
   document.querySelectorAll('.cv-ctx').forEach(el => el.remove())
 }
@@ -76,7 +120,7 @@ function showCtx(x, y, items) {
   closeCtx()
   const menu = document.createElement('div')
   menu.className = 'ctx-menu cv-ctx'
-  menu.innerHTML = items.map(it => it === '-' ? '<div class="ctx-sep"></div>' : `<button type="button" class="ctx-item ${it.danger ? 'danger' : ''}">${it.icon ? icon(it.icon) : ''}<span>${esc(it.label)}</span></button>`).join('')
+  menu.innerHTML = items.map(it => it === '-' ? '<div class="ctx-sep"></div>' : `<button type="button" class="ctx-item ${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}">${it.icon ? icon(it.icon) : ''}<span>${esc(it.label)}</span>${it.hint ? `<small>${esc(it.hint)}</small>` : ''}${it.note ? `<small class="note">${esc(it.note)}</small>` : ''}</button>`).join('')
   document.body.appendChild(menu)
   const rect = menu.getBoundingClientRect()
   menu.style.left = `${Math.max(8, Math.min(x, innerWidth - rect.width - 8))}px`
@@ -262,7 +306,7 @@ function createView(host, project, file) {
   const uid = ++uidSeq
   const view = {
     kind, file, design: null, stamp: '', tool: 'select', selected: new Set(),
-    layer: 'F.Cu', trackWidth: 0.25, grid: GRID[kind], showRats: true,
+    layer: 'F.Cu', trackWidth: 0.25, grid: nearest(GRIDS[kind][unit], GRID[kind]), showRats: true,
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
     draft: null, zoneDraft: null, zoneEdit: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
     float: null, hoverId: '', inside: false, spacePan: false,
@@ -274,7 +318,7 @@ function createView(host, project, file) {
     <div class="cv-bar">
       <span class="chip on">${icon(kind === 'sch' ? 'schMode' : 'pcbMode')}${kind === 'sch' ? 'SCH' : 'PCB'}</span>
       ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm" data-do="trackStyle"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><button class="btn sm" data-do="trackStyle"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
       <span class="cv-sep"></span>
       <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
@@ -283,7 +327,7 @@ function createView(host, project, file) {
       <button class="btn sm icon" data-do="undo" title="Undo (⌘Z)">${icon('undo')}</button>
       <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)">${icon('redo')}</button>
       <button class="btn sm icon" data-do="fit" title="Fit view (0)">${icon('expand')}</button>
-      <button class="btn sm mono" data-do="grid" title="Grid snap size"></button>
+      <button class="btn sm mono" data-do="grid" title="Grid snap size, hold to type"></button><button class="btn sm mono" data-do="unit" title="Unit: mm or thou (Q)"></button>
       <button class="btn sm icon" data-do="clean" title="Clean up ${kind === 'sch' ? 'wires and labels' : 'tracks and vias'}">${icon('broom')}</button>
       <button class="btn sm" data-do="nets" title="Inspect & highlight nets">${icon('nets')}<span class="cv-blbl">Nets</span></button>
       <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
@@ -310,7 +354,7 @@ function createView(host, project, file) {
   const updateCoords = () => {
     if (!coordsEl) return
     const [x, y] = view.cursor
-    const parts = [`${x.toFixed(2)}, ${y.toFixed(2)} mm`]
+    const parts = [`${size(x, COARSE[unit])}, ${size(y, COARSE[unit])}`]
     if (view.hoverInfo) parts.unshift(view.hoverInfo)
     if (view.draft) parts.push('Space: flip bend')
     if (view.zoneDraft?.length > 2) parts.push('Enter: close zone')
@@ -703,7 +747,7 @@ function createView(host, project, file) {
       const dist = Math.hypot(bx - ax, by - ay)
       const dx = Math.abs(bx - ax)
       const dy = Math.abs(by - ay)
-      const txt = kind === 'pcb' ? `${dist.toFixed(2)}mm (${Math.round(dist / 0.0254)}mil) Δ${dx.toFixed(2)},${dy.toFixed(2)}` : `${dist.toFixed(2)}mm Δ${dx.toFixed(2)},${dy.toFixed(2)}`
+      const txt = `${size(dist, COARSE[unit])}${kind === 'pcb' ? ` (${formatLength(dist, otherUnit(unit), COARSE[otherUnit(unit)])})` : ''} Δ${size(dx, COARSE[unit])},${size(dy, COARSE[unit])}`
       out.push(`<g class="cv-ruler"><path d="M${ax} ${ay} L${bx} ${by}"/><circle cx="${ax}" cy="${ay}" r="${kind === 'sch' ? 0.4 : 0.3}"/><circle cx="${bx}" cy="${by}" r="${kind === 'sch' ? 0.4 : 0.3}"/>${textSvg((ax + bx) / 2, (ay + by) / 2 - (kind === 'sch' ? 1.2 : 0.9), txt, kind === 'sch' ? 1.5 : 1.05, 'cv-rtext')}</g>`)
     }
     if (view.inside && view.snapPin && (view.tool === 'wire' || view.tool === 'track' || view.tool === 'label' || view.tool === 'measure')) {
@@ -731,7 +775,7 @@ function createView(host, project, file) {
       layerButton.classList.toggle('back', view.layer === 'B.Cu')
     }
     const widthButton = $('[data-do="width"]', host)
-    if (widthButton) widthButton.textContent = `${view.trackWidth}mm`
+    if (widthButton) widthButton.textContent = size(view.trackWidth)
     const styleButton = $('[data-do="trackStyle"]', host)
     if (styleButton) {
       const nets = selectedNets()
@@ -751,7 +795,8 @@ function createView(host, project, file) {
     const ratsButton = $('[data-do="rats"]', host)
     if (ratsButton) ratsButton.classList.toggle('primary', view.showRats)
     const gridButton = $('[data-do="grid"]', host)
-    if (gridButton) gridButton.textContent = `${view.grid}mm`
+    if (gridButton) gridButton.textContent = size(view.grid)
+    $('[data-do="unit"]', host).textContent = unit
     renderSheets()
     renderDiff(diff)
     status(bstate)
@@ -777,7 +822,7 @@ function createView(host, project, file) {
       ...(activeNet ? [`<span class="chip on" data-clearnet style="cursor:pointer" title="Clear net highlight">Net: ${esc(activeNet)}${icon('x')}</span>`] : []),
       ...view.design.highlights.map(mark => `<span class="chip on" data-unmark="${mark.id}" style="cursor:pointer" title="Remove">${icon('flame')}${esc(mark.targets.join(' '))}${mark.note ? ` · ${esc(mark.note)}` : ''}${icon('x')}</span>`),
       ...(picked.length === 1 ? [`<span class="chip" data-do="edit" style="cursor:pointer">${icon('pencil')}${esc(picked[0].ref)} · ${esc(picked[0].value || picked[0].footprint)}</span>`] : picked.length > 1 ? [`<span class="chip">${picked.length} parts</span>`] : []),
-      ...(segCount ? [`<span class="chip" title="Selected ${kind === 'sch' ? 'wire' : 'track'} length">${segCount} seg · ${length.toFixed(2)} mm</span>`] : []),
+      ...(segCount ? [`<span class="chip" title="Selected ${kind === 'sch' ? 'wire' : 'track'} length">${segCount} seg · ${size(length, COARSE[unit])}</span>`] : []),
       ...(others > 0 ? [`<span class="chip">+${others}</span>`] : []),
       ...(view.float ? ['<span class="chip on">Click to place · Esc cancel</span>'] : [])
     ]
@@ -1378,7 +1423,7 @@ function createView(host, project, file) {
     const tracks = d.tracks.filter(t => view.selected.has(t.id) || selectedSegs(view.selected, t).length)
     const m = modal(tracks.length > 1 ? `${tracks.length} tracks` : 'Track', `
       <div class="row" style="gap:8px">
-        <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS.map(w => `<option value="${w}">`).join('')}</datalist></div>
+        <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS[unit].map(w => `<option value="${w}">`).join('')}</datalist></div>
         <div class="field" style="flex:1"><label>Corner radius (mm)</label><input class="input mono" id="cvtr" type="number" step="0.1" min="0" max="5" value="${trackCornerRadius(line)}" data-nodraft></div>
         <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${LAYERS.map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
@@ -1401,6 +1446,19 @@ function createView(host, project, file) {
     const styles = new Set(selectedTracks().filter(track => track.net).map(track => netStyle(view.design, track.net, track.width)))
     return styles.size > 1 ? 'mixed' : [...styles][0]
   }
+
+  const setWidth = width => {
+    view.trackWidth = width
+    const ids = new Set(selectedTracks().map(track => track.id))
+    if (ids.size) change(design => design.tracks.filter(track => ids.has(track.id)).forEach(track => (track.width = width)))
+    else render()
+  }
+  const typeWidth = () => askLength('Track width', selectedTracks()[0]?.width ?? view.trackWidth, [0.1, 25], setWidth)
+  const typeGrid = () => askLength('Grid', view.grid, [0.05, 25], value => {
+    view.grid = value
+    render()
+  })
+  const holds = { width: typeWidth, grid: typeGrid }
 
   const cycleStyle = () => {
     const nets = selectedNets()
@@ -1442,13 +1500,14 @@ function createView(host, project, file) {
       view.layer = LAYERS[1 - LAYERS.indexOf(view.layer)]
       render()
     },
-    width: (dir = 1) => {
-      const n = TRACK_WIDTHS.length
-      view.trackWidth = TRACK_WIDTHS[(TRACK_WIDTHS.indexOf(view.trackWidth) + dir + n) % n]
-      const ids = new Set((view.design?.tracks || []).filter(t => view.selected.has(t.id) || selectedSegs(view.selected, t).length).map(t => t.id))
-      if (ids.size) change(design => design.tracks.filter(t => ids.has(t.id)).forEach(t => (t.width = view.trackWidth)))
-      else render()
+    width: event => {
+      const row = (width, note = '') => ({ label: size(width), hint: formatLength(width, otherUnit(unit)), note, on: Math.abs(width - current) < 1e-3, fn: () => setWidth(width) })
+      const current = selectedTracks()[0]?.width ?? view.trackWidth
+      const used = boardWidths(view.design, selectedNets(), classOf).map(({ width, note }) => row(width, note))
+      const box = event.target.closest('button').getBoundingClientRect()
+      showCtx(box.left, box.bottom + 4, [...used, ...(used.length ? ['-'] : []), ...TRACK_WIDTHS[unit].map(width => row(width)), '-', { icon: 'pencil', label: 'Custom', fn: typeWidth }])
     },
+    unit: toggleUnit,
     pour: () => {
       change(design => {
         const cur = plainPours(design)
@@ -1499,8 +1558,7 @@ function createView(host, project, file) {
       render()
     },
     grid: () => {
-      const list = GRIDS[kind]
-      view.grid = list[(list.indexOf(view.grid) + 1) % list.length]
+      view.grid = stepValue(GRIDS[kind][unit], view.grid, 1)
       render()
     },
     outline: () => {
@@ -1565,6 +1623,27 @@ function createView(host, project, file) {
     const action = event.target.closest('[data-do]')
     if (action) actions[action.dataset.do](event)
   })
+
+  let holdTimer = 0
+  let held = false
+  const release = () => clearTimeout(holdTimer)
+  host.addEventListener('pointerdown', event => {
+    release()
+    held = false
+    const type = holds[event.target.closest('[data-do]')?.dataset.do]
+    if (!type || event.button !== 0 || !view.design) return
+    holdTimer = setTimeout(() => {
+      held = true
+      active = view
+      type()
+    }, HOLD_MS)
+  })
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) host.addEventListener(name, release)
+  host.addEventListener('click', event => {
+    if (!held) return
+    held = false
+    event.stopImmediatePropagation()
+  }, true)
 
   let drag = null
   const keyAt = (event, point) => {
@@ -1665,7 +1744,7 @@ function createView(host, project, file) {
     if (hover !== view.hoverId) view.hoverId = hover
     if (!view.snapPin && hover) {
       const line = lineAt(hover)
-      if (line) view.hoverInfo = kind === 'pcb' ? `${line.net || 'no net'} · ${line.width}mm · ${line.layer} · ${lineLength(line.points).toFixed(2)}mm` : `Wire · ${lineLength(line.points).toFixed(2)}mm`
+      if (line) view.hoverInfo = kind === 'pcb' ? `${line.net || 'no net'} · ${size(line.width)} · ${line.layer} · ${size(lineLength(line.points), COARSE[unit])}` : `Wire · ${size(lineLength(line.points), COARSE[unit])}`
     }
     updateCoords()
     if (view.float) return floatMove()
@@ -1943,7 +2022,8 @@ function createView(host, project, file) {
     if (key === 'c' && kind === 'pcb' && !view.draft) return actions.trackStyle()
     if ((key === 'f' || key === 'pageup' || key === 'pagedown') && kind === 'pcb') return actions.layer()
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
-    if (key === 'w' && kind === 'pcb') return actions.width(event.shiftKey ? -1 : 1)
+    if (key === 'w' && kind === 'pcb') return setWidth(stepValue(TRACK_WIDTHS[unit], view.trackWidth, event.shiftKey ? -1 : 1))
+    if (key === 'q') return toggleUnit()
     const tool = KEYS[key]
     if (!TOOLS[kind].some(([id]) => id === tool)) return false
     view.tool = tool

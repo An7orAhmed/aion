@@ -353,3 +353,8 @@
 - [x] Curved, 45° and Mixed toggle on the board bar (C), selected tracks switch their whole net
 - [x] CLI `style`, `--nets`, `--radius`, `--dry`, rules for agents
 - [x] Router, clean, polish, drawing and exports keep the style
+
+## Widths and units
+- [x] Track width dropdown with the other unit, widths used on the board and the class of the selected net
+- [x] Hold width or grid to type a size with unit
+- [x] mm or thou toggle (Q) for grid, widths and readouts

@@ -1879,6 +1879,9 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-ctx { max-height: 70vh; max-width: min(360px, calc(100vw - 16px)); overflow-y: auto; }
 .cv-ctx .ctx-item { flex: none; }
 .cv-ctx .ctx-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-ctx .ctx-item.on { background: var(--accent-soft); color: var(--accent); }
+.cv-ctx .ctx-item small { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cv-ctx .ctx-item small.note { margin-left: 0; min-width: 34px; text-align: right; color: var(--text-2); }
 .cv-bumps .chip { cursor: pointer; }
 .cv-dt.added { color: #35d07f; }
 .cv-dt.removed { color: #ff5470; }

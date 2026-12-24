@@ -144,6 +144,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧭 Router | `router.js` on exact gaps from `obstacles.js`, rip up and retry |
 | ✨ Copper quality | `quality.js` finds odd angles, width steps, jogs, off center ends. `align.js` lines parts up, `polish.js` redraws bad runs chain by chain. `trackGap` on the board and class `isolation` are kept by router, check and clean |
 | 〰️ Track style | `trackstyle.js` sets `trackStyle` (curved, straight, mixed), `netStyles` and `trackRadius` on the board, then fits each corner with clearance and joints kept. `netStyle` and `cornerRadius` in `netclass.js` are read by router, clean, polish and drawing |
+| 📐 Units | `units.js`: files stay in mm, the canvas shows mm or th. Width and grid lists per unit, `parseLength` reads typed sizes |
 | 🧹 Clean, review | `clean.js` fixes copper and wires, `review.js` lists layout problems |
 | 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
 | 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
