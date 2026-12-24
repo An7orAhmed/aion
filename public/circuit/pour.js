@@ -233,14 +233,36 @@ function pourSignature(pcb, pourDef, step) {
   ])
 }
 
-export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } = {}) {
+function refineRing(ring, limitAt) {
+  const [piece, probe] = [0.06, 0.004]
+  const settled = ring.flatMap((a, index) => {
+    const b = ring[(index + 1) % ring.length]
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / piece))
+    return Array.from({ length: count }, (_, part) => {
+      let [x, y] = [a[0] + (b[0] - a[0]) * part / count, a[1] + (b[1] - a[1]) * part / count]
+      for (let pass = 0; pass < 4; pass++) {
+        const short = 0.008 - limitAt(x, y)
+        if (short <= 0) break
+        const [gx, gy] = [limitAt(x + probe, y) - limitAt(x - probe, y), limitAt(x, y + probe) - limitAt(x, y - probe)]
+        const slope = Math.hypot(gx, gy)
+        if (slope < 1e-6) break
+        x += gx / slope * short
+        y += gy / slope * short
+      }
+      return [r3(x), r3(y)]
+    })
+  })
+  return simplifyRing(settled, 0.002)
+}
+
+export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, exact = false } = {}) {
   const ox = pcb.outline?.x ?? 0
   const oy = pcb.outline?.y ?? 0
   const ow = Math.max(4, pcb.outline?.w || 50)
   const oh = Math.max(4, pcb.outline?.h || 40)
   const effStep = Math.max(0.15, Math.min(0.25, ow * oh > 8000 ? 0.25 : Math.min(step, 0.2)))
 
-  const sig = useCache ? pourSignature(pcb, pourDef, effStep) : ''
+  const sig = useCache ? pourSignature(pcb, pourDef, effStep) + exact : ''
   if (useCache && pourCache.has(sig)) return pourCache.get(sig)
 
   const cols = Math.max(4, Math.ceil(ow / effStep))
@@ -267,7 +289,15 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
     }
   }
 
+  const cell = 1
+  const limits = new Map()
+  const cellsOf = (low, high) => Array.from({ length: Math.floor(high / cell) - Math.floor(low / cell) + 1 }, (_, index) => Math.floor(low / cell) + index)
   const applyRect = (minX, maxX, minY, maxY, fn) => {
+    if (exact) for (const column of cellsOf(minX, maxX)) for (const row of cellsOf(minY, maxY)) {
+      const key = `${column},${row}`
+      if (!limits.has(key)) limits.set(key, [])
+      limits.get(key).push({ minX, maxX, minY, maxY, fn })
+    }
     const gx0 = Math.max(0, Math.floor((minX - ox) / effStep))
     const gx1 = Math.min(cols, Math.ceil((maxX - ox) / effStep))
     const gy0 = Math.max(0, Math.floor((minY - oy) / effStep))
@@ -330,7 +360,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   for (const track of pcb.tracks || []) {
     if (track.layer !== pourDef.layer || !track.points || track.points.length < 2) continue
     const isSame = Boolean(track.net && track.net === pourDef.net)
-    const pts = tessellateTrack(track.points, trackCornerRadius(track), 0.025)
+    const pts = tessellateTrack(track.points, trackCornerRadius(track), exact ? 0.003 : 0.025)
     if (isSame) {
       for (let i = 0; i < pts.length; i++) sameNetSeeds.push(pts[i])
       continue
@@ -409,7 +439,15 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
     }
   }
 
-  const rings = extractSmoothContours(sdf, cols, rows, ox, oy, effStep)
+  const limitAt = (x, y) => {
+    let least = 1
+    for (const box of limits.get(`${Math.floor(x / cell)},${Math.floor(y / cell)}`) || []) {
+      if (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY) least = Math.min(least, box.fn(x, y))
+    }
+    return least
+  }
+  const contours = extractSmoothContours(sdf, cols, rows, ox, oy, effStep)
+  const rings = exact ? contours.map(ring => refineRing(ring, limitAt)) : contours
   const result = {
     pour: pourDef,
     rings,

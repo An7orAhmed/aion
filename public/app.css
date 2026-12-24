@@ -2098,7 +2098,7 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-3d-masks { display: inline-flex; align-items: center; gap: 5px; padding: 0 4px; }
 .cv-3d-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 .cv-3d-dot.on { border-color: var(--accent); transform: scale(1.12); }
-.cv-svg path, .cv-svg circle, .cv-svg rect:not(.cv-grid):not(.cv-hit):not(.cv-pad) { fill: none; stroke: currentColor; stroke-width: .18; stroke-linecap: round; stroke-linejoin: round; }
+.cv-svg path, .cv-svg circle, .cv-svg rect:not(.cv-grid):not(.cv-hit):not(.cv-pad):not(.cv-drill) { fill: none; stroke: currentColor; stroke-width: .18; stroke-linecap: round; stroke-linejoin: round; }
 .cv-svg .cv-grid { stroke: none; pointer-events: none; }
 .cv-svg .cv-dot { fill: color-mix(in srgb, var(--text) 20%, transparent); stroke: none; }
 .cv-svg.pcb .cv-dot { fill: rgba(255, 255, 255, .16); }
@@ -2151,9 +2151,9 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .net-hl:is(path, circle), .cv-svg .net-hl path, .cv-svg .net-hl circle { stroke: #00e5ff !important; opacity: 1 !important; }
 .cv-svg .cv-pin.net-hl { fill: #00e5ff; }
 .cv-svg .cv-label.net-hl text, .cv-svg .cv-padnet.net-hl { fill: #00e5ff !important; opacity: 1 !important; }
-.cv-svg .mark:is(path, circle), .cv-svg .mark path, .cv-svg .mark rect:not(.cv-pad):not(.cv-hit), .cv-svg .mark circle:not(.cv-drill) { stroke: #ff9f1a; }
+.cv-svg .mark:is(path, circle), .cv-svg .mark path, .cv-svg .mark rect:not(.cv-pad):not(.cv-hit):not(.cv-drill), .cv-svg .mark circle:not(.cv-drill) { stroke: #ff9f1a; }
 .cv-svg .mark text:not(.cv-num) { fill: #ff9f1a; stroke: none; }
-.cv-svg .sel:is(path, circle), .cv-svg .sel path, .cv-svg .sel rect:not(.cv-pad):not(.cv-hit), .cv-svg .sel circle:not(.cv-drill) { stroke: var(--accent); }
+.cv-svg .sel:is(path, circle), .cv-svg .sel path, .cv-svg .sel rect:not(.cv-pad):not(.cv-hit):not(.cv-drill), .cv-svg .sel circle:not(.cv-drill) { stroke: var(--accent); }
 .cv-svg .sel text:not(.cv-num) { fill: var(--accent); stroke: none; }
 .cv-svg .sel .cv-hit, .cv-svg .mark .cv-hit { fill: none; stroke: none; }
 .cv-svg .ghost { opacity: .6; pointer-events: none; }

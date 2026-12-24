@@ -86,7 +86,9 @@ function drawBoardFace(design, side, mask, allPours) {
       if (pad.drill) {
         ctx.fillStyle = '#0c0e11'
         ctx.beginPath()
-        ctx.arc(pad.x, pad.y, pad.drill / 2, 0, Math.PI * 2)
+        const [slotW, slotH] = pad.slot || [pad.drill, pad.drill]
+        const [holeW, holeH] = pad.rw === pad.w ? [slotW, slotH] : [slotH, slotW]
+        ctx.roundRect(pad.x - holeW / 2, pad.y - holeH / 2, holeW, holeH, pad.drill / 2)
         ctx.fill()
       }
     }

@@ -6,8 +6,10 @@ export const LABEL_SIZE = 1.4
 export const JUNCTION_RADIUS = 0.48
 export const noteSize = (design, note) => note.size || (design.kind === 'sch' ? 1.8 : 1.2)
 
+export const plainText = text => String(text ?? '').replace(/~\{([^}]*)\}/g, '$1')
+
 export const fitFont = (text, maxW, maxH, minS = 0.08, maxS = 0.65) => {
-  const len = Math.max(1, String(text ?? '').length)
+  const len = Math.max(1, plainText(text).length)
   const byW = (maxW * 0.88) / (len * 0.62)
   const byH = maxH * 0.82
   return round(Math.max(minS, Math.min(maxS, byW, byH)))

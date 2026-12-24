@@ -262,6 +262,9 @@
 - [x] Sort BOM and search columns up or down
 - [x] KiCad export has `.kicad_pro`, linked symbols and footprints, format for KiCad 7 and newer
 - [x] KiCad export checked in KiCad 10: same netlist, pads, labels, vias, pour and silkscreen as the canvas
+- [x] KiCad export brings its own `agenthub` symbol and footprint library, so nothing is missing or mismatched
+- [x] KiCad export: net names, text width, label place, back side parts and pour clearance match KiCad 10, zero parity issues
+- [x] Slot holes kept from KiCad footprints in canvas, 3D, KiCad and drill file
 - [x] One mouse pointer in the canvas, part preview only in the pane under the pointer
 - [ ] Refs and notes on the Gerber silkscreen
 
@@ -288,6 +291,7 @@
 - [x] Notification center: unread count, mark as read, clear, one or all
 - [x] System terminal under the taskbar, height by drag or arrow keys, Ctrl + ` toggles
 - [x] Terminal tabs, taskbar and terminal span under the sidebar, toasts in the left bottom corner
+- [x] Scroll position kept when a side dock turns into a window and back
 - [x] Quick cleanup button on the My PC card, orphans listed before they are stopped
 - [ ] Linux check of terminal and orphan search
 - [ ] Windows terminal

@@ -8,7 +8,7 @@ import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, re
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
-import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
+import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
@@ -139,7 +139,8 @@ function shapeSvg(part, shape) {
   return `<path d="${pathData(corners)}Z"/>`
 }
 
-const textSvg = (x, y, text, size, cls = 'cv-text') => `<text class="${cls}" x="${round(x)}" y="${round(y)}" font-size="${round(size)}">${esc(text)}</text>`
+const overbars = text => esc(text).replace(/~\{([^}]*)\}/g, '<tspan text-decoration="overline">$1</tspan>')
+const textSvg = (x, y, text, size, cls = 'cv-text') => `<text class="${cls}" x="${round(x)}" y="${round(y)}" font-size="${round(size)}">${overbars(text)}</text>`
 
 function primaryPads(pads) {
   const best = new Map()
@@ -156,7 +157,8 @@ function padShapeSvg(part, pad) {
   const cls = `cv-pad ${pad.drill ? 'thru' : part.side === 'B' ? 'back' : ''}`
   const radius = pad.shape === 'rect' ? 0 : Math.min(w, h) / 2
   const rect = `<rect class="${cls}" x="${round(pad.x - w / 2)}" y="${round(pad.y - h / 2)}" width="${round(w)}" height="${round(h)}" rx="${round(radius)}"/>`
-  const drill = pad.drill ? `<circle class="cv-drill" cx="${round(pad.x)}" cy="${round(pad.y)}" r="${round(pad.drill / 2)}"/>` : ''
+  const [holeW, holeH] = holeSize(part, pad)
+  const drill = pad.drill ? `<rect class="cv-drill" x="${round(pad.x - holeW / 2)}" y="${round(pad.y - holeH / 2)}" width="${round(holeW)}" height="${round(holeH)}" rx="${round(pad.drill / 2)}"/>` : ''
   return `${rect}${drill}`
 }
 

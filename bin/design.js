@@ -89,6 +89,7 @@ const commands = {
     const made = exportDesigns({ sch, pcb, format: args[0], name })
     fs.mkdirSync(args[1], { recursive: true })
     for (const [file, text] of Object.entries(made)) {
+      fs.mkdirSync(path.dirname(path.join(args[1], file)), { recursive: true })
       fs.writeFileSync(path.join(args[1], file), text)
       console.log(file)
     }

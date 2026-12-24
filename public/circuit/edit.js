@@ -54,6 +54,11 @@ export const padSize = (part, pad) => {
   return [turned ? pad.h : pad.w, turned ? pad.w : pad.h]
 }
 
+export const holeSize = (part, pad) => {
+  const [w, h] = pad.slot || [pad.drill, pad.drill]
+  return (part.rot || 0) % 180 === 90 ? [h, w] : [w, h]
+}
+
 export function shapeBounds(part, shapes, xs, ys) {
   const move = point => transform(part, ...point)
   for (const s of shapes || []) {
