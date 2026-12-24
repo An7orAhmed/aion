@@ -308,3 +308,6 @@
 
 ## Tasks tab stats
 - [x] Total, Done, Left and Follow-ups cards in the project Tasks tab, click to filter
+
+## AI dock in circuit design
+- [x] Open AI dock stays open across SCH, PCB, Split and 3D

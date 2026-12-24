@@ -720,8 +720,15 @@ async function route() {
   renderTaskbar()
 }
 
-window.addEventListener('hashchange', () => {
-  closeLayer()
+const designProject = url => new URL(url).hash.match(/^#\/design\/([^/]+)/)?.[1]
+
+function keepsDesignDock({ oldURL, newURL }) {
+  const project = designProject(newURL)
+  return Boolean(project && project === designProject(oldURL) && $('#layer .drawer.docked'))
+}
+
+window.addEventListener('hashchange', event => {
+  if (!keepsDesignDock(event)) closeLayer()
   route()
 })
 window.addEventListener('resize', debounce(() => {
