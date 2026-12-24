@@ -63,7 +63,7 @@ function placement({ x, y, scale, mirror }, frame) {
   return { a: mirror ? -scale : scale, e: mirror ? x + scale * (frame.x + frame.w) : x - scale * frame.x, f: y - scale * frame.y }
 }
 
-export async function renderPdf({ forms }, layout, title) {
+export async function renderPdf({ forms }, layout, title, { print = false } = {}) {
   const encoder = new TextEncoder()
   const objects = []
   const reserve = () => objects.push(null)
@@ -99,11 +99,12 @@ export async function renderPdf({ forms }, layout, title) {
       return `q /A${alphas.indexOf(item.alpha)} gs ${matrix} cm /X${formIds.get(item.form)} Do Q`
     })
     const caption = page.plain ? '' : textCommands({ x: 8 * POINTS, y: 4 * POINTS, text: page.title, size: CAPTION_SIZE * POINTS, fill: CAPTION_COLOR }, 1)
-    await setStream(contentId, '', [...draws, caption].join('\n'))
+    const marks = page.marks?.length ? `q 1 J ${num(POINTS)} 0 0 ${num(-POINTS)} 0 ${num(height * POINTS)} cm ${page.marks.map(op => pdfCommands(op)).join('\n')} Q` : ''
+    await setStream(contentId, '', [...draws, marks, caption].join('\n'))
     set(pageId, `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${num(width * POINTS)} ${num(height * POINTS)}] /Resources << ${fonts} ${states} ${xobjects} >> /Contents ${contentId} 0 R >>`)
   }
   set(tree, `<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] >>`)
-  set(catalog, `<< /Type /Catalog /Pages ${tree} 0 R${layout.actual ? ' /ViewerPreferences << /PrintScaling /None >>' : ''} >>`)
+  set(catalog, `<< /Type /Catalog /Pages ${tree} 0 R${layout.actual ? ' /ViewerPreferences << /PrintScaling /None >>' : ''}${print ? ' /OpenAction << /S /Named /N /Print >>' : ''} >>`)
   const utf16 = [0xfeff, ...Array.from({ length: title.length }, (_, index) => title.charCodeAt(index))].map(code => code.toString(16).padStart(4, '0')).join('')
   set(info, `<< /Title <${utf16}> /Producer (Agent Hub) >>`)
 
@@ -139,4 +140,4 @@ export const formsSvg = ({ forms }) => `<svg class="cv-pdf-defs" aria-hidden="tr
 export const pageSvg = (page, { frame }) => `<svg class="cv-pdf-page" viewBox="0 0 ${page.paper.join(' ')}" role="img" aria-label="${xml(page.title)}">${page.items.map(item => {
   const { a, e, f } = placement(item, item.frame || frame)
   return `<use href="#${svgId(item.form)}" opacity="${item.alpha}" transform="matrix(${[a, 0, 0, item.scale, e, f].map(num).join(' ')})"/>`
-}).join('')}${page.plain ? '' : `<text x="8" y="${page.paper[1] - 4}" font-size="${CAPTION_SIZE}" fill="${CAPTION_COLOR}">${xml(page.title)}</text>`}</svg>`
+}).join('')}${(page.marks || []).map(svgShape).join('')}${page.plain ? '' : `<text x="8" y="${page.paper[1] - 4}" font-size="${CAPTION_SIZE}" fill="${CAPTION_COLOR}">${xml(page.title)}</text>`}</svg>`

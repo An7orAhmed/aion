@@ -18,7 +18,12 @@ export const PRINT_LAYERS = [
 export const CHAR_WIDTH = 0.6
 
 const STACK = ['B.Silk', 'B.Mask', 'B.Cu', 'F.Cu', 'F.Mask', 'F.Silk']
-const MARGIN = 8
+const PILOT_RADIUS = 0.2
+const MARK_WIDTH = 0.1
+const CROP_REACH = 3
+const RULER_LENGTH = 50
+const RULER_INSET = 8
+const RULER_TOP = 5.5
 const MASK_MARGIN = 0.05
 const EDGE_WIDTH = 0.15
 const CLIP_MARGIN = EDGE_WIDTH / 2
@@ -32,9 +37,19 @@ const FIT_SLACK = 1e-9
 
 export const PCB_DEFAULTS = {
   paper: 'A4', orientation: 'auto', size: 'actual', pages: 'stacked', layers: ['F.Cu', 'B.Cu'],
-  mirror: 'off', overlay: true, opacity: 35, outline: true, holes: true, mono: false, cols: 1, rows: 1, gap: 5
+  mirror: 'off', overlay: true, opacity: 35, outline: true, holes: 'full', mono: false, negative: false, scale: 100, margin: 8,
+  cols: 1, rows: 1, gap: 5, crop: false, ruler: false, caption: true
 }
-export const SCH_DEFAULTS = { paper: AS_DRAWN, orientation: 'auto', sheets: 'all', frame: true, mono: false }
+export const SCH_DEFAULTS = { paper: AS_DRAWN, orientation: 'auto', margin: 0, frame: true, mono: false }
+
+const ETCH = { size: 'actual', pages: 'layers', layers: ['F.Cu', 'B.Cu'], mirror: 'top', overlay: false, holes: 'pilot', mono: true, outline: true, crop: true, ruler: true, caption: true }
+export const PCB_PRESETS = {
+  review: { size: 'fit', pages: 'stacked', layers: ['F.Cu', 'B.Cu'], mirror: 'off', overlay: true, holes: 'full', mono: false, negative: false, outline: true, crop: false, ruler: false, caption: true, cols: 1, rows: 1 },
+  toner: { ...ETCH, negative: false },
+  film: { ...ETCH, negative: true },
+  assembly: { size: 'fit', pages: 'stacked', layers: ['F.Silk', 'F.Mask'], mirror: 'off', overlay: false, holes: 'off', mono: true, negative: false, outline: true, crop: false, ruler: false, caption: true, cols: 1, rows: 1 },
+  layers: { size: 'fit', pages: 'layers', layers: PRINT_LAYERS.map(([id]) => id), mirror: 'off', overlay: false, holes: 'full', mono: false, negative: false, outline: true, crop: false, ruler: false, caption: true, cols: 1, rows: 1 }
+}
 
 const line = (points, stroke, width) => ({ t: 'poly', rings: [points], stroke, width })
 const area = (rings, fill) => ({ t: 'poly', rings, fill, closed: true })
@@ -154,7 +169,9 @@ function silkOps({ pcb }, side, color) {
   return ops
 }
 
-function boardForms(art, mono) {
+const recolor = (ops, color) => ops.map(op => ({ ...op, ...(op.fill && { fill: color }), ...(op.stroke && { stroke: color }) }))
+
+function boardForms(art, { mono, negative }) {
   const { pcb, pads } = art
   const frame = boardFrame(pcb.outline)
   const colorOf = Object.fromEntries(PRINT_LAYERS.map(([id, , color]) => [id, mono ? BLACK : color]))
@@ -163,6 +180,7 @@ function boardForms(art, mono) {
     ...pads.filter(pad => pad.hole).map(({ x, y, hole: [w, h] }) => padArea({ x, y, w, h }, 0, WHITE)),
     ...pcb.vias.map(via => dot(via.x, via.y, via.drill / 2, WHITE))
   ]
+  const pilots = [...pads.filter(pad => pad.hole), ...pcb.vias].map(({ x, y, drill }) => dot(x, y, Math.min(PILOT_RADIUS, drill / 2), WHITE))
   const ops = {
     'F.Cu': copperOps(art, 'F', colorOf['F.Cu']),
     'B.Cu': copperOps(art, 'B', colorOf['B.Cu']),
@@ -172,7 +190,13 @@ function boardForms(art, mono) {
     'B.Mask': maskOps('B'),
     overlay: silkOps(art, 'F', mono ? OVERLAY_GRAY : BLACK),
     holes,
+    pilots,
     outline: [{ ...line(outlinePolygon(frame), mono ? BLACK : '#555555', EDGE_WIDTH), closed: true }]
+  }
+  if (negative) {
+    const board = area([outlinePolygon(frame)], BLACK)
+    for (const [id] of PRINT_LAYERS) ops[`negative-${id}`] = [board, ...recolor(ops[id], WHITE)]
+    for (const id of ['holes', 'pilots']) ops[`negative-${id}`] = recolor(ops[id], BLACK)
   }
   const clip = { x: frame.x - CLIP_MARGIN, y: frame.y - CLIP_MARGIN, w: frame.w + CLIP_MARGIN * 2, h: frame.h + CLIP_MARGIN * 2 }
   return { frame, forms: Object.fromEntries(Object.entries(ops).map(([id, list]) => [id, { clip, ops: list }])) }
@@ -193,7 +217,7 @@ function sheetForms(sch, mono, title) {
   return { sheets: sch.sheets, forms }
 }
 
-export const printForms = (source, mono, title = '') => source.pcb ? boardForms(source, mono) : sheetForms(source, mono, title)
+export const printForms = (source, options, title = '') => source.pcb ? boardForms(source, options) : sheetForms(source, options.mono, title)
 
 const papersFor = ({ paper, orientation }) => {
   const [short, long] = PAPERS[paper] || PAPERS.A4
@@ -205,16 +229,20 @@ function layerGroups({ layers, pages }) {
   return pages === 'stacked' ? [STACK.filter(id => picked.includes(id))].filter(group => group.length) : picked.map(id => [id])
 }
 
+const fixedScale = ({ size, scale }) => ({ actual: 1, custom: scale / 100 })[size] || 0
+
 const cellsPerCopy = options => options.pages === 'sheet' ? Math.max(1, layerGroups(options).length) : 1
 
 function bestGrid(frame, options, cells) {
   let best = null
+  const fixed = fixedScale(options)
+  const edge = options.margin * 2
   for (const paper of papersFor(options)) {
     for (let across = cells; across >= 1; across--) {
       const cols = options.cols * across
       const rows = options.rows * Math.ceil(cells / across)
-      const room = Math.min((paper[0] - MARGIN * 2 - (cols - 1) * options.gap) / (cols * frame.w), (paper[1] - MARGIN * 2 - (rows - 1) * options.gap) / (rows * frame.h))
-      const score = options.size === 'actual' ? Math.min(1, room + FIT_SLACK) : room
+      const room = Math.min((paper[0] - edge - (cols - 1) * options.gap) / (cols * frame.w), (paper[1] - edge - (rows - 1) * options.gap) / (rows * frame.h))
+      const score = fixed ? Math.min(fixed, room + FIT_SLACK) : room
       if (!best || score > best.score) best = { paper, across, down: Math.ceil(cells / across), cols, rows, room, score }
     }
   }
@@ -223,12 +251,13 @@ function bestGrid(frame, options, cells) {
 
 export function fillCopies(frame, options) {
   const cells = cellsPerCopy(options)
+  const scale = fixedScale(options) || 1
   let best = { cols: 1, rows: 1 }
   for (const [width, height] of papersFor(options)) {
-    const fits = (space, size) => Math.floor((space - MARGIN * 2 + options.gap) / (size + options.gap) + FIT_SLACK)
+    const fits = (space, size) => Math.floor((space - options.margin * 2 + options.gap) / (size + options.gap) + FIT_SLACK)
     for (let across = cells; across >= 1; across--) {
-      const cols = Math.floor(fits(width, frame.w) / across)
-      const rows = Math.floor(fits(height, frame.h) / Math.ceil(cells / across))
+      const cols = Math.floor(fits(width, frame.w * scale) / across)
+      const rows = Math.floor(fits(height, frame.h * scale) / Math.ceil(cells / across))
       if (cols * rows > best.cols * best.rows) best = { cols, rows }
     }
   }
@@ -244,11 +273,16 @@ function groupStack(group, options) {
     if (options.mono && id.startsWith('B')) return 0.45
     return id === 'F.Cu' && group.includes('B.Cu') ? 0.75 : 1
   }
+  const holeForm = { full: 'holes', pilot: 'pilots' }[options.holes]
+  if (options.negative && !several) return [
+    { form: `negative-${group[0]}`, alpha: 1 },
+    ...(holeForm && copper ? [{ form: `negative-${holeForm}`, alpha: 1 }] : [])
+  ]
   const isSilk = id => id.endsWith('.Silk')
   const layer = id => ({ form: id, alpha: alphaOf(id) })
   return [
     ...group.filter(id => id === 'B.Silk' || !isSilk(id)).map(layer),
-    ...(options.holes && copper ? [{ form: 'holes', alpha: 1 }] : []),
+    ...(holeForm && copper ? [{ form: holeForm, alpha: 1 }] : []),
     ...(options.overlay && copper && !group.includes('F.Silk') ? [{ form: 'overlay', alpha: options.opacity / 100 }] : []),
     ...group.filter(id => id === 'F.Silk').map(layer),
     ...(options.outline ? [{ form: 'outline', alpha: 1 }] : [])
@@ -258,13 +292,28 @@ function groupStack(group, options) {
 const isMirrored = (group, mirror) => mirror === 'all' || (mirror === 'top' && group.every(id => id.startsWith('F'))) || (mirror === 'bottom' && group.every(id => id.startsWith('B')))
 const nameOf = id => PRINT_LAYERS.find(([layer]) => layer === id)[1]
 
-export function layoutSheets(sheets, options, title, current) {
+function cropMarks(x, y, w, h, reach) {
+  const start = Math.min(1, reach / 3)
+  return [[x, -1], [x + w, 1]].flatMap(([cx, wayX]) => [[y, -1], [y + h, 1]].flatMap(([cy, wayY]) => [
+    line([[cx + wayX * start, cy], [cx + wayX * reach, cy]], BLACK, MARK_WIDTH),
+    line([[cx, cy + wayY * start], [cx, cy + wayY * reach]], BLACK, MARK_WIDTH)
+  ]))
+}
+
+function rulerMarks([width]) {
+  const left = width - RULER_INSET - RULER_LENGTH
+  const base = RULER_TOP
+  const ticks = Array.from({ length: RULER_LENGTH / 5 + 1 }, (_, index) => line([[left + index * 5, base], [left + index * 5, base - (index % 2 ? 1 : 2)]], BLACK, MARK_WIDTH))
+  return [line([[left, base], [left + RULER_LENGTH, base]], BLACK, MARK_WIDTH), ...ticks, ...textOps(left - 1.5, base, `${RULER_LENGTH} mm`, 2.5, BLACK, { anchor: 'end' })]
+}
+
+export function layoutSheets(sheets, options, title) {
   const asDrawn = options.paper === AS_DRAWN
-  const shown = options.sheets === 'current' ? sheets.filter(sheet => sheet.id === current) : sheets
+  const shown = sheets.filter(sheet => options.sheets.includes(sheet.id))
   const pages = shown.map(sheet => {
     const [w, h] = sheetSize(sheet)
     const [x, y] = sheetBox(sheet)
-    const scaleOn = ([width, height]) => Math.min(width / w, height / h)
+    const scaleOn = ([width, height]) => Math.min((width - options.margin * 2) / w, (height - options.margin * 2) / h)
     const paper = asDrawn ? [w, h] : papersFor(options).reduce((best, size) => scaleOn(size) > scaleOn(best) ? size : best)
     const scale = asDrawn ? 1 : scaleOn(paper)
     const place = form => ({ form: `${form}-${sheet.id}`, alpha: 1, scale, x: (paper[0] - w * scale) / 2, y: (paper[1] - h * scale) / 2, frame: { x, y, w, h } })
@@ -277,26 +326,22 @@ export function layoutBoard(frame, options, title) {
   const groups = layerGroups(options)
   const cells = cellsPerCopy(options)
   const { paper, across, down, cols, rows, room } = bestGrid(frame, options, cells)
-  const actual = options.size === 'actual'
-  const scale = actual ? 1 : Math.max(room, 0.01)
+  const fixed = fixedScale(options)
+  const scale = fixed || Math.max(room, 0.01)
   const [stepX, stepY] = [frame.w * scale + options.gap, frame.h * scale + options.gap]
   const [left, top] = [(paper[0] - cols * stepX + options.gap) / 2, (paper[1] - rows * stepY + options.gap) / 2]
-  const place = (group, cell) => {
-    const items = []
-    for (let row = 0; row < options.rows; row++) {
-      for (let col = 0; col < options.cols; col++) {
-        const x = left + (col * across + cell % across) * stepX
-        const y = top + (row * down + Math.floor(cell / across)) * stepY
-        items.push(...groupStack(group, options).map(entry => ({ ...entry, x, y, scale, mirror: isMirrored(group, options.mirror) })))
-      }
-    }
-    return items
-  }
-  const ratio = actual ? '1:1' : `${Math.round(scale * 100)}%`
-  const caption = list => [title, list.flat().map(nameOf).join(' + '), ratio, list.every(group => isMirrored(group, options.mirror)) && 'mirrored'].filter(Boolean).join(' · ')
-  const sized = { paper, scale, name: options.paper }
+  const reach = options.cols * options.rows * cells > 1 ? Math.min(CROP_REACH, options.gap / 2) : CROP_REACH
+  const spots = cell => Array.from({ length: options.rows * options.cols }, (_, copy) => ({
+    x: left + (copy % options.cols * across + cell % across) * stepX,
+    y: top + (Math.floor(copy / options.cols) * down + Math.floor(cell / across)) * stepY
+  }))
+  const place = (group, cell) => spots(cell).flatMap(spot => groupStack(group, options).map(entry => ({ ...entry, ...spot, scale, mirror: isMirrored(group, options.mirror) })))
+  const crops = options.crop && reach >= 0.5 ? Array.from({ length: cells }, (_, cell) => spots(cell)).flat().flatMap(({ x, y }) => cropMarks(x, y, frame.w * scale, frame.h * scale, reach)) : []
+  const ratio = scale === 1 ? '1:1' : `${Math.round(scale * 100)}%`
+  const caption = list => [title, list.flat().map(nameOf).join(' + '), ratio, list.every(group => isMirrored(group, options.mirror)) && 'mirrored', options.negative && 'negative'].filter(Boolean).join(' · ')
+  const sized = { paper, scale, name: options.paper, plain: !options.caption, marks: [...crops, ...(options.ruler ? rulerMarks(paper) : [])] }
   const pages = options.pages === 'layers'
     ? groups.map(group => ({ ...sized, title: caption([group]), items: place(group, 0) }))
     : groups.length ? [{ ...sized, title: caption(groups), items: groups.flatMap((group, index) => place(group, options.pages === 'sheet' ? index : 0)) }] : []
-  return { frame, pages, actual, boards: options.cols * options.rows, overflow: room < (actual ? 1 - FIT_SLACK : 0.01) }
+  return { frame, pages, actual: Boolean(fixed), boards: options.cols * options.rows, overflow: room < (fixed ? fixed - FIT_SLACK : 0.01) }
 }

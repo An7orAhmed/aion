@@ -1422,7 +1422,7 @@ function createView(host, project, file) {
       const formats = await api('/api/circuit/formats').catch(() => ({}))
       const m = modal('Export', `<div class="list"><div class="item click" data-pdf><span style="flex:1">${kind === 'sch' ? 'Schematic' : 'PCB'} PDF, print ready</span><span class="small muted mono">pdf</span></div>${Object.entries(formats).map(([id, label]) => `<div class="item" data-format="${id}"><span style="flex:1">${esc(label)}</span><span class="small muted mono">${id}</span></div>`).join('')}</div>`, '')
       $('.list', m).addEventListener('click', async event => {
-        if (event.target.closest('[data-pdf]')) return openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''), kind === 'sch' ? activeSheet().id : '')
+        if (event.target.closest('[data-pdf]')) return openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''), { currentSheet: kind === 'sch' ? activeSheet().id : '', version: versionName })
         const item = event.target.closest('[data-format]')
         if (!item) return
         const out = await run(api('/api/circuit/export', { method: 'POST', body: { project, format: item.dataset.format } })).catch(() => null)

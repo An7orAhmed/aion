@@ -317,6 +317,8 @@
 - [x] PCB actual size or fit, mirror top, bottom or all, tile with gap, fill page
 - [x] Single page, side by side, page per layer, top silk over copper with opacity, black only
 - [x] Preview button and page click open the real PDF in a new tab
+- [x] Wide dialog, presets (Review, Toner, UV film, Assembly, All layers), preview zoom, Print button, Reset
+- [x] Negative, center dot holes, cut marks, 50 mm ruler, custom scale, margin, caption, pick sheets
 - [ ] Print at 1:1 on a real printer and measure
 
 ## Schematic sheets
