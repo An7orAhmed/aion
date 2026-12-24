@@ -273,6 +273,18 @@ function snapTargetRect(zone) {
   return null
 }
 
+function holdScroll(el) {
+  const saved = [el, ...$$('*', el)]
+    .filter(n => n.scrollTop || n.scrollLeft)
+    .map(n => ({ n, top: n.scrollTop, left: n.scrollLeft, atEnd: n.scrollTop > 0 && n.scrollTop + n.clientHeight >= n.scrollHeight - 40 }))
+  return () => {
+    for (const { n, top, left, atEnd } of saved) {
+      n.scrollTop = atEnd ? n.scrollHeight : top
+      n.scrollLeft = left
+    }
+  }
+}
+
 function ensureHandles(el) {
   if ($('.dw-rh', el)) return
   const frag = document.createDocumentFragment()
@@ -612,6 +624,7 @@ export function snapWindow(elOrId, zone) {
     if (prevMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
     return
   }
+  const restoreScroll = holdScroll(rec.el)
   if (!rec.snap) rec.restoreRect = rectOf(rec.el)
   if (fromDock && zone === 'max') rec.restoreToDock = true
   else if (zone !== 'max') rec.restoreToDock = false
@@ -625,6 +638,7 @@ export function snapWindow(elOrId, zone) {
   syncPopupBtns(rec.el)
   const nextMax = rec.el.classList.contains('dw-maximized')
   if (prevMax !== nextMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
+  restoreScroll()
 }
 
 export function toggleMaximize(elOrId) {
@@ -693,6 +707,7 @@ export function resetPopup(el) {
 export function setPopup(el, on, { onClose: customOnClose } = {}) {
   if (!el || POPOUT) return
   closeWinMenu()
+  const restoreScroll = holdScroll(el)
   if (on) {
     if (el.classList.contains('full')) {
       el.classList.remove('full')
@@ -774,6 +789,7 @@ export function setPopup(el, on, { onClose: customOnClose } = {}) {
   }
   syncPopupBtns(el)
   renderTaskbar()
+  restoreScroll()
   el.dispatchEvent(new CustomEvent('popupchange', { detail: { popup: on } }))
 }
 
