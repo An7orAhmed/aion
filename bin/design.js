@@ -9,8 +9,13 @@ import path from 'node:path'
 import { check, verifyBoard, pinsOf, schematicNets, boardState, snap, findPin, GRID, LAYERS, JLCPCB } from '../public/circuit/core.js'
 import { routeConnection, autoRoute, suggestTrackWidth } from '../public/circuit/router.js'
 import { computeAllPours } from '../public/circuit/pour.js'
+import { setPartDetails } from '../public/circuit/bom.js'
+import { cleanDesign } from '../public/circuit/clean.js'
+import { reviewDesign } from '../public/circuit/review.js'
+import { RULES } from '../lib/circuit/rules.js'
 
 const HELP = `design <command>
+  rules [large|sch|pcb|finish]
   search <words> [--footprint]
   part <id> [--footprint]
   mkpart <name> <def.json>
@@ -21,20 +26,23 @@ const HELP = `design <command>
   set <file> <ref> [--value v] [--footprint id] [--at x,y] [--rot deg] [--side F|B]
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
-  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2]
+  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds]
   pour <pcb> [--layer F.Cu|B.Cu|both] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
   outline <pcb> <width> <height>
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
-  check <file> [--passes 2]`
+  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--priority n] [--off]
+  check <file> [--passes 2]
+  review <file>
+  clean <file> [--dry]`
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
-    radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' },
+    radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
     direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
@@ -101,8 +109,7 @@ const commands = {
   set: () => edit(args[0], async design => {
     const part = design.parts.find(item => item.ref === args[1])
     if (!part) throw new Error(`No part ${args[1]}`)
-    if (flags.value !== undefined) part.value = flags.value
-    if (flags.footprint !== undefined) part.footprint = flags.footprint
+    setPartDetails(part, { ...(flags.value !== undefined && { value: flags.value }), ...(flags.footprint !== undefined && { footprint: flags.footprint }) })
     if (flags.at) [part.x, part.y] = point(flags.at).map(value => snap(value, GRID[design.kind]))
     if (flags.rot !== undefined) part.rot = Number(flags.rot)
     if (flags.side) part.side = flags.side
@@ -117,7 +124,7 @@ const commands = {
     const state = boardState(design)
     const fromPad = state.pads.find(p => p.key === from.key) || { ...from, layers: LAYERS }
     const toPad = state.pads.find(p => p.key === to.key) || { ...to, layers: LAYERS }
-    const width = Number(flags.width) || suggestTrackWidth(net, state.pads)
+    const width = Number(flags.width) || suggestTrackWidth(net, [fromPad, toPad].map(pad => ({ ...pad, net })), design)
     const clearance = Number(flags.clearance) || JLCPCB.clearance
     if (flags.direct || flags.via?.length) {
       const id = newId(design, 't')
@@ -143,13 +150,16 @@ const commands = {
       reroute: Boolean(flags.reroute),
       clearance: Number(flags.clearance) || JLCPCB.clearance,
       width: flags.width ? Number(flags.width) : undefined,
+      timeMs: (Number(flags.time) || 120) * 1000,
       verifyPasses: passes
     })
     const { issues, summary } = verifyBoard(design, { passes })
     const errs = issues.filter(i => i.level === 'error')
     return [
       `routed ${res.routed}, failed ${res.failed.length}, shorts ${summary.shorts}, errors ${errs.length} (${summary.passes} passes · ${summary.algorithms.length} algorithms)`,
+      ...(res.timedOut ? ['time ran out, use --time for more'] : []),
       ...res.failed.map(f => `failed: ${f}`),
+      ...res.narrowed.map(text => `narrowed: ${text}`),
       ...errs.slice(0, 20).map(e => `error: ${e.text}`)
     ].join('\n')
   }),
@@ -180,6 +190,52 @@ const commands = {
   highlight: () => edit(args[0], design => {
     design.highlights.push({ id: newId(design, 'h'), targets: args.slice(1), note: flags.note || '', by: 'agent' })
   }),
+  rules() {
+    if (args[0] && !RULES[args[0]]) throw new Error(`Rules are ${Object.keys(RULES).join(', ')}`)
+    console.log(args[0] ? RULES[args[0]] : Object.values(RULES).join('\n\n'))
+  },
+  class: () => edit(args[0], design => {
+    const name = args[1]
+    if (!name) {
+      const list = Object.entries(design.classes || {}).map(([id, rule]) => `${id} ${JSON.stringify(rule)}`)
+      return list.join('\n') || 'no classes'
+    }
+    design.classes ||= {}
+    if (flags.off) {
+      delete design.classes[name]
+      return `${name} removed`
+    }
+    const rule = { ...design.classes[name] }
+    if (flags.nets) rule.nets = flags.nets.split(',').map(net => net.trim()).filter(Boolean)
+    for (const key of ['width', 'clearance', 'priority']) {
+      if (flags[key] === undefined) continue
+      const value = Number(flags[key])
+      if (!Number.isFinite(value) || (key !== 'priority' && value <= 0)) throw new Error(`Bad ${key} ${flags[key]}`)
+      rule[key] = value
+    }
+    if (!rule.nets?.length) throw new Error('Give the nets, like --nets 5V,3V3')
+    design.classes[name] = rule
+    return `${name} ${JSON.stringify(rule)}`
+  }),
+  async review() {
+    const { design } = await readDesign(args[0])
+    const found = reviewDesign(await fillDefs(design))
+    console.log(found.length ? found.join('\n') : 'layout clean')
+  },
+  async clean() {
+    const { design, stamp } = await readDesign(args[0])
+    const { steps, before, after, start, score } = cleanDesign(await fillDefs(design))
+    const totals = values => Object.entries(values).map(([name, value]) => `${name} ${value}`).join(', ')
+    if (!steps.length) return console.log('already clean')
+    if (!flags.dry) await writeDesign(args[0], design, stamp)
+    console.log([
+      ...steps.map(step => step.undone ? `${step.name}: skipped, it would break the design` : `${step.name}: ${step.count}`),
+      `before: ${totals(before)}`,
+      `after: ${totals(after)}`,
+      ...(score ? [`errors ${start.errors} to ${score.errors}, unrouted ${start.open} to ${score.open}`] : []),
+      ...(flags.dry ? ['dry run, nothing saved'] : [])
+    ].join('\n'))
+  },
   async sync() {
     const result = await syncFiles(args[0], args[1])
     console.log(`added ${result.added}${result.missing.length ? `, no footprint: ${result.missing.join(' ')}` : ''}`)

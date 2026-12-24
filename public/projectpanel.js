@@ -10,6 +10,7 @@ import { createEditor, askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { md } from './md.js'
 import { uartTab, leaveUart, FIRMWARE } from './uart.js'
+import { adbTargets, devicesTab, leaveDevices, loadAdbTargets } from './devices.js'
 import { openDiffView, openResolver } from './diffview.js'
 import { mountMedia, mediaPathFor } from './media.js'
 import { fileList } from './fileops.js'
@@ -20,6 +21,7 @@ import { dockWinBtns, ensurePopupHandles } from './dockwin.js'
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const STUDY_TAB = ['study', 'book', 'Learn']
 const UART_TAB = ['uart', 'plug', 'UART']
+const DEVICES_TAB = ['devices', 'phone', 'Devices']
 const MEDIA_TAB = ['media', 'grid', 'Media']
 const KAGGLE_TAB = ['kaggle', 'zap', 'Kaggle']
 const STUDY_ACTIONS = [
@@ -30,7 +32,7 @@ const STUDY_ACTIONS = [
   ['gaps', 'target', 'Find gaps', 'Find gaps and weak spots in my notes. Add them as open questions in study/questions.md and as next steps in TASKS.md.'],
   ['quiz', 'sparkles', 'Quiz me', 'Quiz me with 5 questions from my notes and flashcards. Ask one at a time, wait for my answer, then tell me if I am right with a short explanation. Do not edit files.']
 ]
-const tabsFor = p => p.types.includes('kaggle') ? [KAGGLE_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('media') ? [MEDIA_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : TABS
+const tabsFor = p => p.types.includes('kaggle') ? [KAGGLE_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('media') ? [MEDIA_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.includes('research') ? [STUDY_TAB, ...TABS.filter(t => t[0] !== 'run' || p.commands.length)] : p.types.some(t => FIRMWARE.includes(t)) ? [TABS[0], UART_TAB, ...TABS.slice(1)] : p.types.some(t => ['flutter', 'android'].includes(t)) ? [TABS[0], DEVICES_TAB, ...TABS.slice(1)] : TABS
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
 const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
@@ -40,6 +42,7 @@ let activePanel = null
 let devicesCache = null
 let serialCache = null
 let serialAt = 0
+let adbAt = 0
 let fileEditor = null
 const aiFiles = new Map()
 
@@ -108,6 +111,7 @@ function cmdRow(p, c) {
   const last = latestFor(p, c.id)
   const running = last?.status === 'running'
   const devices = c.device ? `<select class="pp-device" data-nodrag>${(devicesCache || []).map(d => `<option value="${esc(d.id)}" ${d.id === state.ui.flutterDevice ? 'selected' : ''}>${esc(d.name)}</option>`).join('') || '<option value="">Loading devices…</option>'}</select>` : ''
+  const adb = c.adb ? `<select class="pp-device pp-adb" data-nodrag title="Device"><option value="">All devices</option>${adbTargets().map(d => `<option value="${esc(d.serial)}" ${d.serial === state.ui.adbDevice ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''
   const serial = c.serial ? `<select class="pp-device pp-serial" data-nodrag title="Serial port"><option value="">Auto port</option>${(serialCache || []).map(d => `<option value="${esc(d.id)}" ${d.id === state.ui.serialPort ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>` : ''
   return `<div class="pp-cmd ${running ? 'running' : ''}">
     <div class="col" style="flex:1;min-width:0">
@@ -116,7 +120,7 @@ function cmdRow(p, c) {
       <span class="small muted mono ellipsis" title="${esc(c.cmd)}">${esc(c.cmd)}</span>
       ${running && (last.urls.length || last.lanUrl) ? `<div class="chips" style="margin-top:4px">${last.lanUrl ? `<a class="chip ok" href="${esc(last.lanUrl)}" target="_blank" rel="noopener" title="LAN">${icon('live')}${esc(last.lanUrl.replace(/^https?:\/\//, ''))}</a>` : ''}${last.urls.map(u => `<a class="chip on" href="${esc(u)}" target="_blank" rel="noopener">${icon('globe')}${esc(u.replace(/^https?:\/\//, ''))}</a>`).join('')}</div>` : ''}
     </div>
-    ${devices}${serial}
+    ${devices}${adb}${serial}
     ${c.web ? webFields(p, c, running) : ''}
     ${running && c.interactive ? `<button class="btn sm" data-act="ppInput" data-proc="${last.id}" data-text="r" title="Hot reload">r</button><button class="btn sm" data-act="ppInput" data-proc="${last.id}" data-text="R" title="Hot restart">R</button>` : ''}
     ${running ? `<button class="btn sm danger" data-act="ppStop" data-proc="${last.id}">${icon('stop')}</button>` : `<button class="btn sm primary" data-act="ppStart" data-cmd="${esc(c.id)}">${icon('play')}</button>`}
@@ -608,7 +612,12 @@ function renderBody(p, panel = activePanel) {
     bindRun(p, body)
     if (p.commands.some(c => c.device) && !devicesCache) loadDevices(p)
     if (p.commands.some(c => c.serial)) loadSerial(p)
+    if (p.commands.some(c => c.adb)) loadAdb(p)
   }
+  if (tab === 'devices') devicesTab(body, () => {
+    devicesCache = null
+  })
+  else leaveDevices()
   if (tab === 'uart') uartTab(p, body)
   else leaveUart()
   if (tab === 'study') studyTab(p, body)
@@ -626,6 +635,15 @@ async function loadDevices(p) {
   devicesCache = await api('/api/flutter/devices').catch(() => [])
   state.ui.flutterDevice ||= (devicesCache.find(d => d.platform === 'darwin') || devicesCache.find(d => /web/.test(d.platform)) || devicesCache[0])?.id || null
   if (current === p.path && state.ui.panelTab === 'run') renderBody(p)
+}
+
+async function loadAdb(p) {
+  if (Date.now() - adbAt < 5000) return
+  adbAt = Date.now()
+  const before = JSON.stringify(adbTargets())
+  const list = await loadAdbTargets()
+  if (state.ui.adbDevice && !list.some(d => d.serial === state.ui.adbDevice)) state.ui.adbDevice = ''
+  if (JSON.stringify(list) !== before && current === p.path && state.ui.panelTab === 'run') renderBody(p)
 }
 
 async function loadSerial(p, force) {
@@ -653,8 +671,11 @@ function bindRun(p, body) {
     saveWebPref(p, c, { lan: box.checked })
     box.closest('.pp-lan').classList.toggle('on', box.checked)
   }))
-  $$('.pp-device:not(.pp-serial)', body).forEach(s => s.addEventListener('change', () => {
+  $$('.pp-device:not(.pp-serial, .pp-adb)', body).forEach(s => s.addEventListener('change', () => {
     state.ui.flutterDevice = s.value
+  }))
+  $$('.pp-adb', body).forEach(s => s.addEventListener('change', () => {
+    state.ui.adbDevice = s.value
   }))
   $$('.pp-serial', body).forEach(s => {
     s.addEventListener('mousedown', () => loadSerial(p, true))
@@ -1296,7 +1317,7 @@ on('ppStart', async el => {
   const cmd = p?.commands.find(c => c.id === el.dataset.cmd)
   if (!cmd) return
   const web = cmd.web ? webPref(p, cmd) : {}
-  const out = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device: cmd.device ? state.ui.flutterDevice : null, serial: cmd.serial ? state.ui.serialPort || null : null, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
+  const out = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device: cmd.device ? state.ui.flutterDevice : cmd.adb ? state.ui.adbDevice || null : null, serial: cmd.serial ? state.ui.serialPort || null : null, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
   if (!out) return
   state.ui.panelProc = out.id
   if (!cmd.long) {

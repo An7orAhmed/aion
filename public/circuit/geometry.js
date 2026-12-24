@@ -239,3 +239,83 @@ export function pointInRings(pt, rings) {
   }
   return parity
 }
+
+export function outlinePolygon(outline = {}, segs = 10) {
+  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = outline
+  const place = {
+    top: (along, inward) => [x + along, y + inward],
+    right: (along, inward) => [x + w - inward, y + along],
+    bottom: (along, inward) => [x + along, y + h - inward],
+    left: (along, inward) => [x + inward, y + along]
+  }
+  const corners = { top: [x, y], right: [x + w, y], bottom: [x + w, y + h], left: [x, y + h] }
+  const vertices = []
+  for (const side of ['top', 'right', 'bottom', 'left']) {
+    vertices.push([...corners[side], radius])
+    const forward = side === 'top' || side === 'right'
+    const cuts = notches.filter(cut => cut.side === side).sort((a, b) => forward ? a.at - b.at : b.at - a.at)
+    for (const cut of cuts) {
+      const [start, end] = [cut.at - cut.width / 2, cut.at + cut.width / 2]
+      const [first, last] = forward ? [start, end] : [end, start]
+      const inner = cut.radius ?? 1
+      const mouth = Math.min(0.5, cut.depth / 2)
+      vertices.push([...place[side](first, 0), mouth], [...place[side](first, cut.depth), inner], [...place[side](last, cut.depth), inner], [...place[side](last, 0), mouth])
+    }
+  }
+  const count = vertices.length
+  return vertices.flatMap(([vx, vy, wanted], index) => {
+    const before = vertices[(index + count - 1) % count]
+    const after = vertices[(index + 1) % count]
+    const [inLength, outLength] = [Math.hypot(vx - before[0], vy - before[1]), Math.hypot(after[0] - vx, after[1] - vy)]
+    const r = Math.max(0, Math.min(wanted, inLength / 2, outLength / 2))
+    if (r < 1e-3) return [[r3(vx), r3(vy)]]
+    const [ax, ay] = [(before[0] - vx) / inLength, (before[1] - vy) / inLength]
+    const [bx, by] = [(after[0] - vx) / outLength, (after[1] - vy) / outLength]
+    return Array.from({ length: segs + 1 }, (_, step) => {
+      const angle = step / segs * Math.PI / 2
+      const [back, ahead] = [r * (1 - Math.sin(angle)), r * (1 - Math.cos(angle))]
+      return [r3(vx + ax * back + bx * ahead), r3(vy + ay * back + by * ahead)]
+    })
+  })
+}
+
+export function outlineProbe(outline = {}) {
+  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = outline
+  if (!notches.length && radius <= 0.8) return (px, py) => Math.min(px - x, x + w - px, y + h - py, py - y)
+  const ring = outlinePolygon(outline)
+  return (px, py) => {
+    let inside = false
+    let nearest = Infinity
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [ax, ay] = ring[j]
+      const [bx, by] = ring[i]
+      const [dx, dy] = [bx - ax, by - ay]
+      const length = dx * dx + dy * dy
+      const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
+      const distance = (ax + t * dx - px) ** 2 + (ay + t * dy - py) ** 2
+      if (distance < nearest) nearest = distance
+      if ((ay > py) !== (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside
+    }
+    return inside ? Math.sqrt(nearest) : -Math.sqrt(nearest)
+  }
+}
+
+export function triangulate(ring) {
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  const area = ring.reduce((sum, a, i) => sum + a[0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * a[1], 0)
+  const left = area > 0 ? [...ring] : [...ring].reverse()
+  const triangles = []
+  while (left.length > 3) {
+    const ear = left.findIndex((b, i) => {
+      const a = left[(i + left.length - 1) % left.length]
+      const c = left[(i + 1) % left.length]
+      if (cross(a, b, c) <= 1e-9) return false
+      return !left.some(p => p !== a && p !== b && p !== c && cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0)
+    })
+    const at = ear < 0 ? 0 : ear
+    if (ear >= 0) triangles.push([left[(at + left.length - 1) % left.length], left[at], left[(at + 1) % left.length]])
+    left.splice(at, 1)
+  }
+  triangles.push(left)
+  return triangles
+}

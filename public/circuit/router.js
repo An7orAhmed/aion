@@ -1,20 +1,25 @@
-import { LAYERS, JLCPCB, round, newId, boardState, verifyBoard, segmentDistance, segmentToPadDistance, pointToPadDistance } from './core.js'
-import { trackCornerRadius, tessellateTrack } from './geometry.js'
+import { LAYERS, JLCPCB, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
+import { createObstacles, FREE, SOFT, HARD } from './obstacles.js'
+import { netWidth, routeRank } from './netclass.js'
+import { normalizePours } from './pour.js'
 
-const POWER_RE = /^(vcc|vdd|3v3|3\.3v|5v|12v|24v|48v|vbus|vin|vout|vbat|gnd|pgnd|agnd|dgnd|pwr|avdd|dvdd|\+\d|\-\d)/i
-const HIGH_CURRENT_RE = /^(ac_|mains|line|neutral|hot|load|out_|triac|relay|motor|heater|hv|220v|230v|110v|120v)/i
+const DIRS = [
+  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+  [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]
+]
+const MAX_RIPS = 8
+const FIX_TRIES = 6
+const GRID_MARGIN = 0.02
+const NECK = 0.85
 
-export function suggestTrackWidth(net, pads = []) {
-  const name = String(net || '')
-  let w = 0.25
-  if (HIGH_CURRENT_RE.test(name)) w = 1.0
-  else if (POWER_RE.test(name)) w = 0.5
-  const netPads = pads.filter(p => p.net === name)
-  if (netPads.length) {
-    const minPad = Math.min(...netPads.map(p => Math.min(p.rw ?? p.w, p.rh ?? p.h)))
-    if (minPad > 0 && w > minPad * 0.9) w = Math.max(JLCPCB.recommendedTrackWidth, round(minPad * 0.85))
-  }
-  return Math.max(JLCPCB.minTrackWidth, w)
+const padSpan = pad => Math.min(pad.rw ?? pad.w, pad.rh ?? pad.h)
+
+export function suggestTrackWidth(net, pads = [], design = {}) {
+  const wanted = netWidth(design, net)
+  const own = pads.filter(pad => pad.net === net)
+  const narrowest = own.length ? Math.min(...own.map(padSpan)) : Infinity
+  const width = wanted > narrowest * 0.9 ? Math.max(JLCPCB.recommendedTrackWidth, round(narrowest * NECK)) : wanted
+  return Math.max(JLCPCB.minTrackWidth, width)
 }
 
 class MinHeap {
@@ -36,445 +41,454 @@ class MinHeap {
   }
   pop() {
     const top = this.nodes[0]
-    const lastN = this.nodes.pop()
-    const lastS = this.scores.pop()
-    if (this.nodes.length) {
+    const lastNode = this.nodes.pop()
+    const lastScore = this.scores.pop()
+    const size = this.nodes.length
+    if (size) {
       let i = 0
-      const len = this.nodes.length
       while (true) {
-        const l = (i << 1) + 1
-        const r = l + 1
-        let smallest = i
-        if (l < len && this.scores[l] < lastS) smallest = l
-        if (r < len && this.scores[r] < (smallest === i ? lastS : this.scores[smallest])) smallest = r
-        if (smallest === i) break
-        this.nodes[i] = this.nodes[smallest]
-        this.scores[i] = this.scores[smallest]
-        i = smallest
+        let child = 2 * i + 1
+        if (child >= size) break
+        if (child + 1 < size && this.scores[child + 1] < this.scores[child]) child++
+        if (this.scores[child] >= lastScore) break
+        this.nodes[i] = this.nodes[child]
+        this.scores[i] = this.scores[child]
+        i = child
       }
-      this.nodes[i] = lastN
-      this.scores[i] = lastS
+      this.nodes[i] = lastNode
+      this.scores[i] = lastScore
     }
     return top
   }
 }
 
-const DIRS = [
-  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
-  [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]
-]
-
-function simplifyPoints(pts) {
-  if (pts.length <= 2) return pts
-  const out = [pts[0]]
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = out[out.length - 1], b = pts[i], c = pts[i + 1]
-    const dx1 = b[0] - a[0], dy1 = b[1] - a[1]
-    const dx2 = c[0] - b[0], dy2 = c[1] - b[1]
-    if (Math.abs(dx1 * dy2 - dy1 * dx2) < 1e-6 && (dx1 * dx2 + dy1 * dy2) >= 0) continue
-    out.push(b)
-  }
-  const last = pts[pts.length - 1]
-  const prev = out[out.length - 1]
-  if (Math.hypot(last[0] - prev[0], last[1] - prev[1]) > 1e-4) out.push(last)
-  return out
-}
-
-function smoothCorners(pts) {
-  const simplified = simplifyPoints(pts)
-  if (simplified.length <= 2) return simplified
-  const out = [simplified[0]]
-  for (let i = 1; i < simplified.length - 1; i++) {
-    const a = out[out.length - 1], b = simplified[i], c = simplified[i + 1]
-    const d1 = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const d2 = Math.hypot(c[0] - b[0], c[1] - b[1])
-    if (d1 < 0.08 && d2 < 0.08) continue
-    out.push(b)
-  }
-  out.push(simplified[simplified.length - 1])
-  return out
-}
-
-function chooseSafeRadius(pts, width, layer, net, pcb, pads, clearance, preferredRadius) {
-  if (pts.length <= 2) return 0
-  const candidates = [preferredRadius, preferredRadius * 0.65, preferredRadius * 0.35, 0]
-  const halfW = width / 2
-  const reqGap = clearance - 1e-3
-  for (const r of candidates) {
-    const tess = tessellateTrack(pts, r, 0.025)
-    let ok = true
-    for (let i = 1; i < tess.length && ok; i++) {
-      const a = tess[i - 1], b = tess[i]
-      for (const pad of pads) {
-        if (!pad.layers.includes(layer) || (net && pad.net === net)) continue
-        if (segmentToPadDistance(a, b, pad) - halfW < reqGap) { ok = false; break }
-      }
-      if (!ok) break
-      for (const via of pcb.vias || []) {
-        if (net && via.net === net) continue
-        if (segmentDistance([via.x, via.y], a, b) - halfW - (via.size || 0.7) / 2 < reqGap) { ok = false; break }
-      }
+export function simplifyPoints(points) {
+  const out = []
+  for (const point of points) {
+    const last = out.at(-1)
+    if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < 1e-3) continue
+    const before = out.at(-2)
+    if (before) {
+      const [dx1, dy1, dx2, dy2] = [last[0] - before[0], last[1] - before[1], point[0] - last[0], point[1] - last[1]]
+      if (Math.abs(dx1 * dy2 - dy1 * dx2) < 1e-6 && dx1 * dx2 + dy1 * dy2 >= 0) out.pop()
     }
-    if (ok) return round(r)
+    out.push(point)
   }
-  return 0
+  return out
 }
 
-function buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads) {
-  const ox = pcb.outline?.x ?? 0
-  const oy = pcb.outline?.y ?? 0
-  const ow = pcb.outline?.w || 60
-  const oh = pcb.outline?.h || 40
-  const cols = Math.max(8, Math.ceil(ow / step) + 1)
-  const rows = Math.max(8, Math.ceil(oh / step) + 1)
+function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost = 8 }) {
+  const { x: ox = 0, y: oy = 0, w = 60, h = 40 } = pcb.outline || {}
+  const cols = Math.max(8, Math.ceil(w / step) + 1)
+  const rows = Math.max(8, Math.ceil(h / step) + 1)
   const plane = cols * rows
-  const blocked = new Uint8Array(plane * 2)
-  const viaBlocked = new Uint8Array(plane)
-  const sameVia = new Uint8Array(plane)
-  const sameNet = new Uint8Array(plane * 2)
-  const sameNetVias = []
+  const obstacles = createObstacles(pcb, pads, clearance)
+  const [score, parent, stamp, closed] = [new Float32Array(plane * 2), new Int32Array(plane * 2), new Int32Array(plane * 2), new Int32Array(plane * 2)]
+  const [trackMemo, trackStamp, viaMemo, viaStamp] = [new Uint8Array(plane * 2), new Int32Array(plane * 2), new Uint8Array(plane), new Int32Array(plane)]
+  let search = 0
 
-  const toGX = x => Math.max(0, Math.min(cols - 1, Math.round((x - ox) / step)))
-  const toGY = y => Math.max(0, Math.min(rows - 1, Math.round((y - oy) / step)))
-  const toX = gx => round(ox + gx * step)
-  const toY = gy => round(oy + gy * step)
+  const pointAt = index => {
+    const cell = index % plane
+    return [round(ox + (cell % cols) * step), round(oy + Math.floor(cell / cols) * step)]
+  }
+  const near = ([x, y], reach) => {
+    const cells = []
+    for (let gy = Math.max(0, Math.ceil((y - reach - oy) / step)); gy <= Math.min(rows - 1, Math.floor((y + reach - oy) / step)); gy++) {
+      for (let gx = Math.max(0, Math.ceil((x - reach - ox) / step)); gx <= Math.min(cols - 1, Math.floor((x + reach - ox) / step)); gx++) cells.push(gy * cols + gx)
+    }
+    return cells
+  }
 
-  const safety = 0.03
-  const edgeMargin = JLCPCB.minEdgeClearance + width / 2
-  const viaEdgeMargin = JLCPCB.minEdgeClearance + viaSize / 2
-  for (let gy = 0; gy < rows; gy++) {
-    const y = oy + gy * step
-    for (let gx = 0; gx < cols; gx++) {
-      const x = ox + gx * step
-      const distEdge = Math.min(x - ox, ox + ow - x, y - oy, oy + oh - y)
-      if (distEdge < edgeMargin) {
-        const idx = gy * cols + gx
-        blocked[idx] = 1
-        blocked[plane + idx] = 1
+  const accessPoints = (pad, width, layers, options) => {
+    const access = new Map()
+    const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
+    const center = [pad.x, pad.y]
+    const add = (layer, cell, stub, length) => {
+      const index = layer * plane + cell
+      if (!access.has(index) || access.get(index).length > length) access.set(index, { stub, length })
+    }
+    for (const name of layers) {
+      const layer = LAYERS.indexOf(name)
+      for (const cell of near(center, Math.max(hx, hy))) {
+        const point = pointAt(cell)
+        if (pointToPadDistance(point, pad) > 1e-6 || obstacles.trackLevel(center, point, layer, width, pad.net, options) !== FREE) continue
+        add(layer, cell, [center], Math.hypot(point[0] - pad.x, point[1] - pad.y) / step)
       }
-      if (distEdge < viaEdgeMargin) viaBlocked[gy * cols + gx] = 1
-    }
-  }
-
-  const markRect = (arr, offset, minX, maxX, minY, maxY, test) => {
-    const gx0 = Math.max(0, Math.floor((minX - ox) / step))
-    const gx1 = Math.min(cols - 1, Math.ceil((maxX - ox) / step))
-    const gy0 = Math.max(0, Math.floor((minY - oy) / step))
-    const gy1 = Math.min(rows - 1, Math.ceil((maxY - oy) / step))
-    for (let gy = gy0; gy <= gy1; gy++) {
-      const y = oy + gy * step
-      for (let gx = gx0; gx <= gx1; gx++) {
-        const x = ox + gx * step
-        if (test(x, y)) arr[offset + gy * cols + gx] = 1
-      }
-    }
-  }
-
-  const halfW = width / 2
-  const halfVia = viaSize / 2
-  const halfDrill = viaDrill / 2
-  const trackPadClear = halfW + clearance + safety
-  const viaPadClear = halfVia + clearance + safety
-
-  for (const pad of pads) {
-    const isSame = Boolean(net && pad.net === net)
-    const rx = (pad.rw ?? pad.w) / 2
-    const ry = (pad.rh ?? pad.h) / 2
-    const vMargin = Math.max(viaPadClear, pad.drill ? pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety : 0)
-    markRect(viaBlocked, 0, pad.x - rx - vMargin, pad.x + rx + vMargin, pad.y - ry - vMargin, pad.y + ry + vMargin, (x, y) => {
-      if (pointToPadDistance([x, y], pad) < viaPadClear) return true
-      if (pad.drill && Math.hypot(x - pad.x, y - pad.y) < pad.drill / 2 + halfDrill + JLCPCB.minHoleClearance + safety) return true
-      return false
-    })
-    if (isSame) {
-      for (const layer of pad.layers) {
-        const li = layer === 'B.Cu' ? 1 : 0
-        markRect(sameNet, li * plane, pad.x - rx, pad.x + rx, pad.y - ry, pad.y + ry, (x, y) => pointToPadDistance([x, y], pad) <= 0.05)
-      }
-      continue
-    }
-    for (const layer of pad.layers) {
-      const li = layer === 'B.Cu' ? 1 : 0
-      markRect(blocked, li * plane, pad.x - rx - trackPadClear, pad.x + rx + trackPadClear, pad.y - ry - trackPadClear, pad.y + ry + trackPadClear, (x, y) => pointToPadDistance([x, y], pad) < trackPadClear)
-    }
-  }
-
-  for (const track of pcb.tracks || []) {
-    const li = track.layer === 'B.Cu' ? 1 : 0
-    const isSame = Boolean(net && track.net === net)
-    const tHalf = (track.width || 0.25) / 2
-    const margin = tHalf + halfW + clearance + safety
-    const vMargin = tHalf + halfVia + clearance + safety
-    const pts = tessellateTrack(track.points || [], trackCornerRadius(track), 0.03)
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1], b = pts[i]
-      const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0])
-      const minY = Math.min(a[1], b[1]), maxY = Math.max(a[1], b[1])
-      if (isSame) {
-        markRect(sameNet, li * plane, minX - tHalf, maxX + tHalf, minY - tHalf, maxY + tHalf, (x, y) => segmentDistance([x, y], a, b) <= tHalf + 0.05)
-        continue
-      }
-      markRect(blocked, li * plane, minX - margin, maxX + margin, minY - margin, maxY + margin, (x, y) => segmentDistance([x, y], a, b) < margin)
-      markRect(viaBlocked, 0, minX - vMargin, maxX + vMargin, minY - vMargin, maxY + vMargin, (x, y) => segmentDistance([x, y], a, b) < vMargin)
-    }
-  }
-
-  for (const via of pcb.vias || []) {
-    const isSame = Boolean(net && via.net === net)
-    const vHalf = (via.size || 0.8) / 2
-    const vDrill = (via.drill || 0.4) / 2
-    const vvMargin = Math.max(vHalf + halfVia + clearance + safety, vDrill + halfDrill + JLCPCB.minHoleClearance + safety)
-    markRect(viaBlocked, 0, via.x - vvMargin, via.x + vvMargin, via.y - vvMargin, via.y + vvMargin, (x, y) => Math.hypot(x - via.x, y - via.y) < vvMargin)
-    if (isSame) {
-      const vgx = toGX(via.x), vgy = toGY(via.y)
-      sameVia[vgy * cols + vgx] = 1
-      sameNetVias.push(via)
-      continue
-    }
-    const margin = vHalf + halfW + clearance + safety
-    for (let li = 0; li < 2; li++) {
-      markRect(blocked, li * plane, via.x - margin, via.x + margin, via.y - margin, via.y + margin, (x, y) => Math.hypot(x - via.x, y - via.y) < margin)
-    }
-  }
-
-  return { cols, rows, plane, blocked, viaBlocked, sameVia, sameNetVias, sameNet, toGX, toGY, toX, toY, ox, oy, step }
-}
-
-function clearPadArea(grid, pad, allowLayers) {
-  const rx = (pad.rw ?? pad.w) / 2 + grid.step
-  const ry = (pad.rh ?? pad.h) / 2 + grid.step
-  const gx0 = Math.max(0, Math.floor((pad.x - rx - grid.ox) / grid.step))
-  const gx1 = Math.min(grid.cols - 1, Math.ceil((pad.x + rx - grid.ox) / grid.step))
-  const gy0 = Math.max(0, Math.floor((pad.y - ry - grid.oy) / grid.step))
-  const gy1 = Math.min(grid.rows - 1, Math.ceil((pad.y + ry - grid.oy) / grid.step))
-  for (const layer of allowLayers) {
-    const li = layer === 'B.Cu' ? 1 : 0
-    for (let gy = gy0; gy <= gy1; gy++) {
-      const y = grid.oy + gy * grid.step
-      for (let gx = gx0; gx <= gx1; gx++) {
-        const x = grid.ox + gx * grid.step
-        if (pointToPadDistance([x, y], pad) <= grid.step * 0.75) {
-          grid.blocked[li * grid.plane + gy * grid.cols + gx] = 0
+      const exits = [[1, 0, hx], [-1, 0, hx], [0, 1, hy], [0, -1, hy]].filter(([, , reach]) => Math.max(hx, hy) / Math.min(hx, hy) < 1.3 || reach === Math.max(hx, hy))
+      for (const [dx, dy, reach] of exits) for (const extra of [0.05, 0.2, 0.4, 0.7]) {
+        const exit = [round(pad.x + dx * (reach + extra)), round(pad.y + dy * (reach + extra))]
+        if (obstacles.trackLevel(center, exit, layer, width, pad.net, options) !== FREE) break
+        for (const cell of near(exit, step)) {
+          const point = pointAt(cell)
+          const ahead = (point[0] - exit[0]) * dx + (point[1] - exit[1]) * dy
+          if (ahead < -1e-6 || obstacles.trackLevel(exit, point, layer, width, pad.net, options) !== FREE) continue
+          add(layer, cell, [center, exit], (reach + extra + Math.hypot(point[0] - exit[0], point[1] - exit[1])) / step)
         }
       }
     }
+    return access
   }
+
+  const findPath = ({ starts, goals, isGoal, net, width, canRip, ripCost, banned, allowSwitch = true, maxExpansions }) => {
+    search++
+    const heap = new MinHeap()
+    const options = { canRip, margin: GRID_MARGIN }
+    const trackAt = index => {
+      if (trackStamp[index] !== search) {
+        trackStamp[index] = search
+        const point = pointAt(index)
+        trackMemo[index] = banned?.has(index) ? HARD : obstacles.trackLevel(point, point, index >= plane ? 1 : 0, width, net, options)
+      }
+      return trackMemo[index]
+    }
+    const viaAt = cell => {
+      if (viaStamp[cell] !== search) {
+        viaStamp[cell] = search
+        viaMemo[cell] = banned?.has(-1 - cell) ? HARD : obstacles.viaLevel(pointAt(cell), viaSize, viaDrill, net, options)
+      }
+      return viaMemo[cell]
+    }
+    let [gx0, gy0, gx1, gy1] = [Infinity, Infinity, -Infinity, -Infinity]
+    if (goals) for (const index of goals.keys()) {
+      const [gx, gy] = [index % plane % cols, Math.floor(index % plane / cols)]
+      gx0 = Math.min(gx0, gx)
+      gx1 = Math.max(gx1, gx)
+      gy0 = Math.min(gy0, gy)
+      gy1 = Math.max(gy1, gy)
+    }
+    const estimate = (gx, gy) => {
+      if (!goals) return 0
+      const [dx, dy] = [Math.max(gx0 - gx, 0, gx - gx1), Math.max(gy0 - gy, 0, gy - gy1)]
+      return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
+    }
+    const visit = (index, cost, from, gx, gy) => {
+      if (closed[index] === search || (stamp[index] === search && score[index] <= cost)) return
+      stamp[index] = search
+      score[index] = cost
+      parent[index] = from
+      heap.push(index, cost + estimate(gx, gy))
+    }
+    for (const [index, { length }] of starts) visit(index, length || 0, -1, index % plane % cols, Math.floor(index % plane / cols))
+
+    for (let expansions = 0; heap.size && expansions < maxExpansions;) {
+      const current = heap.pop()
+      if (closed[current] === search) continue
+      closed[current] = search
+      expansions++
+      const layer = current >= plane ? 1 : 0
+      const cell = current - layer * plane
+      if (goals?.has(current) || isGoal?.(current, cell, viaAt)) {
+        const path = []
+        for (let index = current; index >= 0; index = parent[index]) path.push(index)
+        return path.reverse()
+      }
+      const [gx, gy] = [cell % cols, Math.floor(cell / cols)]
+      const from = parent[current]
+      let [lastDx, lastDy] = [0, 0]
+      if (from >= 0 && (from >= plane ? 1 : 0) === layer) [lastDx, lastDy] = [gx - (from % plane) % cols, gy - Math.floor(from % plane / cols)]
+      for (const [dx, dy, length] of DIRS) {
+        const [nx, ny] = [gx + dx, gy + dy]
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows || (lastDx || lastDy) && dx * lastDx + dy * lastDy < 0) continue
+        const next = layer * plane + ny * cols + nx
+        if (closed[next] === search) continue
+        const level = trackAt(next)
+        if (level === HARD) continue
+        let cost = length * (layer ? dy ? 1 : 1.08 : dx ? 1 : 1.08)
+        if ((lastDx || lastDy) && (dx !== lastDx || dy !== lastDy)) cost += dx * lastDx + dy * lastDy ? 0.35 : 1
+        if (level === SOFT) cost += ripCost
+        visit(next, score[current] + cost, current, nx, ny)
+      }
+      if (!allowSwitch) continue
+      const via = viaAt(cell)
+      const other = (1 - layer) * plane + cell
+      if (via === HARD || closed[other] === search || trackAt(other) === HARD) continue
+      visit(other, score[current] + viaCost + (via === SOFT ? ripCost * 4 : 0), current, gx, gy)
+    }
+    return null
+  }
+
+  const build = (path, starts, goals, net, width, preferredRadius) => {
+    const runs = []
+    const vias = []
+    let run = { layer: path[0] >= plane ? 1 : 0, points: [...(starts.get(path[0])?.stub || [])] }
+    path.forEach((index, position) => {
+      const layer = index >= plane ? 1 : 0
+      if (layer !== run.layer) {
+        const at = pointAt(path[position - 1])
+        vias.push({ x: at[0], y: at[1], size: viaSize, drill: viaDrill, net })
+        runs.push(run)
+        run = { layer, points: [at] }
+      }
+      run.points.push(pointAt(index))
+    })
+    run.points.push(...[...(goals?.get(path.at(-1))?.stub || [])].reverse())
+    runs.push(run)
+    return {
+      vias,
+      tracks: runs.map(({ layer, points }) => ({ layer: LAYERS[layer], net, width, radius: preferredRadius, points: simplifyPoints(points) })).filter(track => track.points.length > 1)
+    }
+  }
+
+  const connect = ({ net, width, starts, goals, isGoal, radius, canRip, ripCost, allowSwitch, maxExpansions = plane * 2 }) => {
+    const banned = new Set()
+    for (let attempt = 0; attempt < FIX_TRIES; attempt++) {
+      const path = findPath({ starts, goals, isGoal, net, width, canRip, ripCost, banned, allowSwitch, maxExpansions })
+      if (!path) return null
+      const result = build(path, starts, goals, net, width, radius)
+      const hits = new Set()
+      const options = { canRip, hits }
+      let clean = true
+      for (const track of result.tracks) {
+        const layer = LAYERS.indexOf(track.layer)
+        for (let index = 1; index < track.points.length; index++) {
+          const [a, b] = [track.points[index - 1], track.points[index]]
+          if (obstacles.trackLevel(a, b, layer, width, net, options) !== HARD) continue
+          clean = false
+          for (const node of path) if ((node >= plane ? 1 : 0) === layer && segmentDistance(pointAt(node), a, b) < 1e-3 && !goals?.has(node)) {
+            const [px, py] = pointAt(node)
+            const exact = obstacles.trackLevel([px, py], [px, py], layer, width, net, { canRip, margin: step * 0.2 })
+            if (exact === HARD) banned.add(node)
+          }
+        }
+      }
+      for (const via of result.vias) if (obstacles.viaLevel([via.x, via.y], viaSize, viaDrill, net, options) === HARD) {
+        clean = false
+        for (const node of path) if (segmentDistance(pointAt(node), [via.x, via.y], [via.x, via.y]) < 1e-3) banned.add(-1 - node % plane)
+      }
+      if (clean) {
+        for (const track of result.tracks) track.radius = obstacles.safeRadius(track.points, LAYERS.indexOf(track.layer), width, net, radius, { canRip: null, skip: undefined })
+        return { ...result, hits, path }
+      }
+      if (!banned.size) return null
+    }
+    return null
+  }
+
+  return { plane, step, obstacles, accessPoints, connect, pointAt }
 }
+
+const radiusFor = (width, wanted) => wanted ?? Math.max(0.5, Math.min(2, width * 1.5))
 
 export function routeConnection(pcb, fromPad, toPad, options = {}) {
+  const pads = options.pads || boardState(pcb).pads
   const net = options.net ?? fromPad.net ?? toPad.net ?? ''
   const clearance = Math.max(JLCPCB.minClearance, options.clearance ?? JLCPCB.clearance)
-  const width = Math.max(JLCPCB.minTrackWidth, options.width ?? suggestTrackWidth(net, options.pads || []))
-  const viaSize = options.viaSize ?? 0.7
-  const viaDrill = options.viaDrill ?? 0.35
-  const step = options.step ?? 0.25
-  const preferredLayer = options.layer && LAYERS.includes(options.layer) ? options.layer : null
-  const allowSwitch = options.allowSwitch !== false
-  const pads = options.pads || boardState(pcb).pads
+  const width = Math.max(JLCPCB.minTrackWidth, options.width ?? suggestTrackWidth(net, [fromPad, toPad].map(pad => ({ ...pad, net })), pcb))
+  const router = createRouter(pcb, pads, { step: options.step ?? 0.25, clearance, viaSize: options.viaSize ?? 0.6, viaDrill: options.viaDrill ?? 0.3, viaCost: options.viaCost })
+  const only = options.layer && LAYERS.includes(options.layer) ? options.layer : null
+  const layersOf = (pad, strict) => only && pad.layers.includes(only) && strict ? [only] : pad.layers
+  const starts = router.accessPoints({ ...fromPad, net }, width, layersOf(fromPad, true), {})
+  const goals = router.accessPoints({ ...toPad, net }, width, layersOf(toPad, options.allowSwitch === false), {})
+  if (!starts.size || !goals.size) return null
+  const found = router.connect({ net, width, starts, goals, radius: radiusFor(width, options.radius), allowSwitch: options.allowSwitch !== false })
+  return found && { tracks: found.tracks, vias: found.vias }
+}
 
-  const grid = buildGrid(pcb, net, width, clearance, viaSize, viaDrill, step, pads)
-  const startLayers = preferredLayer && fromPad.layers.includes(preferredLayer) ? [preferredLayer] : fromPad.layers
-  const endLayers = preferredLayer && !allowSwitch && toPad.layers.includes(preferredLayer) ? [preferredLayer] : toPad.layers
-
-  clearPadArea(grid, fromPad, startLayers)
-  clearPadArea(grid, toPad, endLayers)
-
-  const sx = grid.toGX(fromPad.x), sy = grid.toGY(fromPad.y)
-  const tx = grid.toGX(toPad.x), ty = grid.toGY(toPad.y)
-
-  const totalNodes = grid.plane * 2
-  const gScore = new Float32Array(totalNodes)
-  gScore.fill(Infinity)
-  const parent = new Int32Array(totalNodes)
-  parent.fill(-1)
-  const closed = new Uint8Array(totalNodes)
-  const heap = new MinHeap()
-
-  const goalSet = new Set(endLayers.map(l => (l === 'B.Cu' ? 1 : 0) * grid.plane + ty * grid.cols + tx))
-  const heuristic = (gx, gy) => {
-    const dx = Math.abs(gx - tx), dy = Math.abs(gy - ty)
-    return Math.max(dx, dy) + (Math.SQRT2 - 1) * Math.min(dx, dy)
-  }
-
-  for (const layer of startLayers) {
-    const li = layer === 'B.Cu' ? 1 : 0
-    const idx = li * grid.plane + sy * grid.cols + sx
-    grid.blocked[idx] = 0
-    gScore[idx] = 0
-    heap.push(idx, heuristic(sx, sy))
-  }
-  for (const gIdx of goalSet) grid.blocked[gIdx] = 0
-
-  const viaCost = (options.viaCost ?? 8) / step
-  const maxExpansions = options.maxExpansions ?? 140000
-  let expansions = 0
-  let foundGoal = -1
-
-  while (heap.size > 0 && expansions < maxExpansions) {
-    const cur = heap.pop()
-    if (closed[cur]) continue
-    closed[cur] = 1
-    expansions++
-
-    if (goalSet.has(cur)) {
-      foundGoal = cur
-      break
+function spanningJobs(pads, nets, groupOf) {
+  const byKey = new Map(pads.map(pad => [pad.key, pad]))
+  const jobs = []
+  for (const [net, keys] of Object.entries(nets || {})) {
+    const members = keys.map(key => byKey.get(key)).filter(Boolean)
+    const edges = []
+    for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) edges.push([Math.hypot(members[i].x - members[j].x, members[i].y - members[j].y), members[i], members[j]])
+    edges.sort((a, b) => a[0] - b[0])
+    const roots = new Map(members.map(pad => [groupOf(pad), groupOf(pad)]))
+    const find = root => {
+      while (roots.get(root) !== root) root = roots.get(root)
+      return root
     }
-
-    const li = cur >= grid.plane ? 1 : 0
-    const rem = cur - li * grid.plane
-    const gy = (rem / grid.cols) | 0
-    const gx = rem - gy * grid.cols
-    const curG = gScore[cur]
-    const pIdx = parent[cur]
-    let prevDx = 0, prevDy = 0
-    if (pIdx >= 0 && ((pIdx >= grid.plane ? 1 : 0) === li)) {
-      const pRem = pIdx - li * grid.plane
-      const pGy = (pRem / grid.cols) | 0
-      const pGx = pRem - pGy * grid.cols
-      prevDx = gx - pGx
-      prevDy = gy - pGy
-    }
-
-    for (let d = 0; d < DIRS.length; d++) {
-      const [dx, dy, dist] = DIRS[d]
-      const nx = gx + dx, ny = gy + dy
-      if (nx < 0 || nx >= grid.cols || ny < 0 || ny >= grid.rows) continue
-      const nIdx = li * grid.plane + ny * grid.cols + nx
-      if (closed[nIdx] || grid.blocked[nIdx]) continue
-      if (dx !== 0 && dy !== 0) {
-        if (grid.blocked[li * grid.plane + gy * grid.cols + nx] || grid.blocked[li * grid.plane + ny * grid.cols + gx]) continue
-      }
-      let moveCost = dist
-      if (li === 0 && dx === 0 && dy !== 0) moveCost *= 1.08
-      if (li === 1 && dy === 0 && dx !== 0) moveCost *= 1.08
-      if (prevDx !== 0 || prevDy !== 0) {
-        if (dx !== prevDx || dy !== prevDy) moveCost += 0.35
-      }
-      if (grid.sameNet[nIdx]) moveCost *= 0.85
-      const ng = curG + moveCost
-      if (ng < gScore[nIdx]) {
-        gScore[nIdx] = ng
-        parent[nIdx] = cur
-        heap.push(nIdx, ng + heuristic(nx, ny))
-      }
-    }
-
-    if (allowSwitch && (!grid.viaBlocked[rem] || grid.sameVia[rem])) {
-      const otherLi = 1 - li
-      const vIdx = otherLi * grid.plane + rem
-      if (!closed[vIdx] && !grid.blocked[vIdx]) {
-        const ng = curG + (grid.sameVia[rem] ? 0.5 : viaCost)
-        if (ng < gScore[vIdx]) {
-          gScore[vIdx] = ng
-          parent[vIdx] = cur
-          heap.push(vIdx, ng + heuristic(gx, gy))
-        }
-      }
+    for (const [distance, from, to] of edges) {
+      const [a, b] = [find(groupOf(from)), find(groupOf(to))]
+      if (a === b) continue
+      roots.set(a, b)
+      jobs.push({ net, from, to, distance })
     }
   }
-
-  if (foundGoal < 0) return null
-
-  const path = []
-  let cur = foundGoal
-  while (cur >= 0) {
-    const li = cur >= grid.plane ? 1 : 0
-    const rem = cur - li * grid.plane
-    const gy = (rem / grid.cols) | 0
-    const gx = rem - gy * grid.cols
-    path.push({ layer: LAYERS[li], x: grid.toX(gx), y: grid.toY(gy) })
-    cur = parent[cur]
-  }
-  path.reverse()
-  if (!path.length) return null
-
-  const runs = []
-  const vias = []
-  const reuseTol = Math.max(step * 0.85, 0.25)
-  let current = { layer: path[0].layer, points: [[fromPad.x, fromPad.y]] }
-  for (let i = 0; i < path.length; i++) {
-    const node = path[i]
-    if (node.layer !== current.layer) {
-      const prev = path[i - 1]
-      const reused = grid.sameNetVias.find(v => Math.hypot(v.x - prev.x, v.y - prev.y) <= reuseTol)
-      const pt = reused ? [reused.x, reused.y] : [prev.x, prev.y]
-      current.points.push(pt)
-      runs.push(current)
-      if (!reused) vias.push({ x: prev.x, y: prev.y, size: viaSize, drill: viaDrill, net })
-      current = { layer: node.layer, points: [pt] }
-    }
-    current.points.push([node.x, node.y])
-  }
-  current.points.push([toPad.x, toPad.y])
-  runs.push(current)
-
-  const preferredRadius = options.radius ?? Math.max(0.5, Math.min(2.0, width * 1.5))
-  const tracks = runs
-    .map(r => {
-      const pts = smoothCorners(r.points)
-      const radius = chooseSafeRadius(pts, width, r.layer, net, pcb, pads, clearance, preferredRadius)
-      return { layer: r.layer, net, width, radius, points: pts }
-    })
-    .filter(r => r.points.length >= 2)
-
-  return { tracks, vias }
+  return jobs
 }
 
 export function autoRoute(pcb, options = {}) {
   const clearance = Math.max(JLCPCB.minClearance, options.clearance ?? JLCPCB.clearance)
-  const viaSize = options.viaSize ?? 0.7
-  const viaDrill = options.viaDrill ?? 0.35
-  const step = options.step ?? 0.25
   const verifyPasses = Math.max(2, options.verifyPasses ?? 2)
+  const deadline = Date.now() + (options.timeMs ?? 60000)
   if (options.reroute) {
     pcb.tracks = []
     pcb.vias = []
   }
+  pcb.tracks ||= []
+  pcb.vias ||= []
+  const pads = boardState(pcb).pads
+  const router = createRouter(pcb, pads, { step: options.step ?? 0.25, clearance, viaSize: options.viaSize ?? 0.6, viaDrill: options.viaDrill ?? 0.3 })
+  const { obstacles } = router
+  const used = new Set([...pcb.tracks, ...pcb.vias].map(item => item.id))
+  let counter = 0
+  const freshId = prefix => {
+    do counter++
+    while (used.has(`${prefix}${counter}`))
+    return `${prefix}${counter}`
+  }
+  const pouredLayers = new Map()
+  for (const pour of normalizePours(pcb)) pouredLayers.set(pour.net, [...(pouredLayers.get(pour.net) || []), pour.layer])
 
-  let routed = 0
-  const failed = []
-  const state = boardState(pcb)
-  const jobs = [...state.ratsnest].sort((a, b) => {
-    const da = Math.hypot(a.from.x - a.to.x, a.from.y - a.to.y)
-    const db = Math.hypot(b.from.x - b.to.x, b.from.y - b.to.y)
-    return da - db
+  const committed = new Set()
+  let trustPlane = true
+  const canRip = owner => typeof owner === 'object' && owner.rips < MAX_RIPS
+  const uncommit = (job, dropped) => {
+    if (!committed.delete(job)) return
+    obstacles.remove(job)
+    job.rips++
+    dropped.push(job)
+    for (const other of [...committed]) if (other.hosts?.has(job)) uncommit(other, dropped)
+  }
+  const copperOf = job => {
+    const nodes = new Map()
+    for (const index of job.path || []) if (!nodes.has(index)) nodes.set(index, { stub: [], length: 0, host: job })
+    return nodes
+  }
+  const clusterOf = (net, pad, baseGroup) => {
+    const jobs = [...committed].filter(job => job.net === net)
+    const seen = new Set([baseGroup(pad)])
+    const inside = new Set()
+    for (let grew = true; grew;) {
+      grew = false
+      for (const job of jobs) if (!inside.has(job)) {
+        const ends = [job.from, job.to].filter(Boolean).map(baseGroup)
+        if (job.stitch && trustPlane) ends.push(`plane:${net}`)
+        if (!ends.some(end => seen.has(end))) continue
+        ends.forEach(end => seen.add(end))
+        inside.add(job)
+        grew = true
+      }
+    }
+    return { seen, jobs: inside }
+  }
+  const commit = (job, found) => {
+    Object.assign(job, { tracks: found.tracks, vias: found.vias, path: found.path, hosts: found.hosts || new Set() })
+    for (const track of job.tracks) obstacles.addTrack(track, job)
+    for (const via of job.vias) obstacles.addVia(via, job)
+    committed.add(job)
+  }
+  const widthsFor = job => {
+    const wanted = options.width ?? netWidth(pcb, job.net)
+    const ends = [job.from, job.to].filter(Boolean)
+    const fits = Math.max(JLCPCB.recommendedTrackWidth, round(Math.min(wanted, ...ends.map(pad => padSpan(pad) * NECK))))
+    return [...new Set([fits, JLCPCB.recommendedTrackWidth])]
+  }
+
+  const settle = (job, dropped) => {
+    const base = job.group
+    const cluster = job.to && clusterOf(job.net, job.from, base)
+    if (cluster?.seen.has(base(job.to))) return true
+    const target = job.to && clusterOf(job.net, job.to, base)
+    for (const width of widthsFor(job)) for (const soft of [false, true]) {
+      const access = { canRip: soft ? canRip : undefined }
+      const starts = router.accessPoints(job.from, width, job.from.layers, access)
+      if (!starts.size) continue
+      const goals = job.to ? router.accessPoints(job.to, width, job.to.layers, access) : null
+      if (goals) for (const host of target.jobs) for (const [index, entry] of copperOf(host)) if (!goals.has(index)) goals.set(index, entry)
+      if (goals && !goals.size) continue
+      const side = LAYERS.indexOf(job.from.layers[0])
+      const plane = job.stitch && pouredLayers.get(job.net).some(layer => LAYERS.indexOf(layer) !== side)
+      const found = router.connect({
+        net: job.net, width, starts, goals, radius: radiusFor(width, options.radius),
+        canRip: soft ? canRip : undefined, ripCost: 3 * (1 + job.rips),
+        isGoal: plane ? (index, cell, viaAt) => viaAt(cell) === FREE : undefined,
+        allowSwitch: !job.stitch, maxExpansions: job.stitch ? 1500 : undefined
+      })
+      if (!found) continue
+      if (job.stitch) {
+        const [x, y] = router.pointAt(found.path.at(-1))
+        found.vias.push({ x, y, size: options.viaSize ?? 0.6, drill: options.viaDrill ?? 0.3, net: job.net })
+      }
+      const host = goals?.get(found.path.at(-1))?.host
+      if (host && !found.hits.has(host)) found.hosts = new Set([host])
+      for (const owner of found.hits) uncommit(owner, dropped)
+      if (host && !committed.has(host)) {
+        dropped.push(job)
+        return true
+      }
+      commit(job, found)
+      job.narrow = width < (options.width ?? netWidth(pcb, job.net)) - 1e-6 && job.stitch !== true ? width : 0
+      return true
+    }
+    return false
+  }
+
+  const run = jobs => {
+    const queue = [...jobs].sort((a, b) => a.rank - b.rank)
+    while (queue.length && Date.now() < deadline) {
+      const job = queue.shift()
+      const dropped = []
+      settle(job, dropped)
+      queue.unshift(...dropped.filter((item, index) => dropped.indexOf(item) === index && !queue.includes(item)))
+    }
+  }
+
+  const makeJobs = state => {
+    const group = pad => state.groups.find(`pad:${pad.key}`)
+    return spanningJobs(pads, pcb.nets, group).map(job => ({ ...job, group, rips: 0, rank: routeRank(pcb, job.net) + job.distance }))
+  }
+  const kept = { tracks: [...pcb.tracks], vias: [...pcb.vias] }
+  const write = () => {
+    counter = 0
+    pcb.tracks = [...kept.tracks]
+    pcb.vias = [...kept.vias]
+    for (const job of committed) {
+      for (const track of splitAtJoints(job, committed)) pcb.tracks.push({ id: freshId('t'), ...track })
+      for (const via of job.vias) pcb.vias.push({ id: freshId('v'), ...via })
+    }
+  }
+
+  const start = boardState(pcb, { pours: true })
+  const stitchFor = (pad, state) => {
+    const layers = pouredLayers.get(pad.net)
+    if (!layers || pad.drill || !layers.some(layer => !pad.layers.includes(layer))) return []
+    if (kept.vias.some(via => via.net === pad.net && Math.hypot(via.x - pad.x, via.y - pad.y) < 1.3)) return []
+    return [{ net: pad.net, from: pad, to: null, stitch: true, distance: 0, rips: 0, rank: -10, group: item => state.groups.find(`pad:${item.key}`) }]
+  }
+  const first = makeJobs(start).filter(job => !pouredLayers.has(job.net))
+  run([...pads.flatMap(pad => stitchFor(pad, start)), ...first])
+  let lastOpen = Infinity
+  write()
+  for (let round = 0; round < 6 && Date.now() < deadline; round++) {
+    const state = boardState(pcb, { pours: true })
+    const open = makeJobs(state)
+    if (!open.length || open.length >= lastOpen && round > 2) break
+    lastOpen = open.length
+    trustPlane = false
+    const stitched = new Set([...committed].filter(job => job.stitch).map(job => job.from.key))
+    const again = open.filter(job => pouredLayers.has(job.net)).flatMap(job => [job.from, job.to]).flatMap(pad => stitchFor(pad, state))
+      .filter((job, index, list) => !stitched.has(job.from.key) && list.findIndex(other => other.from.key === job.from.key) === index)
+    run([...again, ...open])
+    write()
+  }
+
+  const verification = verifyBoard(pcb, { passes: verifyPasses, clearance })
+  const left = makeJobs(boardState(pcb, { pours: true }))
+  return {
+    routed: committed.size,
+    failed: left.map(job => `${job.net}: ${job.from.key} -> ${job.to.key}`),
+    narrowed: [...new Set([...committed].filter(job => job.narrow).map(job => `${job.net} ${job.narrow}mm at ${job.from.key}`))],
+    timedOut: Date.now() > deadline,
+    verification: verification.summary
+  }
+}
+
+function splitAtJoints(job, committed) {
+  const joints = []
+  for (const other of committed) if (other.hosts?.has(job)) {
+    const track = other.tracks.at(-1)
+    if (track) joints.push({ layer: track.layer, at: track.points.at(-1) })
+  }
+  if (!joints.length) return job.tracks
+  return job.tracks.flatMap(track => {
+    let pieces = [track.points]
+    for (const { layer, at } of joints) if (layer === track.layer) pieces = pieces.flatMap(points => {
+      const index = points.findIndex((point, position) => position && segmentDistance(at, points[position - 1], point) < 1e-3)
+      if (index < 1) return [points]
+      const [head, tail] = [simplifyPoints([...points.slice(0, index), at]), simplifyPoints([at, ...points.slice(index)])]
+      return head.length > 1 && tail.length > 1 ? [head, tail] : [points]
+    })
+    return pieces.map(points => ({ ...track, points }))
   })
-
-  for (const job of jobs) {
-    const width = options.width ?? suggestTrackWidth(job.net, state.pads)
-    let res = routeConnection(pcb, job.from, job.to, { net: job.net, width, clearance, viaSize, viaDrill, step, pads: state.pads })
-    if (!res && width > JLCPCB.recommendedTrackWidth) {
-      res = routeConnection(pcb, job.from, job.to, { net: job.net, width: JLCPCB.recommendedTrackWidth, clearance, viaSize, viaDrill, step, pads: state.pads })
-    }
-    if (!res) {
-      failed.push(`${job.net}: ${job.from.key} -> ${job.to.key}`)
-      continue
-    }
-    for (const t of res.tracks) pcb.tracks.push({ id: newId(pcb, 't'), ...t })
-    for (const v of res.vias) pcb.vias.push({ id: newId(pcb, 'v'), ...v })
-    routed++
-  }
-
-  let verification = verifyBoard(pcb, { passes: verifyPasses, clearance })
-  for (let attempt = 0; attempt < 2 && verification.summary.errors > 0; attempt++) {
-    const badIds = new Set(verification.issues.filter(i => i.level === 'error').flatMap(i => i.ids || []))
-    const offendingTracks = (pcb.tracks || []).filter(t => badIds.has(t.id))
-    if (!offendingTracks.length) break
-    const dropNets = new Set(offendingTracks.map(t => t.net).filter(Boolean))
-    pcb.tracks = (pcb.tracks || []).filter(t => !badIds.has(t.id) && !(t.net && dropNets.has(t.net)))
-    pcb.vias = (pcb.vias || []).filter(v => !badIds.has(v.id) && !(v.net && dropNets.has(v.net)))
-    const retryState = boardState(pcb)
-    for (const job of retryState.ratsnest) {
-      const width = options.width ?? suggestTrackWidth(job.net, retryState.pads)
-      let res = routeConnection(pcb, job.from, job.to, { net: job.net, width, clearance: clearance + 0.03, viaSize, viaDrill, step, pads: retryState.pads })
-      if (!res) res = routeConnection(pcb, job.from, job.to, { net: job.net, width: JLCPCB.recommendedTrackWidth, clearance, viaSize, viaDrill, step, pads: retryState.pads })
-      if (!res) continue
-      for (const t of res.tracks) pcb.tracks.push({ id: newId(pcb, 't'), ...t })
-      for (const v of res.vias) pcb.vias.push({ id: newId(pcb, 'v'), ...v })
-    }
-    verification = verifyBoard(pcb, { passes: verifyPasses, clearance })
-  }
-
-  return { routed, failed, verification: verification.summary }
 }

@@ -1,5 +1,6 @@
 import { defOf, pinsOf, transform, padDimensions, round, boardPads } from './core.js'
-import { trackCornerRadius, traceCanvasPath } from './geometry.js'
+import { trackCornerRadius, traceCanvasPath, outlinePolygon, triangulate } from './geometry.js'
+import { loadModels, modelOf, pushModel } from './models.js'
 import { computeAllPours } from './pour.js'
 
 const MASKS = {
@@ -233,6 +234,11 @@ function buildComponentMeshes(design, ox, oy, ow, oh) {
     const val = String(part.value || '').toLowerCase()
     const ref = String(part.ref || '').toUpperCase()
     const def = defOf(design, part)
+    const mesh = def?.model && modelOf(def.model)
+    if (mesh) {
+      pushModel(out, mesh, part, ([px, py]) => [to3X(px), to3Y(py)], baseZ, side)
+      continue
+    }
     const isTH = pads.some(p => p.drill)
     const isCircle = (def?.draw || []).some(s => s.t === 'circle' && s.r >= 1.8)
 
@@ -263,7 +269,7 @@ function buildComponentMeshes(design, ox, oy, ow, oh) {
       const ch = Math.min(11, Math.max(5, r * 2.1))
       cyl(x, y, 0, ch, r, [0.11, 0.17, 0.3])
       cyl(x, y, ch, 0.25, r * 0.88, [0.78, 0.8, 0.84])
-    } else if (ref.startsWith('F') || /fuse/.test(fp) || /fuse/.test(val)) {
+    } else if (/^F\d/.test(ref) || /fuse/.test(fp) || /fuse/.test(val)) {
       box(x, y, 4.2, w * 0.9, h * 0.85, [0.74, 0.36, 0.16])
     } else if (/led/.test(fp) || /led/.test(val)) {
       box(x, y, 0.9, w * 0.78, h * 0.78, [0.92, 0.92, 0.94])
@@ -294,23 +300,20 @@ function buildComponentMeshes(design, ox, oy, ow, oh) {
   return out
 }
 
-function buildBoardEdges(ow, oh) {
+function buildBoardEdges(ring, midX, midY) {
   const out = { pos: [], norm: [], col: [] }
-  const hx = ow / 2, hy = oh / 2, hz = BOARD_THICKNESS / 2
-  const edgeCol = [0.62, 0.56, 0.38]
-  const sides = [
-    [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz], [0, -1, 0]],
-    [[hx, hy, -hz], [-hx, hy, -hz], [-hx, hy, hz], [hx, hy, hz], [0, 1, 0]],
-    [[hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz], [hx, -hy, hz], [1, 0, 0]],
-    [[-hx, hy, -hz], [-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-1, 0, 0]]
-  ]
-  for (const [a, b, c, d, n] of sides) {
-    for (const v of [a, b, c, a, c, d]) {
-      out.pos.push(v[0], v[1], v[2])
-      out.norm.push(n[0], n[1], n[2])
-      out.col.push(edgeCol[0], edgeCol[1], edgeCol[2])
+  const hz = BOARD_THICKNESS / 2
+  ring.forEach((start, index) => {
+    const end = ring[(index + 1) % ring.length]
+    const [ax, ay, bx, by] = [start[0] - midX, midY - start[1], end[0] - midX, midY - end[1]]
+    const length = Math.hypot(bx - ax, by - ay) || 1
+    const normal = [(ay - by) / length, (bx - ax) / length, 0]
+    for (const v of [[ax, ay, -hz], [bx, by, -hz], [bx, by, hz], [ax, ay, -hz], [bx, by, hz], [ax, ay, hz]]) {
+      out.pos.push(...v)
+      out.norm.push(...normal)
+      out.col.push(0.62, 0.56, 0.38)
     }
-  }
+  })
   return out
 }
 
@@ -406,7 +409,7 @@ export function createPcb3DView(host) {
   let texLoc = null, colLoc = null
   let topTex = null, botTex = null
   let topBuf = null, botBuf = null, edgeBuf = null, partBuf = null
-  let edgeCount = 0, partCount = 0
+  let edgeCount = 0, partCount = 0, faceCount = 0
   let fallbackTop = null
   let cachedPours = []
   let rafId = 0
@@ -532,23 +535,12 @@ export function createPcb3DView(host) {
     topTex = uploadTex(topTex, topImg)
     botTex = uploadTex(botTex, botImg)
 
-    const hx = ow / 2, hy = oh / 2, hz = BOARD_THICKNESS / 2
-    const topData = [
-      -hx, -hy, hz, 0, 0, 1, 0, 1,
-      hx, -hy, hz, 0, 0, 1, 1, 1,
-      hx, hy, hz, 0, 0, 1, 1, 0,
-      -hx, -hy, hz, 0, 0, 1, 0, 1,
-      hx, hy, hz, 0, 0, 1, 1, 0,
-      -hx, hy, hz, 0, 0, 1, 0, 0
-    ]
-    const botData = [
-      hx, -hy, -hz, 0, 0, -1, 1, 1,
-      -hx, -hy, -hz, 0, 0, -1, 0, 1,
-      -hx, hy, -hz, 0, 0, -1, 0, 0,
-      hx, -hy, -hz, 0, 0, -1, 1, 1,
-      -hx, hy, -hz, 0, 0, -1, 0, 0,
-      hx, hy, -hz, 0, 0, -1, 1, 0
-    ]
+    const ring = outlinePolygon({ ...d.outline, x: ox, y: oy, w: ow, h: oh })
+    const faces = triangulate(ring).flat()
+    const face = z => faces.flatMap(([px, py]) => [px - ox - ow / 2, oy + oh / 2 - py, z * BOARD_THICKNESS / 2, 0, 0, z, (px - ox) / ow, (py - oy) / oh])
+    faceCount = faces.length
+    const topData = face(1)
+    const botData = face(-1)
     if (topBuf) gl.deleteBuffer(topBuf)
     if (botBuf) gl.deleteBuffer(botBuf)
     topBuf = makeBuf(topData)
@@ -572,7 +564,7 @@ export function createPcb3DView(host) {
     }
 
     if (edgeBuf) gl.deleteBuffer(edgeBuf)
-    const edges = packColor(buildBoardEdges(ow, oh))
+    const edges = packColor(buildBoardEdges(ring, ox + ow / 2, oy + oh / 2))
     edgeBuf = edges.buf
     edgeCount = edges.count
 
@@ -637,7 +629,7 @@ export function createPcb3DView(host) {
       gl.enableVertexAttribArray(texLoc.pos); gl.vertexAttribPointer(texLoc.pos, 3, gl.FLOAT, false, stride, 0)
       gl.enableVertexAttribArray(texLoc.norm); gl.vertexAttribPointer(texLoc.norm, 3, gl.FLOAT, false, stride, 12)
       gl.enableVertexAttribArray(texLoc.uv); gl.vertexAttribPointer(texLoc.uv, 2, gl.FLOAT, false, stride, 24)
-      gl.drawArrays(gl.TRIANGLES, 0, 6)
+      gl.drawArrays(gl.TRIANGLES, 0, faceCount)
     }
 
     const drawColored = (buf, count) => {
@@ -742,6 +734,9 @@ export function createPcb3DView(host) {
       }
       rebuildGeometry()
       resize()
+      loadModels((design.parts || []).map(part => defOf(design, part)?.model).filter(Boolean)).then(loaded => {
+        if (loaded && state.design === design) rebuildGeometry()
+      })
     },
     destroy() {
       if (rafId) cancelAnimationFrame(rafId)

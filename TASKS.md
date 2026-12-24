@@ -246,3 +246,37 @@
 - [x] Daily scan of the Models API, hourly check, `GET /api/models`, `POST /api/models/scan`
 - [x] Toast when a scan finds new models
 - [ ] Add prices by hand when a scan finds a model with no price
+
+## Circuit board shape and 3D
+- [x] Outline corner radius and edge notches in canvas, 3D, pour, DRC, router, Gerber, KiCad
+- [x] Footprint `model` field shows real 3D meshes
+
+## Circuit BOM and LCSC
+- [x] Search LCSC from a BOM row, filled from value and package
+- [x] Stock, unit price and total by number of boards, min order and price breaks
+- [x] Pick saved as `lcsc` on parts, kept in sync to PCB, cleared when value or footprint changes
+- [x] LCSC code in BOM CSV and export
+- [x] Auto pick: cheapest in stock part for every empty row, only when value and package match (`public/circuit/partmatch.js`)
+- [x] Retry when the part search is busy (500, 503, empty reply), part numbers go to LCSC first
+- [x] Sort BOM and search columns up or down
+- [x] KiCad export has `.kicad_pro`, linked symbols and footprints, format for KiCad 7 and newer
+- [ ] Open the KiCad export in real KiCad
+
+## Circuit: large designs
+- [x] Rules in one place (`lib/circuit/rules.js`), agents read them with `design rules [large|sch|pcb|finish]`
+- [x] Router rewrite: exact clearance, moves its own tracks when stuck, keeps user tracks, ground vias for pours, time limit
+- [x] Net classes: `design class`, used by router, check and pour, copied on `sync`
+- [x] `design clean`: duplicates, loose ends, loops, joined and straighter runs, wider supplies, undo per step when a check gets worse; broom button in the canvas
+- [x] `design review`: text and part overlaps, missing or far capacitors, pull ups, net names, thin supplies
+- [x] Check sees ground pads joined through a pour
+- [ ] More than 2 copper layers, more than one sheet
+
+## Android devices and mirroring
+- [x] Find ADB on the system, install guide and custom path when missing
+- [x] Devices tab: USB, Wi-Fi, emulator, run target for Flutter and Gradle install
+- [x] Pair by QR code or 6 digit code, connect by IP, switch USB to Wi-Fi
+- [x] Mirror in an in app floating window (move, resize, snap, minimize), keys stay inside it: live video, drag, scroll, typing, nav keys, quality, rotation, screenshot
+- [x] Checked on an Android 14 emulator and a real tablet (view only)
+- [ ] Pair a real phone by QR and by code
+- [ ] USB to Wi-Fi switch on a real phone
+- [ ] Windows and Linux check

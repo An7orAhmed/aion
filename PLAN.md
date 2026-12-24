@@ -30,6 +30,8 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/layouts.js` | Named Home canvas layouts in `~/.agent-hub/layouts.json` |
 | `lib/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
 | `lib/serial.js` `public/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
+| `lib/adb.js` `public/devices.js` `public/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
+| `lib/mirror.js` `public/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
 | `lib/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
 | `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
 | `lib/study.js` | Study overview for research projects (marker `study.json`) |
@@ -133,7 +135,11 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🖍️ Guide | `highlights` in the file, selection goes into the AI prompt |
 | 🔌 Sch → PCB | Footprints and nets synced, ratsnest shows what is left |
 | ✅ Checks | Open pins, missing footprint, unrouted, short, clearance |
+| 🛒 BOM | LCSC part per row, live stock and price, saved as `lcsc` on parts. `lib/circuit/lcsc.js`, `public/bom.js` |
+| 📏 Rules | `lib/circuit/rules.js`, printed by `design rules`. Net classes in `classes` of the design file |
+| 🧭 Router | `router.js` on exact gaps from `obstacles.js`, rip up and retry |
+| 🧹 Clean, review | `clean.js` fixes copper and wires, `review.js` lists layout problems |
 | 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
-| 📤 Export | KiCad sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
-| ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG and PDF export, autoroute, copper pour, sheets |
+| 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
+| ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG and PDF export, sheets, 4 layers |
 

@@ -26,6 +26,8 @@ import { scanModels, modelStatus, startModelScan } from './lib/models.js'
 import { createRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { listCommands } from './lib/commands.js'
 import { routeChat } from './lib/chatroute.js'
+import { adbStatus, connectDevice, disconnectDevice, goWireless, pairByCode, screenshot, setAdbPath, startQrPairing, stopQrPairing } from './lib/adb.js'
+import { closeAllMirrors, openMirror } from './lib/mirror.js'
 import { handleUpgrade, broadcast, clientCount } from './lib/ws.js'
 import { serialPorts, serialInfo, listSerial, openSerial, writeSerial, closeSerial, removeSerial, serialLog, resetBoard, closeAllSerial } from './lib/serial.js'
 import { workspace, suggest, scanComputer, importProjects, system, knownProjects, knownProjectPaths, pinProject, hideProject, setMediaFolder, saveCustomCommand, deleteCustomCommand, openProject, devices } from './lib/workspace.js'
@@ -43,6 +45,7 @@ import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestM
 import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
 import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats } from './lib/circuit/project.js'
 import { searchParts, libraryStatus } from './lib/circuit/library.js'
+import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
@@ -237,6 +240,9 @@ route('POST', '/api/circuit/libraries', () => installKicad())
 route('POST', '/api/circuit/import', ({ body }) => importPartsFile(body))
 route('POST', '/api/circuit/export', ({ body }) => exportProject(body))
 route('GET', '/api/circuit/formats', () => exportFormats())
+route('GET', '/api/circuit/lcsc/search', ({ query }) => searchLcsc(query.get('q')))
+route('GET', '/api/circuit/lcsc/best', ({ query }) => bestLcsc(Object.fromEntries(query)))
+route('GET', '/api/circuit/lcsc/offers', ({ query }) => lcscOffers(query.get('codes')))
 route('GET', '/api/git', ({ query }) => gitOverview(query.get('project')))
 route('GET', '/api/git/diff', ({ query }) => gitDiff(query.get('project'), query.get('path'), query.get('staged') === '1'))
 route('GET', '/api/git/log', ({ query }) => gitHistory(query.get('project'), { skip: query.get('skip'), limit: query.get('limit'), ref: query.get('ref') || '' }))
@@ -266,6 +272,15 @@ route('POST', '/api/workspace/command', ({ body }) => saveCustomCommand(body.pro
 route('DELETE', '/api/workspace/command', ({ body }) => deleteCustomCommand(body.project, body.label))
 route('POST', '/api/workspace/open', ({ body }) => openProject(body.project, body.app))
 route('GET', '/api/flutter/devices', () => devices())
+route('GET', '/api/adb', ({ query }) => adbStatus({ fresh: query.get('fresh') === '1' }))
+route('POST', '/api/adb/path', ({ body }) => setAdbPath(body.path))
+route('POST', '/api/adb/connect', ({ body }) => connectDevice(body.host))
+route('POST', '/api/adb/disconnect', ({ body }) => disconnectDevice(body.serial))
+route('POST', '/api/adb/wireless', ({ body }) => goWireless(body.serial))
+route('POST', '/api/adb/pair', ({ body }) => pairByCode(body))
+route('POST', '/api/adb/qr', () => startQrPairing())
+route('DELETE', '/api/adb/qr', () => stopQrPairing())
+route('GET', '/api/adb/screenshot', ({ query }) => screenshot(query.get('serial')))
 route('GET', '/api/serial/ports', () => serialPorts())
 route('GET', '/api/serial/info', () => serialInfo())
 route('GET', '/api/serial', () => listSerial())
@@ -528,7 +543,9 @@ const server = http.createServer(async (req, res) => {
 })
 
 server.on('upgrade', (req, socket) => {
-  if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy()
+  const { pathname } = new URL(req.url, 'http://x')
+  if (pathname === '/ws/mirror') return openMirror(req, socket, ALLOWED_HOSTS)
+  if (pathname !== '/ws') return socket.destroy()
   handleUpgrade(req, socket, { allowed: ALLOWED_HOSTS, onConnect: send => send({ type: 'hello', runs: listRuns(), procs: listProcs() }) })
 })
 
@@ -541,6 +558,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     stopAll()
     closeAllSerial()
+    closeAllMirrors()
     setTimeout(() => process.exit(0), 300)
   })
 }

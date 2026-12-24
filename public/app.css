@@ -1230,6 +1230,40 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .pp-image img { max-width: 100%; max-height: 60vh; }
 .term { flex: 1; min-height: 300px; margin: 0; padding: 12px; border-radius: 10px; background: #0b0c0e; color: #d6d6d0; font: 12px/1.5 var(--mono); overflow: auto; white-space: pre-wrap; word-break: break-word; }
 .pp-prompt { min-height: 110px; }
+.adb, .adb-guide { display: flex; flex-direction: column; gap: 10px; }
+.adb-head { margin-bottom: 8px; }
+.adb-icon svg.i { width: 24px; height: 24px; color: var(--accent); }
+.adb-device .chips { margin-top: 4px; }
+.adb-ways { width: 100%; }
+.adb-ways .tab { flex: 1; justify-content: center; }
+.adb-way { display: flex; flex-direction: column; gap: 12px; }
+.adb-way form, .adb-guide form { gap: 6px; }
+.adb-way .input, .adb-guide .input { height: 32px; min-width: 0; }
+.adb-code { width: 92px; }
+.adb-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.adb-steps > svg.i { width: 12px; height: 12px; color: var(--muted); }
+.adb-qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; }
+.adb-qr { width: 220px; border-radius: 12px; overflow: hidden; }
+.adb-qr svg { display: block; width: 100%; }
+.adb-title { display: flex; align-items: center; gap: 8px; }
+.adb-step { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+.adb-step .col { flex: 1; min-width: 0; gap: 8px; align-items: flex-start; }
+.adb-step form, .adb-cmd { width: 100%; }
+.adb-step form .input { flex: 1; }
+.adb-num { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.adb-cmd { display: flex; align-items: center; gap: 8px; }
+.adb-cmd code { flex: 1; min-width: 0; }
+.drawer.mirror-drawer .drawer-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.drawer.mirror-drawer .drawer-head { padding: 8px 10px; gap: 8px; }
+.mirror-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); }
+.mirror-quality { width: 88px; height: 30px; padding: 0 6px; font-size: 12px; }
+.mirror-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #000; }
+.mirror-stage:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.mirror-stage canvas { display: block; outline: none; touch-action: none; }
+.mirror-cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; }
+.mirror-cover[hidden] { display: none; }
+.mirror-end { align-items: center; gap: 12px; text-align: center; padding: 16px; }
+.mirror-end > svg.i { width: 34px; height: 34px; }
 .uart { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 420px; }
 .uart-bar, .uart-tools, .uart-in { gap: 6px; flex-wrap: wrap; }
 .uart-bar .input, .uart-in .input { height: 30px; padding: 0 8px; font-size: 12px; }
@@ -2136,6 +2170,27 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-help-r span { color: var(--text-2); }
 
 .modal.cv-bmodal { width: min(860px, 94vw); max-width: none; }
+.bom-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.bom-head .chips { margin-left: auto; }
+#bomboards { width: 84px; }
+#bomq { flex: 1; min-width: 180px; }
+.bom-scroll { height: min(440px, 56vh); overflow: auto; }
+.bom { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.bom th { position: sticky; top: 0; z-index: 1; background: var(--panel); color: var(--muted); font-weight: 500; text-align: left; }
+.bom th, .bom td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.bom th button { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bom th button:hover, .bom th[aria-sort$="cending"] button { color: var(--text); }
+.bom th span { width: 10px; font-size: 9px; align-self: center; }
+.bom .muted { font-size: 11px; }
+.bom-spec { max-width: 190px; }
+.bom-fit svg.i { width: 13px; height: 13px; color: var(--good); vertical-align: -2px; }
+.bom-retry { display: flex; justify-content: center; }
+.bom .spin { width: 14px; height: 14px; }
+.bom a.mono { color: var(--accent); }
+.bom-refs { max-width: 170px; overflow-wrap: anywhere; }
+.bom-desc { max-width: 280px; }
+.bom-acts { white-space: nowrap; text-align: right; }
+.bom-acts .btn + .btn { margin-left: 4px; }
 .cv-browser { display: flex; flex-direction: column; gap: 10px; }
 .cv-btop { display: flex; align-items: center; gap: 10px; }
 .cv-btop .search input { width: 100%; }

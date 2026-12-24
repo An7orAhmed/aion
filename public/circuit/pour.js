@@ -1,4 +1,5 @@
-import { trackCornerRadius, tessellateTrack } from './geometry.js'
+import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
+import { netClearance } from './netclass.js'
 
 const pourCache = new Map()
 const MAX_CACHE = 24
@@ -224,11 +225,11 @@ function extractSmoothContours(sdf, cols, rows, ox, oy, step) {
 function pourSignature(pcb, pourDef, step) {
   const o = pcb.outline || {}
   return JSON.stringify([
-    o.x, o.y, o.w, o.h, step, pourDef,
+    o.x, o.y, o.w, o.h, o.radius, o.notches, step, pourDef,
     (pcb.parts || []).map(p => [p.id, p.x, p.y, p.rot, p.side, p.footprint]),
     (pcb.tracks || []).filter(t => t.layer === pourDef.layer).map(t => [t.id, t.net, t.width, t.radius, t.points]),
     (pcb.vias || []).map(v => [v.id, v.net, v.x, v.y, v.size, v.drill]),
-    pcb.nets
+    pcb.nets, pcb.classes
   ])
 }
 
@@ -253,13 +254,16 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   const bx1 = (pourDef.bounds ? pourDef.bounds.x + pourDef.bounds.w : ox + ow) - pourDef.edgeClearance
   const by1 = (pourDef.bounds ? pourDef.bounds.y + pourDef.bounds.h : oy + oh) - pourDef.edgeClearance
   const cr = pourDef.cornerRadius
+  const shaped = Boolean(pcb.outline?.notches?.length || pcb.outline?.radius > 0.8)
+  const edgeDistance = outlineProbe(pcb.outline)
 
   for (let gy = 0; gy <= rows; gy++) {
     const y = oy + gy * effStep
     const rowOff = gy * stride
     for (let gx = 0; gx <= cols; gx++) {
       const x = ox + gx * effStep
-      sdf[rowOff + gx] = sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
+      const inset = sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
+      sdf[rowOff + gx] = shaped ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
     }
   }
 
@@ -285,7 +289,8 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
     applyRect(kx0 - effStep, kx1 + effStep, ky0 - effStep, ky1 + effStep, (x, y) => -sdfInsideRoundedRect(x, y, kx0, ky0, kx1, ky1, kr))
   }
 
-  const clr = pourDef.clearance
+  const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
+  const clearanceTo = net => netClearance(pcb, net, ownClearance)
   const padMargin = effStep * 1.5
   const sameNetSeeds = []
 
@@ -310,6 +315,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
       continue
     }
     const drillR = pad.drill ? pad.drill * 0.5 + 0.5 : 0
+    const clr = clearanceTo(pad.net)
     const m = Math.max(clr, drillR) + padMargin
     applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
       let d = padDist(x, y, pad) - clr
@@ -329,7 +335,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
       for (let i = 0; i < pts.length; i++) sameNetSeeds.push(pts[i])
       continue
     }
-    const r = (track.width || 0.25) * 0.5 + clr
+    const r = (track.width || 0.25) * 0.5 + clearanceTo(track.net)
     const m = r + padMargin
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i]
@@ -342,7 +348,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
       sameNetSeeds.push([via.x, via.y])
       continue
     }
-    const r = Math.max((via.size || 0.7) * 0.5 + clr, (via.drill || 0.35) * 0.5 + 0.5)
+    const r = Math.max((via.size || 0.7) * 0.5 + clearanceTo(via.net), (via.drill || 0.35) * 0.5 + 0.5)
     const m = r + padMargin
     applyRect(via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
   }
@@ -425,4 +431,42 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
 export function computeAllPours(pcb, pads, options = {}) {
   const defs = normalizePours(pcb)
   return defs.map(def => computePour(pcb, def, pads, options))
+}
+
+function copperIslands({ cols, rows, mask }) {
+  const labels = new Int32Array(cols * rows)
+  const queue = new Int32Array(cols * rows)
+  let count = 0
+  for (let start = 0; start < labels.length; start++) {
+    if (!mask[start] || labels[start]) continue
+    labels[start] = ++count
+    queue[0] = start
+    for (let head = 0, tail = 1; head < tail; head++) {
+      const cell = queue[head]
+      const column = cell % cols
+      for (const next of [column ? cell - 1 : -1, column + 1 < cols ? cell + 1 : -1, cell - cols, cell + cols]) {
+        if (next < 0 || next >= labels.length || !mask[next] || labels[next]) continue
+        labels[next] = count
+        queue[tail++] = next
+      }
+    }
+  }
+  return labels
+}
+
+export function joinPours(groups, pcb, pads, pours) {
+  pours.forEach(({ pour, grid }, index) => {
+    const labels = copperIslands(grid)
+    const islandAt = (x, y) => {
+      const [column, row] = [Math.floor((x - grid.ox) / grid.step), Math.floor((y - grid.oy) / grid.step)]
+      return column < 0 || row < 0 || column >= grid.cols || row >= grid.rows ? 0 : labels[row * grid.cols + column]
+    }
+    const join = (key, x, y) => {
+      const island = islandAt(x, y)
+      if (island) groups.join(key, `pour:${index}:${island}`)
+    }
+    for (const pad of pads) if (pad.net === pour.net && pad.layers.includes(pour.layer)) join(`pad:${pad.key}`, pad.x, pad.y)
+    for (const via of pcb.vias || []) if (via.net === pour.net) join(via.id, via.x, via.y)
+    for (const track of pcb.tracks || []) if (track.net === pour.net && track.layer === pour.layer) for (const [x, y] of track.points) join(track.id, x, y)
+  })
 }

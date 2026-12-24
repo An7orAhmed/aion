@@ -1,5 +1,7 @@
 import { trackCornerRadius, tessellateTrack } from './geometry.js'
 import { runMultiAlgorithmDrc } from './drc.js'
+import { setPartDetails } from './bom.js'
+import { computeAllPours, joinPours } from './pour.js'
 
 export const GRID = { sch: 1.27, pcb: 0.25 }
 export const LAYERS = ['F.Cu', 'B.Cu']
@@ -288,15 +290,18 @@ export function syncBoard(sch, pcb, footprintDef) {
     const def = footprintDef(part.footprint)
     if (!def) continue
     const existing = pcb.parts.find(item => item.ref === part.ref)
-    if (existing) Object.assign(existing, { footprint: part.footprint, value: part.value, synced: true })
-    else {
+    if (existing) {
+      setPartDetails(existing, { footprint: part.footprint, value: part.value, ...(part.lcsc !== undefined && { lcsc: part.lcsc }) })
+      existing.synced = true
+    } else {
       const slot = pcb.parts.length
-      addPart(pcb, def, part.footprint, { ref: part.ref, value: part.value, x: pcb.outline.x + 8 + (slot % 4) * 12, y: pcb.outline.y + 8 + Math.floor(slot / 4) * 12 }).synced = true
+      Object.assign(addPart(pcb, def, part.footprint, { ref: part.ref, value: part.value, x: pcb.outline.x + 8 + (slot % 4) * 12, y: pcb.outline.y + 8 + Math.floor(slot / 4) * 12 }), { synced: true, ...(part.lcsc ? { lcsc: part.lcsc } : {}) })
       added++
     }
     pcb.defs[part.footprint] = def
   }
   pcb.nets = schematicNets(sch)
+  if (sch.classes) pcb.classes = structuredClone(sch.classes)
   return { added, missing: sch.parts.filter(part => !part.footprint || !footprintDef(part.footprint)).map(part => part.ref) }
 }
 
@@ -314,7 +319,7 @@ export function boardPads(pcb) {
   }))
 }
 
-export function boardState(pcb) {
+export function boardState(pcb, { pours = false } = {}) {
   const pads = boardPads(pcb)
   const groups = unionFind()
   const tracks = pcb.tracks || []
@@ -427,6 +432,8 @@ export function boardState(pcb) {
     }
   }
 
+  if (pours) joinPours(groups, pcb, pads, computeAllPours(pcb, pads, { step: 0.25 }))
+
   const padsByKey = new Map(pads.map(p => [p.key, p]))
   const ratsnest = []
   for (const [net, keys] of Object.entries(pcb.nets || {})) {
@@ -462,7 +469,7 @@ export function verifyBoard(design, options = {}) {
     }
     return { issues, summary: { passes: 1, algorithms: ['schematic-erc'], shorts: 0, errors: issues.filter(i => i.level === 'error').length, warnings: issues.filter(i => i.level === 'warn').length, clean: issues.length === 0 } }
   }
-  const state = boardState(design)
+  const state = boardState(design, { pours: true })
   const drc = runMultiAlgorithmDrc(design, {
     ...state,
     JLCPCB,

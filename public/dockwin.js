@@ -158,6 +158,16 @@ function inferMeta(el) {
       isPanel: false
     }
   }
+  if (el.classList.contains('mirror-drawer')) {
+    return {
+      kind: 'mirror',
+      key: `mirror:${el.dataset.serial || ''}`,
+      title: $('.drawer-head .t', el)?.textContent?.trim() || 'Phone',
+      sub: 'Screen mirror',
+      iconName: 'phone',
+      isPanel: false
+    }
+  }
   if (el.dataset.filePath) {
     const fp = el.dataset.filePath
     const title = el.dataset.fileTitle || $('.drawer-head .t', el)?.textContent?.trim() || fp.split('/').pop()
@@ -231,6 +241,14 @@ function applyRect(el, rect, { flush = false } = {}) {
 function rectOf(el) {
   const r = el.getBoundingClientRect()
   return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }
+}
+
+export function resizeWindow(el, w, h) {
+  const rec = wins.get(el?.dataset?.winId)
+  if (!rec || rec.snap) return
+  const area = workArea()
+  const { x, y } = rectOf(el)
+  applyRect(el, { x: Math.max(area.left, Math.min(x, area.right - w)), y: Math.max(area.top, Math.min(y, area.bottom - h)), w, h })
 }
 
 function snapTargetRect(zone) {

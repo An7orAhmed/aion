@@ -1,5 +1,6 @@
-import { trackCornerRadius, tessellateTrack } from './geometry.js'
+import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
 import { computeAllPours } from './pour.js'
+import { netClearance } from './netclass.js'
 
 const EPS = 0.01
 
@@ -48,7 +49,11 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
   const clearance = Math.max(JLCPCB.minClearance, options.clearance ?? JLCPCB.clearance)
   const passes = Math.max(2, Math.min(5, options.passes ?? 2))
-  const tol = clearance - 1e-4
+  const classGaps = new Map()
+  const classGap = net => {
+    if (!classGaps.has(net)) classGaps.set(net, netClearance(design, net, clearance))
+    return classGaps.get(net)
+  }
   const tracks = design.tracks || []
   const vias = design.vias || []
   const t0 = Date.now()
@@ -142,6 +147,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   const oy0 = design.outline?.y ?? 0
   const ox1 = ox0 + (design.outline?.w ?? 0)
   const oy1 = oy0 + (design.outline?.h ?? 0)
+  const edgeDistance = outlineProbe(design.outline)
 
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i]
@@ -152,7 +158,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const half = (t.width || 0) / 2
       let minEdge = Infinity
       for (const [x, y] of tessTracks[i]) {
-        minEdge = Math.min(minEdge, x - half - ox0, ox1 - (x + half), y - half - oy0, oy1 - (y + half))
+        minEdge = Math.min(minEdge, edgeDistance(x, y) - half)
       }
       if (minEdge < -EPS) report('error', `Track ${t.id} extends outside board outline`, [t.id], 'analytic')
       else if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Track ${t.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [t.id], 'analytic')
@@ -166,6 +172,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (t1.layer !== t2.layer) continue
       const n2 = trackNet[j]
       if (n1 && n2 && n1 === n2) continue
+      const clearance = Math.max(classGap(n1), classGap(n2))
+      const tol = clearance - 1e-4
       if (!boxOverlap(b1, trackBoxes[j], clearance + EPS)) continue
       const segs2 = trackSegs[j]
       const limit = ((t1.width || 0.25) + (t2.width || 0.25)) / 2 + clearance + EPS
@@ -199,6 +207,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const pad = pads[p]
       if (!pad.layers.includes(t.layer)) continue
       if (tn && pad.net && tn === pad.net) continue
+      const clearance = Math.max(classGap(tn), classGap(pad.net))
+      const tol = clearance - 1e-4
       const pb = padBoxes[p]
       if (!boxOverlap(tb, pb, clearance + EPS)) continue
       let minDist = Infinity
@@ -226,6 +236,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     for (let j = 0; j < vias.length; j++) {
       const v = vias[j], vn = viaNet[j], vr = (v.size || 0.7) / 2
       if (tn && vn && tn === vn) continue
+      const clearance = Math.max(classGap(tn), classGap(vn))
+      const tol = clearance - 1e-4
       if (!boxOverlap(tb, [v.x - vr, v.y - vr, v.x + vr, v.y + vr], clearance + EPS)) continue
       const limit = (t.width || 0.25) / 2 + vr + clearance + EPS
       let minDist = Infinity
@@ -254,12 +266,14 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     if (ring < JLCPCB.minAnnularRing - 1e-4) report('error', `Via ${v.id} annular ring ${round(ring)}mm < ${JLCPCB.minAnnularRing}mm JLCPCB`, [v.id], 'analytic')
     if (design.outline?.w > 0 && design.outline?.h > 0) {
       const half = v.size / 2
-      const minEdge = Math.min(v.x - half - ox0, ox1 - (v.x + half), v.y - half - oy0, oy1 - (v.y + half))
+      const minEdge = edgeDistance(v.x, v.y) - half
       if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Via ${v.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [v.id], 'analytic')
     }
     for (let j = i + 1; j < vias.length; j++) {
       const v2 = vias[j], vn2 = viaNet[j]
       const sameNet = Boolean(vn && vn2 && vn === vn2)
+      const clearance = Math.max(classGap(vn), classGap(vn2))
+      const tol = clearance - 1e-4
       const center = Math.hypot(v.x - v2.x, v.y - v2.y)
       const copperGap = center - (v.size + v2.size) / 2
       const holeGap = center - (v.drill + v2.drill) / 2
@@ -277,6 +291,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     }
     for (const pad of pads) {
       const sameNet = Boolean(vn && pad.net && vn === pad.net)
+      const clearance = Math.max(classGap(vn), classGap(pad.net))
+      const tol = clearance - 1e-4
       const copperGap = pointToPadDistance([v.x, v.y], pad) - v.size / 2
       if (sameNet) {
         if (pad.drill) {
@@ -302,6 +318,15 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     }
   }
 
+  if (design.outline?.notches?.length || design.outline?.radius > 0.8) for (const pad of pads) {
+    const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
+    const spots = pad.shape === 'rect'
+      ? [[hx, hy], [hx, -hy], [-hx, hy], [-hx, -hy]].map(([dx, dy]) => edgeDistance(pad.x + dx, pad.y + dy))
+      : [-1, 0, 1].map(end => edgeDistance(pad.x + end * Math.max(0, hx - hy), pad.y + end * Math.max(0, hy - hx)) - Math.min(hx, hy))
+    const minEdge = Math.min(...spots)
+    if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('error', `Pad ${pad.key} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [pad.ref], 'analytic')
+  }
+
   for (let i = 0; i < pads.length; i++) {
     const p1 = pads[i]
     for (let j = i + 1; j < pads.length; j++) {
@@ -309,6 +334,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (p1.ref === p2.ref) continue
       if (!p1.layers.some(l => p2.layers.includes(l))) continue
       if (p1.net && p2.net && p1.net === p2.net) continue
+      const clearance = Math.max(classGap(p1.net), classGap(p2.net))
+      const tol = clearance - 1e-4
       const dx = Math.max(0, Math.abs(p1.x - p2.x) - ((p1.rw ?? p1.w) + (p2.rw ?? p2.w)) / 2)
       const dy = Math.max(0, Math.abs(p1.y - p2.y) - ((p1.rh ?? p1.h) + (p2.rh ?? p2.h)) / 2)
       const gap = Math.hypot(dx, dy)
@@ -325,7 +352,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   // --- Algorithm 2: Independent Multi-Pass Raster Copper-Mask & Flood-Fill Short Detector ---
   const ow = Math.max(4, design.outline?.w || 50)
   const oh = Math.max(4, design.outline?.h || 40)
-  const baseStep = options.rasterStep ?? (passes >= 3 ? 0.1 : (ow * oh > 4000 ? 0.15 : 0.1))
+  const baseStep = options.rasterStep ?? (ow * oh > 40000 ? 0.15 : 0.1)
   const netNames = ['']
   const netToIdx = new Map()
   const netIndex = name => {

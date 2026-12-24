@@ -935,7 +935,7 @@ on('homeOpen', el => openPanel(el.dataset.path, el.dataset.tab))
 on('homeRun', async el => {
   const p = data.projects.find(x => x.path === el.dataset.path)
   const cmd = p?.commands.find(c => c.id === el.dataset.cmd)
-  let device = null
+  let device = cmd?.adb ? state.ui.adbDevice || null : null
   if (cmd?.device) {
     device = state.ui.flutterDevice || null
     if (!device) return openPanel(p.path, 'run')

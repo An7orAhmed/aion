@@ -5,11 +5,14 @@ import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { allRuns } from './live.js'
 import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
-import { trackCornerRadius, trackSvgPath, ringsSvgPath } from './circuit/geometry.js'
+import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, shapeBounds, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
+import { setPartDetails } from './circuit/bom.js'
+import { openBom } from './bom.js'
+import { cleanDesign } from './circuit/clean.js'
 
 const POLL_MS = 1500
 const HISTORY = 100
@@ -297,6 +300,7 @@ function createView(host, project, file) {
       <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)">${icon('redo')}</button>
       <button class="btn sm icon" data-do="fit" title="Fit view (0)">${icon('expand')}</button>
       <button class="btn sm mono" data-do="grid" title="Grid snap size"></button>
+      <button class="btn sm icon" data-do="clean" title="Clean up ${kind === 'sch' ? 'wires and labels' : 'tracks and vias'}">${icon('broom')}</button>
       <button class="btn sm" data-do="nets" title="Inspect & highlight nets">${icon('nets')}<span class="cv-blbl">Nets</span></button>
       <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
       <span class="cv-grow"></span>
@@ -340,7 +344,7 @@ function createView(host, project, file) {
   const getBoardState = d => {
     if (!d) return null
     if (!drag?.moved && !view.float && cachedBstate && cachedBstateDesign === d) return cachedBstate
-    const res = boardState(d)
+    const res = boardState(d, { pours: true })
     if (!drag?.moved && !view.float) { cachedBstate = res; cachedBstateDesign = d }
     return res
   }
@@ -446,8 +450,8 @@ function createView(host, project, file) {
       const oy = Number.isFinite(d.outline?.y) ? d.outline.y : 0
       const ow = d.outline?.w || 50
       const oh = d.outline?.h || 40
-      const br = round(d.outline?.radius ?? 0.8)
-      out.push(`<rect class="cv-substrate" x="${ox}" y="${oy}" width="${ow}" height="${oh}" rx="${br}"/>`)
+      const boardPath = ringsSvgPath([outlinePolygon({ ...d.outline, x: ox, y: oy, w: ow, h: oh })])
+      out.push(`<path class="cv-substrate" d="${boardPath}"/>`)
       const computedPours = computeAllPours(d, bstate.pads, { step: 0.25 })
         .sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))
       for (const p of computedPours) {
@@ -456,7 +460,7 @@ function createView(host, project, file) {
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
         out.push(`<path class="cv-pour-fill ${p.pour.layer === 'B.Cu' ? 'back' : ''} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
       }
-      out.push(`<rect class="cv-outline" x="${ox}" y="${oy}" width="${ow}" height="${oh}" rx="${br}"/>`)
+      out.push(`<path class="cv-outline" d="${boardPath}"/>`)
       const pourList = normalizePours(d)
       const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${p.layer}(${p.net})`).join(' + ')}` : ''
       out.push(textSvg(ox + ow / 2, oy - 1.2, `${ow} × ${oh} mm${pourLabel}`, 1.2, 'cv-dim'))
@@ -916,7 +920,7 @@ function createView(host, project, file) {
       $('#cvfps', m).innerHTML = list.map(item => `<option value="${esc(item.id)}">`).join('')
     }, 250))
     $('#ok', m).addEventListener('click', () => {
-      change(() => Object.assign(part, { ref: $('#cvref', m).value.trim() || part.ref, value: $('#cvval', m).value, footprint: $('#cvfp', m).value.trim() }))
+      change(() => setPartDetails(part, { ref: $('#cvref', m).value.trim() || part.ref, value: $('#cvval', m).value, footprint: $('#cvfp', m).value.trim() }))
       if (kind === 'pcb') view.stamp = ''
       closeLayer()
     })
@@ -1205,9 +1209,9 @@ function createView(host, project, file) {
       })
     },
     autoroute: event => {
-      const reroute = Boolean(event?.shiftKey) || !boardState(view.design).ratsnest.length
+      const reroute = Boolean(event?.shiftKey) || !getBoardState(view.design).ratsnest.length
       let res = { routed: 0, failed: [], verification: null }
-      change(design => { res = autoRoute(design, { reroute, verifyPasses: 2 }) })
+      change(design => { res = autoRoute(design, { reroute, verifyPasses: 2, timeMs: 20000 }) })
       const v = res.verification
       const vNote = v ? ` · ${v.shorts} shorts (${v.passes}× verified)` : ''
       toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} smooth tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
@@ -1225,27 +1229,15 @@ function createView(host, project, file) {
         closeLayer()
       })
     },
-    bom: () => {
-      const rows = new Map()
-      for (const p of view.design.parts) {
-        if (!p.footprint && /^(PWR|GND|VCC)/i.test(p.ref)) continue
-        const key = `${p.value || ''}\0${p.footprint || ''}`
-        const r = rows.get(key) || { refs: [], value: p.value || '', footprint: p.footprint || '' }
-        r.refs.push(p.ref)
-        rows.set(key, r)
-      }
-      const list = [...rows.values()].sort((a, b) => a.refs[0].localeCompare(b.refs[0]))
-      const csv = ['Qty,Refs,Value,Footprint', ...list.map(r => `${r.refs.length},"${r.refs.join(' ')}","${r.value.replace(/"/g, '""')}","${r.footprint.replace(/"/g, '""')}"`)].join('\n')
-      const body = list.length ? `<div class="list" style="max-height:360px;overflow:auto">${list.map(r => `<div class="item"><span class="chip on">${r.refs.length}×</span><span class="mono small" style="flex:1">${esc(r.refs.join(', '))}</span><span class="mono small">${esc(r.value)}</span><span class="small muted mono">${esc(r.footprint.replace(/^basic:/, ''))}</span></div>`).join('')}</div>` : empty('check', 'No parts')
-      const m = modal(`BOM (${view.design.parts.length} parts)`, body, list.length ? `<button class="btn" id="bomcopy">${icon('copy')}Copy CSV</button><button class="btn primary" id="bomdl">${icon('download')}CSV</button>` : '')
-      $('#bomcopy', m)?.addEventListener('click', () => navigator.clipboard?.writeText(csv).then(() => toast('BOM copied')))
-      $('#bomdl', m)?.addEventListener('click', () => {
-        const a = document.createElement('a')
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-        a.download = `${project.split('/').pop() || 'board'}-bom.csv`
-        a.click()
-      })
+    clean: () => {
+      const copy = structuredClone(view.design)
+      const { steps } = cleanDesign(copy)
+      const count = steps.reduce((sum, item) => sum + item.count, 0)
+      if (!count) return toast('Already clean')
+      change(design => Object.assign(design, copy))
+      toast(`${count} cleaned`)
     },
+    bom: () => openBom({ project, getParts: () => view.design.parts, change }),
     rats: () => {
       view.showRats = !view.showRats
       render()
@@ -1779,9 +1771,9 @@ on('designAi', () => {
   ].filter(Boolean).join('\n')
   const postset = [
     'Design & manufacturing requirements:',
-    '- Schematic: group into spaced, titled sections connected with real orthogonal wires (not floating net-label-only parts), no overlapping text or symbols.',
-    '- Trace width: automatically calculate safe trace widths from schematic power/current consumption (IPC-2221 1 oz Cu): <0.3A signals 0.20–0.25mm, 0.3–0.5A rails 0.35–0.50mm, 0.5–1A 0.50–0.80mm, 1–2A 1.0–1.5mm, 2–3A 1.5–2.5mm, 3–5A 2.5–3.5mm; keep >=2.5mm clearance on AC mains/HV nets.',
-    '- PCB routing (JLCPCB 2-layer rules): NEVER allow same-layer tracks to cross or overlap. Use the obstacle-avoiding CLI `route` or `autoroute` commands, keep >=0.20mm copper clearance (>=0.127mm min), >=0.30mm board edge clearance, >=0.30mm via drill with >=0.13mm annular ring, GND pour on B.Cu when appropriate, and verify `check` returns 0 errors and 0 unrouted nets.'
+    '- Run the CLI `rules` command first and follow it, it has the current schematic, placement, routing and mains safety rules.',
+    '- Over 25 parts: plan blocks, power tree and net names before drawing, then build and check one block at a time.',
+    '- Finish with `clean`, `check --passes 3` and `review`. Report 0 errors and 0 unrouted only when `check` shows it.'
   ].join('\n')
   openNewRun({ project, prompt: '', preset, postset, placeholder: 'Describe what you want to build or change in this schematic / PCB...' })
 })
