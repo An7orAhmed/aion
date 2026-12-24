@@ -1330,6 +1330,7 @@ body.has-dock .home .ppanel { display: none; }
 .pp-head svg.i { width: 14px; height: 14px; color: var(--accent); }
 .pp-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; }
 .pp-row:hover { background: var(--hover); }
+.pp-row.open { cursor: pointer; }
 .pp-row .col { flex: 1; min-width: 0; }
 .pp-row > svg.i { width: 14px; height: 14px; color: var(--text-2); flex: none; }
 .pp-row .btn.sm.icon { opacity: .55; }
@@ -2113,6 +2114,7 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .cv-dim { fill: #e9d66b; opacity: .75; }
 .cv-part { color: var(--text); cursor: move; }
 .cv-svg.pcb .cv-part { color: #d8dee9; }
+.cv-svg.pcb .cv-part path, .cv-svg.pcb .cv-part circle { stroke-width: .15; }
 .cv-svg.pcb text { fill: #d8dee9; }
 .cv-svg .cv-pin { stroke: var(--bad); }
 .cv-svg .cv-wire { stroke: var(--good); stroke-width: .25; }
@@ -2161,7 +2163,6 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg.pcb path.cv-segsel { stroke: #fff; opacity: .85; }
 .cv-svg rect.cv-marquee.cross { fill: color-mix(in srgb, var(--good) 12%, transparent); stroke: var(--good); }
 .cv-svg rect.cv-marquee:not(.cross) { stroke-dasharray: none; }
-.cv-svg .cv-xhair { stroke: var(--accent); stroke-width: 1px; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .75; }
 .cv-svg.panning, .cv-svg.panning * { cursor: grabbing !important; }
 .cv-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; max-height: 65vh; overflow: auto; }
 .cv-help-h { font-weight: 600; margin-bottom: 6px; }

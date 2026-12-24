@@ -141,5 +141,6 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧹 Clean, review | `clean.js` fixes copper and wires, `review.js` lists layout problems |
 | 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
 | 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
+| 🎯 KiCad match | `public/circuit/labels.js` holds text and junction layout for canvas and export. Pour holes joined by `solidPolygons`, round tracks by `trackPieces` in `geometry.js` |
 | ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG and PDF export, sheets, 4 layers |
 

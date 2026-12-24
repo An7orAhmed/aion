@@ -5,9 +5,10 @@ import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { allRuns } from './live.js'
 import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
+import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
-import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, shapeBounds, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
+import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
@@ -108,34 +109,6 @@ function appendPoints(base, extra) {
   return out
 }
 
-function junctionsOf(wires) {
-  const counts = new Map()
-  const key = ([x, y]) => `${round(x)},${round(y)}`
-  const bump = pt => {
-    const k = key(pt)
-    const entry = counts.get(k) || { pt, n: 0 }
-    entry.n++
-    counts.set(k, entry)
-  }
-  const segs = wires.flatMap(w => w.points.slice(1).map((p, i) => [w.points[i], p]))
-  for (const w of wires) {
-    if (!w.points.length) continue
-    bump(w.points[0])
-    if (w.points.length > 1) bump(w.points.at(-1))
-    for (let i = 1; i < w.points.length - 1; i++) {
-      bump(w.points[i])
-      bump(w.points[i])
-    }
-  }
-  for (const { pt } of counts.values()) {
-    for (const [a, b] of segs) {
-      if ((Math.hypot(pt[0] - a[0], pt[1] - a[1]) < 0.02) || (Math.hypot(pt[0] - b[0], pt[1] - b[1]) < 0.02)) continue
-      if (segmentDistance(pt, a, b) < 0.02) bump(pt), bump(pt)
-    }
-  }
-  return [...counts.values()].filter(e => e.n >= 3).map(e => e.pt)
-}
-
 const query = (project, file, extra = '') => `/api/circuit/design?project=${encodeURIComponent(project)}&file=${encodeURIComponent(file)}${extra}`
 const pathData = points => points.map(([x, y], index) => `${index ? 'L' : 'M'}${x} ${y}`).join(' ')
 
@@ -167,13 +140,6 @@ function shapeSvg(part, shape) {
 }
 
 const textSvg = (x, y, text, size, cls = 'cv-text') => `<text class="${cls}" x="${round(x)}" y="${round(y)}" font-size="${round(size)}">${esc(text)}</text>`
-
-const fitFont = (text, maxW, maxH, minS = 0.08, maxS = 0.65) => {
-  const len = Math.max(1, String(text ?? '').length)
-  const byW = (maxW * 0.88) / (len * 0.62)
-  const byH = maxH * 0.82
-  return round(Math.max(minS, Math.min(maxS, byW, byH)))
-}
 
 function primaryPads(pads) {
   const best = new Map()
@@ -208,32 +174,9 @@ function padLabelSvg(part, pad, { net = '', activeNet = '' } = {}) {
 }
 
 function schPinLabel(part, pins, pin) {
-  const xs = pins.map(p => p.x), ys = pins.map(p => p.y)
-  const halfW = Math.max(2, (Math.max(...xs) - Math.min(...xs)) / 2)
-  const halfH = Math.max(2, (Math.max(...ys) - Math.min(...ys)) / 2)
-  const dx = pin.x - part.x, dy = pin.y - part.y
-  const side = Math.abs(dx) / halfW >= Math.abs(dy) / halfH ? (dx <= 0 ? 'l' : 'r') : (dy <= 0 ? 't' : 'b')
-  const peers = pins.filter(p => p !== pin && (side === 'l' || side === 'r' ? Math.abs(p.x - pin.x) < 0.5 : Math.abs(p.y - pin.y) < 0.5))
-  const minPitch = peers.reduce((m, p) => Math.min(m, side === 'l' || side === 'r' ? Math.abs(p.y - pin.y) : Math.abs(p.x - pin.x)), 5.08)
-  const inset = Math.min(2.9, Math.max(1.1, (side === 'l' || side === 'r' ? halfW : halfH) * 0.28))
-  let out = ''
-  if (pin.name) {
-    if (side === 'l' || side === 'r') {
-      const maxW = Math.max(2.2, halfW * 0.78)
-      const size = fitFont(pin.name, maxW, Math.max(1.1, minPitch * 0.78), 0.55, 1.05)
-      out += textSvg(pin.x + (side === 'l' ? inset : -inset), pin.y, pin.name, size, `cv-pname ${side === 'l' ? 'ta-start' : 'ta-end'}`)
-    } else {
-      const size = fitFont(pin.name, Math.max(1.8, minPitch * 0.9), 1.4, 0.5, 1.0)
-      out += textSvg(pin.x, pin.y + (side === 't' ? inset : -inset), pin.name, size, 'cv-pname')
-    }
-  }
-  if (pins.length > 2 && pin.num) {
-    const nSize = round(Math.max(0.5, Math.min(0.75, minPitch * 0.28)))
-    const nx = side === 'l' ? pin.x + 1.15 : side === 'r' ? pin.x - 1.15 : pin.x + 0.6
-    const ny = side === 'l' || side === 'r' ? pin.y + Math.min(0.75, minPitch * 0.28) : pin.y + (side === 't' ? 1.1 : -1.1)
-    out += textSvg(nx, ny, pin.num, nSize, 'cv-pnum')
-  }
-  return out
+  const { side, name, num } = pinLabels(part, pins, pin)
+  const anchor = side === 'l' ? ' ta-start' : side === 'r' ? ' ta-end' : ''
+  return `${name ? textSvg(name.x, name.y, pin.name, name.size, `cv-pname${anchor}`) : ''}${num ? textSvg(num.x, num.y, pin.num, num.size, 'cv-pnum') : ''}`
 }
 
 const partCache = new Map()
@@ -282,7 +225,7 @@ function createView(host, project, file) {
     layer: 'F.Cu', trackWidth: 0.25, grid: GRID[kind], showRats: true,
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
     draft: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
-    float: null, hoverId: '', spacePan: false,
+    float: null, hoverId: '', inside: false, spacePan: false,
     undo: [], redo: [], issues: [], dirty: false, saving: false
   }
 
@@ -392,14 +335,6 @@ function createView(host, project, file) {
   }
   const applyBox = () => {
     svg.setAttribute('viewBox', view.box.join(' '))
-    placeXhair()
-  }
-  const placeXhair = () => {
-    const el = svg.querySelector('.cv-xhair')
-    if (!el || !view.box) return
-    const [x, y] = view.float || drag?.moved ? view.raw : view.cursor
-    const s = round(view.box[2] * 0.012)
-    el.setAttribute('d', `M${x - s} ${y}H${x + s}M${x} ${y - s}V${y + s}`)
   }
   const zoom = (factor, center = null) => {
     if (!view.box) return
@@ -478,14 +413,14 @@ function createView(host, project, file) {
     }
     for (const item of [...(d.tracks || [])].sort((a, b) => (a.layer === view.layer) - (b.layer === view.layer))) out.push(track(item))
     for (const wire of d.wires || []) out.push(lineSvg(wire, `cv-wire ${activeWireIds.has(wire.id) ? 'net-hl' : ''}`, 0.25, 1.1))
-    if (kind === 'sch') for (const [jx, jy] of junctionsOf(d.wires || [])) out.push(`<circle class="cv-junc" cx="${jx}" cy="${jy}" r="0.48"/>`)
+    if (kind === 'sch') for (const [jx, jy] of junctionsOf(d.wires || [])) out.push(`<circle class="cv-junc" cx="${jx}" cy="${jy}" r="${JUNCTION_RADIUS}"/>`)
     const padNets = bstate ? new Map(bstate.pads.map(p => [p.key, p.net])) : null
     for (const part of d.parts) {
       const def = defOf(d, part)
       const body = [...(def?.draw || []).map(shape => shapeSvg(part, shape))]
       const pins = pinsOf(d, part)
       const mainPads = kind === 'pcb' ? primaryPads(pins) : null
-      const showPinNames = kind === 'sch' && (pins.length > 2 || pins.some(pin => pin.name && pin.name !== pin.num))
+      const showPinNames = kind === 'sch' && showsPinNames(pins)
       body.push(...pins.map(pin => {
         if (kind === 'pcb') return padShapeSvg(part, pin)
         const label = showPinNames ? schPinLabel(part, pins, pin) : ''
@@ -495,20 +430,10 @@ function createView(host, project, file) {
         return `${dot}${label}`
       }))
       if (kind === 'pcb') for (const pin of mainPads) body.push(padLabelSvg(part, pin, { net: padNets?.get(pin.key) || '', activeNet }))
-      const xs = [part.x - 1, part.x + 1]
-      const ys = [part.y - 1, part.y + 1]
-      shapeBounds(part, def?.draw, xs, ys)
-      for (const pin of pins) {
-        const [pw, ph] = kind === 'pcb' ? padSize(part, pin) : [0, 0]
-        xs.push(pin.x - pw / 2, pin.x + pw / 2)
-        ys.push(pin.y - ph / 2, pin.y + ph / 2)
-      }
-      const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
+      const box = partBox(d, part, pins)
+      const [minX, minY, maxX, maxY] = box
       const hit = `<rect class="cv-hit" x="${round(minX)}" y="${round(minY)}" width="${round(maxX - minX)}" height="${round(maxY - minY)}"/>`
-      const span = Math.max(maxX - minX, maxY - minY)
-      const size = kind === 'sch' ? round(Math.max(1.2, Math.min(1.75, span * 0.12))) : round(Math.max(0.55, Math.min(1.1, span * 0.22)))
-      const refOff = part.refPos || [0, round(minY - part.y - size * 0.65)]
-      const valOff = part.valPos || [0, round(maxY - part.y + size * 1.45)]
+      const { size, ref: refOff, value: valOff } = partLabels(d, part, box)
       const refEl = `<text class="cv-text cv-plabel" data-part="${part.id}" data-label="ref" data-ox="${refOff[0]}" data-oy="${refOff[1]}" x="${round(part.x + refOff[0])}" y="${round(part.y + refOff[1])}" font-size="${size}">${esc(part.ref)}</text>`
       const valEl = kind === 'sch' && part.value ? `<text class="cv-value cv-plabel" data-part="${part.id}" data-label="val" data-ox="${valOff[0]}" data-oy="${valOff[1]}" x="${round(part.x + valOff[0])}" y="${round(part.y + valOff[1])}" font-size="${size}">${esc(part.value)}</text>` : ''
       const sideDim = kind === 'pcb' && !pins.some(p => p.drill) && ((part.side === 'B') !== (view.layer === 'B.Cu')) ? 'dim' : ''
@@ -520,8 +445,8 @@ function createView(host, project, file) {
         }
       }
     }
-    for (const label of d.labels || []) out.push(`<g data-id="${label.id}" class="${classes(label, `cv-label ${activeNet && label.name === activeNet ? 'net-hl' : ''}`)}"><circle cx="${label.x}" cy="${label.y}" r="0.5"/>${textSvg(label.x, label.y - 0.7, label.name, 1.4, 'cv-net')}</g>`)
-    for (const note of d.texts || []) out.push(`<text data-id="${note.id}" class="${classes(note, 'cv-note')}" x="${note.x}" y="${note.y}" font-size="${note.size || (kind === 'sch' ? 1.8 : 1.2)}">${esc(note.text)}</text>`)
+    for (const label of d.labels || []) out.push(`<g data-id="${label.id}" class="${classes(label, `cv-label ${activeNet && label.name === activeNet ? 'net-hl' : ''}`)}"><circle cx="${label.x}" cy="${label.y}" r="0.5"/>${textSvg(label.x, label.y - 0.7, label.name, LABEL_SIZE, 'cv-net')}</g>`)
+    for (const note of d.texts || []) out.push(`<text data-id="${note.id}" class="${classes(note, 'cv-note')}" x="${note.x}" y="${note.y}" font-size="${noteSize(d, note)}">${esc(note.text)}</text>`)
     for (const via of d.vias || []) out.push(`<g data-id="${via.id}" class="${classes(via, 'cv-via')}"><circle cx="${via.x}" cy="${via.y}" r="${via.size / 2}"/><circle class="cv-drill" cx="${via.x}" cy="${via.y}" r="${via.drill / 2}"/></g>`)
     if (kind === 'pcb' && view.showRats) for (const line of bstate.ratsnest) out.push(`<path class="cv-rats ${activeNet && line.net === activeNet ? 'net-hl' : ''}" d="${pathData([[line.from.x, line.from.y], [line.to.x, line.to.y]])}"/>`)
     if (view.draft) {
@@ -537,11 +462,11 @@ function createView(host, project, file) {
       const txt = kind === 'pcb' ? `${dist.toFixed(2)}mm (${Math.round(dist / 0.0254)}mil) Δ${dx.toFixed(2)},${dy.toFixed(2)}` : `${dist.toFixed(2)}mm Δ${dx.toFixed(2)},${dy.toFixed(2)}`
       out.push(`<g class="cv-ruler"><path d="M${ax} ${ay} L${bx} ${by}"/><circle cx="${ax}" cy="${ay}" r="${kind === 'sch' ? 0.4 : 0.3}"/><circle cx="${bx}" cy="${by}" r="${kind === 'sch' ? 0.4 : 0.3}"/>${textSvg((ax + bx) / 2, (ay + by) / 2 - (kind === 'sch' ? 1.2 : 0.9), txt, kind === 'sch' ? 1.5 : 1.05, 'cv-rtext')}</g>`)
     }
-    if (view.snapPin && (view.tool === 'wire' || view.tool === 'track' || view.tool === 'label' || view.tool === 'measure')) {
+    if (view.inside && view.snapPin && (view.tool === 'wire' || view.tool === 'track' || view.tool === 'label' || view.tool === 'measure')) {
       out.push(`<circle class="cv-snap" cx="${view.snapPin.x}" cy="${view.snapPin.y}" r="${kind === 'sch' ? 0.9 : 0.7}"/>`)
     }
-    if (view.pending) {
-      const ghost = { x: view.cursor[0], y: view.cursor[1], rot: view.pending.rot, mirror: view.pending.mirror }
+    if (view.pending && view.inside) {
+      const ghost = { x: view.raw[0], y: view.raw[1], rot: view.pending.rot, mirror: view.pending.mirror }
       const { def } = view.pending
       out.push(`<g class="cv-part ghost">${def.draw.map(shape => shapeSvg(ghost, shape)).join('')}${(def.pads || def.pins).map(pin => {
         const [x, y] = transform(ghost, pin.x, pin.y)
@@ -552,11 +477,9 @@ function createView(host, project, file) {
       const [[x1, y1], [x2, y2]] = view.marquee
       out.push(`<rect class="cv-marquee ${x2 < x1 ? 'cross' : ''}" x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}"/>`)
     }
-    out.push('<path class="cv-xhair"/>')
     svg.innerHTML = out.join('')
     svg.classList.toggle('t-select', view.tool === 'select' && !view.pending && !view.float)
     svg.classList.toggle('panning', view.spacePan || Boolean(drag?.pan))
-    placeXhair()
     $$('[data-tool]', host).forEach(button => button.classList.toggle('primary', button.dataset.tool === view.tool))
     const layerButton = $('[data-do="layer"]', host)
     if (layerButton) {
@@ -1389,6 +1312,7 @@ function createView(host, project, file) {
     if (!view.design) return
     const point = at(event)
     const prevSnap = view.snapPin?.key || ''
+    view.inside = true
     view.freeAngle = event.shiftKey
     view.raw = snapped(point)
     view.cursor = near(point)
@@ -1399,7 +1323,6 @@ function createView(host, project, file) {
       if (line) view.hoverInfo = kind === 'pcb' ? `${line.net || 'no net'} · ${line.width}mm · ${line.layer} · ${lineLength(line.points).toFixed(2)}mm` : `Wire · ${lineLength(line.points).toFixed(2)}mm`
     }
     updateCoords()
-    placeXhair()
     if (view.float) return floatMove()
     if (drag?.ruler && view.ruler) {
       view.ruler = [view.ruler[0], view.cursor]
@@ -1438,6 +1361,12 @@ function createView(host, project, file) {
       return render()
     }
     if (view.draft || view.pending || prevSnap !== (view.snapPin?.key || '')) render()
+  })
+
+  svg.addEventListener('pointerleave', () => {
+    if (drag || !view.inside) return
+    view.inside = false
+    if (view.pending || view.snapPin) render()
   })
 
   svg.addEventListener('pointerup', () => {

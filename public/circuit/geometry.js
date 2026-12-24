@@ -154,6 +154,34 @@ export function tessellateTrack(points, radius = 0.5, maxChordErr = 0.015) {
   return out
 }
 
+export function trackPieces(points, radius = 0.5) {
+  const pieces = []
+  let from = null
+  const line = to => {
+    if (from && Math.hypot(to[0] - from[0], to[1] - from[1]) > 1e-4) pieces.push({ start: from, end: to })
+    from = to
+  }
+  for (const op of filletCorners(points, radius)) {
+    if (op.type === 'pt') {
+      line(op.p)
+      continue
+    }
+    line(op.a)
+    let sweep = op.a1 - op.a0
+    if (op.sweep === 1 && sweep < 0) sweep += Math.PI * 2
+    if (op.sweep === 0 && sweep > 0) sweep -= Math.PI * 2
+    const angle = op.a0 + sweep / 2
+    const reach = Math.hypot(op.a[0] - op.c[0], op.a[1] - op.c[1])
+    if (Math.hypot(op.b[0] - op.a[0], op.b[1] - op.a[1]) < 0.01) {
+      line(op.b)
+      continue
+    }
+    pieces.push({ start: op.a, mid: [op.c[0] + reach * Math.cos(angle), op.c[1] + reach * Math.sin(angle)], end: op.b })
+    from = op.b
+  }
+  return pieces
+}
+
 export function roundedRectPolygon(x, y, w, h, radius = 0.8, segs = 6) {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
   if (r < 1e-3) {
@@ -238,6 +266,37 @@ export function pointInRings(pt, rings) {
     if (pointInPolygon(pt, ring)) parity = !parity
   }
   return parity
+}
+
+const ringArea = ring => Math.abs(ring.reduce((sum, [x, y], index) => {
+  const [nx, ny] = ring[(index + 1) % ring.length]
+  return sum + x * ny - nx * y
+}, 0)) / 2
+
+function bridgeHole(outer, hole) {
+  const first = hole.reduce((best, point, index) => point[0] < hole[best][0] ? index : best, 0)
+  const [hx, hy] = hole[first]
+  let hit = null
+  outer.forEach(([ax, ay], index) => {
+    const [bx, by] = outer[(index + 1) % outer.length]
+    if (ay === by || (ay > hy) === (by > hy)) return
+    const x = ax + (hy - ay) * (bx - ax) / (by - ay)
+    if (x <= hx && (!hit || x > hit.x)) hit = { x, index }
+  })
+  if (!hit) return outer
+  const gate = [hit.x, hy]
+  return [...outer.slice(0, hit.index + 1), gate, ...hole.slice(first), ...hole.slice(0, first + 1), gate, ...outer.slice(hit.index + 1)]
+}
+
+export function solidPolygons(rings) {
+  const items = rings.filter(ring => ring?.length >= 3).map(ring => ({ ring, area: ringArea(ring), holes: [] })).sort((a, b) => b.area - a.area)
+  items.forEach((item, index) => {
+    const around = items.slice(0, index).filter(other => pointInPolygon(item.ring[0], other.ring))
+    item.isHole = around.length % 2 === 1
+    if (item.isHole) around.at(-1).holes.push(item.ring)
+  })
+  const leftmost = ring => Math.min(...ring.map(point => point[0]))
+  return items.filter(item => !item.isHole).map(({ ring, holes }) => holes.sort((a, b) => leftmost(a) - leftmost(b)).reduce(bridgeHole, ring))
 }
 
 export function outlinePolygon(outline = {}, segs = 10) {

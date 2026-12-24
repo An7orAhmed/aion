@@ -238,6 +238,7 @@
 - [x] Claude 5h and weekly limits from the Claude usage endpoint (keychain token), stream events as fallback
 - [x] One ring counter per project instead of process pills
 - [x] Hover popover: process list with port, pid, uptime, logs, terminate
+- [x] Popover tile opens the task or logs on click, terminate asks first
 - [x] Fix Home crash when a nested project is placed before its parent
 
 ## Model refresh
@@ -260,7 +261,9 @@
 - [x] Retry when the part search is busy (500, 503, empty reply), part numbers go to LCSC first
 - [x] Sort BOM and search columns up or down
 - [x] KiCad export has `.kicad_pro`, linked symbols and footprints, format for KiCad 7 and newer
-- [ ] Open the KiCad export in real KiCad
+- [x] KiCad export checked in KiCad 10: same netlist, pads, labels, vias, pour and silkscreen as the canvas
+- [x] One mouse pointer in the canvas, part preview only in the pane under the pointer
+- [ ] Refs and notes on the Gerber silkscreen
 
 ## Circuit: large designs
 - [x] Rules in one place (`lib/circuit/rules.js`), agents read them with `design rules [large|sch|pcb|finish]`

@@ -365,15 +365,13 @@ function procRow(s) {
   }
   if (s.kind === 'proc') {
     const url = x.urls[0] || ''
-    return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${icon('terminal')}
+    return `<div class="pp-row open ${tone}" data-act="popOpen" data-kind="proc" data-id="${esc(x.id)}" title="Open logs"><span class="pp-dot"></span>${icon('terminal')}
       <div class="col"><b class="ellipsis">${esc(x.label)}</b><span class="small muted">${[url.replace(/^https?:\/\/[^:/]+/, ''), x.pid ? `pid ${x.pid}` : '', x.status === 'running' ? uptime(x.startedAt) : x.status].filter(Boolean).map(esc).join(' · ')}</span></div>
-      <button class="btn sm icon" data-act="popOpen" data-kind="proc" data-id="${esc(x.id)}" title="Logs">${icon('list')}</button>
-      ${x.status === 'running' ? `<button class="btn sm icon danger" data-act="popStopProc" data-id="${esc(x.id)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
+      ${x.status === 'running' ? `<button class="btn sm icon danger" data-act="popStopProc" data-id="${esc(x.id)}" data-name="${esc(x.label)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
   }
-  return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${dot(x.agent)}
+  return `<div class="pp-row open ${tone}" data-act="popOpen" data-kind="run" data-id="${esc(x.id)}" title="Open task"><span class="pp-dot"></span>${dot(x.agent)}
     <div class="col"><b class="ellipsis">${esc(x.title)}</b><span class="small muted">${esc(x.status)} · ${esc(uptime(x.createdAt))}</span></div>
-    <button class="btn sm icon" data-act="popOpen" data-kind="run" data-id="${esc(x.id)}" title="Open">${icon('msg')}</button>
-    ${ACTIVE.has(x.status) ? `<button class="btn sm icon danger" data-act="popStopRun" data-id="${esc(x.id)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
+    ${ACTIVE.has(x.status) ? `<button class="btn sm icon danger" data-act="popStopRun" data-id="${esc(x.id)}" data-name="${esc(x.title)}" title="Terminate">${icon('power')}</button>` : ''}</div>`
 }
 
 let popFor = null
@@ -951,10 +949,18 @@ on('popOpen', el => {
   state.ui.panelProc = el.dataset.id
   if (proc) openPanel(proc.project, 'logs')
 })
-on('popStopProc', el => run(api(`/api/procs/${el.dataset.id}/stop`, { method: 'POST' }), 'Terminating'))
-on('popStopRun', el => run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping agent'))
+on('popStopProc', async el => {
+  hidePop()
+  if (!await confirmBox('Terminate process', `Stop ${el.dataset.name}?`, 'Stop')) return
+  await run(api(`/api/procs/${el.dataset.id}/stop`, { method: 'POST' }), 'Terminating')
+})
+on('popStopRun', async el => {
+  hidePop()
+  if (!await confirmBox('Stop task', `Stop ${el.dataset.name}?`, 'Stop')) return
+  await run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping agent')
+})
 on('popStopExt', async el => {
-  clearTimeout(popTimer)
+  hidePop()
   if (!await confirmBox('Terminate process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside Agent Hub.`, 'Stop')) return
   await run(api('/api/listeners/stop', { method: 'POST', body: { pid: Number(el.dataset.pid) } }), 'Terminated')
 })
