@@ -26,6 +26,7 @@ const tabsFor = p => p.types.includes('kaggle') ? [KAGGLE_TAB, ...TABS.filter(t 
 const RISK = { safe: ['ok', 'Safe'], redownload: ['', 'Re-download'], caution: ['bad', 'Careful'] }
 const KIND = { cache: 'Cache', build: 'Build', deps: 'Packages' }
 const GROUPS = [['firmware', 'Firmware'], ['design', 'Design'], ['serve', 'Serve'], ['task', 'Tasks'], ['setup', 'Setup']]
+const TASK_STATS = [['all', 'list', 'Total'], ['done', 'checkbox', 'Done'], ['left', 'square', 'Left'], ['follow', 'target', 'Follow-ups']]
 let hooks = {}
 let current = null
 let activePanel = null
@@ -490,11 +491,30 @@ async function tasksTab(p, body) {
   const docs = (info?.followups || []).filter(f => !f.done)
   const follow = tracker.followups.filter(f => f.project.replace(/^\/Users\/[^/]+/, '~') === p.path && !f.done)
   const row = (item, toggle, play, showDoc = true) => `<div class="check ${item.done ? 'done' : ''}" ${toggle}>${icon(item.done ? 'checkbox' : 'square')}<span style="flex:1">${esc(item.text)}</span>${showDoc && item.doc ? `<span class="chip" title="${esc(item.file)}">${icon('file')}${esc(item.doc)}</span>` : ''}${item.done ? '' : `<button class="btn sm icon play" ${play} title="Run agent">${icon('play')}</button>`}</div>`
-  body.innerHTML = `
-    <div class="pp-section"><div class="pp-title">${taskTitle}</div>
-      ${tasks?.items.length ? tasks.items.map(t => row(t, `data-act="ppTask" data-file="${esc(t.file || tasks.file)}" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-file="${esc(t.doc || '')}" data-text="${esc(t.text)}"`, multiTasks)).join('') : '<div class="small muted">No TASKS.md checklist</div>'}</div>
-    <div class="pp-section"><div class="pp-title">Open follow-ups</div>
-      ${follow.length || docs.length ? [...docs.map(f => row(f, `data-act="ppDocFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`)), ...follow.map(f => row(f, `data-act="ppFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`))].join('') : '<div class="small muted">All caught up</div>'}</div>`
+  const followRows = [...docs.map(f => row(f, `data-act="ppDocFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`)), ...follow.map(f => row(f, `data-act="ppFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`))]
+  const items = tasks?.items || []
+  const done = items.filter(t => t.done).length
+  const counts = { all: items.length, done, left: items.length - done, follow: followRows.length }
+  const hasStats = items.length > 0 || followRows.length > 0
+  const view = document.createElement('div')
+  const render = () => {
+    const filter = hasStats && state.ui.taskFilter || 'all'
+    const shown = filter === 'all' ? items : items.filter(t => t.done === (filter === 'done'))
+    const stats = hasStats ? `<div class="pp-stats" role="group" aria-label="Filter tasks">${TASK_STATS.map(([id, ic, label]) => `<button class="pp-stat ${id} ${filter === id ? 'on' : ''}" data-filter="${id}" aria-pressed="${filter === id}"><span class="k">${icon(ic)}${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : ''
+    const taskList = shown.length ? shown.map(t => row(t, `data-act="ppTask" data-file="${esc(t.file || tasks.file)}" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-file="${esc(t.doc || '')}" data-text="${esc(t.text)}"`, multiTasks)).join('') : `<div class="small muted">${!items.length ? 'No TASKS.md checklist' : filter === 'done' ? 'Nothing done yet' : 'All done'}</div>`
+    view.innerHTML = stats +
+      (filter === 'follow' ? '' : `<div class="pp-section"><div class="pp-title">${taskTitle}</div>${taskList}</div>`) +
+      (filter === 'all' || filter === 'follow' ? `<div class="pp-section"><div class="pp-title">Open follow-ups</div>${followRows.join('') || '<div class="small muted">All caught up</div>'}</div>` : '')
+  }
+  view.addEventListener('click', e => {
+    const id = e.target.closest('[data-filter]')?.dataset.filter
+    if (!id) return
+    state.ui.taskFilter = state.ui.taskFilter === id ? 'all' : id
+    render()
+    $(`[data-filter="${id}"]`, view).focus({ preventScroll: true })
+  })
+  render()
+  body.replaceChildren(view)
 }
 
 function renderBody(p, panel = activePanel) {

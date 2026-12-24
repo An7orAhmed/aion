@@ -1198,7 +1198,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .pp-body { flex: 1; overflow: auto; padding: 14px 16px 24px; min-height: 0; display: flex; flex-direction: column; }
 .pp-section { margin-top: 16px; }
 .pp-section:first-child { margin-top: 0; }
-.pp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.pp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr); gap: 8px; margin-bottom: 16px; }
 .pp-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 10px; text-align: left; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
 .pp-stat:hover { background: var(--hover); }
 .pp-stat.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
