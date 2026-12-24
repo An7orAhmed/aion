@@ -363,5 +363,6 @@
 - [x] Segment slides on 45 and 90 degrees, pad ends stay on the pad, branches follow
 - [x] Tracks stay on 45 and 90 degrees when a footprint or via is moved, and stay connected
 - [x] Segment stops at the clearance of other nets, Alt moves it free
+- [x] A track under a part body can be clicked and dragged alone, a click on one of many selected items keeps only that item
 - [x] Copper pour is refilled once on drop, not on every move
 - [ ] A footprint can still be dropped on other copper, `check` shows it

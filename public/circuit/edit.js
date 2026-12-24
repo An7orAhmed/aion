@@ -37,6 +37,8 @@ export function selectedSegs(keys, line) {
   return out
 }
 
+export const lineDistance = (points, point) => Math.min(...segsOf(points).map(([a, b]) => segmentDistance(point, a, b)))
+
 export function nearestSeg(points, point) {
   let best = 0
   let dist = Infinity
@@ -107,7 +109,8 @@ export function rectSelect(design, rect, crossing) {
   const keys = []
   for (const part of design.parts) {
     const [x1, y1, x2, y2] = partBox(design, part)
-    const hit = crossing ? x1 <= rx && x2 >= lx && y1 <= by && y2 >= ty : inside([x1, y1]) && inside([x2, y2])
+    const isWithin = lx > x1 && rx < x2 && ty > y1 && by < y2
+    const hit = crossing ? x1 <= rx && x2 >= lx && y1 <= by && y2 >= ty && (!isWithin || pinsOf(design, part).some(pin => inside([pin.x, pin.y]))) : inside([x1, y1]) && inside([x2, y2])
     if (hit) keys.push(part.id)
   }
   for (const item of ['labels', 'vias', 'texts'].flatMap(key => design[key] || [])) if (inside([item.x, item.y])) keys.push(item.id)

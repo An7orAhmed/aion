@@ -9,7 +9,7 @@ import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
-import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
+import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineDistance, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { canSlide, dragKeys } from './circuit/slide.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
@@ -58,7 +58,7 @@ let compareWith = ''
 let compareProject = ''
 
 const HELP = [
-  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
+  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
@@ -1665,10 +1665,18 @@ function createView(host, project, file) {
   }, true)
 
   let drag = null
+  const trackUnder = point => {
+    const hits = (view.design.tracks || []).map(track => ({ track, away: lineDistance(track.points, point) })).filter(({ track, away }) => away <= track.width / 2 + 0.1)
+    hits.sort((a, b) => (b.track.layer === view.layer) - (a.track.layer === view.layer) || a.away - b.away)
+    return hits[0]?.track.id
+  }
+  const idAt = (event, point) => {
+    const body = kind === 'pcb' && event.target.closest('.cv-hit')
+    return body && trackUnder(point) || event.target.closest('[data-id]')?.dataset.id || ''
+  }
   const keyAt = (event, point) => {
-    const el = event.target.closest('[data-id]')
-    if (!el) return ''
-    const id = el.dataset.id
+    const id = idAt(event, point)
+    if (!id) return ''
     const line = lineAt(id)
     return line && line.points.length > 2 ? segKey(id, nearestSeg(line.points, point)) : id
   }
@@ -1747,8 +1755,9 @@ function createView(host, project, file) {
     }
     if (event.metaKey || event.ctrlKey) return select([...view.selected].filter(item => item !== key && parseKey(item).id !== parseKey(key).id))
     if (event.shiftKey) return select(isSelected(key) ? [...view.selected].filter(item => item !== key) : [...view.selected, key])
-    if (!isSelected(key)) select([key])
-    drag = { start: snapped(point), keys: new Set(view.selected), before: JSON.stringify(view.design), moved: false }
+    const owner = event.target.closest('[data-id]')?.dataset.id
+    if (!isSelected(key) && !view.selected.has(owner)) select([key])
+    drag = { start: snapped(point), pick: key, keys: new Set(view.selected), before: JSON.stringify(view.design), moved: false }
   })
 
   svg.addEventListener('pointermove', event => {
@@ -1759,7 +1768,7 @@ function createView(host, project, file) {
     view.freeAngle = event.shiftKey
     view.raw = snapped(point)
     view.cursor = near(point)
-    const hover = !drag && event.target.closest?.('[data-id]')?.dataset.id || ''
+    const hover = !drag && idAt(event, point) || ''
     if (hover !== view.hoverId) view.hoverId = hover
     if (!view.snapPin && hover) {
       const line = lineAt(hover)
@@ -1860,7 +1869,9 @@ function createView(host, project, file) {
       drag = null
       return select([...view.selected])
     }
+    const pick = drag?.pick
     drag = null
+    if (pick && (view.selected.size > 1 || !view.selected.has(pick))) select([pick])
   })
 
   svg.addEventListener('contextmenu', event => {
@@ -1933,14 +1944,13 @@ function createView(host, project, file) {
     if (view.draft) return finishDraft()
     if (view.zoneDraft?.length > 2) return closeZone()
     if (view.tool !== 'select' || view.pending || view.float) return
-    const el = event.target.closest('[data-id]')
     const plabel = event.target.closest('.cv-plabel')
     if (plabel) {
       select([plabel.dataset.part])
       return editPart()
     }
-    if (!el) return
-    const id = el.dataset.id
+    const id = idAt(event, at(event))
+    if (!id) return
     if (lineAt(id)) return selectConnected(id)
     select([id])
     properties(id)

@@ -1994,7 +1994,7 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .mark text:not(.cv-num) { fill: #ff9f1a; stroke: none; }
 .cv-svg .sel:is(path, circle), .cv-svg .sel path, .cv-svg .sel rect:not(.cv-pad):not(.cv-hit):not(.cv-drill), .cv-svg .sel circle:not(.cv-drill) { stroke: var(--accent); }
 .cv-svg .sel text:not(.cv-num) { fill: var(--accent); stroke: none; }
-.cv-svg .sel .cv-hit, .cv-svg .mark .cv-hit { fill: none; stroke: none; }
+.cv-svg .sel .cv-hit, .cv-svg .mark .cv-hit { fill: transparent; stroke: none; }
 .cv-svg .ghost { opacity: .6; pointer-events: none; }
 .cv-svg path.cv-hitline { stroke: transparent !important; fill: none; pointer-events: stroke; }
 .cv-svg .cv-line { cursor: pointer; }
