@@ -13,6 +13,7 @@ import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
 import { openBom } from './bom.js'
+import { openPdfExport } from './pdfexport.js'
 import { cleanDesign } from './circuit/clean.js'
 
 const POLL_MS = 1500
@@ -250,7 +251,7 @@ function createView(host, project, file) {
       <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
       <span class="cv-grow"></span>
       ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">PCB</span></button>` : ''}
-      <button class="btn sm icon" data-do="export" title="Export KiCad / Gerber / BOM">${icon('upload')}</button>
+      <button class="btn sm icon" data-do="export" title="Export PDF / KiCad / Gerber / BOM">${icon('upload')}</button>
       <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
     </div>
     <svg class="cv-svg ${kind}" tabindex="0"></svg>
@@ -1183,8 +1184,9 @@ function createView(host, project, file) {
     },
     export: async () => {
       const formats = await api('/api/circuit/formats').catch(() => ({}))
-      const m = modal('Export', `<div class="list">${Object.entries(formats).map(([id, label]) => `<div class="item" data-format="${id}"><span style="flex:1">${esc(label)}</span><span class="small muted mono">${id}</span></div>`).join('')}</div>`, '')
+      const m = modal('Export', `<div class="list"><div class="item click" data-pdf><span style="flex:1">${kind === 'sch' ? 'Schematic' : 'PCB'} PDF, print ready</span><span class="small muted mono">pdf</span></div>${Object.entries(formats).map(([id, label]) => `<div class="item" data-format="${id}"><span style="flex:1">${esc(label)}</span><span class="small muted mono">${id}</span></div>`).join('')}</div>`, '')
       $('.list', m).addEventListener('click', async event => {
+        if (event.target.closest('[data-pdf]')) return openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''))
         const item = event.target.closest('[data-format]')
         if (!item) return
         const out = await run(api('/api/circuit/export', { method: 'POST', body: { project, format: item.dataset.format } })).catch(() => null)

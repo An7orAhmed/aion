@@ -1985,6 +1985,26 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-prev-box.fp { flex: 0 0 135px; min-height: 135px; background: #0d1512; }
 .cv-prev-tag { position: absolute; top: 5px; left: 7px; font-size: 10.5px; color: var(--muted); background: color-mix(in srgb, var(--panel) 80%, transparent); padding: 1px 6px; border-radius: 5px; pointer-events: none; z-index: 1; }
 .cv-prev-svg { width: 100%; height: 100%; cursor: default; }
+.cv-pdf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; height: min(600px, 66vh); }
+.cv-pdf-form { overflow: auto; min-height: 0; padding-right: 6px; }
+.cv-pdf-form .field { margin-bottom: 12px; }
+.cv-pdf-form .chip { cursor: pointer; }
+.cv-pdf-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 40%, transparent); }
+.cv-pdf-tile { display: flex; align-items: flex-end; gap: 8px; }
+.cv-pdf-tile label { flex: 1; min-width: 0; flex-direction: column; align-items: stretch; gap: 4px; }
+.cv-pdf-tile .input { width: 100%; }
+.cv-pdf-tile .btn { flex: none; height: 36px; }
+.cv-pdf-switch { gap: 8px; padding: 5px 0; }
+.cv-pdf-opacity { display: flex; align-items: center; gap: 10px; padding: 4px 0 6px 46px; }
+.cv-pdf-opacity[hidden] { display: none; }
+.cv-pdf-opacity input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.cv-pdf-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.cv-pdf-pages { flex: 1; min-height: 0; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.cv-pdf-defs { position: absolute; width: 0; height: 0; }
+.cv-pdf-list { display: grid; gap: 12px; justify-items: center; }
+.cv-pdf-page { cursor: zoom-in; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
+.cv-pdf-page text, .cv-pdf-defs text { font-family: Courier, monospace; font-weight: 700; }
+@media (max-width: 720px) { .cv-pdf { grid-template-columns: 1fr; height: auto; } .cv-pdf-pages { max-height: 60vh; } }
 @media (max-width: 720px) { .cv-bgrid { grid-template-columns: 1fr; height: auto; } .cv-blist { max-height: 220px; } }
 
 .dock-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 5; touch-action: none; }

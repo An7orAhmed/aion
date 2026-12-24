@@ -311,3 +311,10 @@
 
 ## AI dock in circuit design
 - [x] Open AI dock stays open across SCH, PCB, Split and 3D
+
+## PDF export
+- [x] SCH and PCB vector PDF from the export menu, live preview, paper and orientation
+- [x] PCB actual size or fit, mirror top, bottom or all, tile with gap, fill page
+- [x] Single page, side by side, page per layer, top silk over copper with opacity, black only
+- [x] Preview button and page click open the real PDF in a new tab
+- [ ] Print at 1:1 on a real printer and measure
