@@ -8,6 +8,9 @@ import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
 import './tracker.js'
 import { openRunDrawer } from './runs.js'
 import './notify.js'
+import { addNotice } from './notices.js'
+import './terminal.js'
+import './quickclean.js'
 import './settingspage.js'
 import { connect, subscribe, activeCount, getRunMeta } from './live.js'
 import { installBadge, manageTab } from './manage.js'
@@ -763,7 +766,10 @@ subscribe('changed', ({ topic }) => {
   }, Math.max(1500, 15000 - (Date.now() - lastRefresh)))
 })
 
-subscribe('models', ({ added }) => toast(`New models: ${added.join(', ')}`))
+subscribe('models', ({ added }) => {
+  addNotice({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' })
+  toast(`New models: ${added.join(', ')}`)
+})
 connect()
 const [agents, settings] = await Promise.all([api('/api/agents'), api('/api/settings').catch(() => ({}))])
 state.agents = agents

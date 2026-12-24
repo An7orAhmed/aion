@@ -262,10 +262,11 @@ function centerHtml() {
       ${s.disk ? meter('Disk', 1 - s.disk.free / s.disk.total, `${bytes(s.disk.free)} free`) : ''}
       ${s.battery ? meter(s.battery.charging ? 'Bat⚡' : 'Bat', s.battery.pct, `${Math.round(s.battery.pct * 100)}%`, true) : ''}
     </div>
-    <div class="chips" style="justify-content:center">
+    <div class="chips cchips">
       <span class="chip ${servers ? 'ok' : ''}">${icon('terminal')}${servers}</span>
       <span class="chip ${agents ? 'on' : ''}">${icon('bot')}${agents}</span>
       <span class="chip">${icon('folder')}${data?.projects.length || 0}</span>
+      <button class="cclean" data-act="quickClean" title="Quick cleanup" aria-label="Quick cleanup">${icon('broom')}</button>
     </div>
   </div>`
 }

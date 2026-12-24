@@ -1,10 +1,11 @@
 import { toast, shortPath } from './core.js'
 import { subscribe, ACTIVE } from './live.js'
 import { agentName } from './shared.js'
-import { openRunDrawer } from './runs.js'
+import { addNotice, openTarget, seenAt, markSeen } from './notices.js'
 import { prefs } from './prefs.js'
 
 const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
+const ICONS = { done: 'check', failed: 'alert', stopped: 'stop', asking: 'msg' }
 const last = new Map()
 const asking = new Map()
 let audio = null
@@ -50,17 +51,26 @@ export function tung(ok = true) {
   if (!ok) tone(base * 0.75, t + 0.22, 1.2, 0.26)
 }
 
-function notify(id, title, body, status, open) {
+function record({ target, title, body, status, at = Date.now(), mark = at }) {
+  const [label, kind, pref] = FINAL[status]
+  if (!prefs()[pref]) return
+  addNotice({ key: `${target.id}:${status}:${mark}`, title: `${label} · ${title}`, body, kind: status === 'asking' ? 'ask' : kind, icon: ICONS[status], target, at })
+}
+
+function notify(event) {
+  const { target, title, body, status } = event
   const [label, kind, pref] = FINAL[status]
   const p = prefs()
+  record(event)
+  markSeen()
   if (!p[pref]) return
   if (p.sound) tung(kind === 'ok')
   const away = document.hidden || !document.hasFocus()
   if (away && p.system && 'Notification' in window && Notification.permission === 'granted') {
-    const n = new Notification(`${label} · ${title}`, { body, tag: id, icon: '/favicon.svg' })
+    const n = new Notification(`${label} · ${title}`, { body, tag: target.id, icon: '/favicon.svg' })
     n.onclick = () => {
       window.focus()
-      open()
+      openTarget(target)
       n.close()
     }
     return
@@ -74,26 +84,34 @@ function track(id, status, onFinal) {
   if (prev && (ACTIVE.has(prev) || prev === 'running') && FINAL[status]) onFinal()
 }
 
-subscribe('hello', ({ runs, procs }) => {
-  for (const r of runs || []) last.set(r.id, r.status)
-  for (const p of procs || []) last.set(p.id, p.status)
+const runEvent = (r, status = r.status) => ({ target: { type: 'run', id: r.id }, title: r.title, body: `${agentName(r.agent)} · ${shortPath(r.project)}`, status, at: r.endedAt || undefined })
+const procEvent = p => ({ target: { type: 'proc', id: p.id }, title: `${p.name} · ${p.label}`, body: p.cmd, status: p.status, at: p.endedAt || undefined })
+
+function recordMissed(runs, procs) {
+  const since = seenAt()
+  const isMissed = item => since && FINAL[item.status] && item.endedAt > since
+  if (prefs().fromRuns) runs.filter(isMissed).forEach(r => record(runEvent(r)))
+  if (prefs().fromTasks) procs.filter(isMissed).forEach(p => record(procEvent(p)))
+  markSeen()
+}
+
+subscribe('hello', ({ runs = [], procs = [] }) => {
+  for (const r of runs) last.set(r.id, r.status)
+  for (const p of procs) last.set(p.id, p.status)
+  recordMissed(runs, procs)
 })
 
 subscribe('run.update', ({ run: r }) => track(r.id, r.status, () => {
-  if (!prefs().fromRuns) return
-  notify(r.id, r.title, `${agentName(r.agent)} · ${shortPath(r.project)}`, r.status, () => openRunDrawer(r.id))
+  if (prefs().fromRuns) notify(runEvent(r))
 }))
 
 subscribe('run.update', ({ run: r }) => {
   const count = r.asks?.length || 0
   const prev = asking.get(r.id) || 0
   asking.set(r.id, count)
-  if (count > prev && prefs().fromRuns) notify(r.id, r.title, `${agentName(r.agent)} · ${shortPath(r.project)}`, 'asking', () => openRunDrawer(r.id))
+  if (count > prev && prefs().fromRuns) notify({ ...runEvent(r, 'asking'), at: Date.now(), mark: r.asks.at(-1).id })
 })
 
 subscribe('proc.update', ({ proc: p }) => track(p.id, p.status, () => {
-  if (!prefs().fromTasks) return
-  notify(p.id, `${p.name} · ${p.label}`, p.cmd, p.status, () => {
-    location.hash = '#/home'
-  })
+  if (prefs().fromTasks) notify(procEvent(p))
 }))

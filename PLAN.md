@@ -32,6 +32,9 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/serial.js` `public/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
 | `lib/adb.js` `public/devices.js` `public/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
 | `lib/mirror.js` `public/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
+| `lib/terminal.js` `public/terminal.js` `public/term/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
+| `public/notices.js` | Notification center in the taskbar, newest 50 in the browser, fed by `notify.js`, catches what ended while the page was closed |
+| `lib/quickclean.js` `public/quickclean.js` | Quick cleanup on the My PC card: safe caches, leftover dev processes without a parent (never launchd jobs or apps), memory purge when `sudo` needs no password |
 | `lib/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
 | `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
 | `lib/study.js` | Study overview for research projects (marker `study.json`) |

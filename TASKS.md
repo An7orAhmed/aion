@@ -283,3 +283,11 @@
 - [ ] Pair a real phone by QR and by code
 - [ ] USB to Wi-Fi switch on a real phone
 - [ ] Windows and Linux check
+
+## Taskbar and quick cleanup
+- [x] Notification center: unread count, mark as read, clear, one or all
+- [x] System terminal under the taskbar, height by drag or arrow keys, Ctrl + ` toggles
+- [x] Terminal tabs, taskbar and terminal span under the sidebar, toasts in the left bottom corner
+- [x] Quick cleanup button on the My PC card, orphans listed before they are stopped
+- [ ] Linux check of terminal and orphan search
+- [ ] Windows terminal

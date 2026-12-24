@@ -48,6 +48,14 @@ let tbMenuOpen = false
 let runProvider = null
 let popoutHandler = null
 let hiddenBeforeCanvas = null
+const taskbarStart = []
+
+const bottomInset = () => TASKBAR_H + (parseFloat(document.documentElement.style.getPropertyValue('--term-h')) || 0)
+
+export function addTaskbarStart(fn) {
+  taskbarStart.push(fn)
+  renderTaskbar()
+}
 
 export function setTaskbarRunProvider(fn) {
   runProvider = fn
@@ -90,7 +98,7 @@ function tileArea() {
   const left = Math.round(sideRect?.right || 0)
   const top = 0
   const right = Math.max(left + MIN_W, innerWidth)
-  const bottom = Math.max(top + MIN_H, innerHeight - (POPOUT ? 0 : TASKBAR_H))
+  const bottom = Math.max(top + MIN_H, innerHeight - (POPOUT ? 0 : bottomInset()))
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
@@ -364,7 +372,7 @@ export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
   document.body.append(m)
   const r = btn.getBoundingClientRect()
   const mr = m.getBoundingClientRect()
-  const maxBottom = innerHeight - TASKBAR_H - 8
+  const maxBottom = innerHeight - bottomInset() - 8
   const left = Math.max(8, Math.min(innerWidth - mr.width - 8, r.left + (r.width - mr.width) / 2))
   const top = r.bottom + 6 + mr.height <= maxBottom ? r.bottom + 6 : Math.max(8, r.top - mr.height - 6)
   m.style.left = `${Math.round(left)}px`
@@ -1493,7 +1501,7 @@ export function renderTaskbar() {
   const c = formatClock()
   const clockHtml = `<div class="tb-clock" title="${esc(c.full)}"><span class="tb-time">${esc(c.time)}</span><span class="tb-date">${esc(c.date)}</span></div>`
 
-  bar.innerHTML = `<div class="tb-pill"><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${clockHtml}</div></div>`
+  bar.innerHTML = `<div class="tb-pill"><div class="tb-tools">${taskbarStart.map(fn => fn()).join('')}</div><span class="tb-sep"></span><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${clockHtml}</div></div>`
   ensureClockTimer()
 }
 

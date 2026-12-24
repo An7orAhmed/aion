@@ -38,6 +38,7 @@ import { saveAttachment, rawAttachment, pruneAttachments } from './lib/attachmen
 import { listDir, readFile, rawFile, writeFile, searchFiles } from './lib/fsbrowse.js'
 import { scanProject, cleanProject, deleteProjectFolder } from './lib/projclean.js'
 import { scanCleaner, runCleaner } from './lib/cleaner.js'
+import { quickScan, quickClean } from './lib/quickclean.js'
 import { pickFolder } from './lib/platform.js'
 import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
@@ -46,6 +47,7 @@ import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSear
 import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats } from './lib/circuit/project.js'
 import { searchParts, libraryStatus } from './lib/circuit/library.js'
 import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
+import { openTerminal, listTerminals, closeAllTerminals } from './lib/terminal.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
 import { studyOverview } from './lib/study.js'
@@ -265,6 +267,9 @@ route('POST', '/api/workspace/delete', ({ body }) => deleteProjectFolder(body.pr
 route('POST', '/api/pick-folder', () => pickFolder())
 route('GET', '/api/cleaner', () => scanCleaner())
 route('POST', '/api/cleaner', ({ body }) => runCleaner(body.ids))
+route('GET', '/api/terminals', () => listTerminals())
+route('GET', '/api/quickclean', () => quickScan())
+route('POST', '/api/quickclean', ({ body }) => quickClean(body))
 route('POST', '/api/workspace/pin', ({ body }) => pinProject(body.path))
 route('POST', '/api/workspace/media', ({ body }) => setMediaFolder(body.path, body.media !== false))
 route('POST', '/api/workspace/hide', ({ body }) => hideProject(body.path, body.hidden !== false))
@@ -545,6 +550,7 @@ const server = http.createServer(async (req, res) => {
 server.on('upgrade', (req, socket) => {
   const { pathname } = new URL(req.url, 'http://x')
   if (pathname === '/ws/mirror') return openMirror(req, socket, ALLOWED_HOSTS)
+  if (pathname === '/ws/terminal') return openTerminal(req, socket, ALLOWED_HOSTS)
   if (pathname !== '/ws') return socket.destroy()
   handleUpgrade(req, socket, { allowed: ALLOWED_HOSTS, onConnect: send => send({ type: 'hello', runs: listRuns(), procs: listProcs() }) })
 })
@@ -559,6 +565,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
     stopAll()
     closeAllSerial()
     closeAllMirrors()
+    closeAllTerminals()
     setTimeout(() => process.exit(0), 300)
   })
 }
