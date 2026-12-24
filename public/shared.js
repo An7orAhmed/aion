@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { BRANDS } from './brands.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
 import { getRunMeta } from './live.js'
@@ -11,7 +12,6 @@ import {
 export const PAGES = [
   { id: 'home', label: 'Home', icon: 'laptop' },
   { id: 'business', label: 'Business', icon: 'store' },
-  { id: 'learn', label: 'Learn', icon: 'book' },
   { id: 'ai', label: 'AI', icon: 'bot' },
   { id: 'backups', label: 'Backups', icon: 'archive' },
   { id: 'settings', label: 'Settings', icon: 'settings' }
@@ -27,8 +27,10 @@ export const agentId = tool => ({ 'claude-code': 'claude' }[tool] || tool)
 const EXTRA_AGENTS = { antigravity: { name: 'Google Antigravity', color: '#4285f4' } }
 export const agentOf = id => state.agents.find(a => a.id === id) || { id, name: id, color: '#888', ...EXTRA_AGENTS[id] }
 export const agentName = id => agentOf(id).name
-export const dot = id => `<span class="agent-dot" style="background:${agentOf(id).color}"></span>`
-export const avatar = a => `<div class="avatar" style="background:${a.color}">${esc(a.name[0])}</div>`
+const AGENT_ICONS = { factory: 'bot', omp: 'pi' }
+const agentIcon = id => icon(AGENT_ICONS[id] || (BRANDS[id] ? id : 'bot'))
+export const dot = id => `<span class="agent-dot" style="color:${agentOf(id).color}">${agentIcon(id)}</span>`
+export const avatar = a => `<div class="avatar" style="background:${a.color}">${agentIcon(a.id)}</div>`
 export function fillDays(days, count) {
   const byDate = new Map(days.map(d => [d.date, d]))
   const end = new Date()

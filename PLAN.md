@@ -37,24 +37,21 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/quickclean.js` `public/quickclean.js` | Quick cleanup on the My PC card: safe caches, leftover dev processes without a parent (never launchd jobs or apps), memory purge when `sudo` needs no password |
 | `lib/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
 | `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
-| `lib/study.js` | Study overview for research projects (marker `study.json`) |
-| `lib/learn.js` | Learn tracks (AI, ML, DL, LLM, DSA, System Design), SYLLABUS.md parser, progress in `study/progress.json`, module tests from quiz blocks |
 | `lib/kaggle.js` `public/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
 | `lib/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
 | `public/circuit/` | Shared design model, nets, checks, built in parts (browser and Node) |
 | `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
 | `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
-| `lib/askai.js` `lib/learnai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level); Learn coach suggest paths and syllabus plan |
+| `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
+| `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
 | `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
 | `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.agent-hub/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
-| `lib/coderun.js` | Run Python and JS snippets in a project (20s limit, matplotlib figures as PNG), pip install into project `.venv` |
-| `public/learn.js` `public/learnmd.js` | Learn page and rich markdown: mermaid flowchart subset, chart, quiz, TeX lite math, callouts, runnable code |
 | `public/shared.js` | Shared UI state, helpers, page registry |
 | `public/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
 | `service/` | launchd install and uninstall scripts |
 
 ## Pages
-Home (canvas), Overview (with usage, token savers, agents), AI (tabs: Agents, Extensions, Skills, History, Insights), Learn (courses, syllabus sidebar, lessons, roadmap, cards, tests, playground), Agents (Manage tab), Extensions (MCP servers, Plugins, Browse MCP, Browse plugins), Skills, Context, History, Projects, Insights, Backups (with Trash). Runs open in a docked side panel, no Runs page
+Home (canvas), Overview (with usage, token savers, agents), AI (tabs: Agents, Extensions, Skills, History, Insights), Agents (Manage tab), Extensions (MCP servers, Plugins, Browse MCP, Browse plugins), Skills, Context, History, Projects, Insights, Backups (with Trash). Runs open in a docked side panel, no Runs page
 
 ## Rules
 - Binds to 127.0.0.1 only, checks Host and Origin headers

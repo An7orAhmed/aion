@@ -355,7 +355,7 @@ function moduleNodeHtml(m) {
   } else if (m.id === 'm:marketing') {
     sub = `${d.marketing.campaigns.length} campaigns · Ads ${money(s.adSpend, true)}`
     chips = `<span class="chip">${d.marketing.posts.length} posts</span>${s.scheduledPostsCount ? `<span class="chip on">${s.scheduledPostsCount} sched</span>` : ''}`
-    actions = `<button class="btn sm" data-act="bizMultiPost">${icon('send')}<span>Publish</span></button><button class="btn sm icon" data-act="bizAiCopy" title="AI Copywriter">${icon('sparkles')}</button><button class="btn sm icon" data-act="bizOpenFbLive" title="Facebook Live">${icon('ch_facebook')}</button>`
+    actions = `<button class="btn sm" data-act="bizMultiPost">${icon('send')}<span>Publish</span></button><button class="btn sm icon" data-act="bizAiCopy" title="AI Copywriter">${icon('sparkles')}</button><button class="btn sm icon" data-act="bizOpenFbLive" title="Facebook Live">${icon('facebook')}</button>`
     live = s.scheduledPostsCount > 0
     searchBlob += ' social posts campaigns ads copywriter facebook'
   } else if (m.id === 'm:support') {
@@ -363,7 +363,7 @@ function moduleNodeHtml(m) {
     chips = s.openTicketsCount
       ? `<span class="chip bad">${s.openTicketsCount} open</span>`
       : '<span class="chip ok">Inbox zero</span>'
-    actions = `<button class="btn sm" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button><button class="btn sm icon" data-act="bizOpenFbInbox" title="Facebook Inbox">${icon('ch_facebook')}</button>`
+    actions = `<button class="btn sm" data-act="bizTicketNew">${icon('plus')}<span>Ticket</span></button><button class="btn sm icon" data-act="bizOpenFbInbox" title="Facebook Inbox">${icon('facebook')}</button>`
     alertClass = s.openTicketsCount ? 'thinking biz-alert' : ''
     searchBlob += ' tickets inbox helpdesk replies messages'
   } else if (m.id === 'm:aichat') {

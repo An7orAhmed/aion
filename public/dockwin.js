@@ -154,7 +154,7 @@ function inferMeta(el) {
     const title = $('.run-head .rh-top b, .drawer-head .t', el)?.textContent?.trim() || 'Agent Run'
     const sub = $('.drawer-head .small', el)?.textContent?.trim() || ''
     const dotEl = $('.run-head .agent-dot', el)
-    const accent = dotEl?.style?.background || ''
+    const accent = dotEl?.style?.color || ''
     return {
       kind: 'run',
       key: runId ? `run:${runId}` : `win:${Date.now()}`,

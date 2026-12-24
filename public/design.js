@@ -1650,7 +1650,7 @@ pages.design = async main => {
 
 export function addCircuitTab(modalEl) {
   const body = $('#addbody', modalEl)
-  const kinds = [['sch', 'branch', 'Schematic'], ['pcb', 'layers', 'PCB'], ['both', 'swap', 'Both']]
+  const kinds = [['sch', 'schMode', 'Schematic'], ['pcb', 'pcbMode', 'PCB'], ['both', 'swap', 'Both']]
   body.innerHTML = `
     <div class="chips" style="margin-bottom:12px">${kinds.map(([id, ic, label]) => `<button type="button" class="chip ${id === 'both' ? 'on' : ''}" data-kind="${id}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     <div class="field"><label>Name</label><input class="input mono" id="cname" placeholder="my-board" autocomplete="off"></div>

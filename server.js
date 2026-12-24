@@ -50,14 +50,10 @@ import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
 import { openTerminal, listTerminals, closeAllTerminals } from './lib/terminal.js'
 import { startWatchers } from './lib/watch.js'
 import { listLayouts, saveLayout, deleteLayout } from './lib/layouts.js'
-import { studyOverview } from './lib/study.js'
-import { runCode, installPackage } from './lib/coderun.js'
-import { learnSuggest, learnPlan } from './lib/learnai.js'
 import { askAI } from './lib/askai.js'
 import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './lib/media.js'
 import { clipInfo, copyToClip } from './lib/clipboard.js'
 import { pruneThumbs } from './lib/thumbs.js'
-import { learnList, learnOverview, learnMark, learnSyllabus, learnTest, trackList } from './lib/learn.js'
 import * as biz from './lib/business.js'
 import * as bizAi from './lib/business-ai.js'
 import * as daraz from './lib/daraz.js'
@@ -202,17 +198,6 @@ route('GET', '/api/workspace', async () => {
 route('GET', '/api/layouts', () => listLayouts())
 route('POST', '/api/layouts', ({ body }) => saveLayout(body))
 route('DELETE', '/api/layouts/:id', ({ params }) => deleteLayout(params.id))
-route('GET', '/api/study', ({ query }) => studyOverview(query.get('project')))
-route('GET', '/api/learn', () => learnList())
-route('GET', '/api/learn/tracks', () => trackList())
-route('GET', '/api/learn/project', ({ query }) => learnOverview(query.get('project')))
-route('GET', '/api/learn/test', ({ query }) => learnTest(query.get('project'), query.get('module') || 'all'))
-route('POST', '/api/learn/mark', ({ body }) => learnMark(body.project, body))
-route('POST', '/api/learn/run', ({ body }) => runCode(body.project, body))
-route('POST', '/api/learn/pip', ({ body }) => installPackage(body.project, body.name))
-route('POST', '/api/learn/syllabus', ({ body }) => learnSyllabus(body.project, body.track, body.plan))
-route('POST', '/api/learn/suggest', ({ body }) => learnSuggest(body || {}))
-route('POST', '/api/learn/plan', ({ body }) => learnPlan(body || {}))
 route('POST', '/api/listeners/stop', ({ body }) => stopListener(body.pid))
 route('GET', '/api/templates', () => listTemplates())
 route('POST', '/api/templates', ({ body }) => createFromTemplate(body))

@@ -3,7 +3,7 @@ import { browseFolder } from './clone.js'
 import { $, $$, esc, api, run, toast, confirmBox, loading, empty } from './core.js'
 
 const ACCELERATORS = [['', 'CPU'], ['NvidiaTeslaT4', 'GPU T4 ×2'], ['TpuV5E8', 'TPU v5e'], ['TpuV6E8', 'TPU v6e']]
-const SOURCES = [['blank', 'file', 'New'], ['notebook', 'book', 'Notebook'], ['dataset', 'db', 'Dataset'], ['competition', 'target', 'Competition']]
+const SOURCES = [['blank', 'file', 'New'], ['notebook', 'book', 'Notebook'], ['dataset', 'db', 'Dataset'], ['competition', 'trophy', 'Competition']]
 const INPUT_TYPES = { dataset: ['db', 'owner/dataset'], competition: ['target', 'competition'], model: ['brain', 'owner/model/framework/variation/version'], notebook: ['book', 'owner/notebook (its output)'] }
 const TOKEN_URL = 'https://www.kaggle.com/settings/api'
 

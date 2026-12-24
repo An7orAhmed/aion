@@ -165,7 +165,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
   if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`
   if (e.kind === 'error') return `<div class="msg result err">${icon('alert')} ${esc(e.text)}</div>`
-  if (e.kind === 'plan') return `<div class="msg meta">${e.items.map(i => `${i.done ? '☑' : '☐'} ${esc(i.text)}`).join('<br>')}</div>`
+  if (e.kind === 'plan') return `<div class="msg meta">${e.items.map(i => `${icon(i.done ? 'checkbox' : 'square')} ${esc(i.text)}`).join('<br>')}</div>`
   if (e.kind === 'init') return `<div class="run-meta">${icon('zap')}${esc(e.model || 'default model')}${e.cwd ? ` · ${esc(e.cwd)}` : ''}</div>`
   if (e.kind === 'done') return `<div class="run-meta">${icon('check')}Turn done${e.cost ? ` · ${usd(e.cost)}` : ''}${e.ms ? ` · ${(e.ms / 1000).toFixed(1)}s` : ''}</div>`
   if (e.kind === 'compact') return `<div class="run-meta">${icon('layers')}Compacted ${fmt(e.before)} → ${fmt(e.after)}</div>`

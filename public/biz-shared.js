@@ -24,12 +24,12 @@ export const CH_COLORS = {
 }
 
 export const CH_ICONS = {
-  facebook: 'ch_facebook',
-  daraz: 'ch_daraz',
-  instagram: 'ch_instagram',
-  linkedin: 'ch_linkedin',
+  facebook: 'facebook',
+  daraz: 'daraz',
+  instagram: 'instagram',
+  linkedin: 'linkedin',
   website: 'globe',
-  youtube: 'ch_youtube',
+  youtube: 'youtube',
   shop: 'store'
 }
 

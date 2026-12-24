@@ -5,7 +5,7 @@ import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 import './clone.js'
 
 const enc = encodeURIComponent
-const FILTERS = [['all', 'grid', 'All'], ['image', 'image', 'Photos'], ['video', 'play', 'Videos'], ['audio', 'volume', 'Audio'], ['doc', 'file', 'Docs']]
+const FILTERS = [['all', 'grid', 'All'], ['image', 'image', 'Photos'], ['video', 'film', 'Videos'], ['audio', 'music', 'Audio'], ['doc', 'file', 'Docs']]
 const SORTS = [['name', 'Name'], ['mtime', 'Date'], ['size', 'Size'], ['kind', 'Type']]
 const SIZES = [['s', 96], ['m', 150], ['l', 230]]
 const KIND_ICON = { image: 'image', video: 'play', audio: 'volume', pdf: 'file', text: 'file', file: 'file' }

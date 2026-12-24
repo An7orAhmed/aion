@@ -19,12 +19,6 @@ export const setGlobalAi = ai => {
   if (ai?.agent) globalAi = ai
 }
 
-let learnAi = { agent: '' }
-
-export const setLearnAi = ai => {
-  learnAi = ai?.agent ? ai : { agent: '' }
-}
-
 export const projectAgent = (project, fallback) => prefs[keyOf(project)]?.agent || fallback || globalAi.agent
 
 export function agentPrefs(project, agent) {
@@ -34,8 +28,6 @@ export function agentPrefs(project, agent) {
 }
 
 export const projectPrefs = project => agentPrefs(project, projectAgent(project))
-
-export const learnPrefs = project => learnAi.agent ? { ...learnAi } : projectPrefs(project)
 
 export function saveAiPrefs(project, rows) {
   const key = keyOf(project)

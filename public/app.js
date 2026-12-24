@@ -15,11 +15,10 @@ import './settingspage.js'
 import { connect, subscribe, activeCount, getRunMeta } from './live.js'
 import { installBadge, manageTab } from './manage.js'
 import { openHomePanel } from './home.js'
-import './learn.js'
 import { openBizNode } from './business.js'
 import './media.js'
 import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
-import { setGlobalAi, setLearnAi } from './aiprefs.js'
+import { setGlobalAi } from './aiprefs.js'
 import { extTabs } from './extensions.js'
 
 
@@ -710,7 +709,7 @@ async function route() {
   updateRunBadge()
   const main = $('#main')
   main.classList.toggle('canvas-page', page === 'home' || (page === 'business' && state.businessEnabled !== false) || !pages[page])
-  main.classList.toggle('learn-page', (page === 'learn' && Boolean(arg)) || page === 'media')
+  main.classList.toggle('media-page', page === 'media')
   main.classList.toggle('design-page', page === 'design')
   try {
     await fn(main, arg && decodeURIComponent(arg))
@@ -775,7 +774,6 @@ const [agents, settings] = await Promise.all([api('/api/agents'), api('/api/sett
 state.agents = agents
 state.businessEnabled = settings.businessEnabled !== false
 setGlobalAi(settings.ai)
-setLearnAi(settings.learnAi)
 
 function waitForRun(id, ms = 4000) {
   if (getRunMeta(id)) return Promise.resolve(getRunMeta(id))

@@ -1,4 +1,5 @@
 import { esc } from './core.js'
+import { icon } from './icons.js'
 
 const safeUrl = url => /^(https?:|mailto:|#)/i.test(url) ? url : '#'
 
@@ -108,7 +109,7 @@ export function md(src) {
       while (i < lines.length && item.test(lines[i])) {
         const text = lines[i++].match(item)[2]
         const task = text.match(/^\[([ xX])\]\s+(.*)/)
-        items.push(task ? `<li class="task">${task[1] === ' ' ? '☐' : '☑'} ${inline(task[2])}</li>` : `<li>${inline(text)}</li>`)
+        items.push(task ? `<li class="task">${icon(task[1] === ' ' ? 'square' : 'checkbox')} ${inline(task[2])}</li>` : `<li>${inline(text)}</li>`)
       }
       const tag = ordered ? 'ol' : 'ul'
       html.push(`<${tag}>${items.join('')}</${tag}>`)

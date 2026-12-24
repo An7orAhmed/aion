@@ -22,7 +22,7 @@ export async function renderDarazConnectCard(container) {
 
   container.innerHTML = `
     <div class="biz-wiz-head">
-      <span class="biz-wiz-num" style="background:#f85606;color:#fff">${icon('ch_daraz')}</span>
+      <span class="biz-wiz-num" style="background:#f85606;color:#fff">${icon('daraz')}</span>
       <div class="col" style="flex:1;min-width:0">
         <b>Daraz Open Platform (OAuth 2.0 + REST)</b>
         <span class="small muted">${st.connected
@@ -164,7 +164,7 @@ export async function loadDarazLiveTab(el, tab) {
 
   if (!st.connected) {
     el.innerHTML = `<div class="card">
-      <h3>${icon('ch_daraz')}Connect Daraz Open Platform</h3>
+      <h3>${icon('daraz')}Connect Daraz Open Platform</h3>
       <div class="small muted" style="margin-bottom:10px">Authorize your Daraz Seller account via OAuth to view live orders, products, and payout statements here.</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button class="btn sm primary" data-act="bizChGuide" data-id="daraz">${icon('plug')}Setup Daraz API</button>
@@ -376,7 +376,7 @@ export async function loadDarazLiveTab(el, tab) {
         const list = r.reviews || []
         box.innerHTML = list.length ? `<div class="list">${list.map(rv => `<div class="item" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
           <div class="row" style="gap:6px">
-            <b>${'★'.repeat(Math.max(0, Math.min(5, rv.productRating)))}${'☆'.repeat(Math.max(0, 5 - rv.productRating))}</b>
+            <span class="stars" title="${Number(rv.productRating) || 0}/5">${[1, 2, 3, 4, 5].map(n => icon('star', n <= rv.productRating ? 'on' : '')).join('')}</span>
             <span class="small muted">${rv.createTime ? ago(rv.createTime) : ''} ${rv.orderId ? `· Order #${esc(rv.orderId)}` : ''}</span>
             <span class="sp"></span>
             ${rv.canReply ? `<button class="btn sm" data-act="bizDrzRevReply" data-id="${esc(rv.id)}">${icon('send')}Reply</button>` : '<span class="biz-pill ok">Replied</span>'}

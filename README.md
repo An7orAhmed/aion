@@ -9,8 +9,7 @@ One local control panel for every AI coding agent on your Mac. It runs at `http:
 - **Home canvas**: your laptop in the middle, projects around it. Pan, zoom, drag cards, and save named layouts.
 - **Project panel**: run dev commands, browse and edit files, Git, logs, AI runs, tasks and disk cleanup.
 - **AI runs**: start Claude Code or Codex in any project, many at once. Reply, stop, attach files and images.
-- **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift, Android, and Research & Study.
-- **Research & Study**: inbox, sources, notes by topic, flashcards, glossary. One click AI actions keep it organized.
+- **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift, and Android.
 - **Agents and extensions**: install or remove agents, MCP servers, plugins and skills across tools.
 - **Insights**: cost, tokens, streaks, budgets and a token burn check.
 - **Safe by default**: binds to `127.0.0.1` only, backs up every write, sends removals to a restorable trash.

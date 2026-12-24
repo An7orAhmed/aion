@@ -248,19 +248,19 @@ function placeSats(p, items, blockers, lines) {
 function centerHtml() {
   const s = getSystem() || data?.system
   if (!s) return ''
-  const meter = (label, v, title, good = false) => {
+  const meter = (glyph, label, v, title, good = false) => {
     const risk = good ? 1 - v : v
-    return `<div class="cm" title="${esc(title)}"><span>${label}</span><div class="cmbar"><div style="width:${Math.round(Math.min(1, v) * 100)}%;background:${risk > 0.85 ? 'var(--bad)' : risk > 0.65 ? 'var(--warn)' : 'var(--good)'}"></div></div></div>`
+    return `<div class="cm" title="${esc(title)}"><span>${icon(glyph)}${label}</span><div class="cmbar"><div style="width:${Math.round(Math.min(1, v) * 100)}%;background:${risk > 0.85 ? 'var(--bad)' : risk > 0.65 ? 'var(--warn)' : 'var(--good)'}"></div></div></div>`
   }
   const servers = allProcs().filter(x => x.status === 'running').length + allExternal().length
   const agents = allRuns().filter(r => ACTIVE.has(r.status)).length
   return `<div class="node cnode" data-node="center" data-draggable="false" data-x="0" data-y="0" style="left:0;top:0">
     <div class="row" style="gap:10px"><div class="laptop">${icon('laptop')}</div><div class="col"><b>${esc(s.name)}</b><span class="small muted">${esc(s.os || '')} · ${esc(s.cpu.replace('Apple ', ''))}</span></div></div>
     <div class="cms">
-      ${s.load == null ? '' : meter('CPU', s.load, `${Math.round(s.load * 100)}% load`)}
-      ${meter('RAM', s.memUsed, `${Math.round(s.memUsed * 100)}% of ${bytes(s.memTotal)}`)}
-      ${s.disk ? meter('Disk', 1 - s.disk.free / s.disk.total, `${bytes(s.disk.free)} free`) : ''}
-      ${s.battery ? meter(s.battery.charging ? 'Bat⚡' : 'Bat', s.battery.pct, `${Math.round(s.battery.pct * 100)}%`, true) : ''}
+      ${s.load == null ? '' : meter('cpu', 'CPU', s.load, `${Math.round(s.load * 100)}% load`)}
+      ${meter('memory', 'RAM', s.memUsed, `${Math.round(s.memUsed * 100)}% of ${bytes(s.memTotal)}`)}
+      ${s.disk ? meter('disk', 'Disk', 1 - s.disk.free / s.disk.total, `${bytes(s.disk.free)} free`) : ''}
+      ${s.battery ? meter(s.battery.charging ? 'batteryOn' : 'battery', 'Bat', s.battery.pct, `${Math.round(s.battery.pct * 100)}%`, true) : ''}
     </div>
     <div class="chips cchips">
       <span class="chip ${servers ? 'ok' : ''}">${icon('terminal')}${servers}</span>
@@ -283,7 +283,7 @@ function groupHtml(g, q) {
   const match = !q || g.name.toLowerCase().includes(q) || kids.some(p => matches(p, q))
   return `<div class="node gnode ${open ? 'open' : ''} ${live ? 'running' : ''} ${agents ? 'thinking' : ''} ${match ? '' : 'dim'}" data-node="${esc(g.id)}" data-x="${pos.x}" data-y="${pos.y}" style="left:${pos.x}px;top:${pos.y}px;width:${GROUP_W}px" title="${esc(g.dir)}">
     <div class="row" style="gap:7px">
-      <div class="gicon">${icon('folder')}</div>
+      <div class="gicon">${icon(open ? 'folderOpen' : 'folder')}</div>
       <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(g.name)}</b><span class="small muted ellipsis">${esc(dirOf(g.dir))}</span></div>
       <span class="gchev">${icon('right')}</span>
     </div>
@@ -774,7 +774,7 @@ function projectMenu(p) {
   const at = `data-path="${esc(p.path)}"`
   const serve = primaryServe(p)
   const serving = serve && projectProcs(p).find(x => x.status === 'running' && x.commandId === serve.id)
-  const tabs = p.types.includes('media') ? [['grid', 'Media', 'media'], ['folder', 'Files', 'files']] : [['folder', 'Files', 'files'], ['branch', 'Git', 'git']]
+  const tabs = p.types.includes('media') ? [['images', 'Media', 'media'], ['folder', 'Files', 'files']] : [['folder', 'Files', 'files'], ['branch', 'Git', 'git']]
   return [
     item('right', 'Open', 'homeOpen', at),
     serve ? item(serving ? 'stop' : 'play', serving ? 'Stop' : esc(serve.label), serving ? 'homeStop' : 'homeRun', `${at} data-cmd="${esc(serve.id)}" data-proc="${serving?.id || ''}"`) : '',
@@ -975,7 +975,7 @@ on('homeClose', el => {
 function addFolderTab(m, list) {
   $('#addbody', m).innerHTML = `
     <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/MyWork/..."><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
-    <div class="chips" style="margin:-4px 0 12px">${[['~/Pictures', 'eye', 'Pictures'], ['~/Movies', 'play', 'Movies'], ['~/Music', 'volume', 'Music'], ['~/Downloads', 'download', 'Downloads'], ['~/Desktop', 'laptop', 'Desktop'], ['~/Documents', 'file', 'Documents']].map(([p, ic, label]) => `<button type="button" class="chip" data-pick="${p}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
+    <div class="chips" style="margin:-4px 0 12px">${[['~/Pictures', 'image', 'Pictures'], ['~/Movies', 'film', 'Movies'], ['~/Music', 'music', 'Music'], ['~/Downloads', 'folderDown', 'Downloads'], ['~/Desktop', 'monitor', 'Desktop'], ['~/Documents', 'file', 'Documents']].map(([p, ic, label]) => `<button type="button" class="chip" data-pick="${p}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     ${list.length ? `<div class="list" style="max-height:300px;overflow:auto">${list.slice(0, 40).map(s => `<div class="item" data-pick="${esc(s.path)}">${typeBadge(s.types[0], 'sm')}<span class="ellipsis" style="flex:1">${esc(s.path)}</span>${s.hidden ? '<span class="chip">hidden</span>' : ''}</div>`).join('')}</div>` : ''}`
   $('#addok', m).innerHTML = `${icon('plus')}Add`
   $('#pbrowse', m).onclick = () => browse($('#pbrowse', m), $('#ppath', m))
@@ -1028,7 +1028,7 @@ async function followTemplate(job) {
       await load()
       const pos = positions[job.project]
       if (pos) canvas?.focus(pos.x, pos.y)
-      openPanel(job.project, job.action === 'create Learn' ? 'study' : 'run')
+      openPanel(job.project, 'run')
       return
     }
     await new Promise(r => setTimeout(r, 1000))
@@ -1038,7 +1038,7 @@ async function followTemplate(job) {
 on('homeAdd', async () => {
   const mode = state.ui.addMode || 'folder'
   const m = modal('Add project', `
-    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('sparkles')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('zap')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('layers')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone">${icon('download')}<span>Git</span></button></div>
+    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('template')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('kaggle')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('pcbMode')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone">${icon('git')}<span>Git</span></button></div>
     <div id="addbody">${loading()}</div>`, `<button class="btn primary" id="addok" disabled>${icon('plus')}Add</button>`)
   m.classList.add('wide')
   const [list, templates] = await Promise.all([api('/api/workspace/suggest').catch(() => []), api('/api/templates').catch(() => [])])

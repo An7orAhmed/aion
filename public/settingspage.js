@@ -5,7 +5,7 @@ import { pages, top, on, state, renderSide } from './shared.js'
 import { prefs, setPref } from './prefs.js'
 import { tung, askPermission } from './notify.js'
 import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
-import { setGlobalAi, setLearnAi } from './aiprefs.js'
+import { setGlobalAi } from './aiprefs.js'
 import { allProcs, allRuns, ACTIVE } from './live.js'
 
 const sw = key => `<button type="button" class="switch ${prefs()[key] ? 'on' : ''}" data-act="prefToggle" data-key="${key}"></button>`
@@ -132,7 +132,6 @@ async function loadAi() {
     ${row('branch', 'Commit model', modelSelect(models, ai.commitModel || '', 'Same as model', 'id="aicommit" style="width:220px"', ai.agent))}
     ${row('zap', 'Check', `<button class="btn sm" data-act="aiTest">${icon('play')}Test</button><span class="small muted" id="aitest"></span>`)}
     <div class="chips"><span class="chip">${icon('branch')}Commits</span><span class="chip">${icon('play')}New runs</span></div>`
-  loadLearnAi(s, o)
   loadBusinessAi(s, o)
   const save = patch => run(api('/api/settings', { method: 'PUT', body: { ai: { ...ai, ...patch } } }), 'Saved').then(next => {
     setGlobalAi(next.ai)
@@ -143,31 +142,6 @@ async function loadAi() {
   $('#aieffort', el).addEventListener('change', e => save({ effort: e.target.value }))
   $('#aicommit', el).addEventListener('change', e => save({ commitModel: e.target.value.trim() }))
   el.aiSave = save
-}
-
-function loadLearnAi(s, o) {
-  const el = $('#learnaiset')
-  if (!el?.isConnected) return
-  const ai = s.learnAi
-  const own = Boolean(ai.agent)
-  const providers = own ? o.providers.filter(p => p.agent === ai.agent) : []
-  const provider = providers.find(p => p.id === ai.providerId) || providers.find(p => p.builtin && !p.local) || providers[0]
-  el.innerHTML = `<h3>${icon('book')}Learn AI</h3>
-    ${row('bot', 'Agent', `<div class="tabs">${[['', 'Same as default'], ...AGENTS].map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-act="learnAiAgent" data-a="${id}">${label}</button>`).join('')}</div>`)}
-    ${own ? `${row('plug', 'Provider', `<select id="lnaiprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`)}
-    ${row('brain', 'Model', modelSelect(provider?.models || [], ai.model, 'Default', 'id="lnaimodel" style="width:220px"', ai.agent))}
-    ${row('gauge', 'Think level', `<select id="lnaieffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select>`)}` : ''}
-    <div class="chips"><span class="chip">${icon('sparkles')}Course ideas</span><span class="chip">${icon('book')}Syllabus</span><span class="chip">${icon('file')}Lessons</span></div>`
-  const save = patch => run(api('/api/settings', { method: 'PUT', body: { learnAi: { ...ai, ...patch } } }), 'Saved').then(next => {
-    setLearnAi(next.learnAi)
-    loadLearnAi(next, o)
-  }).catch(() => {})
-  if (own) {
-    $('#lnaiprov', el).addEventListener('change', e => save({ providerId: e.target.value }))
-    $('#lnaimodel', el).addEventListener('change', e => save({ model: e.target.value.trim() }))
-    $('#lnaieffort', el).addEventListener('change', e => save({ effort: e.target.value }))
-  }
-  el.learnSave = save
 }
 
 function loadBusinessAi(s, o) {
@@ -195,7 +169,6 @@ function loadBusinessAi(s, o) {
 }
 
 on('bizAiAgent', el => $('#bizaiset')?.bizSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '' }))
-on('learnAiAgent', el => $('#learnaiset')?.learnSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '' }))
 on('aiAgent', el => $('#aiset')?.aiSave?.({ agent: el.dataset.a, providerId: '', model: '', effort: '', commitModel: '' }))
 on('aiTest', async el => {
   const out = $('#aitest')
@@ -241,7 +214,7 @@ function bindSection(main) {
 
 function render(main) {
   const p = prefs()
-  const body = { general: () => `<div class="card" id="genset"><h3>${icon('settings')}General</h3><div class="loading"><div class="spin"></div></div></div>`, ai: () => `<div class="card" id="aiset"><h3>${icon('sparkles')}Default AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="learnaiset"><h3>${icon('book')}Learn AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="bizaiset"><h3>${icon('store')}Business AI</h3><div class="loading"><div class="spin"></div></div></div>`, appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
+  const body = { general: () => `<div class="card" id="genset"><h3>${icon('settings')}General</h3><div class="loading"><div class="spin"></div></div></div>`, ai: () => `<div class="card" id="aiset"><h3>${icon('sparkles')}Default AI</h3><div class="loading"><div class="spin"></div></div></div><div class="card" id="bizaiset"><h3>${icon('store')}Business AI</h3><div class="loading"><div class="spin"></div></div></div>`, appearance: appearanceHtml, notifications: notificationsHtml, toasts: toastsHtml, runs: runsHtml, cache: () => `<div class="card" id="engine">${loadingEngine()}</div>` }[section](p)
   main.innerHTML = top('Settings') + `
     <div class="set-layout">
       <nav class="set-nav">${SECTIONS.map(([id, ic, label]) => `<a class="set-link ${id === section ? 'on' : ''}" href="#/settings/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>

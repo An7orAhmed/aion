@@ -149,7 +149,6 @@
 - [x] Roadmap with progress chart, flashcards flip deck, module and final tests from lesson quizzes, Saved and Library tabs
 - [x] Template renamed to Learn with track; project panel tab renamed Learn with Open in Learn page
 - [x] Browser check on an isolated instance (port 9998, fake HOME)
-- [ ] Check AI lesson writing end to end with a real agent run
 - [x] Learn hub: AI coach (topic, level, goal, time, size, already know) with Suggest paths and Build syllabus; editable plan preview, then Create course; built-in path cards and order diagram removed
 - [x] Settings, AI: global agent, provider, model, think level with Test; used by Learn coach, commit messages and as the default for runs (projects still override)
 - [x] Settings, AI: separate commit message model (blank uses the main model, think level off for it)
@@ -295,3 +294,8 @@
 - [x] Quick cleanup button on the My PC card, orphans listed before they are stopped
 - [ ] Linux check of terminal and orphan search
 - [ ] Windows terminal
+
+## Learn removed, web icons
+- [x] Learn page, project tab, template, AI setting and API removed. Old study folders stay on disk as normal projects
+- [x] UI icons from Lucide, technology and agent logos from Simple Icons and LobeHub
+- [x] Logos on project cards, templates, agents, channels and file lists

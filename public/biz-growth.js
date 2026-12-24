@@ -147,7 +147,7 @@ export async function loadFacebookLive(box, mode = 'all') {
     data = await api('/api/business/social/facebook')
   } catch (e) {
     box.innerHTML = `<div class="card col" style="gap:10px">
-      ${empty('ch_facebook', e.message)}
+      ${empty('facebook', e.message)}
       <div class="row" style="justify-content:center"><a class="btn sm primary" href="#/business/settings">${icon('plug')}Connect Facebook in Settings</a></div>
     </div>`
     return
