@@ -1,10 +1,10 @@
 import { icon } from './icons.js'
-import { $, $$, esc, api, run, toast, loading, empty, debounce, modal, closeLayer } from './core.js'
+import { $, $$, esc, api, run, toast, loading, empty, debounce, modal, closeLayer, confirmBox } from './core.js'
 import { pages, top, state, on } from './shared.js'
 import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
-import { allRuns } from './live.js'
-import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
+import { ACTIVE, allRuns } from './live.js'
+import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
@@ -14,7 +14,10 @@ import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
 import { openBom } from './bom.js'
 import { openPdfExport } from './pdfexport.js'
+import { ORIENTATIONS, PAPERS, addSheet, moveSheet, nearestSheet, removeSheet, sheetBox, sheetFrame, sheetSize, splitSheets, updateSheet } from './circuit/sheets.js'
 import { cleanDesign } from './circuit/clean.js'
+import { diffBoards } from './circuit/diff.js'
+import { askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
 const HISTORY = 100
@@ -41,11 +44,14 @@ let viewer3d = null
 let currentFiles = []
 let uidSeq = 0
 let clip = null
+let versionName = ''
+let compareWith = ''
+let compareProject = ''
 
 const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
-  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X', 'Track, via (PCB)'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['W / Shift+W', 'Track width (PCB)'], ['B', 'Flip footprint (PCB)']]],
+  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X', 'Track, via (PCB)'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -182,6 +188,33 @@ function schPinLabel(part, pins, pin) {
   return `${name ? textSvg(name.x, name.y, pin.name, name.size, `cv-pname${anchor}`) : ''}${num ? textSvg(num.x, num.y, pin.num, num.size, 'cv-pnum') : ''}`
 }
 
+const boardOutline = ({ x = 0, y = 0, w = 50, h = 40, ...rest }) => ringsSvgPath([outlinePolygon({ ...rest, x, y, w, h })])
+
+function partArt(design, part, cls) {
+  const shapes = (defOf(design, part)?.draw || []).map(shape => shapeSvg(part, shape)).join('')
+  const pads = pinsOf(design, part).map(pad => padShapeSvg(part, pad)).join('')
+  const box = partBox(design, part)
+  const { size, ref } = partLabels(design, part, box)
+  return `<g class="cv-dt ${cls}">${shapes}${pads}${textSvg(part.x + ref[0], part.y + ref[1], part.ref, size)}</g>`
+}
+
+function diffArt(row, before, after) {
+  const { type, what } = row
+  if (what === 'track') return `<path class="cv-dt ${type}" style="stroke-width:${row.piece.width}px" d="${row.piece.segs.map(({ a, b }) => pathData([a, b])).join('')}"/>`
+  if (what === 'via') return `<circle class="cv-dt ${type} fill" cx="${row.via.x}" cy="${row.via.y}" r="${row.via.size / 2}"/>`
+  if (what === 'net') return row.pads.map(pad => `<circle class="cv-dt changed" cx="${pad.x}" cy="${pad.y}" r="${round(Math.max(pad.rw, pad.rh) * 0.65)}"/>`).join('')
+  if (what === 'outline') return `<path class="cv-dt removed" d="${boardOutline(row.old)}"/><path class="cv-dt changed" d="${boardOutline(row.outline)}"/>`
+  if (what === 'text') {
+    const note = (item, design, cls) => `<g class="cv-dt ${cls}">${textSvg(item.x, item.y, item.text, noteSize(design, item))}</g>`
+    return `${row.old ? note(row.old, before, 'removed') : ''}${note(row.note, type === 'removed' ? before : after, type)}`
+  }
+  if (what !== 'part') return ''
+  if (type === 'removed') return partArt(before, row.part, type)
+  const { old, part } = row
+  const moved = old && Math.hypot(part.x - old.x, part.y - old.y) > 0.02
+  return `${row.reshaped ? partArt(before, old, 'removed') : ''}${moved ? `<path class="cv-dt changed" d="${pathData([[old.x, old.y], [part.x, part.y]])}"/>` : ''}${partArt(after, part, type)}`
+}
+
 const partCache = new Map()
 async function loadPartDef(id, kind) {
   const key = `${kind}:${id}`
@@ -229,14 +262,15 @@ function createView(host, project, file) {
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
     draft: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
     float: null, hoverId: '', inside: false, spacePan: false,
-    undo: [], redo: [], issues: [], dirty: false, saving: false
+    undo: [], redo: [], issues: [], dirty: false, saving: false,
+    base: null, versions: [], diffHidden: new Set(), diffOpen: true, diffFocus: null
   }
 
   host.innerHTML = `<div class="cv-pane">
     <div class="cv-bar">
       <span class="chip on">${icon(kind === 'sch' ? 'schMode' : 'pcbMode')}${kind === 'sch' ? 'SCH' : 'PCB'}</span>
       ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle copper pour zone">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle copper pour zone">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
       <span class="cv-sep"></span>
       <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
@@ -254,7 +288,9 @@ function createView(host, project, file) {
       <button class="btn sm icon" data-do="export" title="Export PDF / KiCad / Gerber / BOM">${icon('upload')}</button>
       <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
     </div>
+    ${kind === 'pcb' ? '<div class="cv-diff" hidden><div class="cv-diff-head"></div><div class="cv-diff-list"></div></div>' : ''}
     <svg class="cv-svg ${kind}" tabindex="0"></svg>
+    ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
     <div class="cv-foot"><div class="chips" data-status></div><span style="flex:1"></span><span class="mono small muted cv-coords" data-coords></span></div>
   </div>`
   const svg = $('svg.cv-svg', host)
@@ -286,7 +322,15 @@ function createView(host, project, file) {
   let cachedBstateDesign = null
   let cachedSnets = null
   let cachedSnetsDesign = null
-  const invalidateState = () => { cachedBstate = null; cachedSnets = null }
+  let cachedDiff = null
+  const invalidateState = () => { cachedBstate = null; cachedSnets = null; cachedDiff = null }
+  const getDiff = d => {
+    const live = drag?.moved || view.float
+    if (!live && cachedDiff?.design === d && cachedDiff.base === view.base) return cachedDiff.rows
+    const rows = diffBoards(view.base, d)
+    cachedDiff = live ? null : { design: d, base: view.base, rows }
+    return rows
+  }
   const getBoardState = d => {
     if (!d) return null
     if (!drag?.moved && !view.float && cachedBstate && cachedBstateDesign === d) return cachedBstate
@@ -302,9 +346,27 @@ function createView(host, project, file) {
     return res
   }
 
+  const activeSheet = () => {
+    const { sheets } = view.design
+    return view.box ? nearestSheet(sheets, view.box[0] + view.box[2] / 2, view.box[1] + view.box[3] / 2) : sheets[0]
+  }
+  const fitBoxes = boxes => {
+    const pad = 6
+    const [left, top] = [0, 1].map(side => Math.min(...boxes.map(box => box[side])) - pad)
+    const [right, bottom] = [2, 3].map(side => Math.max(...boxes.map(box => box[side])) + pad)
+    view.box = [left, top, right - left, bottom - top]
+    applyBox()
+  }
+  const goSheet = sheet => sheet && fitBoxes([sheetBox(sheet)])
+  const stepSheet = by => {
+    const { sheets } = view.design
+    goSheet(sheets[sheets.indexOf(activeSheet()) + by])
+  }
+
   const fit = () => {
     const d = view.design
     if (!d) return
+    if (kind === 'sch') return goSheet(activeSheet())
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
     const addPt = (x, y) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return
@@ -336,13 +398,163 @@ function createView(host, project, file) {
     view.box = [minX, minY, Math.max(maxX - minX, minW), Math.max(maxY - minY, minH)]
     applyBox()
   }
+  const sheetBar = $('.cv-sheets', host)
+  let drawnSheets = ''
+  const markSheet = () => {
+    if (!sheetBar) return
+    const current = activeSheet().id
+    $$('[data-sheet]', sheetBar).forEach(tab => {
+      const on = tab.dataset.sheet === current
+      if (on === tab.classList.contains('on')) return
+      tab.classList.toggle('on', on)
+      tab.setAttribute('aria-pressed', String(on))
+      if (on) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    })
+  }
+  const renderSheets = () => {
+    if (!sheetBar) return
+    const { sheets } = view.design
+    const html = `${sheets.length > 1 ? `<button type="button" class="btn sm icon" data-sheetdo="all" title="Show all sheets" aria-label="Show all sheets">${icon('grid')}</button>` : ''}${sheets.map((sheet, index) => `<button type="button" class="cv-sheet" data-sheet="${sheet.id}" title="${esc(sheet.name)} · ${sheet.paper} ${sheet.orientation}"><span class="muted mono">${index + 1}</span><span class="ellipsis">${esc(sheet.name)}</span></button>`).join('')}<button type="button" class="btn sm icon" data-sheetdo="add" title="Add sheet" aria-label="Add sheet">${icon('plus')}</button><button type="button" class="btn sm icon" data-sheetdo="edit" title="Sheet settings" aria-label="Sheet settings">${icon('settings')}</button>${sheets.length > 1 ? `<button type="button" class="btn sm icon" data-sheetdo="delete" title="Delete sheet" aria-label="Delete sheet">${icon('trash')}</button>` : ''}`
+    if (html !== drawnSheets) sheetBar.innerHTML = drawnSheets = html
+    markSheet()
+  }
+  const changeSheets = (mutate, target) => {
+    const copy = structuredClone(view.design)
+    let id = target
+    try {
+      id = mutate(copy)?.id || target
+    } catch (error) {
+      toast(error.message, 'warn')
+      return false
+    }
+    change(design => Object.assign(design, copy))
+    select([])
+    goSheet(view.design.sheets.find(sheet => sheet.id === id) || view.design.sheets.at(-1))
+    return true
+  }
+  const dropSheet = async sheet => {
+    const { parts, wires, labels, texts } = splitSheets(view.design).find(group => group.sheet.id === sheet.id)
+    const count = parts.length + wires.length + labels.length + texts.length
+    const content = count ? ` with ${count} item${count > 1 ? 's' : ''}` : ''
+    if (!await confirmBox('Delete sheet', `Delete ${sheet.name}${content}? Undo brings it back.`)) return
+    if (!view.design.sheets.some(other => other.id === sheet.id)) return
+    changeSheets(design => removeSheet(design, sheet.id))
+  }
+  const editSheet = sheet => {
+    const option = (value, current) => `<option ${value === current ? 'selected' : ''}>${value}</option>`
+    const m = modal('Sheet', `
+      <div class="field"><label for="cvsname">Name</label><input class="input" id="cvsname" maxlength="40" value="${esc(sheet.name)}" data-nodraft></div>
+      <div class="row" style="gap:8px">
+        <div class="field" style="flex:1"><label for="cvspaper">Paper</label><select class="input" id="cvspaper">${Object.keys(PAPERS).map(paper => option(paper, sheet.paper)).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvsturn">Orientation</label><select class="input" id="cvsturn">${ORIENTATIONS.map(turn => option(turn, sheet.orientation)).join('')}</select></div>
+      </div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
+    const apply = () => {
+      const values = { name: $('#cvsname', m).value.trim() || sheet.name, paper: $('#cvspaper', m).value, orientation: $('#cvsturn', m).value }
+      if (changeSheets(design => updateSheet(design, sheet.id, values), sheet.id)) closeLayer()
+    }
+    $('#ok', m).addEventListener('click', apply)
+    $('#cvsname', m).addEventListener('keydown', event => event.key === 'Enter' && apply())
+    $('#cvsname', m).select()
+  }
+  sheetBar?.addEventListener('click', event => {
+    if (!view.design || view.float) return
+    const tab = event.target.closest('[data-sheet]')
+    if (tab) return goSheet(view.design.sheets.find(sheet => sheet.id === tab.dataset.sheet))
+    const action = event.target.closest('[data-sheetdo]')?.dataset.sheetdo
+    if (action === 'all') fitBoxes(view.design.sheets.map(sheetBox))
+    if (action === 'add') changeSheets(design => addSheet(design))
+    if (action === 'edit') editSheet(activeSheet())
+    if (action === 'delete') dropSheet(activeSheet())
+  })
+  sheetBar?.addEventListener('dblclick', event => {
+    const tab = event.target.closest('[data-sheet]')
+    if (tab && view.design) editSheet(view.design.sheets.find(sheet => sheet.id === tab.dataset.sheet))
+  })
+  sheetBar?.addEventListener('contextmenu', event => {
+    const tab = event.target.closest('[data-sheet]')
+    if (!tab || !view.design || view.float) return
+    event.preventDefault()
+    const { sheets } = view.design
+    const index = sheets.findIndex(sheet => sheet.id === tab.dataset.sheet)
+    const sheet = sheets[index]
+    showCtx(event.clientX, event.clientY, [
+      { icon: 'settings', label: 'Sheet settings', fn: () => editSheet(sheet) },
+      ...(index ? [{ icon: 'swap', label: 'Move left', fn: () => changeSheets(design => moveSheet(design, sheet.id, -1), sheet.id) }] : []),
+      ...(index < sheets.length - 1 ? [{ icon: 'swap', label: 'Move right', fn: () => changeSheets(design => moveSheet(design, sheet.id, 1), sheet.id) }] : []),
+      ...(sheets.length > 1 ? ['-', { icon: 'trash', label: 'Delete sheet', danger: true, fn: () => dropSheet(sheet) }] : [])
+    ])
+  })
+
+  const diffBar = $('.cv-diff', host)
+  let drawnDiff = []
+  const renderDiff = rows => {
+    if (!diffBar) return
+    diffBar.hidden = !rows
+    svg.classList.toggle('compare', Boolean(rows))
+    $('[data-do="compare"]', host).classList.toggle('primary', Boolean(rows))
+    if (!rows) return
+    const drawn = [rows, view.diffFocus, view.diffOpen, [...view.diffHidden].join(), view.versions, compareWith, versionName]
+    if (drawn.every((value, index) => value === drawnDiff[index])) return
+    drawnDiff = drawn
+    const head = diffHead({ versions: view.versions, baseName: compareWith, current: versionName, rows, hidden: view.diffHidden, open: view.diffOpen })
+    const headEl = $('.cv-diff-head', diffBar)
+    if (headEl.dataset.key !== head) {
+      const focused = document.activeElement?.closest?.('.cv-diff-head') === headEl ? [...headEl.children].indexOf(document.activeElement) : -1
+      headEl.innerHTML = headEl.dataset.key = head
+      headEl.children[focused]?.focus()
+    }
+    const list = $('.cv-diff-list', diffBar)
+    list.hidden = !view.diffOpen
+    if (view.diffOpen) list.innerHTML = diffList(rows, view.diffHidden, view.diffFocus)
+  }
+  const setCompare = async name => {
+    compareWith = name
+    compareProject = project
+    view.diffFocus = null
+    if (!name) {
+      view.base = null
+      return render()
+    }
+    const loaded = await run(Promise.all([loadVersions(project), loadVersionDesign(project, name, file)])).catch(() => null)
+    if (compareWith !== name || !views.includes(view)) return
+    if (loaded) {
+      view.versions = loaded[0].list
+      view.base = normalize(loaded[1].design)
+      return render()
+    }
+    setCompare('')
+  }
+  diffBar?.addEventListener('change', event => {
+    if (event.target.matches('[data-diffbase]')) setCompare(event.target.value)
+  })
+  diffBar?.addEventListener('click', event => {
+    if (event.target.closest('[data-diffclose]')) return setCompare('')
+    if (event.target.closest('[data-difflist]')) view.diffOpen = !view.diffOpen
+    const type = event.target.closest('[data-difftype]')?.dataset.difftype
+    if (type && !view.diffHidden.delete(type)) view.diffHidden.add(type)
+    const row = event.target.closest('[data-diffrow]')
+    if (row) {
+      const { rows } = cachedDiff || { rows: getDiff(view.design) }
+      view.diffFocus = rows[Number(row.dataset.diffrow)] || null
+      if (view.diffFocus) panTo(...view.diffFocus.at)
+    }
+    const index = row?.dataset.diffrow
+    const scroll = $('.cv-diff-list', diffBar).scrollTop
+    render()
+    if (!index) return
+    $('.cv-diff-list', diffBar).scrollTop = scroll
+    $(`[data-diffrow="${index}"]`, diffBar)?.focus({ preventScroll: true })
+  })
+
   const applyBox = () => {
     svg.setAttribute('viewBox', view.box.join(' '))
+    markSheet()
   }
   const zoom = (factor, center = null) => {
     if (!view.box) return
     const [bx, by, bw, bh] = view.box
-    if (bw * factor < 5 || bw * factor > 3000) return
+    const widest = kind === 'sch' ? Math.max(3000, view.design.sheets.length * 1600) : 3000
+    if (bw * factor < 5 || bw * factor > widest) return
     const [x, y] = center || [bx + bw / 2, by + bh / 2]
     view.box = [x - (x - bx) * factor, y - (y - by) * factor, bw * factor, bh * factor]
     applyBox()
@@ -356,7 +568,13 @@ function createView(host, project, file) {
     if (!d) return
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
-    const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs><rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`]
+    const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs>${kind === 'sch' ? '' : `<rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`}`]
+    if (kind === 'sch') d.sheets.forEach((sheet, index) => {
+      const [width, height] = sheetSize(sheet)
+      const { lines, texts } = sheetFrame(sheet, index, d.sheets.length, file.replace(/\.ahsch$/, ''))
+      out.push(`<path class="cv-paper" d="M${sheet.x} ${sheet.y}h${width}v${height}h${-width}Z"/><rect class="cv-grid" x="${sheet.x}" y="${sheet.y}" width="${width}" height="${height}" fill="url(#cvg-${uid})"/>`)
+      out.push(`<path class="cv-frame" d="${lines.map(pathData).join('')}"/>${texts.map(text => textSvg(text.x, text.y, text.text, text.size, 'cv-title')).join('')}`)
+    })
     const bstate = kind === 'pcb' ? getBoardState(d) : null
     const snets = kind === 'sch' ? getSchNets(d) : null
     const connectedPins = snets ? new Set(Object.values(snets).flat()) : null
@@ -406,8 +624,8 @@ function createView(host, project, file) {
     const lineSvg = (item, base, width, hitW, smooth = false) => {
       const segs = selectedSegs(view.selected, item)
       const dAttr = smooth ? trackSvgPath(item.points, trackCornerRadius(item)) : pathData(item.points)
-      const overlay = segs?.length ? segs.map(i => `<path class="cv-segsel" stroke-width="${width}" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('') : ''
-      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` stroke-width="${width}"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
+      const overlay = segs?.length ? segs.map(i => `<path class="cv-segsel" style="stroke-width:${width}px" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('') : ''
+      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` style="stroke-width:${width}px"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
     }
     const track = item => {
       const dim = item.layer !== view.layer ? 'dim' : ''
@@ -452,10 +670,15 @@ function createView(host, project, file) {
     for (const note of d.texts || []) out.push(`<text data-id="${note.id}" class="${classes(note, 'cv-note')}" x="${note.x}" y="${note.y}" font-size="${noteSize(d, note)}">${esc(note.text)}</text>`)
     for (const via of d.vias || []) out.push(`<g data-id="${via.id}" class="${classes(via, 'cv-via')}"><circle cx="${via.x}" cy="${via.y}" r="${via.size / 2}"/><circle class="cv-drill" cx="${via.x}" cy="${via.y}" r="${via.drill / 2}"/></g>`)
     if (kind === 'pcb' && view.showRats) for (const line of bstate.ratsnest) out.push(`<path class="cv-rats ${activeNet && line.net === activeNet ? 'net-hl' : ''}" d="${pathData([[line.from.x, line.from.y], [line.to.x, line.to.y]])}"/>`)
+    const diff = view.base ? getDiff(d) : null
+    if (diff) {
+      out.push(`<g class="cv-diff-art">${diff.map(row => view.diffHidden.has(row.type) ? '' : diffArt(row, view.base, d)).join('')}</g>`)
+      if (diff.includes(view.diffFocus)) out.push(`<circle class="cv-diff-focus" cx="${view.diffFocus.at[0]}" cy="${view.diffFocus.at[1]}" r="3"/>`)
+    }
     if (view.draft) {
       const preview = appendPoints(view.draft, routeBend(view.draft.at(-1), view.cursor, kind, view.flipBend, view.freeAngle))
       const dAttr = kind === 'pcb' ? trackSvgPath(preview, Math.max(0.45, view.trackWidth * 1.4)) : pathData(preview)
-      out.push(`<path class="cv-draft" stroke-width="${kind === 'pcb' ? view.trackWidth : 0.25}" d="${dAttr}"/>`)
+      out.push(`<path class="cv-draft" style="stroke-width:${kind === 'pcb' ? view.trackWidth : 0.25}px" d="${dAttr}"/>`)
     }
     if (view.ruler) {
       const [[ax, ay], [bx, by]] = view.ruler
@@ -504,6 +727,8 @@ function createView(host, project, file) {
     if (ratsButton) ratsButton.classList.toggle('primary', view.showRats)
     const gridButton = $('[data-do="grid"]', host)
     if (gridButton) gridButton.textContent = `${view.grid}mm`
+    renderSheets()
+    renderDiff(diff)
     status(bstate)
     updateCoords()
   }
@@ -534,7 +759,8 @@ function createView(host, project, file) {
     $('[data-status]', host).innerHTML = chips.join('')
   }
 
-  const save = debounce(async () => {
+  const saveNow = async () => {
+    if (!view.dirty) return
     if (view.saving) return save()
     view.saving = true
     const sent = JSON.stringify(view.design)
@@ -552,7 +778,8 @@ function createView(host, project, file) {
     }
     view.saving = false
     render()
-  }, 500)
+  }
+  const save = debounce(saveNow, 500)
 
   const change = mutate => {
     view.undo.push(JSON.stringify(view.design))
@@ -579,9 +806,10 @@ function createView(host, project, file) {
     if (view.dirty || (view.design && (drag || view.float))) return
     const data = await api(query(project, file, view.stamp ? `&stamp=${view.stamp}` : '')).catch(error => ({ error: error.message }))
     if (data.error) return ($('[data-status]', host).innerHTML = `<span class="chip bad">${esc(data.error)}</span>`)
+    if (views.includes(view)) showVersion(data.version)
     if (!data.design || view.dirty || drag || view.float) return
     const first = !view.design
-    view.design = data.design
+    view.design = normalize(data.design)
     view.stamp = data.stamp
     view.issues = data.issues
     invalidateState()
@@ -1095,7 +1323,7 @@ function createView(host, project, file) {
       select([])
     },
     all: () => {
-      const d = view.design
+      const d = kind === 'sch' ? splitSheets(view.design).find(group => group.sheet === activeSheet()) : view.design
       select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || [])].map(item => item.id))
     },
     help: showHelp,
@@ -1163,6 +1391,14 @@ function createView(host, project, file) {
       change(design => Object.assign(design, copy))
       toast(`${count} cleaned`)
     },
+    compare: async () => {
+      if (compareWith) return setCompare('')
+      const versions = await run(loadVersions(project)).catch(() => null)
+      if (!versions) return
+      const base = defaultBase(versions)
+      if (base) return setCompare(base)
+      toast('Duplicate to a new version first')
+    },
     bom: () => openBom({ project, getParts: () => view.design.parts, change }),
     rats: () => {
       view.showRats = !view.showRats
@@ -1186,7 +1422,7 @@ function createView(host, project, file) {
       const formats = await api('/api/circuit/formats').catch(() => ({}))
       const m = modal('Export', `<div class="list"><div class="item click" data-pdf><span style="flex:1">${kind === 'sch' ? 'Schematic' : 'PCB'} PDF, print ready</span><span class="small muted mono">pdf</span></div>${Object.entries(formats).map(([id, label]) => `<div class="item" data-format="${id}"><span style="flex:1">${esc(label)}</span><span class="small muted mono">${id}</span></div>`).join('')}</div>`, '')
       $('.list', m).addEventListener('click', async event => {
-        if (event.target.closest('[data-pdf]')) return openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''))
+        if (event.target.closest('[data-pdf]')) return openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''), kind === 'sch' ? activeSheet().id : '')
         const item = event.target.closest('[data-format]')
         if (!item) return
         const out = await run(api('/api/circuit/export', { method: 'POST', body: { project, format: item.dataset.format } })).catch(() => null)
@@ -1576,6 +1812,7 @@ function createView(host, project, file) {
     if (key === 'b' && kind === 'pcb') return flip()
     if (key === 'h') return highlight()
     if ((key === 'f' || key === 'pageup' || key === 'pagedown') && kind === 'pcb') return actions.layer()
+    if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return actions.width(event.shiftKey ? -1 : 1)
     const tool = KEYS[key]
     if (!TOOLS[kind].some(([id]) => id === tool)) return false
@@ -1585,8 +1822,25 @@ function createView(host, project, file) {
     render()
   }
   view.load = load
+  view.setCompare = setCompare
+  view.flush = async () => {
+    if (view.float) endFloat(false)
+    while (view.saving || view.dirty) await (view.saving ? new Promise(resolve => setTimeout(resolve, 30)) : saveNow())
+  }
   view.render = render
   return view
+}
+
+function showVersion(name) {
+  if (!name || name === versionName) return
+  versionName = name
+  const label = $('.cv-version span')
+  if (label) label.textContent = name
+  for (const view of views) {
+    view.undo = []
+    view.redo = []
+  }
+  if (compareWith === name) views.find(view => view.kind === 'pcb')?.setCompare('')
 }
 
 const designHash = (project, mode) => `#/design/${encodeURIComponent(project)}/${mode}`
@@ -1609,12 +1863,14 @@ pages.design = async main => {
   const sch = info.files?.find(file => file.endsWith('.ahsch'))
   const pcb = info.files?.find(file => file.endsWith('.ahpcb'))
   currentFiles = [sch, pcb].filter(Boolean)
+  versionName = info.version || ''
+  if (compareProject !== project || compareWith === versionName) compareWith = ''
   if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
   const modes = [sch && ['sch', 'schMode', 'SCH'], pcb && ['pcb', 'pcbMode', 'PCB'], sch && pcb && ['split', 'columns', 'Split'], pcb && ['3d', 'box', '3D']].filter(Boolean)
   const mode = modes.some(([id]) => id === wanted) ? wanted : modes[0][0]
   const modeTabs = `<div class="tabs">${modes.map(([id, ic, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>`
   if (mode === '3d') {
-    main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${modeTabs}` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
+    main.innerHTML = top(name, { back: '#/', lead: versionButton(versionName), actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${modeTabs}` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
     views = []
     active = null
     shared = []
@@ -1625,6 +1881,7 @@ pages.design = async main => {
     const load3d = async () => {
       if (viewer3d !== v3d || !location.hash.startsWith('#/design/')) return clearInterval(poll)
       const data = await api(query(project, pcb, stamp ? `&stamp=${stamp}` : '')).catch(() => null)
+      if (viewer3d === v3d) showVersion(data?.version)
       if (!data?.design || viewer3d !== v3d) return
       stamp = data.stamp
       v3d.update(data.design)
@@ -1638,12 +1895,13 @@ pages.design = async main => {
   const layoutToggle = shown.length > 1
     ? `<div class="tabs cv-layout" role="group" aria-label="Split layout"><button type="button" class="tab ${dir === 'cols' ? 'on' : ''}" data-act="designLayout" data-dir="cols" title="2 columns" aria-pressed="${dir === 'cols'}">${icon('columns')}</button><button type="button" class="tab ${dir === 'rows' ? 'on' : ''}" data-act="designLayout" data-dir="rows" title="2 rows" aria-pressed="${dir === 'rows'}">${icon('rows')}</button></div>`
     : ''
-  main.innerHTML = top(name, { back: '#/', actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}${modeTabs}` }) + `<div class="cv-wrap ${shown.length > 1 ? `split ${dir}` : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
+  main.innerHTML = top(name, { back: '#/', lead: versionButton(versionName), actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}${modeTabs}` }) + `<div class="cv-wrap ${shown.length > 1 ? `split ${dir}` : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
   shared = []
   views = $$('.cv-host', main).map((host, index) => createView(host, project, shown[index]))
   active = views[0]
-  await Promise.all(views.map(view => view.load()))
   const current = views
+  await Promise.all(views.map(view => view.load()))
+  if (current === views && compareWith) views.find(view => view.kind === 'pcb')?.setCompare(compareWith)
   poll = setInterval(() => {
     if (current !== views || !current.length || !location.hash.startsWith('#/design/')) return clearInterval(poll)
     for (const view of current) view.load()
@@ -1689,6 +1947,54 @@ on('designLayout', el => {
     btn.classList.toggle('on', active)
     btn.setAttribute('aria-pressed', String(active))
   })
+})
+
+async function useVersion(project, name) {
+  const working = allRuns().some(item => item.project === project && ACTIVE.has(item.status))
+  if (working && !await confirmBox('Agent is working', `It would carry on in ${name}.`, 'Switch')) return
+  await Promise.all(views.map(view => view.flush()))
+  const saved = await run(switchVersion(project, name), `Now on ${name}`).catch(() => null)
+  if (saved && location.hash.startsWith(designHash(project, ''))) pages.design($('#main'))
+}
+
+function comparePcb(project, base) {
+  const board = views.find(view => view.kind === 'pcb')
+  if (board) return board.setCompare(base)
+  compareWith = base
+  compareProject = project
+  location.hash = designHash(project, 'pcb')
+}
+
+on('designVersion', async el => {
+  const project = decodeURIComponent(location.hash.split('/')[2] || '')
+  const versions = await run(loadVersions(project)).catch(() => null)
+  if (!versions || !el.isConnected) return
+  showVersion(versions.current)
+  const base = defaultBase(versions)
+  const { left, bottom } = el.getBoundingClientRect()
+  showCtx(left, bottom + 4, [
+    ...versions.list.map(({ name, note }) => ({
+      icon: name === versions.current ? 'check' : 'history',
+      label: [name, note].filter(Boolean).join(' · '),
+      fn: () => name !== versions.current && useVersion(project, name)
+    })).reverse(),
+    '-',
+    { icon: 'copy', label: 'Duplicate to new version', fn: () => askDuplicate({
+      project, versions,
+      beforeSave: () => Promise.all(views.map(view => view.flush())),
+      onDone: ({ current, list }) => {
+        versionName = current
+        const label = $('.cv-version span')
+        if (label) label.textContent = current
+        for (const view of views) {
+          view.versions = list
+          view.render()
+        }
+      }
+    }) },
+    ...(base && currentFiles.some(file => file.endsWith('.ahpcb')) ? [{ icon: 'compare', label: 'Compare PCB', fn: () => comparePcb(project, base) }] : [])
+  ])
+  $('.cv-ctx .ctx-item')?.focus()
 })
 
 on('designAi', () => {

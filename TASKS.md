@@ -280,7 +280,7 @@
 - [x] `design clean`: duplicates, loose ends, loops, joined and straighter runs, wider supplies, undo per step when a check gets worse; broom button in the canvas
 - [x] `design review`: text and part overlaps, missing or far capacitors, pull ups, net names, thin supplies
 - [x] Check sees ground pads joined through a pour
-- [ ] More than 2 copper layers, more than one sheet
+- [ ] More than 2 copper layers
 
 ## Android devices and mirroring
 - [x] Find ADB on the system, install guide and custom path when missing
@@ -318,3 +318,17 @@
 - [x] Single page, side by side, page per layer, top silk over copper with opacity, black only
 - [x] Preview button and page click open the real PDF in a new tab
 - [ ] Print at 1:1 on a real printer and measure
+
+## Schematic sheets
+- [x] Many sheets with paper boundary, frame and title block, tabs to add, rename, resize, order and delete
+- [x] Old schematics get one sheet that fits their content
+- [x] Checks for items outside the paper and wires that cross sheets
+- [x] CLI `sheet`, `--sheet` for `add` and `set`, rules for agents
+- [x] PDF page per sheet, KiCad project with one file per sheet, checked with kicad-cli
+- [x] Delete button on the sheet bar, always asks first
+
+## Versions and compare
+- [x] Version menu before the title: list, switch, duplicate to patch, minor or major with a note
+- [x] Live PCB compare with any version: overlay, filters, change list with jump
+- [ ] Compare for the schematic
+- [ ] Delete or rename a version

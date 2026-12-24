@@ -4,8 +4,9 @@ import { outlinePolygon, roundedRectPolygon, tessellateTrack, trackCornerRadius 
 import { holeSize } from './edit.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, SILK_WIDTH, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './labels.js'
 import { computeAllPours } from './pour.js'
+import { PAPERS, sheetBox, sheetFrame, sheetSize, splitSheets } from './sheets.js'
 
-export const PAPERS = { A5: [148, 210], A4: [210, 297], A3: [297, 420], A2: [420, 594], Letter: [215.9, 279.4], Legal: [215.9, 355.6] }
+export const AS_DRAWN = 'sheet'
 export const PRINT_LAYERS = [
   ['F.Cu', 'Top copper', '#c8372d'],
   ['B.Cu', 'Bottom copper', '#2f6fd0'],
@@ -23,7 +24,6 @@ const EDGE_WIDTH = 0.15
 const CLIP_MARGIN = EDGE_WIDTH / 2
 const CENTRAL_SHIFT = 0.28
 const BAR_HEIGHT = 0.68
-const MAX_SHEET_SCALE = 2
 const BLACK = '#000000'
 const WHITE = '#ffffff'
 const OVERLAY_GRAY = '#9a9a9a'
@@ -34,7 +34,7 @@ export const PCB_DEFAULTS = {
   paper: 'A4', orientation: 'auto', size: 'actual', pages: 'stacked', layers: ['F.Cu', 'B.Cu'],
   mirror: 'off', overlay: true, opacity: 35, outline: true, holes: true, mono: false, cols: 1, rows: 1, gap: 5
 }
-export const SCH_DEFAULTS = { paper: 'A4', orientation: 'auto', mono: false }
+export const SCH_DEFAULTS = { paper: AS_DRAWN, orientation: 'auto', sheets: 'all', frame: true, mono: false }
 
 const line = (points, stroke, width) => ({ t: 'poly', rings: [points], stroke, width })
 const area = (rings, fill) => ({ t: 'poly', rings, fill, closed: true })
@@ -91,31 +91,11 @@ function textOps(x, y, source, size, color, { anchor = 'middle', central = false
   return ops
 }
 
-function boundsOf(ops) {
-  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
-  const add = (x, y) => {
-    left = Math.min(left, x)
-    top = Math.min(top, y)
-    right = Math.max(right, x)
-    bottom = Math.max(bottom, y)
-  }
-  for (const op of ops) {
-    if (op.t === 'circle') {
-      add(op.x - op.r, op.y - op.r)
-      add(op.x + op.r, op.y + op.r)
-    } else if (op.t === 'text') {
-      add(op.x, op.y - op.size)
-      add(op.x + [...op.text].length * op.size * CHAR_WIDTH, op.y + op.size * 0.25)
-    } else for (const ring of op.rings) for (const point of ring) add(...point)
-  }
-  return Number.isFinite(left) ? { x: left - 1, y: top - 1, w: right - left + 2, h: bottom - top + 2 } : { x: 0, y: 0, w: 100, h: 70 }
-}
+const sheetColors = mono => mono ? Object.fromEntries(Object.keys(SHEET_COLORS).map(key => [key, BLACK])) : SHEET_COLORS
 
-function sheetOps(sch, mono) {
-  const colors = mono ? Object.fromEntries(Object.keys(SHEET_COLORS).map(key => [key, BLACK])) : SHEET_COLORS
+function sheetOps(sch, wired, colors) {
   const ops = sch.wires.map(wire => line(wire.points, colors.wire, 0.25))
   for (const [x, y] of junctionsOf(sch.wires)) ops.push(dot(x, y, JUNCTION_RADIUS, colors.wire))
-  const wired = new Set(Object.values(schematicNets(sch)).flat())
   for (const part of sch.parts) {
     const pins = pinsOf(sch, part)
     for (const shape of defOf(sch, part)?.draw || []) ops.push(shapeOp(part, shape, colors.line, 0.18))
@@ -198,12 +178,22 @@ function boardForms(art, mono) {
   return { frame, forms: Object.fromEntries(Object.entries(ops).map(([id, list]) => [id, { clip, ops: list }])) }
 }
 
-export function printForms(source, mono) {
-  if (source.pcb) return boardForms(source, mono)
-  const ops = sheetOps(source, mono)
-  const frame = boundsOf(ops)
-  return { frame, forms: { sheet: { clip: frame, ops } } }
+function sheetForms(sch, mono, title) {
+  const colors = sheetColors(mono)
+  const wired = new Set(Object.values(schematicNets(sch)).flat())
+  const forms = {}
+  splitSheets(sch).forEach(({ sheet, ...items }, index) => {
+    const [x, y] = sheetBox(sheet)
+    const [w, h] = sheetSize(sheet)
+    const clip = { x, y, w, h }
+    const { lines, texts } = sheetFrame(sheet, index, sch.sheets.length, title)
+    forms[`sheet-${sheet.id}`] = { clip, ops: sheetOps({ ...sch, ...items }, wired, colors) }
+    forms[`frame-${sheet.id}`] = { clip, ops: [...lines.map(points => line(points, colors.line, 0.2)), ...texts.flatMap(text => textOps(text.x, text.y, text.text, text.size, colors.line))] }
+  })
+  return { sheets: sch.sheets, forms }
 }
+
+export const printForms = (source, mono, title = '') => source.pcb ? boardForms(source, mono) : sheetForms(source, mono, title)
 
 const papersFor = ({ paper, orientation }) => {
   const [short, long] = PAPERS[paper] || PAPERS.A4
@@ -268,11 +258,19 @@ function groupStack(group, options) {
 const isMirrored = (group, mirror) => mirror === 'all' || (mirror === 'top' && group.every(id => id.startsWith('F'))) || (mirror === 'bottom' && group.every(id => id.startsWith('B')))
 const nameOf = id => PRINT_LAYERS.find(([layer]) => layer === id)[1]
 
-export function layoutSheet(frame, options, title) {
-  const { paper, room } = bestGrid(frame, { ...options, cols: 1, rows: 1, gap: 0, size: 'fit' }, 1)
-  const scale = Math.min(room, MAX_SHEET_SCALE)
-  const item = { form: 'sheet', alpha: 1, scale, x: (paper[0] - frame.w * scale) / 2, y: (paper[1] - frame.h * scale) / 2 }
-  return { paper, scale, frame, overflow: false, boards: 1, pages: [{ title, items: [item] }] }
+export function layoutSheets(sheets, options, title, current) {
+  const asDrawn = options.paper === AS_DRAWN
+  const shown = options.sheets === 'current' ? sheets.filter(sheet => sheet.id === current) : sheets
+  const pages = shown.map(sheet => {
+    const [w, h] = sheetSize(sheet)
+    const [x, y] = sheetBox(sheet)
+    const scaleOn = ([width, height]) => Math.min(width / w, height / h)
+    const paper = asDrawn ? [w, h] : papersFor(options).reduce((best, size) => scaleOn(size) > scaleOn(best) ? size : best)
+    const scale = asDrawn ? 1 : scaleOn(paper)
+    const place = form => ({ form: `${form}-${sheet.id}`, alpha: 1, scale, x: (paper[0] - w * scale) / 2, y: (paper[1] - h * scale) / 2, frame: { x, y, w, h } })
+    return { title: `${title} · ${sheet.name}`, plain: options.frame, paper, scale, name: asDrawn ? sheet.paper : options.paper, items: [place('sheet'), ...(options.frame ? [place('frame')] : [])] }
+  })
+  return { pages, actual: asDrawn, boards: 1, overflow: false }
 }
 
 export function layoutBoard(frame, options, title) {
@@ -296,8 +294,9 @@ export function layoutBoard(frame, options, title) {
   }
   const ratio = actual ? '1:1' : `${Math.round(scale * 100)}%`
   const caption = list => [title, list.flat().map(nameOf).join(' + '), ratio, list.every(group => isMirrored(group, options.mirror)) && 'mirrored'].filter(Boolean).join(' · ')
+  const sized = { paper, scale, name: options.paper }
   const pages = options.pages === 'layers'
-    ? groups.map(group => ({ title: caption([group]), items: place(group, 0) }))
-    : groups.length ? [{ title: caption(groups), items: groups.flatMap((group, index) => place(group, options.pages === 'sheet' ? index : 0)) }] : []
-  return { paper, scale, frame, pages, actual, boards: options.cols * options.rows, overflow: room < (actual ? 1 - FIT_SLACK : 0.01) }
+    ? groups.map(group => ({ ...sized, title: caption([group]), items: place(group, 0) }))
+    : groups.length ? [{ ...sized, title: caption(groups), items: groups.flatMap((group, index) => place(group, options.pages === 'sheet' ? index : 0)) }] : []
+  return { frame, pages, actual, boards: options.cols * options.rows, overflow: room < (actual ? 1 - FIT_SLACK : 0.01) }
 }

@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { $, $$, esc, toast, modal, loading } from './core.js'
-import { PAPERS, PCB_DEFAULTS, PRINT_LAYERS, SCH_DEFAULTS, boardArt, fillCopies, layoutBoard, layoutSheet, printForms } from './circuit/print.js'
+import { AS_DRAWN, PCB_DEFAULTS, PRINT_LAYERS, SCH_DEFAULTS, boardArt, fillCopies, layoutBoard, layoutSheets, printForms } from './circuit/print.js'
+import { PAPERS } from './circuit/sheets.js'
 import { formsSvg, pageSvg, renderPdf } from './circuit/pdf.js'
 
 const MAX_COPIES = 50
@@ -21,9 +22,13 @@ const choices = (key, list) => `<div class="chips">${list.map(([id, label]) => `
 const toggle = (key, label) => `<div class="row small cv-pdf-switch"><button type="button" class="switch" role="switch" data-toggle="${key}" aria-label="${label}"></button>${label}</div>`
 const count = (key, label, min, max) => `<label class="small">${label}<input class="input mono" type="number" min="${min}" max="${max}" data-number="${key}" data-nodraft></label>`
 
-const paperFields = `
-  ${field('Paper', choices('paper', Object.keys(PAPERS).map(name => [name, name])))}
-  ${field('Orientation', choices('orientation', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]))}`
+const paperFields = first => `
+  ${field('Paper', choices('paper', [...first, ...Object.keys(PAPERS).map(name => [name, name])]))}
+  <div data-orientation>${field('Orientation', choices('orientation', [['auto', 'Auto'], ['portrait', 'Portrait'], ['landscape', 'Landscape']]))}</div>`
+
+const sheetFields = count => `
+  ${count > 1 ? field('Sheets', choices('sheets', [['all', `All ${count}`], ['current', 'This sheet']])) : ''}
+  ${toggle('frame', 'Frame and title')}`
 
 const boardFields = `
   ${field('Size', choices('size', [['actual', 'Actual size'], ['fit', 'Fit to page']]))}
@@ -36,11 +41,12 @@ const boardFields = `
   ${toggle('outline', 'Board outline')}
   ${toggle('holes', 'Drill holes')}`
 
-export function openPdfExport(design, name) {
+export function openPdfExport(design, name, currentSheet = '') {
   const { kind } = design
   const isBoard = kind === 'pcb'
   const options = savedOptions(kind)
-  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${paperFields}${isBoard ? boardFields : ''}${toggle('mono', 'Black only')}</div><div class="cv-pdf-side"><div class="chips" data-info></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" id="pdfview" disabled>${icon('eye')}Preview</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Download</button>`)
+  if (!isBoard && design.sheets.length < 2) options.sheets = 'all'
+  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${isBoard ? paperFields([]) + boardFields : paperFields([[AS_DRAWN, 'As drawn']]) + sheetFields(design.sheets.length)}${toggle('mono', 'Black only')}</div><div class="cv-pdf-side"><div class="chips" data-info></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" id="pdfview" disabled>${icon('eye')}Preview</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Download</button>`)
   box.classList.add('cv-bmodal')
   const form = $('.cv-pdf-form', box)
   const saveButton = $('#pdfsave', box)
@@ -51,7 +57,7 @@ export function openPdfExport(design, name) {
   let drawnMono = null
 
   const formsNow = () => {
-    if (!formCache.has(options.mono)) formCache.set(options.mono, printForms(source, options.mono))
+    if (!formCache.has(options.mono)) formCache.set(options.mono, printForms(source, options.mono, name))
     return formCache.get(options.mono)
   }
 
@@ -98,6 +104,7 @@ export function openPdfExport(design, name) {
     $$('[data-number]', form).forEach(input => {
       if (input !== document.activeElement || input.type === 'range') input.value = options[input.dataset.number]
     })
+    $('[data-orientation]', form).hidden = options.paper === AS_DRAWN
     if (!isBoard) return
     $('[data-opacity]', form).textContent = `${options.opacity}%`
     $('.cv-pdf-opacity', form).hidden = !options.overlay
@@ -109,11 +116,12 @@ export function openPdfExport(design, name) {
     localStorage.setItem(storeKey(kind), JSON.stringify(options))
     if (!source) return
     const art = formsNow()
-    layout = (isBoard ? layoutBoard : layoutSheet)(art.frame, options, name)
-    const [width, height] = layout.paper
+    layout = isBoard ? layoutBoard(art.frame, options, name) : layoutSheets(art.sheets, options, name, currentSheet)
+    const sizes = new Set(layout.pages.map(page => `${page.name} ${page.paper[0] > page.paper[1] ? 'landscape' : 'portrait'}`))
+    const scales = new Set(layout.pages.map(page => layout.actual ? '1:1' : `${Math.round(page.scale * 100)}%`))
     const info = [
-      `${options.paper} ${width > height ? 'landscape' : 'portrait'}`,
-      layout.actual ? '1:1' : `${Math.round(layout.scale * 100)}%`,
+      ...sizes,
+      ...scales,
       `${layout.pages.length} page${layout.pages.length === 1 ? '' : 's'}`,
       layout.boards > 1 && `${layout.boards} copies`
     ].filter(Boolean)

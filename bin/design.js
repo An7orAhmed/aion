@@ -13,6 +13,7 @@ import { setPartDetails } from '../public/circuit/bom.js'
 import { cleanDesign } from '../public/circuit/clean.js'
 import { reviewDesign } from '../public/circuit/review.js'
 import { RULES } from '../lib/circuit/rules.js'
+import { PAPERS, addSheet, nearestSheet, removeSheet, sheetSize, splitSheets, updateSheet } from '../public/circuit/sheets.js'
 
 const HELP = `design <command>
   rules [large|sch|pcb|finish]
@@ -22,8 +23,12 @@ const HELP = `design <command>
   import <file.kicad_sym|.kicad_mod|.lbr|.json>
   export <kicad|gerber|bom> <outdir> [--sch f.ahsch] [--pcb f.ahpcb]
   show <file>
-  add <file> <partId> [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
-  set <file> <ref> [--value v] [--footprint id] [--at x,y] [--rot deg] [--side F|B]
+  sheet <sch>
+  sheet <sch> add [name] [--paper A4] [--portrait]
+  sheet <sch> set <number or name> [--name text] [--paper A3] [--portrait|--landscape]
+  sheet <sch> remove <number or name> [--force]
+  add <file> <partId> [--sheet number or name] [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
+  set <file> <ref> [--value v] [--footprint id] [--sheet number or name] [--at x,y] [--rot deg] [--side F|B]
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
   autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds]
@@ -43,6 +48,7 @@ const { values: flags, positionals } = parseArgs({
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
     radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
+    sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
     direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
@@ -54,6 +60,28 @@ const point = text => {
   if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`Bad point ${text}, use x,y`)
   return [x, y]
 }
+
+function sheetOf(design, wanted) {
+  if (design.kind !== 'sch') throw new Error('Only a schematic has sheets')
+  const sheet = design.sheets.find(item => item.name.toLowerCase() === String(wanted).toLowerCase()) || design.sheets[Number(wanted) - 1]
+  if (!sheet) throw new Error(`No sheet ${wanted}, there are: ${design.sheets.map((item, index) => `${index + 1} ${item.name}`).join(', ')}`)
+  return sheet
+}
+
+function onSheet(design, [x, y]) {
+  if (flags.sheet === undefined) return [x, y]
+  const sheet = sheetOf(design, flags.sheet)
+  return [sheet.x + x, sheet.y + y]
+}
+
+function paperFlags() {
+  if (flags.paper !== undefined && !Object.hasOwn(PAPERS, flags.paper)) throw new Error(`Paper is ${Object.keys(PAPERS).join(', ')}`)
+  const orientation = flags.portrait ? 'portrait' : flags.landscape ? 'landscape' : ''
+  return { ...(flags.paper && { paper: flags.paper }), ...(orientation && { orientation }) }
+}
+
+const sheetLine = (sheet, index, parts) => `sheet ${index + 1} "${sheet.name}" ${sheet.paper} ${sheet.orientation} origin ${sheet.x},${sheet.y} size ${sheetSize(sheet).join('x')} parts ${parts}`
+const sheetList = design => splitSheets(design).map(({ sheet, parts }, index) => sheetLine(sheet, index, parts.length)).join('\n')
 
 async function edit(file, change) {
   const { design, stamp } = await readDesign(file)
@@ -97,13 +125,36 @@ const commands = {
   async show() {
     const { design } = await readDesign(args[0])
     await fillDefs(design)
-    for (const part of design.parts) console.log(`${part.ref} ${part.part || part.footprint} ${part.value} at ${part.x},${part.y} rot ${part.rot || 0} | ${pinsOf(design, part).map(pin => `${pin.num}${pin.name && pin.name !== pin.num ? `:${pin.name}` : ''}@${pin.x},${pin.y}`).join(' ')}`)
+    if (design.kind === 'sch') console.log(sheetList(design))
+    const place = part => design.kind === 'sch' && design.sheets.length > 1 ? ` on "${nearestSheet(design.sheets, part.x, part.y).name}"` : ''
+    for (const part of design.parts) console.log(`${part.ref} ${part.part || part.footprint} ${part.value} at ${part.x},${part.y}${place(part)} rot ${part.rot || 0} | ${pinsOf(design, part).map(pin => `${pin.num}${pin.name && pin.name !== pin.num ? `:${pin.name}` : ''}@${pin.x},${pin.y}`).join(' ')}`)
     for (const [net, pins] of Object.entries(design.kind === 'sch' ? schematicNets(design) : design.nets)) console.log(`net ${net}: ${pins.join(' ')}`)
     if (design.kind === 'pcb') console.log(`outline ${design.outline.w}x${design.outline.h}, unrouted ${boardState(design).ratsnest.length}`)
     for (const mark of design.highlights) console.log(`HIGHLIGHT ${mark.id} [${mark.targets.join(' ')}] ${mark.note}`)
   },
+  async sheet() {
+    const [file, action, target] = args
+    if (!action) {
+      const { design } = await readDesign(file)
+      if (design.kind !== 'sch') throw new Error('Only a schematic has sheets')
+      return console.log(sheetList(await fillDefs(design)))
+    }
+    await edit(file, design => {
+      if (design.kind !== 'sch') throw new Error('Only a schematic has sheets')
+      if (action === 'add') addSheet(design, { ...paperFlags(), ...(target && { name: target }) })
+      else if (action === 'set') updateSheet(design, sheetOf(design, target).id, { ...paperFlags(), ...(flags.name && { name: flags.name }) })
+      else if (action === 'remove') {
+        const sheet = sheetOf(design, target)
+        const { parts, wires, labels, texts } = splitSheets(design).find(group => group.sheet.id === sheet.id)
+        const count = parts.length + wires.length + labels.length + texts.length
+        if (count && !flags.force) throw new Error(`${sheet.name} holds ${count} items, add --force to delete them too`)
+        removeSheet(design, sheet.id)
+      } else throw new Error('Use sheet add, set or remove')
+      return sheetList(design)
+    })
+  },
   add: () => edit(args[0], async design => {
-    const [x, y] = flags.at ? point(flags.at) : [20 + (design.parts.length % 6) * 20, 20 + Math.floor(design.parts.length / 6) * 20]
+    const [x, y] = onSheet(design, flags.at ? point(flags.at) : [20 + (design.parts.length % 6) * 20, 20 + Math.floor(design.parts.length / 6) * 20])
     const part = await place(design, args[1], { x, y, ref: flags.ref, value: flags.value, footprint: flags.footprint, rot: Number(flags.rot) || 0 })
     return `${part.ref} added, pins: ${pinsOf(design, part).map(pin => `${pin.num}(${pin.name})`).join(' ')}`
   }),
@@ -111,7 +162,7 @@ const commands = {
     const part = design.parts.find(item => item.ref === args[1])
     if (!part) throw new Error(`No part ${args[1]}`)
     setPartDetails(part, { ...(flags.value !== undefined && { value: flags.value }), ...(flags.footprint !== undefined && { footprint: flags.footprint }) })
-    if (flags.at) [part.x, part.y] = point(flags.at).map(value => snap(value, GRID[design.kind]))
+    if (flags.at) [part.x, part.y] = onSheet(design, point(flags.at)).map(value => snap(value, GRID[design.kind]))
     if (flags.rot !== undefined) part.rot = Number(flags.rot)
     if (flags.side) part.side = flags.side
     await fillDefs(design)

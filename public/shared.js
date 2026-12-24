@@ -70,7 +70,7 @@ export function renderSide(page) {
     <div class="status"><span class="dot live"></span><span id="livetext">${document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'}</span></div>`
 }
 
-export function top(title, { search, actions = '', back = '' } = {}) {
+export function top(title, { search, actions = '', back = '', lead = '' } = {}) {
   const aiTab = aiTabOf(pageOf())
   if (aiTab) {
     try {
@@ -79,7 +79,7 @@ export function top(title, { search, actions = '', back = '' } = {}) {
   }
   return `<div class="top ${aiTab ? 'ai-top' : ''}">
     ${back ? `<a class="btn icon" href="${back}" title="Back">${icon('left')}</a>` : ''}
-    ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `<h1>${esc(title)}</h1>`}
+    ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `${lead}<h1>${esc(title)}</h1>`}
     <div class="sp"></div>
     ${search ? `<div class="search">${icon('search')}<input id="q" placeholder="${esc(search)}" value="${esc(state.ui.q || '')}"></div>` : ''}
     <div class="top-end">

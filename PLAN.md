@@ -42,6 +42,8 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `public/circuit/` | Shared design model, nets, checks, built in parts (browser and Node) |
 | `public/circuit/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
 | `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
+| `lib/circuit/versions.js` `public/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
+| `public/circuit/diff.js` | Board diff by real geometry: parts, tracks, vias, texts, outline, pours, pad nets. Split or renumbered tracks are not a change |
 | `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
 | `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
 | `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
@@ -142,7 +144,8 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧹 Clean, review | `clean.js` fixes copper and wires, `review.js` lists layout problems |
 | 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
 | 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
+| 📄 Sheets | `sheets.js`: all sheets sit side by side in one space, `sheets` in the `.ahsch` holds name, paper and origin. An item belongs to the sheet it lies on. Same label name joins nets over sheets. KiCad export writes one file per sheet |
 | 🖨️ PDF | `print.js` turns a design into layer art and page layout, `pdf.js` writes vector PDF and the SVG preview, `pdfexport.js` is the dialog |
 | 🎯 KiCad match | `public/circuit/labels.js` holds text and junction layout for canvas and export. Pour holes joined by `solidPolygons`, round tracks by `trackPieces` in `geometry.js` |
-| ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG export, sheets, 4 layers |
+| ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG export, 4 layers |
 

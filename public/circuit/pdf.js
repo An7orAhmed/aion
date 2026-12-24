@@ -88,17 +88,17 @@ export async function renderPdf({ forms }, layout, title) {
   const alphas = [...new Set(items.map(item => item.alpha))]
   const states = `/ExtGState << ${alphas.map((alpha, index) => `/A${index} << /ca ${num(alpha)} /CA ${num(alpha)} >>`).join(' ')} >>`
   const xobjects = `/XObject << ${[...formIds].map(([, id]) => `/X${id} ${id} 0 R`).join(' ')} >>`
-  const [width, height] = layout.paper
   const pageIds = []
   for (const page of layout.pages) {
+    const [width, height] = page.paper
     const [pageId, contentId] = [reserve(), reserve()]
     pageIds.push(pageId)
     const draws = page.items.map(item => {
-      const { a, e, f } = placement(item, layout.frame)
+      const { a, e, f } = placement(item, item.frame || layout.frame)
       const matrix = [a * POINTS, 0, 0, -item.scale * POINTS, e * POINTS, (height - f) * POINTS].map(num).join(' ')
       return `q /A${alphas.indexOf(item.alpha)} gs ${matrix} cm /X${formIds.get(item.form)} Do Q`
     })
-    const caption = textCommands({ x: 8 * POINTS, y: 4 * POINTS, text: page.title, size: CAPTION_SIZE * POINTS, fill: CAPTION_COLOR }, 1)
+    const caption = page.plain ? '' : textCommands({ x: 8 * POINTS, y: 4 * POINTS, text: page.title, size: CAPTION_SIZE * POINTS, fill: CAPTION_COLOR }, 1)
     await setStream(contentId, '', [...draws, caption].join('\n'))
     set(pageId, `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${num(width * POINTS)} ${num(height * POINTS)}] /Resources << ${fonts} ${states} ${xobjects} >> /Contents ${contentId} 0 R >>`)
   }
@@ -136,7 +136,7 @@ const svgId = form => `print-${form.replace('.', '-')}`
 
 export const formsSvg = ({ forms }) => `<svg class="cv-pdf-defs" aria-hidden="true"><defs>${Object.entries(forms).map(([name, { clip, ops }]) => `<clipPath id="${svgId(name)}-clip"><rect x="${num(clip.x)}" y="${num(clip.y)}" width="${num(clip.w)}" height="${num(clip.h)}"/></clipPath><g id="${svgId(name)}" clip-path="url(#${svgId(name)}-clip)" stroke-linecap="round" stroke-linejoin="round">${ops.map(svgShape).join('')}</g>`).join('')}</defs></svg>`
 
-export const pageSvg = (page, { paper, frame }) => `<svg class="cv-pdf-page" viewBox="0 0 ${paper.join(' ')}" role="img" aria-label="${xml(page.title)}">${page.items.map(item => {
-  const { a, e, f } = placement(item, frame)
+export const pageSvg = (page, { frame }) => `<svg class="cv-pdf-page" viewBox="0 0 ${page.paper.join(' ')}" role="img" aria-label="${xml(page.title)}">${page.items.map(item => {
+  const { a, e, f } = placement(item, item.frame || frame)
   return `<use href="#${svgId(item.form)}" opacity="${item.alpha}" transform="matrix(${[a, 0, 0, item.scale, e, f].map(num).join(' ')})"/>`
-}).join('')}<text x="8" y="${paper[1] - 4}" font-size="${CAPTION_SIZE}" fill="${CAPTION_COLOR}">${xml(page.title)}</text></svg>`
+}).join('')}${page.plain ? '' : `<text x="8" y="${page.paper[1] - 4}" font-size="${CAPTION_SIZE}" fill="${CAPTION_COLOR}">${xml(page.title)}</text>`}</svg>`

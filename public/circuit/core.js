@@ -2,6 +2,7 @@ import { trackCornerRadius, tessellateTrack } from './geometry.js'
 import { runMultiAlgorithmDrc } from './drc.js'
 import { setPartDetails } from './bom.js'
 import { computeAllPours, joinPours } from './pour.js'
+import { newSheet, normalizeSheets, sheetIssues } from './sheets.js'
 
 export const GRID = { sch: 1.27, pcb: 0.25 }
 export const LAYERS = ['F.Cu', 'B.Cu']
@@ -23,7 +24,7 @@ export const round = value => Math.round(value * 1000) / 1000
 export const snap = (value, grid) => round(Math.round(value / grid) * grid)
 
 export const emptyDesign = kind => kind === 'sch'
-  ? { version: 1, kind, parts: [], wires: [], labels: [], texts: [], highlights: [], defs: {} }
+  ? { version: 1, kind, sheets: [newSheet('s1', 'Sheet 1')], parts: [], wires: [], labels: [], texts: [], highlights: [], defs: {} }
   : { version: 1, kind, outline: { x: 0, y: 0, w: 50, h: 40 }, parts: [], tracks: [], vias: [], texts: [], nets: {}, highlights: [], defs: {} }
 
 export const normalize = design => {
@@ -34,11 +35,12 @@ export const normalize = design => {
     if (!Number.isFinite(out.outline.x)) out.outline.x = 0
     if (!Number.isFinite(out.outline.y)) out.outline.y = 0
   }
+  if (design.kind === 'sch') out.sheets = normalizeSheets({ ...out, sheets: design.sheets })
   return out
 }
 
 export function newId(design, prefix) {
-  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights'].flatMap(key => (design[key] || []).map(item => item.id)))
+  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights', 'sheets'].flatMap(key => (design[key] || []).map(item => item.id)))
   let index = 1
   while (used.has(`${prefix}${index}`)) index++
   return `${prefix}${index}`
@@ -467,6 +469,7 @@ export function verifyBoard(design, options = {}) {
       const open = pinsOf(design, part).filter(pin => !connected.has(pin.key) && pin.type !== 'no_connect')
       if (open.length) report('warn', `${part.ref} open pins: ${open.map(pin => pin.num).join(', ')}`, [part.id])
     }
+    issues.push(...sheetIssues(design))
     return { issues, summary: { passes: 1, algorithms: ['schematic-erc'], shorts: 0, errors: issues.filter(i => i.level === 'error').length, warnings: issues.filter(i => i.level === 'warn').length, clean: issues.length === 0 } }
   }
   const state = boardState(design, { pours: true })
