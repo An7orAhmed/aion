@@ -250,6 +250,12 @@
 ## Circuit board shape and 3D
 - [x] Outline corner radius and edge notches in canvas, 3D, pour, DRC, router, Gerber, KiCad
 - [x] Footprint `model` field shows real 3D meshes
+- [x] 3D viewer rewrite: soft shadows, metal and mask shine, real drilled holes and vias, raised copper
+- [x] Realistic parts drawn from the footprint name (chips, SOT, SOIC, QFP, QFN, DIP, headers, terminals, capacitors, axial, TO-220, modules, switches), values printed on top
+- [x] USB-C and HDMI footprints get their mesh without a `model` field
+- [x] Smooth camera, fit, zoom at the pointer, pinch, spin, keys, hover and pick a part, save image
+- [x] Silkscreen labels in 3D sit where the canvas puts them, back side text reads right
+- [ ] Load STEP or WRL models
 
 ## Circuit BOM and LCSC
 - [x] Search LCSC from a BOM row, filled from value and package
@@ -299,3 +305,6 @@
 - [x] Learn page, project tab, template, AI setting and API removed. Old study folders stay on disk as normal projects
 - [x] UI icons from Lucide, technology and agent logos from Simple Icons and LobeHub
 - [x] Logos on project cards, templates, agents, channels and file lists
+
+## Tasks tab stats
+- [x] Total, Done, Left and Follow-ups cards in the project Tasks tab, click to filter

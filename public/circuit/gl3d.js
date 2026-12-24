@@ -1,0 +1,365 @@
+const SHADOW_SIZE = 2048
+
+const LIGHTING = `
+  uniform vec3 uEye;
+  uniform vec3 uLight;
+  uniform mat3 uView;
+  uniform mat4 uLightVp;
+  uniform highp sampler2DShadow uShadow;
+
+  float lit(vec3 at) {
+    vec3 p = (uLightVp * vec4(at, 1.0)).xyz * 0.5 + 0.5;
+    if (any(greaterThan(abs(p - 0.5), vec3(0.499)))) return 1.0;
+    float sum = 0.0;
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) sum += texture(uShadow, vec3(p.xy + vec2(x, y) * ${(1.3 / SHADOW_SIZE).toFixed(6)}, p.z - 0.0012));
+    return sum / 9.0;
+  }
+
+  vec3 shade(vec3 color, float metal, float rough, vec3 normal, vec3 at) {
+    vec3 base = pow(color, vec3(2.2));
+    vec3 toEye = normalize(uEye - at);
+    vec3 n = normalize(normal);
+    if (dot(n, toEye) < 0.0) n = -n;
+    float shadow = lit(at + n * 0.03);
+    float facing = max(dot(n, uLight), 0.0) * shadow;
+    vec3 halfway = normalize(uLight + toEye);
+    float power = mix(420.0, 10.0, sqrt(rough));
+    float glint = pow(max(dot(n, halfway), 0.0), power) * (power + 8.0) / 60.0 * facing;
+    vec3 r = uView * reflect(-toEye, n);
+    vec3 up = uView * n;
+    vec3 sky = mix(vec3(0.05, 0.055, 0.065), vec3(0.62, 0.68, 0.76), smoothstep(-0.6, 0.95, r.y));
+    sky += vec3(1.5) * smoothstep(0.72 - rough * 0.5, 0.98, dot(r, normalize(vec3(-0.35, 0.55, 0.75)))) * (1.0 - rough * 0.75);
+    vec3 f0 = mix(vec3(0.04), base, metal);
+    vec3 fresnel = f0 + (1.0 - f0) * pow(1.0 - max(dot(n, toEye), 0.0), 5.0) * (1.0 - rough) * 0.7;
+    vec3 ambient = mix(vec3(0.2, 0.2, 0.22), vec3(0.42, 0.44, 0.47), up.y * 0.5 + 0.5) * (0.72 + 0.28 * shadow);
+    vec3 result = base * (1.0 - metal) * (ambient + facing * 1.05) + fresnel * (sky * (0.45 + 0.55 * shadow) + glint) * mix(0.4, 1.0, metal);
+    result = result / (1.0 + max(max(result.r, max(result.g, result.b)) - 0.8, 0.0));
+    return pow(result, vec3(1.0 / 2.2));
+  }
+`
+
+const HEAD = '#version 300 es\nprecision highp float;\n'
+
+const SOLID_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec3 aNormal;
+  layout(location=2) in vec3 aColor;
+  layout(location=3) in vec2 aSurface;
+  layout(location=4) in float aId;
+  uniform mat4 uVp;
+  out vec3 vPos;
+  out vec3 vNormal;
+  out vec3 vColor;
+  out vec2 vSurface;
+  flat out float vId;
+  void main() {
+    vPos = aPos;
+    vNormal = aNormal;
+    vColor = aColor;
+    vSurface = aSurface;
+    vId = aId;
+    gl_Position = uVp * vec4(aPos, 1.0);
+  }`
+
+const SOLID_FS = `${HEAD}${LIGHTING}
+  in vec3 vPos;
+  in vec3 vNormal;
+  in vec3 vColor;
+  in vec2 vSurface;
+  flat in float vId;
+  uniform float uHover;
+  uniform float uPicked;
+  uniform vec3 uAccent;
+  out vec4 color;
+  void main() {
+    vec3 shaded = shade(vColor, vSurface.x, vSurface.y, vNormal, vPos);
+    float tint = vId < 0.0 ? 0.0 : abs(vId - uPicked) < 0.5 ? 0.5 : abs(vId - uHover) < 0.5 ? 0.24 : 0.0;
+    color = vec4(mix(shaded, uAccent, tint), 1.0);
+  }`
+
+const FACE_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in float aSide;
+  layout(location=2) in vec2 aUv;
+  uniform mat4 uVp;
+  out vec3 vPos;
+  out vec2 vUv;
+  flat out float vSide;
+  void main() {
+    vPos = aPos;
+    vUv = aUv;
+    vSide = aSide;
+    gl_Position = uVp * vec4(aPos, 1.0);
+  }`
+
+const FACE_FS = `${HEAD}${LIGHTING}
+  in vec3 vPos;
+  in vec2 vUv;
+  flat in float vSide;
+  uniform sampler2D uColor;
+  uniform sampler2D uSurface;
+  uniform vec2 uTexel;
+  out vec4 color;
+  void main() {
+    vec3 surface = texture(uSurface, vUv).rgb;
+    if (surface.b > 0.5) discard;
+    float dx = texture(uSurface, vUv + vec2(uTexel.x, 0.0)).g - texture(uSurface, vUv - vec2(uTexel.x, 0.0)).g;
+    float dy = texture(uSurface, vUv + vec2(0.0, uTexel.y)).g - texture(uSurface, vUv - vec2(0.0, uTexel.y)).g;
+    vec3 normal = normalize(vec3(-dx * 0.9, dy * 0.9, vSide));
+    color = vec4(shade(texture(uColor, vUv).rgb, surface.r, mix(0.34, 0.24, surface.r), normal, vPos), 1.0);
+  }`
+
+const LABEL_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec2 aUv;
+  uniform mat4 uVp;
+  out vec2 vUv;
+  void main() {
+    vUv = aUv;
+    gl_Position = uVp * vec4(aPos, 1.0);
+  }`
+
+const LABEL_FS = `${HEAD}
+  in vec2 vUv;
+  uniform sampler2D uAtlas;
+  out vec4 color;
+  void main() {
+    vec4 ink = texture(uAtlas, vUv);
+    color = vec4(ink.rgb, ink.a) * 0.88;
+  }`
+
+const DEPTH_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  uniform mat4 uVp;
+  void main() { gl_Position = uVp * vec4(aPos, 1.0); }`
+
+const DEPTH_FS = `${HEAD}
+  void main() {}`
+
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+export const unit = v => {
+  const length = Math.hypot(...v) || 1
+  return v.map(value => value / length)
+}
+
+const multiply = (a, b) => {
+  const out = new Float32Array(16)
+  for (let column = 0; column < 4; column++) {
+    for (let row = 0; row < 4; row++) {
+      for (let k = 0; k < 4; k++) out[column * 4 + row] += a[k * 4 + row] * b[column * 4 + k]
+    }
+  }
+  return out
+}
+
+const viewMatrix = ({ right, up, back, eye }) => new Float32Array([
+  right[0], up[0], back[0], 0,
+  right[1], up[1], back[1], 0,
+  right[2], up[2], back[2], 0,
+  -dot(right, eye), -dot(up, eye), -dot(back, eye), 1
+])
+
+const perspective = (tangent, aspect, near, far) => new Float32Array([
+  1 / (tangent * aspect), 0, 0, 0,
+  0, 1 / tangent, 0, 0,
+  0, 0, (far + near) / (near - far), -1,
+  0, 0, 2 * far * near / (near - far), 0
+])
+
+const orthographic = (size, depth) => new Float32Array([1 / size, 0, 0, 0, 0, 1 / size, 0, 0, 0, 0, -1 / depth, 0, 0, 0, 0, 1])
+
+function program(gl, vertex, fragment) {
+  const built = gl.createProgram()
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const shader = gl.createShader(type)
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(shader))
+    gl.attachShader(built, shader)
+  }
+  gl.linkProgram(built)
+  if (!gl.getProgramParameter(built, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(built))
+  const cache = new Map()
+  return { id: built, at: name => cache.has(name) ? cache.get(name) : cache.set(name, gl.getUniformLocation(built, name)).get(name) }
+}
+
+export function createRenderer(gl) {
+  const programs = { solid: program(gl, SOLID_VS, SOLID_FS), face: program(gl, FACE_VS, FACE_FS), label: program(gl, LABEL_VS, LABEL_FS), depth: program(gl, DEPTH_VS, DEPTH_FS) }
+  const meshes = {}
+  const textures = {}
+  const texels = {}
+  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic')
+
+  const shadowMap = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, shadowMap)
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE)
+  const shadowTarget = gl.createFramebuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER, shadowTarget)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadowMap, 0)
+  gl.drawBuffers([gl.NONE])
+  gl.readBuffer(gl.NONE)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+  const setMesh = (name, data, sizes) => {
+    const mesh = meshes[name] ||= { array: gl.createVertexArray(), buffer: gl.createBuffer() }
+    const stride = sizes.reduce((sum, size) => sum + size, 0)
+    gl.bindVertexArray(mesh.array)
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW)
+    let offset = 0
+    sizes.forEach((size, index) => {
+      gl.enableVertexAttribArray(index)
+      gl.vertexAttribPointer(index, size, gl.FLOAT, false, stride * 4, offset * 4)
+      offset += size
+    })
+    gl.bindVertexArray(null)
+    mesh.count = data.length / stride
+  }
+
+  const setTexture = (name, image) => {
+    const texture = textures[name] ||= gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, name === 'atlas')
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
+    texels[name] = [1 / image.width, 1 / image.height]
+  }
+
+  const drawMesh = (name, first = 0, count = meshes[name]?.count) => {
+    if (!count) return
+    gl.bindVertexArray(meshes[name].array)
+    gl.drawArrays(gl.TRIANGLES, first, count)
+  }
+
+  const bind = (unitIndex, texture, location) => {
+    gl.activeTexture(gl.TEXTURE0 + unitIndex)
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.uniform1i(location, unitIndex)
+  }
+
+  const render = ({ camera, radius, showParts, hover, picked, accent }) => {
+    const { right, up, back, eye, distance, tangent, aspect } = camera
+    const light = unit([0, 1, 2].map(k => right[k] * -0.5 + up[k] * 0.62 + back[k] * 0.72))
+    const lightRight = unit(cross(up, light))
+    const lightView = viewMatrix({ right: lightRight, up: cross(light, lightRight), back: light, eye: [0, 0, 0] })
+    const lightVp = multiply(orthographic(radius, radius * 1.5), lightView)
+    const nearest = Math.hypot(...eye) - radius
+    const view = viewMatrix(camera)
+    const vp = multiply(perspective(tangent, aspect, Math.max(distance * 0.03, nearest, 0.2), Math.hypot(...eye) + radius * 1.1), view)
+
+    gl.enable(gl.DEPTH_TEST)
+    gl.disable(gl.BLEND)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shadowTarget)
+    gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE)
+    gl.clear(gl.DEPTH_BUFFER_BIT)
+    gl.enable(gl.POLYGON_OFFSET_FILL)
+    gl.polygonOffset(1.5, 2)
+    gl.useProgram(programs.depth.id)
+    gl.uniformMatrix4fv(programs.depth.at('uVp'), false, lightVp)
+    drawMesh('faces')
+    drawMesh('walls')
+    if (showParts) drawMesh('parts')
+    gl.disable(gl.POLYGON_OFFSET_FILL)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+
+    const use = shader => {
+      gl.useProgram(shader.id)
+      gl.uniformMatrix4fv(shader.at('uVp'), false, vp)
+      gl.uniform3fv(shader.at('uEye'), eye)
+      gl.uniform3fv(shader.at('uLight'), light)
+      gl.uniformMatrix3fv(shader.at('uView'), false, [right[0], up[0], back[0], right[1], up[1], back[1], right[2], up[2], back[2]])
+      gl.uniformMatrix4fv(shader.at('uLightVp'), false, lightVp)
+      bind(0, shadowMap, shader.at('uShadow'))
+    }
+
+    use(programs.face)
+    const half = (meshes.faces?.count || 0) / 2
+    for (const [index, side] of ['F', 'B'].entries()) {
+      if (!textures[`color${side}`]) continue
+      bind(1, textures[`color${side}`], programs.face.at('uColor'))
+      bind(2, textures[`surface${side}`], programs.face.at('uSurface'))
+      gl.uniform2fv(programs.face.at('uTexel'), texels[`surface${side}`])
+      drawMesh('faces', index * half, half)
+    }
+
+    use(programs.solid)
+    gl.uniform1f(programs.solid.at('uHover'), hover)
+    gl.uniform1f(programs.solid.at('uPicked'), picked)
+    gl.uniform3fv(programs.solid.at('uAccent'), accent)
+    drawMesh('walls')
+    if (!showParts) return
+    drawMesh('parts')
+    if (!textures.atlas) return
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.depthMask(false)
+    gl.useProgram(programs.label.id)
+    gl.uniformMatrix4fv(programs.label.at('uVp'), false, vp)
+    bind(1, textures.atlas, programs.label.at('uAtlas'))
+    drawMesh('labels')
+    gl.depthMask(true)
+  }
+
+  return {
+    maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    setFaces: data => setMesh('faces', data, [3, 1, 2]),
+    setWalls: data => setMesh('walls', data, [3, 3, 3, 2, 1]),
+    setParts: data => setMesh('parts', data, [3, 3, 3, 2, 1]),
+    setLabels: (data, atlas) => {
+      setMesh('labels', data, [3, 2])
+      setTexture('atlas', atlas)
+    },
+    setFaceImages: (side, color, surface) => {
+      setTexture(`color${side}`, color)
+      if (surface) setTexture(`surface${side}`, surface)
+    },
+    render
+  }
+}
+
+export function packLabels(labels) {
+  const size = 2048
+  const row = 64
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  ctx.font = '600 44px ui-monospace, "SF Mono", Menlo, monospace'
+  ctx.textBaseline = 'middle'
+  const slots = new Map()
+  const vertices = []
+  let [x, y] = [0, 0]
+  for (const label of labels) {
+    const text = label.text.slice(0, 24)
+    const key = `${label.color}|${text}`
+    if (!slots.has(key)) {
+      const width = Math.ceil(ctx.measureText(text).width) + 12
+      if (x + width > size) [x, y] = [0, y + row]
+      if (y + row > size) break
+      ctx.fillStyle = label.color
+      ctx.fillText(text, x + 6, y + row / 2)
+      slots.set(key, { x, y, width })
+      x += width
+    }
+    const slot = slots.get(key)
+    const scale = Math.min(label.w / slot.width, label.h / (row * 0.72), 2.4 / row)
+    const [halfW, halfH] = [slot.width * scale / 2, row * scale / 2]
+    const corner = (sx, sy) => [...label.point(sx * halfW, sy * halfH), (slot.x + (sx + 1) / 2 * slot.width) / size, (slot.y + (sy + 1) / 2 * row) / size]
+    const [a, b, c, d] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
+    vertices.push(...a, ...b, ...c, ...a, ...c, ...d)
+  }
+  return { vertices, canvas }
+}

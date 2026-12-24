@@ -40,6 +40,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/kaggle.js` `public/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
 | `lib/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
 | `public/circuit/` | Shared design model, nets, checks, built in parts (browser and Node) |
+| `public/circuit/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
 | `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
 | `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
 | `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
