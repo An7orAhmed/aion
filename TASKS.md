@@ -239,3 +239,10 @@
 - [x] One ring counter per project instead of process pills
 - [x] Hover popover: process list with port, pid, uptime, logs, terminate
 - [x] Fix Home crash when a nested project is placed before its parent
+
+## Model refresh
+- [x] Claude list: Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2
+- [x] Prices for Opus 5.6 and Sonnet 5.6
+- [x] Daily scan of the Models API, hourly check, `GET /api/models`, `POST /api/models/scan`
+- [x] Toast when a scan finds new models
+- [ ] Add prices by hand when a scan finds a model with no price

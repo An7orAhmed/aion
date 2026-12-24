@@ -22,6 +22,7 @@ import { getPrices, setPrices } from './lib/pricing.js'
 import { PACKAGES, detect, agentStatus, install, uninstall, resetConfig, clearConfig, removeLeftovers, getJob, listJobs } from './lib/manager.js'
 import { listTrash, restoreTrash, purgeTrash } from './lib/trash.js'
 import { saveProvider, deleteProvider } from './lib/providers.js'
+import { scanModels, modelStatus, startModelScan } from './lib/models.js'
 import { createRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, listRuns, getRun, runOptions, initRuns } from './lib/runs.js'
 import { listCommands } from './lib/commands.js'
 import { routeChat } from './lib/chatroute.js'
@@ -181,6 +182,8 @@ route('POST', '/api/runs/:id/stop', ({ params }) => stopRun(params.id))
 route('DELETE', '/api/runs/:id', ({ params }) => deleteRun(params.id))
 route('POST', '/api/providers', ({ body }) => saveProvider(body))
 route('DELETE', '/api/providers', ({ body }) => deleteProvider(body.id))
+route('GET', '/api/models', () => modelStatus())
+route('POST', '/api/models/scan', () => scanModels())
 
 async function external(projects) {
   const own = new Set(listProcs().filter(p => p.status === 'running').flatMap(p => p.urls.map(u => Number(u.split(':').pop().split('/')[0]))))
@@ -552,4 +555,5 @@ server.listen(PORT, HOST, () => {
   ensureScan().catch(e => console.error(e))
   knownProjects().catch(() => {})
   startWatchers()
+  startModelScan()
 })

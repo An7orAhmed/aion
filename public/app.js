@@ -763,6 +763,7 @@ subscribe('changed', ({ topic }) => {
   }, Math.max(1500, 15000 - (Date.now() - lastRefresh)))
 })
 
+subscribe('models', ({ added }) => toast(`New models: ${added.join(', ')}`))
 connect()
 const [agents, settings] = await Promise.all([api('/api/agents'), api('/api/settings').catch(() => ({}))])
 state.agents = agents

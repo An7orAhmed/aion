@@ -20,6 +20,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/plugins.js` | Claude plugins and marketplaces, other agents' extensions |
 | `lib/sessions.js` | Claude and Codex history, transcripts, token usage with cache |
 | `lib/savers.js` | rtk and caveman status |
+| `lib/models.js` | Daily Claude model scan from the Models API (OAuth token or `ANTHROPIC_API_KEY`), newest per family in `~/.agent-hub/models.json`, toast on new models |
 | `lib/pricing.js` | Model prices ($/1M tokens), user overrides in `~/.agent-hub/prices.json` |
 | `lib/insights.js` | Cost, streaks, heatmap, tools, budgets, live sessions |
 | `lib/tracker.js` | Projects (TASKS.md, branch), conversation logs and follow-ups from `~/.agents/conversations` |
