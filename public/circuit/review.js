@@ -2,6 +2,7 @@ import { boardPads, defOf, pinsOf, pointToPadDistance, schematicNets, segmentDis
 import { shapeBounds } from './edit.js'
 import { isGround, isPower, netWidth } from './netclass.js'
 import { normalizePours } from './pour.js'
+import { copperQuality, qualityTotals } from './quality.js'
 
 const CAP_REACH = 5
 const MANY_VIAS = 6
@@ -133,6 +134,10 @@ function reviewBoard(pcb) {
       if (distance > CAP_REACH) found.push(caps.length ? `${part.ref} ${net}: nearest capacitor is ${distance.toFixed(1)}mm away, keep it under ${CAP_REACH}mm` : `${part.ref} ${net}: no capacitor to ground`)
     }
   }
+
+  const flaws = qualityTotals(copperQuality(pcb, pads))
+  const count = Object.values(flaws).reduce((sum, value) => sum + value, 0)
+  if (count) found.push(`${count} copper flaws, run polish: ${Object.entries(flaws).filter(([, value]) => value).map(([kind, value]) => `${kind} ${value}`).join(', ')}`)
 
   const poured = new Set(normalizePours(pcb).map(pour => pour.net))
   for (const net of new Set(pcb.tracks.map(track => track.net).filter(Boolean))) {

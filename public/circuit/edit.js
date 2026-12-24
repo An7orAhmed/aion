@@ -111,6 +111,7 @@ export function rectSelect(design, rect, crossing) {
     if (hit) keys.push(part.id)
   }
   for (const item of ['labels', 'vias', 'texts'].flatMap(key => design[key] || [])) if (inside([item.x, item.y])) keys.push(item.id)
+  for (const zone of design.pours || []) if (zone.points?.every(inside)) keys.push(zone.id)
   for (const line of linesOf(design)) {
     const hits = segsOf(line.points).map(seg => (crossing ? segHitsRect(seg, rect) : inside(seg[0]) && inside(seg[1])))
     if (hits.length && hits.every(Boolean)) keys.push(line.id)
@@ -133,6 +134,7 @@ function runsOf(points, keep) {
 export function deleteKeys(design, keys) {
   const { whole, segs } = splitKeys(keys)
   for (const key of [...LISTS, ...LINES, 'highlights']) if (design[key]) design[key] = design[key].filter(item => !whole.has(item.id) && !whole.has(item.ref))
+  if (design.pours) design.pours = design.pours.filter(pour => !whole.has(pour.id))
   for (const key of LINES) for (const line of [...(design[key] || [])]) {
     const drop = segs.get(line.id)
     if (!drop) continue
@@ -222,6 +224,7 @@ export function moveKeys(design, keys, dx, dy, { rubber = true, grid = 1.27 } = 
     if (key !== 'texts') moving.add(ptKey([item.x, item.y]))
     ;[item.x, item.y] = shift([item.x, item.y])
   }
+  for (const zone of design.pours || []) if (zone.points && whole.has(zone.id)) zone.points = zone.points.map(shift)
   const lines = linesOf(design)
   for (const line of lines) {
     if (whole.has(line.id)) {

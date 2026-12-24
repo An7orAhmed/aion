@@ -1,4 +1,4 @@
-import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
+import { trackCornerRadius, tessellateTrack, outlineProbe, ringProbe } from './geometry.js'
 import { netClearance } from './netclass.js'
 
 const pourCache = new Map()
@@ -35,6 +35,9 @@ function withDefaults(p, idx) {
     thermalRelief: p.thermalRelief !== false,
     spokeWidth: Math.max(0.2, Number(p.spokeWidth) || 0.35),
     thermalGap: Math.max(0.18, Number(p.thermalGap) || 0.25),
+    minWidth: Math.max(0, Number(p.minWidth) || 0),
+    priority: Number(p.priority) || 0,
+    points: Array.isArray(p.points) && p.points.length > 2 ? p.points : null,
     bounds: p.bounds || null,
     keepouts: Array.isArray(p.keepouts) ? p.keepouts : [],
     removeIslands: p.removeIslands === 'all' ? 'all' : p.removeIslands !== false,
@@ -76,6 +79,61 @@ function padDist(px, py, pad) {
   const dx = Math.max(0, Math.abs(px - pad.x) - (rw * 0.5 - r))
   const dy = Math.max(0, Math.abs(py - pad.y) - (rh * 0.5 - r))
   return Math.max(0, Math.hypot(dx, dy) - r)
+}
+
+const areaOf = ({ points, bounds }) => points
+  ? Math.abs(points.reduce((sum, [ax, ay], index) => {
+    const [bx, by] = points[(index + 1) % points.length]
+    return sum + ax * by - bx * ay
+  }, 0)) / 2
+  : bounds ? bounds.w * bounds.h : Infinity
+
+export const pourOrder = pours => pours
+  .map((pour, index) => ({ pour, index, area: areaOf(pour) }))
+  .sort((a, b) => a.pour.priority - b.pour.priority || (a.area === b.area ? 0 : b.area - a.area) || a.index - b.index)
+  .map(({ pour }) => pour)
+
+function zonesAbove(pcb, pourDef) {
+  const order = pourOrder(normalizePours(pcb).filter(pour => pour.layer === pourDef.layer))
+  const own = order.findIndex(pour => pour.id === pourDef.id)
+  return order.slice(own + 1).filter(pour => pour.points && pour.net !== pourDef.net)
+}
+
+function squaredDistances(isTarget, cols, rows) {
+  const [far, longest] = [1e12, Math.max(cols, rows)]
+  const field = Float64Array.from({ length: cols * rows }, (_, index) => isTarget(index) ? 0 : far)
+  const [line, hull, bounds] = [new Float64Array(longest), new Int32Array(longest), new Float64Array(longest + 1)]
+  const sweep = (count, start, stride) => {
+    for (let i = 0; i < count; i++) line[i] = field[start + i * stride]
+    let last = 0
+    hull[0] = 0
+    bounds[0] = -Infinity
+    bounds[1] = Infinity
+    for (let i = 1; i < count; i++) {
+      let cut = 0
+      do {
+        const j = hull[last]
+        cut = (line[i] + i * i - line[j] - j * j) / (2 * i - 2 * j)
+      } while (cut <= bounds[last] && --last >= 0)
+      hull[++last] = i
+      bounds[last] = cut
+      bounds[last + 1] = Infinity
+    }
+    for (let i = 0, k = 0; i < count; i++) {
+      while (bounds[k + 1] < i) k++
+      field[start + i * stride] = (i - hull[k]) ** 2 + line[hull[k]]
+    }
+  }
+  for (let column = 0; column < cols; column++) sweep(rows, column, cols)
+  for (let row = 0; row < rows; row++) sweep(cols, row * cols, 1)
+  return field
+}
+
+function dropThinCopper(sdf, cols, rows, step, minWidth) {
+  const reach = minWidth / 2 + step / 2
+  const toEdge = squaredDistances(index => sdf[index] <= 0, cols, rows)
+  const toCore = squaredDistances(index => toEdge[index] * step * step >= reach * reach, cols, rows)
+  for (let index = 0; index < sdf.length; index++) sdf[index] = Math.min(sdf[index], reach + Math.SQRT2 * step - Math.sqrt(toCore[index]) * step)
 }
 
 function rdpOpen(pts, tolSq) {
@@ -229,7 +287,7 @@ function pourSignature(pcb, pourDef, step) {
     (pcb.parts || []).map(p => [p.id, p.x, p.y, p.rot, p.side, p.footprint]),
     (pcb.tracks || []).filter(t => t.layer === pourDef.layer).map(t => [t.id, t.net, t.width, t.radius, t.points]),
     (pcb.vias || []).map(v => [v.id, v.net, v.x, v.y, v.size, v.drill]),
-    pcb.nets, pcb.classes
+    pcb.nets, pcb.classes, zonesAbove(pcb, pourDef)
   ])
 }
 
@@ -278,14 +336,15 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const cr = pourDef.cornerRadius
   const shaped = Boolean(pcb.outline?.notches?.length || pcb.outline?.radius > 0.8)
   const edgeDistance = outlineProbe(pcb.outline)
+  const zoneDistance = pourDef.points && ringProbe(pourDef.points)
 
   for (let gy = 0; gy <= rows; gy++) {
     const y = oy + gy * effStep
     const rowOff = gy * stride
     for (let gx = 0; gx <= cols; gx++) {
       const x = ox + gx * effStep
-      const inset = sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
-      sdf[rowOff + gx] = shaped ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
+      const inset = zoneDistance ? zoneDistance(x, y) : sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
+      sdf[rowOff + gx] = shaped || zoneDistance ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
     }
   }
 
@@ -322,7 +381,15 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
   const clearanceTo = net => netClearance(pcb, net, ownClearance)
   const padMargin = effStep * 1.5
+  for (const { net, points, clearance } of zonesAbove(pcb, pourDef)) {
+    const probe = ringProbe(points)
+    const gap = Math.max(clearanceTo(net), clearance)
+    const [xs, ys] = [0, 1].map(axis => points.map(point => point[axis]))
+    const m = gap + padMargin
+    applyRect(Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...ys) - m, Math.max(...ys) + m, (x, y) => -probe(x, y) - gap)
+  }
   const sameNetSeeds = []
+  const ownPads = []
 
   for (const pad of pads) {
     if (!pad.layers.includes(pourDef.layer)) continue
@@ -330,18 +397,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     const ry = (pad.rh ?? pad.h) * 0.5
     if (pad.net && pad.net === pourDef.net) {
       sameNetSeeds.push([pad.x, pad.y])
-      if (pourDef.thermalRelief) {
-        const tg = pourDef.thermalGap
-        const sw = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
-        const m = tg + padMargin
-        applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
-          const pd = padDist(x, y, pad)
-          const dOuter = pd - tg
-          const dInner = 0.04 - pd
-          const dSpoke = Math.max(sw - Math.abs(x - pad.x), sw - Math.abs(y - pad.y))
-          return Math.max(dOuter, dInner, dSpoke)
-        })
-      }
+      if (pourDef.thermalRelief) ownPads.push([pad, rx, ry])
       continue
     }
     const drillR = pad.drill ? pad.drill * 0.5 + 0.5 : 0
@@ -381,6 +437,21 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     const r = Math.max((via.size || 0.7) * 0.5 + clearanceTo(via.net), (via.drill || 0.35) * 0.5 + 0.5)
     const m = r + padMargin
     applyRect(via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
+  }
+
+  if (pourDef.minWidth) dropThinCopper(sdf, stride, rows + 1, effStep, pourDef.minWidth)
+
+  for (const [pad, rx, ry] of ownPads) {
+    const tg = pourDef.thermalGap
+    const sw = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
+    const m = tg + padMargin
+    applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
+      const pd = padDist(x, y, pad)
+      const dOuter = pd - tg
+      const dInner = 0.04 - pd
+      const dSpoke = Math.max(sw - Math.abs(x - pad.x), sw - Math.abs(y - pad.y))
+      return Math.max(dOuter, dInner, dSpoke)
+    })
   }
 
   let islandsRemoved = 0

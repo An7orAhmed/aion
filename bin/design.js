@@ -9,8 +9,13 @@ import path from 'node:path'
 import { check, verifyBoard, pinsOf, schematicNets, boardState, snap, findPin, GRID, LAYERS, JLCPCB } from '../public/circuit/core.js'
 import { routeConnection, autoRoute, suggestTrackWidth } from '../public/circuit/router.js'
 import { computeAllPours } from '../public/circuit/pour.js'
+import { addZone, setBoardPours, updateZone, zoneById, zonesOf } from '../public/circuit/zones.js'
 import { setPartDetails } from '../public/circuit/bom.js'
 import { cleanDesign } from '../public/circuit/clean.js'
+import { alignParts } from '../public/circuit/align.js'
+import { polishBoard } from '../public/circuit/polish.js'
+import { TRACK_STYLES, fitCorners, setTrackStyle } from '../public/circuit/trackstyle.js'
+import { netStyle } from '../public/circuit/netclass.js'
 import { reviewDesign } from '../public/circuit/review.js'
 import { RULES } from '../lib/circuit/rules.js'
 import { PAPERS, addSheet, nearestSheet, removeSheet, sheetSize, splitSheets, updateSheet } from '../public/circuit/sheets.js'
@@ -33,11 +38,19 @@ const HELP = `design <command>
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
   autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds]
   pour <pcb> [--layer F.Cu|B.Cu|both] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
+  zone <pcb>
+  zone <pcb> add "x,y x,y x,y ..." [--net GND] [--layer B.Cu] [--clearance 0.5] [--min-width 0.5] [--solid] [--gap 0.25] [--spoke 0.35] [--priority n]
+  zone <pcb> set <id> ["x,y x,y x,y ..."] [same flags, --thermal]
+  zone <pcb> remove <id>
   outline <pcb> <width> <height>
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
-  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--priority n] [--off]
+  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--priority n] [--off]
+  gap <pcb> [mm]
+  style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
+  align <pcb> [--limit 0.3] [--dry]
+  polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry]
   check <file> [--passes 2]
   review <file>
   clean <file> [--dry]`
@@ -48,7 +61,9 @@ const { values: flags, positionals } = parseArgs({
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
     radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
+    'min-width': { type: 'string' }, gap: { type: 'string' }, spoke: { type: 'string' }, solid: { type: 'boolean' }, thermal: { type: 'boolean' },
     sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
+    isolation: { type: 'string' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
     direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
@@ -90,6 +105,8 @@ async function edit(file, change) {
   await writeDesign(file, design, stamp)
   console.log(message || 'ok')
 }
+
+const problemsIn = design => check(design).filter(issue => issue.level === 'error' || issue.text.startsWith('Unrouted')).length
 
 const commands = {
   async search() {
@@ -180,7 +197,10 @@ const commands = {
     const clearance = Number(flags.clearance) || JLCPCB.clearance
     if (flags.direct || flags.via?.length) {
       const id = newId(design, 't')
-      design.tracks.push({ id, net, layer: layer || 'F.Cu', width, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] })
+      const track = { id, net, layer: layer || 'F.Cu', width, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] }
+      design.tracks.push(track)
+      if (flags.radius !== undefined) track.radius = Math.max(0, Number(flags.radius) || 0)
+      else fitCorners(design, [track], { clearance })
       const issues = check(design).filter(issue => issue.level === 'error')
       return [`track ${id} (${width}mm)`, ...issues.map(issue => issue.text)].join('\n')
     }
@@ -217,9 +237,8 @@ const commands = {
   }),
   pour: () => edit(args[0], design => {
     if (flags.off) {
-      delete design.pour
-      delete design.pours
-      return 'pours removed'
+      setBoardPours(design, [])
+      return 'pours removed, zones stay'
     }
     const layerArg = flags.layer || 'both'
     const layers = layerArg === 'both' ? ['F.Cu', 'B.Cu'] : [layerArg]
@@ -227,14 +246,33 @@ const commands = {
     const net = flags.net || 'GND'
     const clearance = Math.max(0.2, Number(flags.clearance) || 0.3)
     const cornerRadius = Math.max(0, Number(flags.radius ?? 0.9))
-    design.pour = layers.length === 2 ? { layer: 'B.Cu', layers, net } : { layer: layers[0], net }
-    design.pours = layers.map(layer => ({
-      id: `pour_${layer === 'F.Cu' ? 'f' : 'b'}`,
-      layer, net, clearance, cornerRadius, thermalRelief: true, removeIslands: true
-    }))
+    setBoardPours(design, layers, { net, clearance, cornerRadius, removeIslands: true })
     const computed = computeAllPours(design, boardState(design).pads, { step: 0.25 })
     return computed.map(p => `pour ${p.pour.layer} (${p.pour.net}): ${p.stats.areaMm2}mm², ${p.stats.rings} rounded rings, ${p.stats.islandsRemoved} dead-copper cells removed`).join('\n')
   }),
+  async zone() {
+    const [file, action, ...rest] = args
+    const report = design => {
+      const zones = new Set(zonesOf(design).map(zone => zone.id))
+      return computeAllPours(design, boardState(design).pads, { step: 0.25 }).filter(({ pour }) => zones.has(pour.id))
+        .map(({ pour, stats }) => `${pour.id} ${pour.layer} ${pour.net} ${stats.areaMm2}mm² clearance ${pour.clearance} min width ${pour.minWidth} ${pour.thermalRelief ? 'thermal' : 'solid'} | ${pour.points.map(corner => corner.join()).join(' ')}`).join('\n') || 'no zones'
+    }
+    if (!action) return console.log(report(await fillDefs((await readDesign(file)).design)))
+    const corners = text => text.trim().split(/\s+/).map(point)
+    const connection = flags.solid ? false : flags.thermal ? true : undefined
+    const settings = { net: flags.net, layer: flags.layer, clearance: flags.clearance, minWidth: flags['min-width'], thermalGap: flags.gap, spokeWidth: flags.spoke, thermalRelief: connection, ...(flags.priority !== undefined && { priority: Number(flags.priority) }) }
+    if (flags.layer && !LAYERS.includes(flags.layer)) throw new Error('Layer is F.Cu or B.Cu')
+    return edit(file, design => {
+      if (design.kind !== 'pcb') throw new Error('Only a board has zones')
+      if (action === 'add') addZone(design, corners(rest.join(' ')), { ...settings, layer: flags.layer || 'B.Cu' })
+      else if (action === 'set') updateZone(design, rest[0], { ...settings, ...(rest[1] && { points: corners(rest.slice(1).join(' ')) }) })
+      else if (action === 'remove') {
+        if (!zoneById(design, rest[0])) throw new Error(`No zone ${rest[0]}`)
+        design.pours = design.pours.filter(pour => pour.id !== rest[0])
+      } else throw new Error('Use zone add, set or remove')
+      return report(design)
+    })
+  },
   outline: () => edit(args[0], design => {
     design.outline = { ...design.outline, w: Number(args[1]), h: Number(args[2]) }
   }),
@@ -259,7 +297,7 @@ const commands = {
     }
     const rule = { ...design.classes[name] }
     if (flags.nets) rule.nets = flags.nets.split(',').map(net => net.trim()).filter(Boolean)
-    for (const key of ['width', 'clearance', 'priority']) {
+    for (const key of ['width', 'clearance', 'isolation', 'priority']) {
       if (flags[key] === undefined) continue
       const value = Number(flags[key])
       if (!Number.isFinite(value) || (key !== 'priority' && value <= 0)) throw new Error(`Bad ${key} ${flags[key]}`)
@@ -269,6 +307,60 @@ const commands = {
     design.classes[name] = rule
     return `${name} ${JSON.stringify(rule)}`
   }),
+  gap: () => edit(args[0], design => {
+    if (args[1] === undefined) return `track gap ${design.trackGap || 'not set'}`
+    const value = Number(args[1])
+    if (!Number.isFinite(value) || value < 0) throw new Error(`Bad gap ${args[1]}`)
+    if (value) design.trackGap = value
+    else delete design.trackGap
+    return `track gap ${value || 'removed'}`
+  }),
+  async style() {
+    const [file, style] = args
+    const { design, stamp } = await readDesign(file)
+    if (design.kind !== 'pcb') throw new Error('Only a board has a track style')
+    await fillDefs(design)
+    if (!style) {
+      const groups = Object.fromEntries(['curved', 'straight'].map(name => [name, [...new Set(design.tracks.filter(track => netStyle(design, track.net, track.width) === name).map(track => track.net || 'no net'))]]))
+      return console.log([`style ${design.trackStyle || 'curved'}, choices: ${TRACK_STYLES.join(', ')}`, ...Object.entries(groups).map(([name, nets]) => `${name}: ${nets.join(' ') || 'none'}`)].join('\n'))
+    }
+    const nets = flags.nets?.split(',').map(net => net.trim()).filter(Boolean)
+    const before = problemsIn(design)
+    const { changed, curved, straight, limited } = setTrackStyle(design, style, { nets, radius: flags.radius === undefined ? undefined : Number(flags.radius) })
+    const after = problemsIn(design)
+    if (after > before) throw new Error(`Not saved, errors and open nets would go from ${before} to ${after}`)
+    if (!flags.dry) await writeDesign(file, design, stamp)
+    console.log([
+      `${nets ? nets.join(', ') : 'board'} ${style}: ${changed} tracks changed, ${curved} with curves, ${straight} with straight corners`,
+      ...(limited.length ? [`no room for the wanted corner: ${limited.join(' ')}`] : []),
+      `errors and open nets ${before} to ${after}${flags.dry ? ', dry run, nothing saved' : ''}`
+    ].join('\n'))
+  },
+  async align() {
+    const { design, stamp } = await readDesign(args[0])
+    if (design.kind !== 'pcb') throw new Error('Only a board can be aligned')
+    const moved = alignParts(await fillDefs(design), { limit: Number(flags.limit) || 0.3 })
+    if (moved.length && !flags.dry) await writeDesign(args[0], design, stamp)
+    console.log([`${moved.length} parts moved${flags.dry ? ', dry run, nothing saved' : ''}`, ...moved.map(({ ref, dx, dy }) => `${ref} ${dx},${dy}`)].join('\n'))
+  },
+  async polish() {
+    const { design, stamp } = await readDesign(args[0])
+    if (design.kind !== 'pcb') throw new Error('Only a board can be polished')
+    const widths = Object.fromEntries((flags.wide || []).map(text => {
+      const [net, sizes = ''] = text.split('=')
+      const list = sizes.split(',').map(Number)
+      if (!design.nets[net] || !list.every(size => size > 0)) throw new Error(`Bad --wide ${text}, use GND=1.6,1`)
+      return [net, list.sort((a, b) => b - a)]
+    }))
+    const errorsOf = () => problemsIn(design)
+    await fillDefs(design)
+    const start = errorsOf()
+    const { before, after } = polishBoard(design, { widths, rounds: Number(flags.rounds) || 3, timeMs: (Number(flags.time) || 120) * 1000, log: console.log })
+    const end = errorsOf()
+    if (end > start) throw new Error(`Not saved, errors and open nets would go from ${start} to ${end}`)
+    if (!flags.dry) await writeDesign(args[0], design, stamp)
+    console.log(`copper flaws ${before} to ${after}, errors and open nets ${start} to ${end}${flags.dry ? ', dry run, nothing saved' : ''}`)
+  },
   async review() {
     const { design } = await readDesign(args[0])
     const found = reviewDesign(await fillDefs(design))

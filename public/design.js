@@ -8,6 +8,7 @@ import { GRID, LAYERS, round, snap, transform, addPart, pinsOf, defOf, newId, no
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
+import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
@@ -16,6 +17,8 @@ import { openBom } from './bom.js'
 import { openPdfExport } from './pdfexport.js'
 import { ORIENTATIONS, PAPERS, addSheet, moveSheet, nearestSheet, removeSheet, sheetBox, sheetFrame, sheetSize, splitSheets, updateSheet } from './circuit/sheets.js'
 import { cleanDesign } from './circuit/clean.js'
+import { TRACK_STYLES, fitCorners, setTrackStyle } from './circuit/trackstyle.js'
+import { cornerRadius, netStyle } from './circuit/netclass.js'
 import { diffBoards } from './circuit/diff.js'
 import { askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
@@ -29,11 +32,12 @@ const splitDir = () => {
 }
 const GRIDS = { sch: [1.27, 2.54], pcb: [0.25, 0.5, 1, 1.27, 2.54] }
 const TRACK_WIDTHS = [0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.5, 2, 3]
+const STYLE_LABELS = { curved: ['trackCurved', 'Curved'], straight: ['trackStraight', '45°'], mixed: ['trackMixed', 'Mixed'] }
 const TOOLS = {
   sch: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
-  pcb: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
+  pcb: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['zone', 'pcbZone', 'Copper zone (Z)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
 }
-const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', n: 'text', d: 'measure' }
+const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', z: 'zone', n: 'text', d: 'measure' }
 
 let views = []
 let active = null
@@ -51,7 +55,7 @@ let compareProject = ''
 const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
-  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X', 'Track, via (PCB)'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['B', 'Flip footprint (PCB)']]],
+  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -260,7 +264,7 @@ function createView(host, project, file) {
     kind, file, design: null, stamp: '', tool: 'select', selected: new Set(),
     layer: 'F.Cu', trackWidth: 0.25, grid: GRID[kind], showRats: true,
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
-    draft: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
+    draft: null, zoneDraft: null, zoneEdit: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
     float: null, hoverId: '', inside: false, spacePan: false,
     undo: [], redo: [], issues: [], dirty: false, saving: false,
     base: null, versions: [], diffHidden: new Set(), diffOpen: true, diffFocus: null
@@ -270,7 +274,7 @@ function createView(host, project, file) {
     <div class="cv-bar">
       <span class="chip on">${icon(kind === 'sch' ? 'schMode' : 'pcbMode')}${kind === 'sch' ? 'SCH' : 'PCB'}</span>
       ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle copper pour zone">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W)"></button><button class="btn sm" data-do="trackStyle"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
       <span class="cv-sep"></span>
       <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
@@ -309,6 +313,7 @@ function createView(host, project, file) {
     const parts = [`${x.toFixed(2)}, ${y.toFixed(2)} mm`]
     if (view.hoverInfo) parts.unshift(view.hoverInfo)
     if (view.draft) parts.push('Space: flip bend')
+    if (view.zoneDraft?.length > 2) parts.push('Enter: close zone')
     coordsEl.textContent = parts.join(' · ')
   }
 
@@ -675,9 +680,22 @@ function createView(host, project, file) {
       out.push(`<g class="cv-diff-art">${diff.map(row => view.diffHidden.has(row.type) ? '' : diffArt(row, view.base, d)).join('')}</g>`)
       if (diff.includes(view.diffFocus)) out.push(`<circle class="cv-diff-focus" cx="${view.diffFocus.at[0]}" cy="${view.diffFocus.at[1]}" r="3"/>`)
     }
+    for (const zone of kind === 'pcb' ? zonesOf(d) : []) {
+      const points = view.zoneEdit?.id === zone.id ? view.zoneEdit.points : zone.points
+      const path = `${pathData(points)}Z`
+      const handles = view.selected.has(zone.id) && view.tool === 'select' ? points.map((corner, index) => {
+        const next = points[(index + 1) % points.length]
+        return `<circle class="cv-zmid" data-zedge="${index}" cx="${round((corner[0] + next[0]) / 2)}" cy="${round((corner[1] + next[1]) / 2)}" r="0.6"/><circle class="cv-zcorner" data-zcorner="${index}" cx="${corner[0]}" cy="${corner[1]}" r="0.8"/>`
+      }).join('') : ''
+      out.push(`<g data-id="${zone.id}" class="${classes(zone, 'cv-zone')} ${zone.layer === 'B.Cu' ? 'back' : ''} ${zone.layer !== view.layer && !view.selected.has(zone.id) ? 'dim' : ''}"><path d="${path}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${path}"/>${handles}</g>`)
+    }
+    if (view.zoneDraft) {
+      const points = [...view.zoneDraft, view.raw]
+      out.push(`<path class="cv-zdraft" d="${pathData(points)}Z"/><circle class="cv-zcorner" cx="${points[0][0]}" cy="${points[0][1]}" r="0.8"/>`)
+    }
     if (view.draft) {
       const preview = appendPoints(view.draft, routeBend(view.draft.at(-1), view.cursor, kind, view.flipBend, view.freeAngle))
-      const dAttr = kind === 'pcb' ? trackSvgPath(preview, Math.max(0.45, view.trackWidth * 1.4)) : pathData(preview)
+      const dAttr = kind === 'pcb' ? trackSvgPath(preview, cornerRadius(d, netAt(d, view.draft[0], view.layer), view.trackWidth, Math.max(0.45, view.trackWidth * 1.4))) : pathData(preview)
       out.push(`<path class="cv-draft" style="stroke-width:${kind === 'pcb' ? view.trackWidth : 0.25}px" d="${dAttr}"/>`)
     }
     if (view.ruler) {
@@ -714,9 +732,16 @@ function createView(host, project, file) {
     }
     const widthButton = $('[data-do="width"]', host)
     if (widthButton) widthButton.textContent = `${view.trackWidth}mm`
+    const styleButton = $('[data-do="trackStyle"]', host)
+    if (styleButton) {
+      const nets = selectedNets()
+      const [styleIcon, label] = STYLE_LABELS[nets.length ? selectedStyle() : d.trackStyle || 'curved']
+      styleButton.innerHTML = `${icon(styleIcon)}<span class="cv-blbl">${label}</span>`
+      styleButton.title = `${nets.length ? nets.join(', ') : 'Board'} tracks: ${label} (C)`
+    }
     const pourButton = $('[data-do="pour"]', host)
     if (pourButton) {
-      const pours = normalizePours(d)
+      const pours = plainPours(d)
       const label = pours.length > 1 ? 'Pour F+B' : pours.length === 1 ? `Pour ${pours[0].layer[0]}` : 'Pour'
       const lbl = $('.cv-blbl', pourButton)
       if (lbl) lbl.textContent = label
@@ -842,10 +867,68 @@ function createView(host, project, file) {
       if (kind === 'sch') design.wires.push({ id: newId(design, 'w'), points })
       else {
         const net = netAt(design, points[0], layer) || netAt(design, points.at(-1), layer)
-        design.tracks.push({ id: newId(design, 't'), net, layer, width: view.trackWidth, points })
+        const track = { id: newId(design, 't'), net, layer, width: view.trackWidth, points }
+        design.tracks.push(track)
+        fitCorners(design, [track])
         if (via) design.vias.push({ id: newId(design, 'v'), net, x: points.at(-1)[0], y: points.at(-1)[1], size: 0.8, drill: 0.4 })
       }
     })
+  }
+
+  const askZone = (points, zone = null) => {
+    const d = view.design
+    const nets = Object.keys(d.nets || {})
+    const now = { ...ZONE_DEFAULTS, net: nets.includes('GND') ? 'GND' : nets[0] || '', layer: view.layer, ...zone }
+    const number = (id, label, value) => `<div class="field" style="flex:1"><label for="${id}">${label}</label><input class="input mono" id="${id}" type="number" step="0.05" value="${value}" data-nodraft></div>`
+    const m = modal('Copper zone', `
+      <div class="row" style="gap:8px">
+        <div class="field" style="flex:1"><label for="cvzn">Net</label><select class="input" id="cvzn">${nets.map(net => `<option ${net === now.net ? 'selected' : ''}>${esc(net)}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${LAYERS.map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvzt">Pads</label><select class="input" id="cvzt"><option value="thermal">Thermal</option><option value="solid" ${now.thermalRelief ? '' : 'selected'}>Solid</option></select></div>
+      </div>
+      <div class="row" style="gap:8px">${number('cvzc', 'Clearance (mm)', now.clearance)}${number('cvzw', 'Min width (mm)', now.minWidth)}</div>`, `<button class="btn primary" id="ok" aria-label="Save zone">${icon('check')}</button>`)
+    $('#ok', m).addEventListener('click', () => {
+      const values = { net: $('#cvzn', m).value, layer: $('#cvzl', m).value, thermalRelief: $('#cvzt', m).value === 'thermal', clearance: $('#cvzc', m).value, minWidth: $('#cvzw', m).value }
+      const trial = structuredClone(d)
+      let id = zone?.id
+      try {
+        if (zone) updateZone(trial, id, values)
+        else ({ id } = addZone(trial, points, values))
+      } catch (error) {
+        return toast(error.message, 'warn')
+      }
+      change(design => zone ? updateZone(design, id, values) : addZone(design, points, values))
+      closeLayer()
+      view.tool = 'select'
+      view.layer = values.layer
+      select([id])
+    })
+  }
+
+  const closeZone = () => {
+    const points = cleanCorners(view.zoneDraft || [])
+    const problem = zoneProblem(points)
+    if (problem) return toast(problem, 'warn')
+    view.zoneDraft = null
+    render()
+    askZone(points)
+  }
+
+  const drawZone = point => {
+    const [first] = view.zoneDraft || []
+    if (first && view.zoneDraft.length > 2 && Math.hypot(point[0] - first[0], point[1] - first[1]) < 0.9) return closeZone()
+    view.zoneDraft = [...(view.zoneDraft || []), snapped(point)]
+    render()
+  }
+
+  const reshapeZone = (id, points) => {
+    const corners = cleanCorners(points)
+    const problem = zoneProblem(corners)
+    if (problem) {
+      toast(problem, 'warn')
+      return render()
+    }
+    change(design => updateZone(design, id, { points: corners }))
   }
 
   const lineHit = point => {
@@ -1288,6 +1371,8 @@ function createView(host, project, file) {
       })
       return
     }
+    const zone = zoneById(d, id)
+    if (zone) return askZone(zone.points, zone)
     const line = lineAt(id)
     if (!line || kind !== 'pcb') return
     const tracks = d.tracks.filter(t => view.selected.has(t.id) || selectedSegs(view.selected, t).length)
@@ -1310,7 +1395,30 @@ function createView(host, project, file) {
     })
   }
 
+  const selectedTracks = () => (view.design?.tracks || []).filter(track => view.selected.has(track.id) || selectedSegs(view.selected, track).length)
+  const selectedNets = () => [...new Set(selectedTracks().map(track => track.net).filter(Boolean))]
+  const selectedStyle = () => {
+    const styles = new Set(selectedTracks().filter(track => track.net).map(track => netStyle(view.design, track.net, track.width)))
+    return styles.size > 1 ? 'mixed' : [...styles][0]
+  }
+
+  const cycleStyle = () => {
+    const nets = selectedNets()
+    if (!nets.length && selectedTracks().length) return toast('No net on this track', 'warn')
+    const now = view.design.trackStyle || 'curved'
+    const style = nets.length ? selectedStyle() === 'curved' ? 'straight' : 'curved' : TRACK_STYLES[(TRACK_STYLES.indexOf(now) + 1) % TRACK_STYLES.length]
+    const copy = structuredClone(view.design)
+    try {
+      const { limited } = setTrackStyle(copy, style, nets.length ? { nets } : {})
+      change(() => { view.design = copy })
+      toast(`${nets.length ? nets.join(', ') : 'Board'}: ${STYLE_LABELS[style][1]}${limited.length ? ` · ${limited.length} too tight` : ''}`)
+    } catch (error) {
+      toast(error.message, 'warn')
+    }
+  }
+
   const actions = {
+    trackStyle: cycleStyle,
     rotate,
     mirror,
     flip,
@@ -1324,7 +1432,7 @@ function createView(host, project, file) {
     },
     all: () => {
       const d = kind === 'sch' ? splitSheets(view.design).find(group => group.sheet === activeSheet()) : view.design
-      select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || [])].map(item => item.id))
+      select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || []), ...zonesOf(d)].map(item => item.id))
     },
     help: showHelp,
     undo: () => step(view.undo, view.redo),
@@ -1343,23 +1451,9 @@ function createView(host, project, file) {
     },
     pour: () => {
       change(design => {
-        const cur = normalizePours(design)
-        if (!cur.length) {
-          design.pour = { layer: 'B.Cu', net: 'GND' }
-          design.pours = [{ id: 'pour_b', layer: 'B.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }]
-        } else if (cur.length === 1 && cur[0].layer === 'B.Cu') {
-          design.pour = { layer: 'F.Cu', net: 'GND' }
-          design.pours = [{ id: 'pour_f', layer: 'F.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }]
-        } else if (cur.length === 1 && cur[0].layer === 'F.Cu') {
-          design.pour = { layer: 'B.Cu', layers: ['F.Cu', 'B.Cu'], net: 'GND' }
-          design.pours = [
-            { id: 'pour_f', layer: 'F.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true },
-            { id: 'pour_b', layer: 'B.Cu', net: 'GND', clearance: 0.3, cornerRadius: 0.9, thermalRelief: true }
-          ]
-        } else {
-          delete design.pour
-          delete design.pours
-        }
+        const cur = plainPours(design)
+        const layers = !cur.length ? ['B.Cu'] : cur.length > 1 ? [] : cur[0].layer === 'B.Cu' ? ['F.Cu'] : ['F.Cu', 'B.Cu']
+        setBoardPours(design, layers, { net: 'GND', clearance: 0.3, cornerRadius: 0.9 })
       })
     },
     autoroute: event => {
@@ -1368,7 +1462,7 @@ function createView(host, project, file) {
       change(design => { res = autoRoute(design, { reroute, verifyPasses: 2, timeMs: 20000 }) })
       const v = res.verification
       const vNote = v ? ` · ${v.shorts} shorts (${v.passes}× verified)` : ''
-      toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} smooth tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
+      toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
     },
     nets: () => {
       const d = view.design
@@ -1460,7 +1554,7 @@ function createView(host, project, file) {
     if (tool) {
       if (view.float) endFloat(false)
       view.tool = tool.dataset.tool
-      view.draft = view.pending = null
+      view.draft = view.zoneDraft = view.pending = null
       if (view.tool === 'part') pickPart()
       return render()
     }
@@ -1522,7 +1616,18 @@ function createView(host, project, file) {
         design.vias.push({ id: newId(design, 'v'), net, x, y, size: 0.8, drill: 0.4 })
       })
     }
+    if (view.tool === 'zone') return drawZone(point)
     svg.setPointerCapture(event.pointerId)
+    const zone = zoneById(view.design, event.target.closest('.cv-zone')?.dataset.id)
+    if (zone && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+      const { zcorner, zedge } = event.target.dataset
+      if (!view.selected.has(zone.id)) select([zone.id])
+      const points = zone.points.map(corner => [...corner])
+      if (zedge !== undefined) points.splice(Number(zedge) + 1, 0, snapped(point))
+      const corner = zcorner !== undefined ? Number(zcorner) : zedge !== undefined ? Number(zedge) + 1 : null
+      drag = { zone: zone.id, start: snapped(point), corner, points }
+      return
+    }
     const plabel = event.target.closest('.cv-plabel')
     if (plabel) {
       const partId = plabel.dataset.part
@@ -1564,6 +1669,13 @@ function createView(host, project, file) {
     }
     updateCoords()
     if (view.float) return floatMove()
+    if (drag?.zone) {
+      const [dx, dy] = [round(view.raw[0] - drag.start[0]), round(view.raw[1] - drag.start[1])]
+      if (!view.zoneEdit && !dx && !dy) return
+      const points = drag.points.map((corner, index) => drag.corner === null ? [round(corner[0] + dx), round(corner[1] + dy)] : index === drag.corner ? view.raw : corner)
+      view.zoneEdit = { id: drag.zone, points }
+      return render()
+    }
     if (drag?.ruler && view.ruler) {
       view.ruler = [view.ruler[0], view.cursor]
       return render()
@@ -1600,7 +1712,7 @@ function createView(host, project, file) {
       view.selected = moveKeys(view.design, drag.keys, dx, dy, { rubber: !event.altKey, grid: view.grid })
       return render()
     }
-    if (view.draft || view.pending || prevSnap !== (view.snapPin?.key || '')) render()
+    if (view.draft || view.zoneDraft || view.pending || prevSnap !== (view.snapPin?.key || '')) render()
   })
 
   svg.addEventListener('pointerleave', () => {
@@ -1610,6 +1722,12 @@ function createView(host, project, file) {
   })
 
   svg.addEventListener('pointerup', () => {
+    if (drag?.zone) {
+      const edited = view.zoneEdit
+      drag = view.zoneEdit = null
+      if (edited) reshapeZone(edited.id, edited.points)
+      return
+    }
     if (drag?.ruler) {
       drag = null
       return
@@ -1648,8 +1766,8 @@ function createView(host, project, file) {
   svg.addEventListener('contextmenu', event => {
     event.preventDefault()
     if (view.float) return endFloat(false)
-    if (view.pending || view.draft || view.ruler || view.tool !== 'select') {
-      view.pending = view.draft = view.ruler = null
+    if (view.pending || view.draft || view.zoneDraft || view.ruler || view.tool !== 'select') {
+      view.pending = view.draft = view.zoneDraft = view.ruler = null
       view.tool = 'select'
       return render()
     }
@@ -1663,6 +1781,8 @@ function createView(host, project, file) {
       const label = (d.labels || []).find(l => l.id === id)
       const line = lineAt(id)
       const note = (d.texts || []).find(t => t.id === id)
+      const zone = zoneById(d, id)
+      const corner = event.target.dataset.zcorner
       const items = []
       if (part) {
         items.push({ icon: 'pencil', label: `Properties ${part.ref} (E)`, fn: editPart })
@@ -1670,6 +1790,10 @@ function createView(host, project, file) {
         items.push(kind === 'sch' ? { icon: 'swap', label: 'Mirror (X)', fn: () => mirror() } : { icon: 'swap', label: 'Flip side (B)', fn: flip })
         if (part.refPos || part.valPos) items.push({ icon: 'restore', label: 'Reset label positions', fn: () => change(() => { delete part.refPos; delete part.valPos }) })
         items.push({ icon: 'flame', label: 'Highlight for AI (H)', fn: highlight })
+      } else if (zone) {
+        items.push({ icon: 'pencil', label: 'Zone settings (E)', fn: () => askZone(zone.points, zone) })
+        if (corner !== undefined && zone.points.length > 3) items.push({ icon: 'trash', label: 'Remove corner', fn: () => reshapeZone(id, zone.points.filter((_, index) => index !== Number(corner))) })
+        items.push({ icon: 'branch', label: `Highlight net ${zone.net}`, fn: () => setActiveNet(zone.net) })
       } else if (note) {
         items.push({ icon: 'pencil', label: 'Edit text (E)', fn: () => askText([note.x, note.y], note) })
       } else if (label) {
@@ -1707,6 +1831,7 @@ function createView(host, project, file) {
 
   svg.addEventListener('dblclick', event => {
     if (view.draft) return finishDraft()
+    if (view.zoneDraft?.length > 2) return closeZone()
     if (view.tool !== 'select' || view.pending || view.float) return
     const el = event.target.closest('[data-id]')
     const plabel = event.target.closest('.cv-plabel')
@@ -1770,8 +1895,8 @@ function createView(host, project, file) {
     if (key === 'escape') {
       closeCtx()
       if (view.float) return endFloat(false)
-      if (view.draft || view.ruler || view.marquee) {
-        view.draft = view.ruler = view.marquee = null
+      if (view.draft || view.zoneDraft || view.ruler || view.marquee) {
+        view.draft = view.zoneDraft = view.ruler = view.marquee = null
         return render()
       }
       if (view.pending || view.tool !== 'select') {
@@ -1789,7 +1914,11 @@ function createView(host, project, file) {
     if (key === 'arrowright') return nudge(step, 0)
     if (key === 'arrowup') return nudge(0, -step)
     if (key === 'arrowdown') return nudge(0, step)
-    if (key === 'enter') return finishDraft()
+    if (key === 'enter') return view.zoneDraft ? closeZone() : finishDraft()
+    if (key === 'backspace' && view.zoneDraft) {
+      view.zoneDraft = view.zoneDraft.length > 1 ? view.zoneDraft.slice(0, -1) : null
+      return render()
+    }
     if (key === 'backspace' && view.draft) {
       view.draft.pop()
       if (!view.draft.length) view.draft = null
@@ -1811,13 +1940,14 @@ function createView(host, project, file) {
     if (key === '`') return highlightNetAt()
     if (key === 'b' && kind === 'pcb') return flip()
     if (key === 'h') return highlight()
+    if (key === 'c' && kind === 'pcb' && !view.draft) return actions.trackStyle()
     if ((key === 'f' || key === 'pageup' || key === 'pagedown') && kind === 'pcb') return actions.layer()
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return actions.width(event.shiftKey ? -1 : 1)
     const tool = KEYS[key]
     if (!TOOLS[kind].some(([id]) => id === tool)) return false
     view.tool = tool
-    view.draft = view.pending = null
+    view.draft = view.zoneDraft = view.pending = null
     if (tool === 'part') pickPart()
     render()
   }

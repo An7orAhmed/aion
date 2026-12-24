@@ -119,6 +119,9 @@ const PATHS = {
   textNote: '<path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/>',
   ruler: '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>',
   pcbTrack: '<path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15"/><circle cx="18" cy="19" r="3"/><circle cx="6" cy="5" r="3"/>',
+  trackCurved: '<path d="M4 20V13a9 9 0 0 1 9-9h7"/>',
+  trackStraight: '<path d="M4 20v-7l9-9h7"/>',
+  trackMixed: '<path d="M3 15v-3a9 9 0 0 1 9-9h3"/><path d="M9 21v-5l7-7h5"/>',
   pcbMode: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M11 9h4a2 2 0 0 0 2-2V3"/><circle cx="9" cy="9" r="2"/><path d="M7 21v-4a2 2 0 0 1 2-2h4"/><circle cx="15" cy="15" r="2"/>',
   schMode: '<path d="m10.586 5.414-5.172 5.172"/><path d="m18.586 13.414-5.172 5.172"/><path d="M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/>',
   bomList: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
@@ -172,6 +175,7 @@ const PATHS = {
   pcbPour: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9l6-6M3 15L15 3M5 21L21 5M11 21l10-10M17 21l4-4"/>',
   pcbAutoRoute: '<circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h4l3-4M17 6h-3l-2 3"/><path d="M17 13l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1z"/>',
   pcbRats: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6.2 7.8l4.6 8.4M17.8 7.8l-4.6 8.4" stroke-dasharray="2.5 2"/>',
+  pcbZone: '<path d="M4 7l9-3 7 6-3 10H7z"/><path d="M8 12l5-5M9 16l8-8M12 18l5-5"/>',
   pcbOutline: '<rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M2 5h2M2 19h2M5 2v2M19 2v2M20 5h2M20 19h2M5 20v2M19 20v2"/>',
   syncPcb: '<rect x="3" y="5" width="10" height="14" rx="1.5"/><path d="M6 9h4M6 13h4M15 12h6M18 9l3 3-3 3"/>'
 }

@@ -341,7 +341,10 @@ export function outlinePolygon(outline = {}, segs = 10) {
 export function outlineProbe(outline = {}) {
   const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = outline
   if (!notches.length && radius <= 0.8) return (px, py) => Math.min(px - x, x + w - px, y + h - py, py - y)
-  const ring = outlinePolygon(outline)
+  return ringProbe(outlinePolygon(outline))
+}
+
+export function ringProbe(ring) {
   return (px, py) => {
     let inside = false
     let nearest = Infinity

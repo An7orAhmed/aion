@@ -1,8 +1,8 @@
 import { LAYERS, JLCPCB, boardState, pinsOf, pointToPadDistance, round, schematicNets, segmentDistance, segmentToPadDistance, verifyBoard } from './core.js'
-import { isPower, netWidth } from './netclass.js'
+import { cornerRadius, isPower, netWidth } from './netclass.js'
 import { createObstacles, FREE } from './obstacles.js'
 import { computeAllPours, normalizePours } from './pour.js'
-import { simplifyPoints } from './router.js'
+import { bendOptions, simplifyPoints } from './router.js'
 
 const TOUCH = 0.01
 const FINE_PAD = 0.5
@@ -205,14 +205,6 @@ function mergeRuns(pcb) {
   return merged
 }
 
-function bends([ax, ay], [bx, by]) {
-  const [dx, dy] = [bx - ax, by - ay]
-  const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
-  if (diagonal < 1e-3 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-3) return [[]]
-  const [stepX, stepY] = [Math.sign(dx) * diagonal, Math.sign(dy) * diagonal]
-  return [[[round(ax + stepX), round(ay + stepY)]], [[round(bx - stepX), round(by - stepY)]]]
-}
-
 const sharpTurns = points => segments(points).filter(([a, b], index, list) => {
   const next = list[index + 1]?.[1]
   return next && (b[0] - a[0]) * (next[0] - b[0]) + (b[1] - a[1]) * (next[1] - b[1]) < -1e-6
@@ -239,7 +231,7 @@ function straighten(pcb, clearance) {
       for (let to = track.points.length - 1; to > from + 1 && !chosen; to--) {
         if ([...fixed].some(index => index > from && index < to) || holdsJoint(from, to)) continue
         const old = track.points.slice(from, to + 1)
-        const options = bends(track.points[from], track.points[to])
+        const options = bendOptions(track.points[from], track.points[to])
           .map(middle => simplifyPoints([track.points[from], ...middle, track.points[to]]))
           .filter(option => (lengthOf(option) < lengthOf(old) - 0.01 || option.length < old.length && lengthOf(option) <= lengthOf(old) + 1e-3) && sharpTurns([...points.slice(-2, -1), ...option, ...track.points.slice(to + 1, to + 2)]) <= sharpTurns([...points.slice(-2, -1), ...old, ...track.points.slice(to + 1, to + 2)]) && clear(option))
           .sort((a, b) => lengthOf(a) - lengthOf(b) || a.length - b.length)
@@ -253,7 +245,7 @@ function straighten(pcb, clearance) {
     if (shapeKey(next) === shapeKey(track.points)) continue
     obstacles.remove(track.id)
     track.points = next
-    track.radius = obstacles.safeRadius(next, layer, track.width, track.net, Math.max(0.5, Math.min(2, track.width * 1.5)))
+    track.radius = obstacles.safeRadius(next, layer, track.width, track.net, cornerRadius(pcb, track.net, track.width, Math.max(0.5, Math.min(2, track.width * 1.5))))
     obstacles.addTrack(track)
   }
   return improved
@@ -301,7 +293,7 @@ function widenSupply(pcb, clearance, net) {
     const pieces = joined.map((run, index) => {
       const points = slice(track.points, run.from * total / count, run.to * total / count)
       const width = run.wide ? wanted : track.width
-      return { ...track, id: index ? '' : track.id, width, points, radius: obstacles.safeRadius(points, layer, width, track.net, Math.max(0.5, Math.min(2, width * 1.5))) }
+      return { ...track, id: index ? '' : track.id, width, points, radius: obstacles.safeRadius(points, layer, width, track.net, cornerRadius(pcb, track.net, width, Math.max(0.5, Math.min(2, width * 1.5)))) }
     })
     obstacles.remove(track.id)
     pcb.tracks.splice(pcb.tracks.indexOf(track), 1)

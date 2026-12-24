@@ -40,7 +40,7 @@ export const normalize = design => {
 }
 
 export function newId(design, prefix) {
-  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights', 'sheets'].flatMap(key => (design[key] || []).map(item => item.id)))
+  const used = new Set(['parts', 'wires', 'labels', 'tracks', 'vias', 'texts', 'highlights', 'sheets', 'pours'].flatMap(key => (design[key] || []).map(item => item.id)))
   let index = 1
   while (used.has(`${prefix}${index}`)) index++
   return `${prefix}${index}`

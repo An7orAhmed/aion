@@ -1,6 +1,6 @@
 import { JLCPCB, LAYERS, pointToPadDistance, segmentDistance, segmentToPadDistance, segSegDistance } from './core.js'
 import { outlineProbe, tessellateTrack, trackCornerRadius } from './geometry.js'
-import { netClearance } from './netclass.js'
+import { isolationGap, netClearance } from './netclass.js'
 
 const BUCKET = 2
 const TOLERANCE = 1e-3
@@ -22,7 +22,14 @@ export function createObstacles(pcb, pads, clearance) {
     if (!probed.has(key)) probed.set(key, probe(px, py))
     return probed.get(key)
   }
-  let widest = clearance
+  const trackGap = Number(pcb.trackGap) || 0
+  const isolations = new Map()
+  const isolationOf = (one, other) => {
+    const key = `${one}|${other}`
+    if (!isolations.has(key)) isolations.set(key, isolationGap(pcb, one, other))
+    return isolations.get(key)
+  }
+  let widest = Math.max(clearance, trackGap, ...Object.values(pcb.classes || {}).map(rule => Number(rule.isolation) || 0))
   const gapOf = net => {
     if (!clearances.has(net)) clearances.set(net, netClearance(pcb, net, clearance))
     return clearances.get(net)
@@ -109,7 +116,7 @@ export function createObstacles(pcb, pads, clearance) {
     let level = FREE
     scan(a, b, layer, half + widest + margin, item => {
       if ((net && item.net === net) || (skip && item.owner === skip)) return false
-      if (distanceTo(item, a, b) - half >= Math.max(own, item.gap) + margin - TOLERANCE) return false
+      if (distanceTo(item, a, b) - half >= Math.max(own, item.gap, item.kind === 'pad' ? 0 : trackGap, isolationOf(net, item.net)) + margin - TOLERANCE) return false
       if (item.owner === undefined || !canRip?.(item.owner)) {
         level = HARD
         return true

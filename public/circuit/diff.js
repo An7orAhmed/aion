@@ -218,9 +218,9 @@ function diffBoard(before, after) {
     type: 'changed', what: 'outline', label: 'Board', at: center, old: before.outline, outline: after.outline,
     detail: size(before.outline) === size(after.outline) ? 'shape' : `${size(before.outline)} → ${size(after.outline)}`
   }]
-  const { pairs, added, removed } = pairUp(normalizePours(before), normalizePours(after), (old, pour) => old.layer === pour.layer && old.net === pour.net)
+  const { pairs, added, removed } = pairUp(normalizePours(before), normalizePours(after), (old, pour) => old.layer === pour.layer && old.net === pour.net && (old.points || pour.points ? old.id === pour.id : true))
   const settings = ({ id, ...rest }) => rest
-  const row = (type, pour, detail = '') => ({ type, what: 'pour', label: `Pour ${pour.net}`, detail: [pour.layer, detail].filter(Boolean).join(' · '), at: center })
+  const row = (type, pour, detail = '') => ({ type, what: 'pour', label: `${pour.points ? 'Zone' : 'Pour'} ${pour.net}`, detail: [pour.layer, detail].filter(Boolean).join(' · '), at: pour.points?.[0] || center })
   return [
     ...rows,
     ...added.map(pour => row('added', pour)),

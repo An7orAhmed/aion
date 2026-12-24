@@ -43,6 +43,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `public/circuit/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
 | `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
 | `lib/circuit/versions.js` `public/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
+| `public/circuit/zones.js` | Copper zones: a pour with `points`, its settings and outline checks. `pour.js` fills it |
 | `public/circuit/diff.js` | Board diff by real geometry: parts, tracks, vias, texts, outline, pours, pad nets. Split or renumbered tracks are not a change |
 | `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
 | `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
@@ -141,6 +142,8 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🛒 BOM | LCSC part per row, live stock and price, saved as `lcsc` on parts. `lib/circuit/lcsc.js`, `public/bom.js` |
 | 📏 Rules | `lib/circuit/rules.js`, printed by `design rules`. Net classes in `classes` of the design file |
 | 🧭 Router | `router.js` on exact gaps from `obstacles.js`, rip up and retry |
+| ✨ Copper quality | `quality.js` finds odd angles, width steps, jogs, off center ends. `align.js` lines parts up, `polish.js` redraws bad runs chain by chain. `trackGap` on the board and class `isolation` are kept by router, check and clean |
+| 〰️ Track style | `trackstyle.js` sets `trackStyle` (curved, straight, mixed), `netStyles` and `trackRadius` on the board, then fits each corner with clearance and joints kept. `netStyle` and `cornerRadius` in `netclass.js` are read by router, clean, polish and drawing |
 | 🧹 Clean, review | `clean.js` fixes copper and wires, `review.js` lists layout problems |
 | 📥 Import | `kicad_sym`, `kicad_mod`, Eagle and Fusion `.lbr`, JSON, saved as `custom:` parts |
 | 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |

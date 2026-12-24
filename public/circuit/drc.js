@@ -1,6 +1,7 @@
 import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
 import { computeAllPours } from './pour.js'
-import { netClearance } from './netclass.js'
+import { isolationGap, netClearance } from './netclass.js'
+import { copperQuality } from './quality.js'
 
 const EPS = 0.01
 
@@ -54,6 +55,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     if (!classGaps.has(net)) classGaps.set(net, netClearance(design, net, clearance))
     return classGaps.get(net)
   }
+  const trackGap = Number(design.trackGap) || 0
   const tracks = design.tracks || []
   const vias = design.vias || []
   const t0 = Date.now()
@@ -129,6 +131,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
   for (const line of ratsnest) report('warn', `Unrouted ${line.net}: ${line.from.key} to ${line.to.key}`, [], 'connectivity')
 
+  for (const { text, ids } of copperQuality(design, pads)) report('warn', text, ids, 'quality')
+
   // --- Algorithm 1: Union-Find + Exact Analytic Vector Geometry DRC ---
   let analyticHits = 0
   const netOfGroup = new Map()
@@ -172,7 +176,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (t1.layer !== t2.layer) continue
       const n2 = trackNet[j]
       if (n1 && n2 && n1 === n2) continue
-      const clearance = Math.max(classGap(n1), classGap(n2))
+      const clearance = Math.max(classGap(n1), classGap(n2), trackGap, isolationGap(design, n1, n2))
       const tol = clearance - 1e-4
       if (!boxOverlap(b1, trackBoxes[j], clearance + EPS)) continue
       const segs2 = trackSegs[j]
@@ -202,15 +206,15 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i], segs = trackSegs[i], tn = trackNet[i], tb = trackBoxes[i]
-    const limit = (t.width || 0.25) / 2 + clearance + EPS
     for (let p = 0; p < pads.length; p++) {
       const pad = pads[p]
       if (!pad.layers.includes(t.layer)) continue
       if (tn && pad.net && tn === pad.net) continue
-      const clearance = Math.max(classGap(tn), classGap(pad.net))
+      const clearance = Math.max(classGap(tn), classGap(pad.net), isolationGap(design, tn, pad.net))
       const tol = clearance - 1e-4
       const pb = padBoxes[p]
       if (!boxOverlap(tb, pb, clearance + EPS)) continue
+      const limit = (t.width || 0.25) / 2 + clearance + EPS
       let minDist = Infinity
       for (let k = 0; k < segs.length; k++) {
         const s = segs[k]
@@ -236,7 +240,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     for (let j = 0; j < vias.length; j++) {
       const v = vias[j], vn = viaNet[j], vr = (v.size || 0.7) / 2
       if (tn && vn && tn === vn) continue
-      const clearance = Math.max(classGap(tn), classGap(vn))
+      const clearance = Math.max(classGap(tn), classGap(vn), trackGap, isolationGap(design, tn, vn))
       const tol = clearance - 1e-4
       if (!boxOverlap(tb, [v.x - vr, v.y - vr, v.x + vr, v.y + vr], clearance + EPS)) continue
       const limit = (t.width || 0.25) / 2 + vr + clearance + EPS

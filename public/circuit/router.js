@@ -1,6 +1,6 @@
 import { LAYERS, JLCPCB, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
 import { createObstacles, FREE, SOFT, HARD } from './obstacles.js'
-import { netWidth, routeRank } from './netclass.js'
+import { cornerRadius, netWidth, routeRank } from './netclass.js'
 import { normalizePours } from './pour.js'
 
 const DIRS = [
@@ -77,7 +77,17 @@ export function simplifyPoints(points) {
   return out
 }
 
-function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost = 8 }) {
+export function bendOptions([ax, ay], [bx, by]) {
+  const [dx, dy] = [bx - ax, by - ay]
+  const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+  if (diagonal < 1e-3 || Math.abs(Math.abs(dx) - Math.abs(dy)) < 1e-3) return [[]]
+  const [stepX, stepY] = [Math.sign(dx) * diagonal, Math.sign(dy) * diagonal]
+  return [[[round(ax + stepX), round(ay + stepY)]], [[round(bx - stepX), round(by - stepY)]]]
+}
+
+const squarePoints = points => points.flatMap((point, index) => index ? [...bendOptions(points[index - 1], point)[0], point] : [point])
+
+export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost = 8, bendCost = 0.35, bias = 1.08 }) {
   const { x: ox = 0, y: oy = 0, w = 60, h = 40 } = pcb.outline || {}
   const cols = Math.max(8, Math.ceil(w / step) + 1)
   const rows = Math.max(8, Math.ceil(h / step) + 1)
@@ -193,8 +203,8 @@ function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost =
         if (closed[next] === search) continue
         const level = trackAt(next)
         if (level === HARD) continue
-        let cost = length * (layer ? dy ? 1 : 1.08 : dx ? 1 : 1.08)
-        if ((lastDx || lastDy) && (dx !== lastDx || dy !== lastDy)) cost += dx * lastDx + dy * lastDy ? 0.35 : 1
+        let cost = length * (layer ? dy ? 1 : bias : dx ? 1 : bias)
+        if ((lastDx || lastDy) && (dx !== lastDx || dy !== lastDy)) cost += dx * lastDx + dy * lastDy ? bendCost : bendCost * 3
         if (level === SOFT) cost += ripCost
         visit(next, score[current] + cost, current, nx, ny)
       }
@@ -225,7 +235,7 @@ function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost =
     runs.push(run)
     return {
       vias,
-      tracks: runs.map(({ layer, points }) => ({ layer: LAYERS[layer], net, width, radius: preferredRadius, points: simplifyPoints(points) })).filter(track => track.points.length > 1)
+      tracks: runs.map(({ layer, points }) => ({ layer: LAYERS[layer], net, width, radius: preferredRadius, points: simplifyPoints(squarePoints(points)) })).filter(track => track.points.length > 1)
     }
   }
 
@@ -267,7 +277,7 @@ function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, viaCost =
   return { plane, step, obstacles, accessPoints, connect, pointAt }
 }
 
-const radiusFor = (width, wanted) => wanted ?? Math.max(0.5, Math.min(2, width * 1.5))
+const radiusFor = (pcb, net, width, wanted) => wanted ?? cornerRadius(pcb, net, width, Math.max(0.5, Math.min(2, width * 1.5)))
 
 export function routeConnection(pcb, fromPad, toPad, options = {}) {
   const pads = options.pads || boardState(pcb).pads
@@ -280,7 +290,7 @@ export function routeConnection(pcb, fromPad, toPad, options = {}) {
   const starts = router.accessPoints({ ...fromPad, net }, width, layersOf(fromPad, true), {})
   const goals = router.accessPoints({ ...toPad, net }, width, layersOf(toPad, options.allowSwitch === false), {})
   if (!starts.size || !goals.size) return null
-  const found = router.connect({ net, width, starts, goals, radius: radiusFor(width, options.radius), allowSwitch: options.allowSwitch !== false })
+  const found = router.connect({ net, width, starts, goals, radius: radiusFor(pcb, net, width, options.radius), allowSwitch: options.allowSwitch !== false })
   return found && { tracks: found.tracks, vias: found.vias }
 }
 
@@ -390,7 +400,7 @@ export function autoRoute(pcb, options = {}) {
       const side = LAYERS.indexOf(job.from.layers[0])
       const plane = job.stitch && pouredLayers.get(job.net).some(layer => LAYERS.indexOf(layer) !== side)
       const found = router.connect({
-        net: job.net, width, starts, goals, radius: radiusFor(width, options.radius),
+        net: job.net, width, starts, goals, radius: radiusFor(pcb, job.net, width, options.radius),
         canRip: soft ? canRip : undefined, ripCost: 3 * (1 + job.rips),
         isGoal: plane ? (index, cell, viaAt) => viaAt(cell) === FREE : undefined,
         allowSwitch: !job.stitch, maxExpansions: job.stitch ? 1500 : undefined

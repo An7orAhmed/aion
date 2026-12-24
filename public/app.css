@@ -1951,6 +1951,13 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg .cv-pour-fill { fill: rgba(217, 75, 67, .32); stroke: rgba(235, 106, 98, .78); stroke-width: .14; stroke-linejoin: round; pointer-events: none; }
 .cv-svg .cv-pour-fill.back { fill: rgba(45, 111, 214, .32); stroke: rgba(88, 152, 245, .78); }
 .cv-svg .cv-pour-fill.net-hl { fill: rgba(0, 229, 255, .28); stroke: #00e5ff; stroke-width: .2; }
+.cv-svg .cv-zone path { stroke: #eb6a62; stroke-width: .2; stroke-dasharray: 1 .6; }
+.cv-svg .cv-zone.back path { stroke: #5898f5; }
+.cv-svg .cv-zone.dim { opacity: .3; }
+.cv-svg .cv-zone { cursor: pointer; }
+.cv-svg .cv-zdraft { fill: color-mix(in srgb, var(--accent) 14%, transparent); stroke: var(--accent); stroke-width: .2; stroke-dasharray: .8 .5; pointer-events: none; }
+.cv-svg circle.cv-zcorner { fill: #fff; stroke: var(--accent); stroke-width: .25; cursor: move; }
+.cv-svg circle.cv-zmid { fill: var(--accent); stroke: none; opacity: .75; cursor: copy; }
 .cv-svg .cv-via circle:first-child { fill: #c9a227; stroke: none; }
 .cv-svg .cv-outline { stroke: #e9d66b; stroke-width: .25; }
 .cv-svg .cv-rats { stroke: #9aa5b1; stroke-width: .1; stroke-dasharray: .6 .4; }

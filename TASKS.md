@@ -334,3 +334,22 @@
 - [x] Live PCB compare with any version: overlay, filters, change list with jump
 - [ ] Compare for the schematic
 - [ ] Delete or rename a version
+
+## Copper zones
+- [x] Zone tool (Z) on the board: click corners, Enter or first corner closes, any net and layer
+- [x] Drag corners, edges or the whole zone, right click for settings and corner delete
+- [x] Clearance, minimum copper width, thermal or solid pads, dead copper removed, smaller zone wins an overlap
+- [x] Same fill in check, Gerber, KiCad, PDF and 3D, CLI `zone`
+- [ ] Copy and rotate a zone
+
+## Copper quality
+- [x] `check` warns on odd angles, width steps, jogs, sharp turns, off center ends
+- [x] CLI `align`, `polish`, `gap`, class `--isolation`
+- [x] Router stubs stay on 45 degrees
+- [ ] Align and Polish buttons on the board canvas
+- [ ] Autorouter still leaves tiny jogs, run `polish` after it
+
+## Track style
+- [x] Curved, 45° and Mixed toggle on the board bar (C), selected tracks switch their whole net
+- [x] CLI `style`, `--nets`, `--radius`, `--dry`, rules for agents
+- [x] Router, clean, polish, drawing and exports keep the style
