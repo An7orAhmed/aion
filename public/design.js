@@ -10,6 +10,7 @@ import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from '.
 import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
+import { canSlide, dragKeys } from './circuit/slide.js'
 import { autoRoute } from './circuit/router.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
@@ -57,7 +58,7 @@ let compareWith = ''
 let compareProject = ''
 
 const HELP = [
-  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
+  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
@@ -380,12 +381,19 @@ function createView(host, project, file) {
     cachedDiff = live ? null : { design: d, base: view.base, rows }
     return rows
   }
+  const isMoving = () => Boolean(drag?.moved || view.float)
+  let shownPours = []
   const getBoardState = d => {
     if (!d) return null
-    if (!drag?.moved && !view.float && cachedBstate && cachedBstateDesign === d) return cachedBstate
-    const res = boardState(d, { pours: true })
-    if (!drag?.moved && !view.float) { cachedBstate = res; cachedBstateDesign = d }
-    return res
+    if (!isMoving() && cachedBstate && cachedBstateDesign === d) return cachedBstate
+    if (isMoving()) {
+      const poured = new Set(normalizePours(d).map(pour => pour.net))
+      const state = boardState(d)
+      return { ...state, ratsnest: state.ratsnest.filter(line => !poured.has(line.net)) }
+    }
+    cachedBstate = boardState(d, { pours: true })
+    cachedBstateDesign = d
+    return cachedBstate
   }
   const getSchNets = d => {
     if (!d) return null
@@ -657,9 +665,8 @@ function createView(host, project, file) {
       const oh = d.outline?.h || 40
       const boardPath = ringsSvgPath([outlinePolygon({ ...d.outline, x: ox, y: oy, w: ow, h: oh })])
       out.push(`<path class="cv-substrate" d="${boardPath}"/>`)
-      const computedPours = computeAllPours(d, bstate.pads, { step: 0.25 })
-        .sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))
-      for (const p of computedPours) {
+      if (!isMoving()) shownPours = computeAllPours(d, bstate.pads, { step: 0.25 })
+      for (const p of [...shownPours].sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))) {
         if (!p.rings.length) continue
         const pdim = p.pour.layer !== view.layer ? 'dim' : ''
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
@@ -1305,7 +1312,7 @@ function createView(host, project, file) {
     const dx = round(view.raw[0] - f.start[0])
     const dy = round(view.raw[1] - f.start[1])
     view.design = JSON.parse(f.base)
-    view.selected = moveKeys(view.design, f.keys, dx, dy, { rubber: f.rubber, grid: view.grid })
+    view.selected = dragKeys(view.design, f.keys, dx, dy, { rubber: Boolean(f.rubber), grid: view.grid })
     render()
   }
 
@@ -1317,6 +1324,7 @@ function createView(host, project, file) {
       view.design = JSON.parse(f.before)
       return select(f.prevSel)
     }
+    if (f.rubber) fitMoved(view.design, f.base, f.keys)
     view.undo.push(f.before)
     if (view.undo.length > HISTORY) view.undo.shift()
     view.redo = []
@@ -1353,10 +1361,21 @@ function createView(host, project, file) {
     startFloat([...view.selected], { rubber })
   }
 
+  const fitMoved = (design, before, keys) => {
+    if (kind !== 'pcb') return
+    const old = new Map(JSON.parse(before).tracks.map(track => [track.id, JSON.stringify(track.points)]))
+    const carried = new Set(canSlide(JSON.parse(before), keys) ? [] : keys)
+    fitCorners(design, design.tracks.filter(track => !carried.has(track.id) && old.get(track.id) !== JSON.stringify(track.points)))
+  }
+
   const nudge = (dx, dy) => {
     if (!view.selected.size) return
     let keys = view.selected
-    change(design => (keys = moveKeys(design, view.selected, round(dx), round(dy), { grid: view.grid })))
+    const [picked, before] = [keys, JSON.stringify(view.design)]
+    change(design => {
+      keys = dragKeys(design, view.selected, round(dx), round(dy), { grid: view.grid })
+      fitMoved(design, before, picked)
+    })
     view.selected = keys
     render()
   }
@@ -1787,8 +1806,9 @@ function createView(host, project, file) {
       if (!drag.moved && !dx && !dy) return
       drag.moved = true
       view.design = JSON.parse(drag.before)
-      if (!event.altKey) [dx, dy] = constrainSegDrag(view.design, drag.keys, dx, dy, view.grid)
-      view.selected = moveKeys(view.design, drag.keys, dx, dy, { rubber: !event.altKey, grid: view.grid })
+      drag.follows = !event.altKey
+      if (drag.follows && !canSlide(view.design, drag.keys)) [dx, dy] = constrainSegDrag(view.design, drag.keys, dx, dy, view.grid)
+      view.selected = dragKeys(view.design, drag.keys, dx, dy, { rubber: !event.altKey, grid: view.grid, grab: drag.start })
       return render()
     }
     if (view.draft || view.zoneDraft || view.pending || prevSnap !== (view.snapPin?.key || '')) render()
@@ -1831,6 +1851,7 @@ function createView(host, project, file) {
       return
     }
     if (drag && drag.moved) {
+      if (drag.follows) fitMoved(view.design, drag.before, drag.keys)
       view.undo.push(drag.before)
       if (view.undo.length > HISTORY) view.undo.shift()
       view.redo = []

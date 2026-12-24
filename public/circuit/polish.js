@@ -32,7 +32,7 @@ function footPoints([px, py], [a, b]) {
   return [along, along - away, along + away].filter(at => at > 0.05 && at < length - 0.05).map(at => [round(a[0] + ux * at), round(a[1] + uy * at)])
 }
 
-function patterns(a, b) {
+export function patterns(a, b) {
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
   const [sx, sy] = [Math.sign(dx), Math.sign(dy)]
   const diagonal = Math.min(Math.abs(dx), Math.abs(dy))

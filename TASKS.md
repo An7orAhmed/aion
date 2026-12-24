@@ -315,7 +315,7 @@
 ## PDF export
 - [x] SCH and PCB vector PDF from the export menu, live preview, paper and orientation
 - [x] PCB actual size or fit, mirror top, bottom or all, tile with gap, fill page
-- [x] Single page, side by side, page per layer, top silk over copper with opacity, black only
+- [x] Single page, side by side, page per layer, top silk over copper, black only
 - [x] Preview button and page click open the real PDF in a new tab
 - [x] Wide dialog, presets (Review, Toner, UV film, Assembly, All layers), preview zoom, Print button, Reset
 - [x] Negative, center dot holes, cut marks, 50 mm ruler, custom scale, margin, caption, pick sheets
@@ -358,3 +358,10 @@
 - [x] Track width dropdown with the other unit, widths used on the board and the class of the selected net
 - [x] Hold width or grid to type a size with unit
 - [x] mm or thou toggle (Q) for grid, widths and readouts
+
+## Track dragging
+- [x] Segment slides on 45 and 90 degrees, pad ends stay on the pad, branches follow
+- [x] Tracks stay on 45 and 90 degrees when a footprint or via is moved, and stay connected
+- [x] Segment stops at the clearance of other nets, Alt moves it free
+- [x] Copper pour is refilled once on drop, not on every move
+- [ ] A footprint can still be dropped on other copper, `check` shows it
