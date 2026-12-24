@@ -17,6 +17,7 @@ export const PRINT_LAYERS = [
 ]
 export const CHAR_WIDTH = 0.6
 
+const OVERLAY_OPACITY = 0.35
 const STACK = ['B.Silk', 'B.Mask', 'B.Cu', 'F.Cu', 'F.Mask', 'F.Silk']
 const PILOT_RADIUS = 0.2
 const MARK_WIDTH = 0.1
@@ -37,7 +38,7 @@ const FIT_SLACK = 1e-9
 
 export const PCB_DEFAULTS = {
   paper: 'A4', orientation: 'auto', size: 'actual', pages: 'stacked', layers: ['F.Cu', 'B.Cu'],
-  mirror: 'off', overlay: true, opacity: 35, outline: true, holes: 'full', mono: false, negative: false, scale: 100, margin: 8,
+  mirror: 'off', overlay: true, outline: true, holes: 'full', mono: false, negative: false, scale: 100, margin: 8,
   cols: 1, rows: 1, gap: 5, crop: false, ruler: false, caption: true
 }
 export const SCH_DEFAULTS = { paper: AS_DRAWN, orientation: 'auto', margin: 0, frame: true, mono: false }
@@ -283,7 +284,7 @@ function groupStack(group, options) {
   return [
     ...group.filter(id => id === 'B.Silk' || !isSilk(id)).map(layer),
     ...(holeForm && copper ? [{ form: holeForm, alpha: 1 }] : []),
-    ...(options.overlay && copper && !group.includes('F.Silk') ? [{ form: 'overlay', alpha: options.opacity / 100 }] : []),
+    ...(options.overlay && copper && !group.includes('F.Silk') ? [{ form: 'overlay', alpha: OVERLAY_OPACITY }] : []),
     ...group.filter(id => id === 'F.Silk').map(layer),
     ...(options.outline ? [{ form: 'outline', alpha: 1 }] : [])
   ]

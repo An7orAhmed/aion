@@ -59,8 +59,7 @@ const boardGroups = `
     <div class="cv-pdf-tile">${count('cols', 'Columns', 1, MAX_COPIES)}${count('rows', 'Rows', 1, MAX_COPIES)}${count('gap', 'Gap mm', 0, MAX_GAP)}<button type="button" class="btn sm" data-fill>${icon('grid')}Fill</button></div>`)}
   ${pageGroup([])}
   ${group('settings', 'Style', `
-    ${switches([['mono', 'Black only'], ['negative', 'Negative'], ['outline', 'Board outline'], ['overlay', 'Silk on copper'], ['crop', 'Cut marks'], ['ruler', '50 mm ruler'], ['caption', 'Caption']])}
-    ${row('Silk', '<div class="cv-pdf-num"><input type="range" min="5" max="100" step="5" data-number="opacity" aria-label="Silk opacity"><span class="mono" data-opacity></span></div>', 'data-silk')}`)}`
+    ${switches([['mono', 'Black only'], ['negative', 'Negative'], ['outline', 'Board outline'], ['overlay', 'Silk on copper'], ['crop', 'Cut marks'], ['ruler', '50 mm ruler'], ['caption', 'Caption']])}`)}`
 
 export function openPdfExport(design, name, { currentSheet = '', version = '' } = {}) {
   const { kind } = design
@@ -120,7 +119,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
     mark('[data-pick]', ({ pick, value }) => options[pick] === value)
     mark('[data-toggle]', data => options[data.toggle], 'aria-checked')
     $$('[data-number]', form).forEach(input => {
-      if (input !== document.activeElement || input.type === 'range') input.value = options[input.dataset.number]
+      if (input !== document.activeElement) input.value = options[input.dataset.number]
     })
     $('[data-paper]', form).value = options.paper
     $$('[data-papered]', form).forEach(item => (item.hidden = options.paper === AS_DRAWN))
@@ -131,8 +130,6 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
     }
     mark('[data-layer]', ({ layer }) => options.layers.includes(layer))
     mark('[data-preset]', ({ preset }) => Object.entries(PCB_PRESETS[preset]).every(([key, value]) => sameValue(value, options[key])))
-    $('[data-opacity]', form).textContent = `${options.opacity}%`
-    $('[data-silk]', form).hidden = !options.overlay || options.negative
     $('[data-scale]', form).hidden = options.size !== 'custom'
     $('[data-fill]', form).disabled = options.size === 'fit'
   }

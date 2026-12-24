@@ -2085,7 +2085,6 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-pdf-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; font-size: 12px; color: var(--text-2); }
 .cv-pdf-switches > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .cv-pdf-switches .switch { transform: scale(.82); transform-origin: left; margin-right: -6px; }
-.cv-pdf-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
 .cv-pdf :is(.cv-pdf-seg, .cv-pdf-presets, .cv-pdf-layers) button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cv-pdf-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); overflow: hidden; }
 .cv-pdf-bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
