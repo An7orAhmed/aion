@@ -422,3 +422,6 @@
 - [x] Settings in 5 sections, old `toasts` and `cache` links still work
 - [x] Backups and Trash as a card grid with search, pages and cards per page, all backups listed
 - [x] Export dialog: several formats at once, Browse for the folder, project folder by default, open folder after
+
+## Status bar
+- [x] X, Y position sits first, before the schematic and board status

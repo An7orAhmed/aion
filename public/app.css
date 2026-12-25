@@ -1927,10 +1927,11 @@ body:has(.dv) .toasts { z-index: 958; }
 .tb-status { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; }
 .tb-status:empty { display: none; }
 .cv-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
-.cv-status .cv-coords { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cv-status.on { display: contents; }
+.cv-status .cv-coords { order: -1; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cv-status .chips { flex: none; flex-flow: row-reverse nowrap; }
 .cv-status .chip { flex: none; }
-.cv-status-kind { display: none; color: var(--muted); }
+.cv-status-kind { display: none; flex: none; color: var(--muted); }
 .cv-status-kind svg.i { display: block; width: 14px; height: 14px; }
 .cv-status:not(:only-child) .cv-status-kind { display: block; }
 .cv-status.on .cv-status-kind { color: var(--accent); }
