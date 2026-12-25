@@ -108,6 +108,8 @@
 .pp-files .item.cut { opacity: .45; }
 .pp-editor { flex: 1; min-height: 360px; display: flex; flex-direction: column; }
 .pp-editor .ce { flex: 1; }
+.pp-mdview { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.pp-editor[hidden], .pp-mdview[hidden] { display: none; }
 .pp-image { display: grid; place-items: center; padding: 16px; background: var(--panel-2); border-radius: 12px; }
 .pp-image img { max-width: 100%; max-height: 60vh; }
 .pp-prompt { min-height: 110px; }

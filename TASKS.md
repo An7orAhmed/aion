@@ -474,6 +474,9 @@
 ## Hide folders
 - [x] Hiding a folder or group also hides every project inside, adding it back restores them
 
+## Files tab
+- [x] Preview and edit toggle for Markdown files
+
 ## App structure
 - [x] One folder per app in `apps/`, kernel in `core/`, loaded from `app.json`
 - [x] Styles, routes and pages split per app

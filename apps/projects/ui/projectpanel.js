@@ -6,7 +6,8 @@ import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect, modelSelect } fro
 import { bindSlashCommands } from '../../ai-agents/ui/slash.js'
 import { projectAgent, agentPrefs, saveAiPrefs } from '../../ai-agents/ui/aiprefs.js'
 import { typeBadge, fileIcon } from '../../shell/ui/types.js'
-import { createEditor, askPrompt } from '../../shell/ui/editor.js'
+import { createEditor, askPrompt, detectLang } from '../../shell/ui/editor.js'
+import { md } from '../../shell/ui/md.js'
 import { attachButton, attachList, bindAttach } from '../../ai-agents/ui/attach.js'
 import { uartTab, leaveUart, FIRMWARE } from '../../firmware/ui/uart.js'
 import { adbTargets, devicesTab, leaveDevices, loadAdbTargets } from '../../devices/ui/devices.js'
@@ -269,6 +270,33 @@ async function renderTree(p, panel = activePanel || $('#ppanel')) {
   if (el.isConnected) el.innerHTML = html
 }
 
+const PREVIEW_KEY = 'hub.md.preview'
+const isMarkdown = path => detectLang(path) === 'md'
+const previewBtn = () => `<button class="btn sm icon" data-md-preview></button>`
+
+function bindPreview(main, input) {
+  const btn = $('[data-md-preview]', main)
+  const wrap = $('[data-wrap]', main)
+  const box = $('.pp-editor', main)
+  const view = $('.pp-mdview', main)
+  const show = on => {
+    if (on) view.innerHTML = input.value.trim() ? md(input.value) : empty('file', 'Empty file')
+    view.hidden = !on
+    box.hidden = on
+    wrap.hidden = on
+    const label = on ? 'Edit' : 'Preview'
+    btn.innerHTML = icon(on ? 'pencil' : 'eye')
+    btn.dataset.tip = label
+    btn.setAttribute('aria-label', label)
+  }
+  show(localStorage.getItem(PREVIEW_KEY) === 'on')
+  btn.onclick = () => {
+    const on = view.hidden
+    show(on)
+    localStorage.setItem(PREVIEW_KEY, on ? 'on' : 'off')
+  }
+}
+
 async function fileView(p, rel, body, crumbHtml) {
   const panel = body.closest('.ppanel') || activePanel || $('#ppanel')
   const main = fileMain(body)
@@ -276,7 +304,7 @@ async function fileView(p, rel, body, crumbHtml) {
   renderTree(p, panel)
   const f = await api(`/api/fs/read?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
   if (current !== p.path || state.ui.panelTab !== 'files' || state.ui.fileOpen?.[p.path] !== rel || !main.isConnected) return
-  const acts = `<span class="pp-fileacts">${f.content != null ? `${wrapBtn()}<button class="btn sm" data-act="ppAskFile" data-path="${esc(rel)}">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn sm primary" id="ppsave" disabled>${icon('save')}Save</button>` : ''}</span>`
+  const acts = `<span class="pp-fileacts">${f.content != null ? `${isMarkdown(rel) ? previewBtn() : ''}${wrapBtn()}<button class="btn sm" data-act="ppAskFile" data-path="${esc(rel)}">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn sm primary" id="ppsave" disabled>${icon('save')}Save</button>` : ''}</span>`
   const bar = `<div class="row pp-filebar"><button class="btn sm pp-back" data-act="ppFileClose">${icon('left')}Back</button>${crumbHtml}${f.size != null ? `<span class="chip">${bytes(f.size)}</span><span class="chip">${ago(f.mtime)}</span>` : ''}<span class="sp" style="flex:1"></span>${acts}</div>`
   const show = html => {
     main.innerHTML = bar + html
@@ -285,7 +313,7 @@ async function fileView(p, rel, body, crumbHtml) {
   if (f.error) return show(empty('alert', f.error))
   if (f.image) return show(`<div class="pp-image"><img src="/api/fs/raw?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}" alt="${esc(rel)}"></div>`)
   if (f.binary || f.tooLarge) return show(empty('file', f.binary ? 'Binary file' : 'File too large'))
-  main.innerHTML = bar + '<div class="pp-editor"></div>'
+  main.innerHTML = bar + '<div class="pp-editor"></div><div class="pp-mdview md" hidden></div>'
   const save = $('#ppsave', main)
   const ask = $('[data-act="ppAskFile"]', main)
   fileEditor = createEditor($('.pp-editor', main), {
@@ -296,6 +324,7 @@ async function fileView(p, rel, body, crumbHtml) {
     }
   })
   bindWrap($('[data-wrap]', main), fileEditor, rel)
+  if (isMarkdown(rel)) bindPreview(main, fileEditor.input)
   placeActs(panel)
   const ta = fileEditor.input
   let original = f.content
