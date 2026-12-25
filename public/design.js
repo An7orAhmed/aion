@@ -2623,13 +2623,13 @@ pages.design = async main => {
   }, POLL_MS)
 }
 
-export function addCircuitTab(modalEl) {
+export function addCircuitTab(modalEl, parent) {
   const body = $('#addbody', modalEl)
   const kinds = [['sch', 'schMode', 'Schematic'], ['pcb', 'pcbMode', 'PCB'], ['both', 'swap', 'Both'], ['case', 'box3d', 'Enclosure']]
   body.innerHTML = `
     <div class="chips" style="margin-bottom:12px">${kinds.map(([id, ic, label]) => `<button type="button" class="chip ${id === 'both' ? 'on' : ''}" data-kind="${id}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     <div class="field"><label>Name</label><input class="input mono" id="cname" placeholder="my-board" autocomplete="off"></div>
-    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="cparent" value="${esc(state.ui.tplParent || '~/MyWork')}" autocomplete="off" data-nodraft style="flex:1"><button type="button" class="btn" id="cbrowse">${icon('folder')}Browse</button></div></div>`
+    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="cparent" value="${esc(parent)}" autocomplete="off" data-nodraft style="flex:1"><button type="button" class="btn" id="cbrowse">${icon('folder')}Browse</button></div></div>`
   const form = body
   $('#cbrowse', form).onclick = () => browseFolder($('#cbrowse', form), $('#cparent', form))
   let kind = 'both'

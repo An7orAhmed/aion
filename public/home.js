@@ -797,11 +797,14 @@ function projectMenu(p) {
 
 function groupMenu(id) {
   const open = !collapsed.has(id)
+  const dir = esc(id.slice(2))
   return [
     item(open ? 'shrink' : 'expand', open ? 'Collapse' : 'Expand', 'homeGroup', `data-id="${esc(id)}"`),
     item('target', 'Focus', 'homeFocus', `data-id="${esc(id)}"`),
     SEP,
-    item('download', 'Clone here', 'gitClone', `data-parent="${esc(id.slice(2))}"`)
+    item('plus', 'New project here', 'homeAdd', `data-parent="${dir}"`),
+    item('download', 'Clone here', 'gitClone', `data-parent="${dir}"`),
+    item('copy', 'Copy path', 'homeCopyPath', `data-path="${dir}"`)
   ].join('')
 }
 
@@ -975,16 +978,16 @@ on('homeClose', el => {
   closePanel()
 })
 
-function addFolderTab(m, list) {
+function addFolderTab(m, list, start) {
   $('#addbody', m).innerHTML = `
-    <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/MyWork/..."><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
+    <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/MyWork/..." value="${esc(start)}"><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
     <div class="chips" style="margin:-4px 0 12px">${[['~/Pictures', 'image', 'Pictures'], ['~/Movies', 'film', 'Movies'], ['~/Music', 'music', 'Music'], ['~/Downloads', 'folderDown', 'Downloads'], ['~/Desktop', 'monitor', 'Desktop'], ['~/Documents', 'file', 'Documents']].map(([p, ic, label]) => `<button type="button" class="chip" data-pick="${p}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     ${list.length ? `<div class="list" style="max-height:300px;overflow:auto">${list.slice(0, 40).map(s => `<div class="item" data-pick="${esc(s.path)}">${typeBadge(s.types[0], 'sm')}<span class="ellipsis" style="flex:1">${esc(s.path)}</span>${s.hidden ? '<span class="chip">hidden</span>' : ''}</div>`).join('')}</div>` : ''}`
   $('#addok', m).innerHTML = `${icon('plus')}Add`
   $('#pbrowse', m).onclick = () => browse($('#pbrowse', m), $('#ppath', m))
 }
 
-function addTemplateTab(m, templates) {
+function addTemplateTab(m, templates, parent) {
   const chosen = state.ui.tplPick || templates.find(t => t.available)?.id
   $('#addbody', m).innerHTML = `
     <div class="tpl-grid">${templates.map(t => `
@@ -992,7 +995,7 @@ function addTemplateTab(m, templates) {
         ${typeBadge(t.type)}<div class="col" style="min-width:0;text-align:left"><b class="ellipsis">${esc(t.label)}</b><span class="small muted ellipsis">${esc(t.reason || t.note)}</span></div>
       </button>`).join('')}</div>
     <div class="field" style="margin-top:14px"><label>Name</label><input class="input mono" id="tname" placeholder="my-app" autocomplete="off"></div>
-    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="tparent" value="${esc(state.ui.tplParent || '~/MyWork')}"><button type="button" class="btn" id="tbrowse">${icon('folder')}Browse</button></div></div>`
+    <div class="field"><label>${icon('folder')} Create in</label><div class="row" style="gap:6px"><input class="input mono" id="tparent" value="${esc(parent)}"><button type="button" class="btn" id="tbrowse">${icon('folder')}Browse</button></div></div>`
   $('#addok', m).innerHTML = `${icon('sparkles')}Create`
   $('#addbody', m).addEventListener('click', e => {
     const b = e.target.closest('[data-tpl]')
@@ -1029,6 +1032,8 @@ async function followTemplate(job) {
       toast('Project created')
       await new Promise(r => setTimeout(r, 400))
       await load()
+      reveal(job.project)
+      render()
       const pos = positions[job.project]
       if (pos) canvas?.focus(pos.x, pos.y)
       openPanel(job.project, 'run')
@@ -1038,14 +1043,17 @@ async function followTemplate(job) {
   }
 }
 
-on('homeAdd', async () => {
-  const mode = state.ui.addMode || 'folder'
-  const m = modal('Add project', `
-    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('template')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('kaggle')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('pcbMode')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone">${icon('git')}<span>Git</span></button></div>
+on('homeAdd', async el => {
+  const here = el.dataset.parent || ''
+  const parent = here || state.ui.tplParent || '~/MyWork'
+  let mode = here ? 'template' : state.ui.addMode || 'folder'
+  const m = modal(here ? `New project in ${here.split('/').pop()}` : 'Add project', `
+    <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('template')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('kaggle')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('pcbMode')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone" data-parent="${esc(here)}">${icon('git')}<span>Git</span></button></div>
     <div id="addbody">${loading()}</div>`, `<button class="btn primary" id="addok" disabled>${icon('plus')}Add</button>`)
   m.classList.add('wide')
-  const [list, templates] = await Promise.all([api('/api/workspace/suggest').catch(() => []), api('/api/templates').catch(() => [])])
+  const [suggested, templates] = await Promise.all([api('/api/workspace/suggest').catch(() => []), api('/api/templates').catch(() => [])])
   if (!m.isConnected) return
+  const list = here ? suggested.filter(s => s.path.startsWith(`${here}/`)) : suggested
   $('#addok', m).disabled = false
   let createKaggle = null
   let createBoard = null
@@ -1057,14 +1065,15 @@ on('homeAdd', async () => {
     openPanel(path, 'kaggle')
   }
   const show = async which => {
-    state.ui.addMode = which
+    mode = which
+    if (!here) state.ui.addMode = which
     createKaggle = null
     $('#addok', m).disabled = false
     $$('[data-mode]', m).forEach(t => t.classList.toggle('on', t.dataset.mode === which))
-    if (which === 'folder') addFolderTab(m, list)
-    else if (which === 'template') addTemplateTab(m, templates)
-    else if (which === 'circuit') createBoard = addCircuitTab(m)
-    else createKaggle = await addKaggleTab(m, { parent: state.ui.tplParent || '~/MyWork', onCreated: openProject })
+    if (which === 'folder') addFolderTab(m, list, here && `${here}/`)
+    else if (which === 'template') addTemplateTab(m, templates, parent)
+    else if (which === 'circuit') createBoard = addCircuitTab(m, parent)
+    else createKaggle = await addKaggleTab(m, { parent, onCreated: openProject })
   }
   $$('[data-mode]', m).forEach(t => t.addEventListener('click', () => show(t.dataset.mode)))
   show(mode)
@@ -1073,14 +1082,14 @@ on('homeAdd', async () => {
     if (pick) $('#ppath', m).value = pick.dataset.pick
   })
   $('#addok', m).onclick = async () => {
-    if (state.ui.addMode === 'kaggle') return createKaggle?.()
-    if (state.ui.addMode === 'circuit') return createBoard?.()
-    if (state.ui.addMode === 'template') {
+    if (mode === 'kaggle') return createKaggle?.()
+    if (mode === 'circuit') return createBoard?.()
+    if (mode === 'template') {
       const template = state.ui.tplPick || templates.find(t => t.available)?.id
-      const parent = $('#tparent', m).value.trim()
-      const job = await run(api('/api/templates', { method: 'POST', body: { template, name: $('#tname', m).value.trim(), parent } })).catch(() => null)
+      const target = $('#tparent', m).value.trim()
+      const job = await run(api('/api/templates', { method: 'POST', body: { template, name: $('#tname', m).value.trim(), parent: target } })).catch(() => null)
       if (!job) return
-      state.ui.tplParent = parent
+      if (!here) state.ui.tplParent = target
       closeLayer()
       followTemplate(job)
       return
