@@ -13,6 +13,8 @@ import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineDistance, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { canSlide, dragKeys } from './circuit/slide.js'
+import { handCount, issueRank, markHand, newProblems, releaseHand } from './circuit/hand.js'
+import { locateIssue } from './circuit/locate.js'
 import { startTask } from './circuit/background.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { createCaseView } from './enclosure/view.js'
@@ -44,6 +46,11 @@ const UNIT_KEY = 'design-unit'
 const HOLD_MS = 450
 const ROUTE_LIMIT_MS = 60000
 const POLISH_LIMIT_MS = 20000
+const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Design rules check'] }
+const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Layout hints'] }
+const FOCUS_WIDTH = { sch: 90, pcb: 26 }
+const MAX_MARKS = 150
+const HALO = { sch: 1.1, pcb: 0.5 }
 const TIDY_TASKS = ['clean', 'align', 'polish', 'wire']
 const COARSE = { mm: 2, th: 0 }
 let unit = UNITS.includes(localStorage.getItem(UNIT_KEY)) ? localStorage.getItem(UNIT_KEY) : 'mm'
@@ -89,6 +96,7 @@ const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
+  ['Checks', [['K', 'Run ERC or DRC'], ['[ ]', 'Previous, next issue']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -103,7 +111,10 @@ function activate(view) {
 
 function setActiveNet(name) {
   activeNet = activeNet === name ? '' : (name || '')
-  for (const v of views) v.render()
+  for (const v of views) {
+    v.focus = null
+    v.render()
+  }
 }
 
 function toggleUnit() {
@@ -346,7 +357,7 @@ function createView(host, project, file) {
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
     draft: null, zoneDraft: null, zoneEdit: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
     float: null, hoverId: '', inside: false, spacePan: false,
-    undo: [], redo: [], issues: [], dirty: false, saving: false,
+    undo: [], redo: [], issues: [], hints: [], checks: false, stale: false, focus: null, hiddenLevels: new Set(), dirty: false, saving: false,
     base: null, versions: [], diffHidden: new Set(), diffOpen: true, diffFocus: null
   }
 
@@ -367,6 +378,7 @@ function createView(host, project, file) {
       <span class="cv-sep"></span>
       ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
       <button class="btn sm icon" data-do="clean" title="Tidy up" aria-haspopup="menu">${icon('broom')}</button>
+      <button class="btn sm cv-check" data-do="check" title="${CHECK_NAMES[kind][1]} (K)">${icon('check')}${CHECK_NAMES[kind][0]}</button>
       <span class="cv-grow"></span>
       ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">Update PCB</span></button>` : ''}
       <button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>
@@ -386,6 +398,7 @@ function createView(host, project, file) {
         <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
       </div>
       <svg class="cv-svg ${kind}" tabindex="0"></svg>
+      <aside class="cv-checks" aria-label="${CHECK_NAMES[kind][1]}" hidden></aside>
     </div>
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
   </div>`
@@ -426,9 +439,10 @@ function createView(host, project, file) {
   let cachedSnets = null
   let cachedSnetsDesign = null
   let cachedDiff = null
+  let cachedMarks = null
   let job = null
   const showJob = () => {
-    for (const [action, tasks] of [['autoroute', ['route']], ['clean', TIDY_TASKS]]) {
+    for (const [action, tasks] of [['autoroute', ['route']], ['clean', TIDY_TASKS], ['check', ['check']]]) {
       const button = $(`[data-do="${action}"]`, host)
       const busy = tasks.includes(job?.task)
       if (!button || busy === button.classList.contains('busy')) continue
@@ -436,7 +450,7 @@ function createView(host, project, file) {
       button.setAttribute('aria-busy', String(busy))
       const mark = $('svg.i, .spin', button)
       if (busy) mark.outerHTML = '<span class="spin"></span>'
-      else mark.outerHTML = icon(action === 'clean' ? 'broom' : 'pcbAutoRoute')
+      else mark.outerHTML = icon({ clean: 'broom', check: 'check', autoroute: 'pcbAutoRoute' }[action])
       const label = $('.cv-blbl', button)
       if (label) label.textContent = busy ? 'Stop' : 'Route'
     }
@@ -467,6 +481,9 @@ function createView(host, project, file) {
     cachedBstate = null
     cachedSnets = null
     cachedDiff = null
+    cachedMarks = null
+    view.focus = null
+    view.stale = true
   }
   const getDiff = d => {
     const live = drag?.moved || view.float
@@ -696,6 +713,78 @@ function createView(host, project, file) {
     $(`[data-diffrow="${index}"]`, diffBar)?.focus({ preventScroll: true })
   })
 
+  const plainIssue = ({ text }) => text.replace(/ \[[^\]]*\]$/, '')
+  const issueList = () => [...view.issues, ...view.hints].map((issue, index) => ({ issue, index })).sort((a, b) => issueRank(a.issue) - issueRank(b.issue) || a.index - b.index).map(({ issue }) => issue)
+  const shownIssues = () => issueList().filter(({ level }) => !view.hiddenLevels.has(level))
+  const issueMarks = () => cachedMarks ||= view.issues.slice().sort((a, b) => issueRank(a) - issueRank(b)).slice(0, MAX_MARKS).flatMap(issue => {
+    const place = locateIssue(view.design, issue)
+    return place ? [{ level: issue.level, spots: place.spots }] : []
+  })
+
+  const focusIssue = issue => {
+    const place = locateIssue(view.design, issue)
+    if (!place) {
+      view.focus = null
+      render()
+      return toast('No single spot for this one')
+    }
+    const { box, layers } = place
+    if (layers.length && !layers.includes(view.layer)) [view.layer] = layers
+    const ratio = svg.clientHeight / (svg.clientWidth || 1) || 1
+    const width = Math.max(FOCUS_WIDTH[kind], (box[2] - box[0]) * 1.6, (box[3] - box[1]) * 1.6 / ratio)
+    const [x, y] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]
+    view.box = [x - width / 2, y - width * ratio / 2, width, width * ratio]
+    view.selected = new Set()
+    shared = []
+    view.focus = { text: issue.text, level: issue.level, ids: new Set(place.ids), other: place.other, spots: place.spots, fresh: true }
+    applyBox()
+    render()
+    view.focus.fresh = false
+  }
+  const stepIssue = by => {
+    const list = shownIssues()
+    if (!list.length) return
+    const now = list.findIndex(issue => issue.text === view.focus?.text)
+    focusIssue(list[now < 0 ? by > 0 ? 0 : list.length - 1 : (now + by + list.length) % list.length])
+  }
+
+  const checksEl = $('.cv-checks', host)
+  let drawnChecks = ''
+  const renderChecks = () => {
+    checksEl.hidden = !view.checks
+    if (!view.checks) return
+    const all = issueList()
+    const list = shownIssues()
+    const levelChips = Object.entries(LEVELS).map(([level, [tone, ic, title]]) => {
+      const count = all.filter(issue => issue.level === level).length
+      return count ? `<button type="button" class="chip ${tone} ${view.hiddenLevels.has(level) ? 'off' : ''}" data-level="${level}" title="${title}" aria-pressed="${!view.hiddenLevels.has(level)}">${icon(ic)}${count}</button>` : ''
+    }).join('')
+    const html = `<div class="cv-checks-head"><b>${CHECK_NAMES[kind][0]}</b>${levelChips}<span class="cv-grow"></span>
+      <button type="button" class="btn sm icon" data-issuestep="-1" title="Previous ([)" aria-label="Previous">${icon('chevronUp')}</button>
+      <button type="button" class="btn sm icon" data-issuestep="1" title="Next (])" aria-label="Next">${icon('chevronDown')}</button>
+      <button type="button" class="btn sm icon ${view.stale ? 'primary' : ''}" data-do="check" title="Check again (K)" aria-label="Check again">${icon('refresh')}</button>
+      <button type="button" class="btn sm icon" data-do="issues" title="Close" aria-label="Close">${icon('x')}</button></div>
+      <div class="cv-checks-list">${list.map((issue, index) => `<button type="button" class="cv-issue ${LEVELS[issue.level][0]} ${view.focus?.text === issue.text ? 'on' : ''}" data-issue="${index}">${icon(LEVELS[issue.level][1])}<span>${esc(plainIssue(issue))}</span></button>`).join('') || empty('check', 'Clean')}</div>`
+    if (html === drawnChecks) return
+    const scroll = $('.cv-checks-list', checksEl)?.scrollTop || 0
+    const held = checksEl.contains(document.activeElement) ? document.activeElement.dataset : null
+    checksEl.innerHTML = drawnChecks = html
+    $('.cv-checks-list', checksEl).scrollTop = scroll
+    $('.cv-issue.on', checksEl)?.scrollIntoView({ block: 'nearest' })
+    const again = held?.issue ? `[data-issue="${held.issue}"]` : held?.issuestep ? `[data-issuestep="${held.issuestep}"]` : held?.level ? `[data-level="${held.level}"]` : ''
+    if (again) $(again, checksEl)?.focus({ preventScroll: true })
+  }
+  checksEl.addEventListener('click', event => {
+    const row = event.target.closest('[data-issue]')
+    if (row) return focusIssue(shownIssues()[Number(row.dataset.issue)])
+    const step = event.target.closest('[data-issuestep]')
+    if (step) return stepIssue(Number(step.dataset.issuestep))
+    const level = event.target.closest('[data-level]')?.dataset.level
+    if (!level) return
+    if (!view.hiddenLevels.delete(level)) view.hiddenLevels.add(level)
+    render()
+  })
+
   const applyBox = () => {
     svg.setAttribute('viewBox', view.box.join(' '))
     markSheet()
@@ -711,7 +800,8 @@ function createView(host, project, file) {
   }
 
   const marked = item => view.design.highlights.some(mark => mark.targets.includes(item.id) || mark.targets.includes(item.ref))
-  const classes = (item, base) => `${base} ${view.selected.has(item.id) || (item.ref && shared.includes(item.ref)) ? 'sel' : ''} ${marked(item) ? 'mark' : ''}`
+  const focusClass = ({ id }) => !view.focus?.ids.has(id) ? '' : id === view.focus.other ? 'focus other' : 'focus'
+  const classes = (item, base) => `${base} ${view.selected.has(item.id) || (item.ref && shared.includes(item.ref)) ? 'sel' : ''} ${marked(item) ? 'mark' : ''} ${focusClass(item)}`
 
   function render() {
     const d = view.design
@@ -774,8 +864,10 @@ function createView(host, project, file) {
     const lineSvg = (item, base, width, hitW, smooth = false) => {
       const segs = selectedSegs(view.selected, item)
       const dAttr = smooth ? trackSvgPath(item.points, trackCornerRadius(item)) : pathData(item.points)
-      const overlay = segs?.length ? segs.map(i => `<path class="cv-segsel" style="stroke-width:${width}px" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('') : ''
-      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` style="stroke-width:${width}px"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
+      const overlay = segs?.length ? segs.map(i => ['cv-halo sel', 'cv-segsel'].map(name => `<path class="${name}" style="stroke-width:${name === 'cv-segsel' ? width : round(width + HALO[kind])}px" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('')).join('') : ''
+      const glow = view.focus?.ids.has(item.id) ? item.id === view.focus.other ? 'lit-other' : 'lit' : view.selected.has(item.id) ? 'sel' : base.includes('net-hl') ? 'net' : ''
+      const halo = glow ? `<path class="cv-halo ${glow}" style="stroke-width:${round(width + HALO[kind])}px" d="${dAttr}"/>` : ''
+      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}">${halo}<path class="${base}"${kind === 'pcb' ? ` style="stroke-width:${width}px"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
     }
     const track = item => {
       const dim = item.layer !== view.layer ? 'dim' : ''
@@ -866,7 +958,11 @@ function createView(host, project, file) {
       const [[x1, y1], [x2, y2]] = view.marquee
       out.push(`<rect class="cv-marquee ${x2 < x1 ? 'cross' : ''}" x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}"/>`)
     }
+    if (view.checks && !view.focus && !isMoving()) for (const { level, spots } of issueMarks()) for (const [x, y] of spots) out.push(`<circle class="cv-spot ${level}" cx="${round(x)}" cy="${round(y)}" r="${kind === 'sch' ? 1.2 : 0.7}"/>`)
+    if (view.focus) for (const [x, y, r] of view.focus.spots) out.push(`<circle class="cv-ring ${view.focus.level} ${view.focus.fresh ? 'pulse' : ''}" cx="${round(x)}" cy="${round(y)}" r="${round(r)}"/>`)
     svg.innerHTML = out.join('')
+    svg.classList.toggle('focusing', Boolean(view.focus))
+    svg.classList.toggle('netting', Boolean(activeNet) && !view.focus)
     svg.classList.toggle('t-select', view.tool === 'select' && !view.pending && !view.float)
     svg.classList.toggle('panning', view.spacePan || Boolean(drag?.pan))
     $$('[data-tool]', host).forEach(button => button.classList.toggle('primary', button.dataset.tool === view.tool))
@@ -900,6 +996,7 @@ function createView(host, project, file) {
     $('[data-do="unit"]', host).textContent = unit
     renderSheets()
     renderDiff(diff)
+    renderChecks()
     status(bstate)
     updateCoords()
   }
@@ -918,8 +1015,9 @@ function createView(host, project, file) {
     }
     const others = baseIds(view.selected).length - picked.length - lines.filter(line => view.selected.has(line.id) || selectedSegs(view.selected, line).length).length
     const chips = [
-      `<span class="chip ${errors ? 'bad' : view.issues.length ? 'warn' : 'ok'}" data-do="issues" style="cursor:pointer" title="Design checks">${icon(view.issues.length ? 'alert' : 'check')}${view.issues.length}</span>`,
+      `<span class="chip ${errors ? 'bad' : view.issues.length ? 'warn' : 'ok'}" data-do="issues" style="cursor:pointer" title="${CHECK_NAMES[kind][1]}">${icon(view.issues.length ? 'alert' : 'check')}${view.issues.length}</span>`,
       ...(kind === 'pcb' && bstate ? [`<span class="chip ${bstate.ratsnest.length ? 'warn' : 'ok'}" data-do="rats" style="cursor:pointer" title="Unrouted connections">${bstate.ratsnest.length ? `${bstate.ratsnest.length} unrouted` : 'Routed'}</span>`] : []),
+      ...(kind === 'pcb' && handCount(view.design) ? [`<span class="chip" data-do="mine" style="cursor:pointer" title="Your own copper, clean and route keep it">${icon('lock')}${handCount(view.design)}</span>`] : []),
       ...(activeNet ? [`<span class="chip on" data-clearnet style="cursor:pointer" title="Clear net highlight">Net: ${esc(activeNet)}${icon('x')}</span>`] : []),
       ...view.design.highlights.map(mark => `<span class="chip on" data-unmark="${mark.id}" style="cursor:pointer" title="Remove">${icon('flame')}${esc(mark.targets.join(' '))}${mark.note ? ` · ${esc(mark.note)}` : ''}${icon('x')}</span>`),
       ...(picked.length === 1 ? [`<span class="chip" data-do="edit" style="cursor:pointer">${icon('pencil')}${esc(picked[0].ref)} · ${esc(picked[0].value || picked[0].footprint)}</span>`] : picked.length > 1 ? [`<span class="chip">${picked.length} parts</span>`] : []),
@@ -938,8 +1036,12 @@ function createView(host, project, file) {
     try {
       const saved = await api('/api/circuit/design', { method: 'PUT', body: { project, file, design: JSON.parse(sent), stamp: view.stamp } })
       view.stamp = saved.stamp
+      const broken = newProblems(view.issues, saved.issues)
       view.issues = saved.issues
+      cachedMarks = null
       view.dirty = JSON.stringify(view.design) !== sent
+      if (view.touched && !view.dirty && broken.length) warnBroken(broken)
+      if (!view.dirty) view.touched = false
       if (view.dirty) save()
     } catch (error) {
       view.dirty = false
@@ -952,11 +1054,27 @@ function createView(host, project, file) {
   }
   const save = debounce(saveNow, 500)
 
-  const change = mutate => {
-    view.undo.push(JSON.stringify(view.design))
+  const warnBroken = broken => toast(`${plainIssue(broken[0])}${broken.length > 1 ? ` · +${broken.length - 1} more` : ''}`, 'bad', {
+    label: 'Show',
+    fn: () => {
+      view.checks = true
+      focusIssue(broken[0])
+    }
+  })
+
+  const touchesCopper = keys => baseIds(keys).some(id => [...(view.design.tracks || []), ...(view.design.vias || [])].some(item => item.id === id))
+  const keepMine = (before, isMine) => {
+    if (kind === 'pcb' && isMine) markHand(JSON.parse(before), view.design)
+    view.touched = true
+  }
+
+  const change = (mutate, { mine = true } = {}) => {
+    const before = JSON.stringify(view.design)
+    view.undo.push(before)
     if (view.undo.length > HISTORY) view.undo.shift()
     view.redo = []
     mutate(view.design)
+    keepMine(before, mine)
     invalidateState()
     view.dirty = true
     render()
@@ -983,6 +1101,7 @@ function createView(host, project, file) {
     view.design = normalize(data.design)
     view.stamp = data.stamp
     view.issues = data.issues
+    view.hints = []
     invalidateState()
     if (kind === 'pcb') fitTools()
     if (first) fit()
@@ -991,6 +1110,7 @@ function createView(host, project, file) {
 
   const select = ids => {
     view.selected = new Set(ids)
+    view.focus = null
     shared = view.design.parts.filter(part => view.selected.has(part.id)).map(part => part.ref)
     for (const other of views) if (other !== view) {
       other.selected.clear()
@@ -1469,6 +1589,8 @@ function createView(host, project, file) {
       return select(f.prevSel)
     }
     if (f.rubber) fitMoved(view.design, f.base, f.keys)
+    keepMine(f.before, touchesCopper(f.keys))
+    invalidateState()
     view.undo.push(f.before)
     if (view.undo.length > HISTORY) view.undo.shift()
     view.redo = []
@@ -1519,7 +1641,7 @@ function createView(host, project, file) {
     change(design => {
       keys = dragKeys(design, view.selected, round(dx), round(dy), { grid: view.grid })
       fitMoved(design, before, picked)
-    })
+    }, { mine: touchesCopper(picked) })
     view.selected = keys
     render()
   }
@@ -1598,7 +1720,7 @@ function createView(host, project, file) {
       const layer = $('#cvtl', m).value
       const net = $('#cvtn', m).value.trim()
       const ids = new Set((tracks.length ? tracks : [line]).map(t => t.id))
-      change(design => design.tracks.filter(t => ids.has(t.id)).forEach(t => Object.assign(t, { layer, net, radius, ...(width > 0 ? { width } : {}) })))
+      change(design => design.tracks.filter(t => ids.has(t.id)).forEach(t => Object.assign(t, { hand: true, layer, net, radius, ...(width > 0 ? { width } : {}) })))
       closeLayer()
     })
   }
@@ -1638,20 +1760,28 @@ function createView(host, project, file) {
     }
   }
 
-  const cleanUp = async () => {
-    const out = await inBackground('clean')
+  const reportBroken = broken => {
+    toast(`${broken.length} rule errors in your tracks, kept as they are`, 'bad')
+    runCheck()
+  }
+  const cleanUp = async ({ all = false } = {}) => {
+    const out = await inBackground('clean', { all })
     if (!out) return
-    const count = out.result.steps.reduce((sum, item) => sum + item.count, 0)
-    if (!count) return toast('Already clean')
-    change(design => Object.assign(design, out.design))
-    toast(`${count} cleaned`)
+    const { steps, kept = 0, broken = [] } = out.result
+    const count = steps.reduce((sum, item) => sum + item.count, 0)
+    if (count || all) change(design => Object.assign(design, out.design), { mine: false })
+    toast(`${count ? `${count} cleaned` : 'Already clean'}${kept ? ` · ${kept} of yours kept` : ''}`)
+    if (broken.length) reportBroken(broken)
+  }
+  const cleanAll = async () => {
+    if (await confirmBox('Clean my edits too', `Redraw ${handCount(view.design)} tracks and vias you placed by hand? Undo brings them back.`)) cleanUp({ all: true })
   }
   const wireUp = async () => {
     const out = await inBackground('wire')
     if (!out) return
     const { wired, left } = out.result
     if (!wired.length) return toast(left.length ? `No room for ${left.length} nets` : 'Already wired')
-    change(design => Object.assign(design, out.design))
+    change(design => Object.assign(design, out.design), { mine: false })
     toast(`${wired.length} nets wired${left.length ? ` · ${left.length} kept as labels` : ''}`)
   }
   const alignUp = async () => {
@@ -1660,7 +1790,7 @@ function createView(host, project, file) {
     const { moved, kept, problems } = out.result
     if (!kept) return toast(`Not aligned, issues would go ${problems.join(' → ')}`, 'warn')
     if (!moved) return toast('Already aligned')
-    change(design => Object.assign(design, out.design))
+    change(design => Object.assign(design, out.design), { mine: false })
     toast(`${moved} parts aligned`)
   }
   const polishUp = async () => {
@@ -1668,9 +1798,25 @@ function createView(host, project, file) {
     if (!out) return
     const { flaws, kept, problems } = out.result
     if (!kept) return toast(`Not polished, issues would go ${problems.join(' → ')}`, 'warn')
-    change(design => Object.assign(design, out.design))
+    change(design => Object.assign(design, out.design), { mine: false })
     toast(`Copper flaws ${flaws.join(' → ')}`)
   }
+
+  const runCheck = async () => {
+    const out = await inBackground('check')
+    if (!out) return
+    Object.assign(view, { ...out.result, checks: true, stale: false })
+    cachedMarks = null
+    render()
+    const errors = view.issues.filter(issue => issue.level === 'error').length
+    if (!view.issues.length) toast(`${CHECK_NAMES[kind][0]} passed`)
+    else if (errors) toast(`${CHECK_NAMES[kind][0]}: ${errors} error${errors > 1 ? 's' : ''}`, 'bad')
+  }
+
+  const setKept = (ids, on) => change(design => {
+    if (!on) return releaseHand(design, ids)
+    for (const item of [...design.tracks, ...design.vias]) if (ids.has(item.id)) item.hand = true
+  }, { mine: false })
 
   const actions = {
     trackStyle: cycleStyle,
@@ -1682,7 +1828,7 @@ function createView(host, project, file) {
     edit: editPart,
     delete: () => {
       if (!view.selected.size) return
-      change(design => deleteKeys(design, view.selected))
+      change(design => deleteKeys(design, view.selected), { mine: false })
       select([])
     },
     all: () => {
@@ -1720,7 +1866,7 @@ function createView(host, project, file) {
       const out = await inBackground('route', { reroute, verifyPasses: 2, timeMs: ROUTE_LIMIT_MS, polishMs: POLISH_LIMIT_MS })
       if (!out) return
       const { result: res, design: { tracks, vias } } = out
-      change(design => Object.assign(design, { tracks, vias }))
+      change(design => Object.assign(design, { tracks, vias }), { mine: false })
       const v = res.verification
       const vNote = v ? ` · ${v.shorts} shorts (${v.passes}× verified)` : ''
       toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
@@ -1743,8 +1889,8 @@ function createView(host, project, file) {
       if (TIDY_TASKS.includes(job?.task)) return stopJob('Stopped')
       const { left, bottom } = event.target.closest('button').getBoundingClientRect()
       showCtx(left, bottom + 4, kind === 'sch'
-        ? [{ icon: 'broom', label: 'Clean wires', fn: cleanUp }, { icon: 'wire', label: 'Labels to wires', fn: wireUp }]
-        : [{ icon: 'broom', label: 'Clean tracks', fn: cleanUp }, { icon: 'rows', label: 'Align parts', fn: alignUp }, { icon: 'sparkles', label: 'Polish tracks', fn: polishUp }])
+        ? [{ icon: 'broom', label: 'Clean wires', fn: () => cleanUp() }, { icon: 'wire', label: 'Labels to wires', fn: wireUp }]
+        : [{ icon: 'broom', label: 'Clean tracks', fn: () => cleanUp() }, { icon: 'rows', label: 'Align parts', fn: alignUp }, { icon: 'sparkles', label: 'Polish tracks', fn: polishUp }, ...(handCount(view.design) ? ['-', { icon: 'alert', label: 'Clean my edits too', danger: true, fn: cleanAll }] : [])])
       $('.cv-ctx .ctx-item')?.focus()
     },
     compare: async () => {
@@ -1846,22 +1992,12 @@ function createView(host, project, file) {
       })
     },
     issues: () => {
-      const m = modal('Checks', view.issues.length ? `<div class="list" style="max-height:360px;overflow:auto">${view.issues.map((issue, idx) => `<div class="item ${issue.ids?.length ? 'click' : ''}" data-issue="${idx}"><span class="chip ${issue.level === 'error' ? 'bad' : 'warn'}">${issue.level}</span><span class="small">${esc(issue.text)}</span></div>`).join('')}</div>` : empty('check', 'Clean'), '')
-      $('.list', m)?.addEventListener('click', event => {
-        const row = event.target.closest('[data-issue]')
-        if (!row) return
-        const issue = view.issues[Number(row.dataset.issue)]
-        if (!issue?.ids?.length) return
-        const d = view.design
-        const matched = [...d.parts, ...(d.tracks || []), ...(d.wires || []), ...(d.labels || []), ...(d.vias || [])].filter(item => issue.ids.includes(item.id) || issue.ids.includes(item.ref))
-        if (!matched.length) return
-        closeLayer()
-        select(matched.map(item => item.id))
-        const first = matched[0]
-        if (typeof first.x === 'number') panTo(first.x, first.y)
-        else if (first.points?.length) panTo(first.points[0][0], first.points[0][1])
-      })
+      view.checks = !view.checks
+      if (!view.checks) view.focus = null
+      render()
     },
+    check: () => runCheck(),
+    mine: () => select([...view.design.tracks, ...view.design.vias].filter(item => item.hand).map(item => item.id)),
     sync: async () => {
       const result = await run(api('/api/circuit/sync', { method: 'POST', body: { project, sch: file } })).catch(() => null)
       if (result) toast(result.missing.length ? `No footprint: ${result.missing.join(' ')}` : `PCB updated, ${result.added} added`)
@@ -2120,12 +2256,14 @@ function createView(host, project, file) {
         return select([...keys])
       }
       if (drag.follows) fitMoved(view.design, drag.before, drag.keys)
+      keepMine(drag.before, touchesCopper(drag.keys || []))
       view.undo.push(drag.before)
       if (view.undo.length > HISTORY) view.undo.shift()
       view.redo = []
       view.dirty = true
       save()
       drag = null
+      invalidateState()
       return select([...view.selected])
     }
     const pick = drag?.pick
@@ -2172,7 +2310,11 @@ function createView(host, project, file) {
       } else if (line) {
         items.push({ icon: 'branch', label: 'Select connected (U)', fn: () => selectConnected(id) })
         items.push({ icon: 'branch', label: 'Select net (I)', fn: () => selectNet(id) })
-        if (kind === 'pcb') items.push({ icon: 'pencil', label: 'Track properties (E)', fn: () => properties(id) })
+        if (kind === 'pcb') {
+          const ids = new Set([id, ...selectedTracks().map(track => track.id)])
+          items.push({ icon: 'pencil', label: 'Track properties (E)', fn: () => properties(id) })
+          items.push(line.hand ? { icon: 'broom', label: 'Let clean change it', fn: () => setKept(ids, false) } : { icon: 'lock', label: 'Keep as it is', fn: () => setKept(ids, true) })
+        }
         const net = netOfItem(id)
         if (net) items.push({ icon: 'eye', label: `Highlight net ${net}`, fn: () => setActiveNet(net) })
       }
@@ -2314,6 +2456,8 @@ function createView(host, project, file) {
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return setWidth(stepValue(TRACK_WIDTHS[unit], view.trackWidth, event.shiftKey ? -1 : 1))
     if (key === 'q') return toggleUnit()
+    if (key === 'k') return runCheck()
+    if (key === '[' || key === ']') return view.checks ? stepIssue(key === ']' ? 1 : -1) : false
     const tool = KEYS[key]
     if (!TOOLS[kind].some(([id]) => id === tool)) return false
     view.tool = tool
@@ -2608,6 +2752,8 @@ on('designAi', () => {
     '- Run the CLI `rules` command first and follow it, it has the current schematic, placement, routing and mains safety rules.',
     '- Schematic: real wires between parts of a block, parts in signal order. Labels only for supplies, buses and links between blocks.',
     '- Over 25 parts: plan blocks, power tree and net names before drawing, then build and check one block at a time.',
+    '- `render` each sheet and the board (`--3d` too) after every block, open the image, fix what looks crowded or crooked. `models` shows parts that need a better 3D shape.',
+    '- Tracks and vias marked `hand` or `locked` are my own work. Keep them, warn me if one breaks a rule or makes a short, never use `--all`.',
     '- Finish with `clean`, `check --passes 3` and `review`. Report 0 errors and 0 unrouted only when `check` shows it.'
   ].join('\n')
   openNewRun({ project, prompt: '', preset, postset, placeholder: 'Describe what you want to build or change in this schematic / PCB...' })

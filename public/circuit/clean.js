@@ -1,4 +1,5 @@
 import { copperLayers, fabRules, boardState, pinsOf, pointToPadDistance, round, schematicNets, segmentDistance, segmentToPadDistance, verifyBoard } from './core.js'
+import { isKept, releaseHand, handProblems } from './hand.js'
 import { cornerRadius, isPower, netWidth } from './netclass.js'
 import { createObstacles, FREE } from './obstacles.js'
 import { computeAllPours, normalizePours } from './pour.js'
@@ -26,11 +27,13 @@ function pruneDefs(design) {
 }
 
 function tidyLines(lines) {
-  const seen = new Set()
+  const keyOf = (line, points) => `${line.layer || ''} ${line.net || ''} ${line.width || ''} ${shapeKey(points)}`
+  const seen = new Set(lines.filter(isKept).map(line => keyOf(line, simplifyPoints(line.points))))
   let changed = 0
   const kept = lines.filter(line => {
+    if (isKept(line)) return true
     const points = simplifyPoints(line.points)
-    const key = `${line.layer || ''} ${line.net || ''} ${line.width || ''} ${shapeKey(points)}`
+    const key = keyOf(line, points)
     if (points.length < 2 || seen.has(key)) {
       changed++
       return false
@@ -45,7 +48,7 @@ function tidyLines(lines) {
 
 function tidyBoard(pcb) {
   const [tracks, changed] = tidyLines(pcb.tracks)
-  const vias = pcb.vias.filter((via, index) => !pcb.vias.slice(0, index).some(other => other.net === via.net && same([other.x, other.y], [via.x, via.y])))
+  const vias = pcb.vias.filter((via, index) => isKept(via) || !pcb.vias.some((other, position) => (position < index || isKept(other)) && other !== via && other.net === via.net && same([other.x, other.y], [via.x, via.y])))
   const count = changed + pcb.vias.length - vias.length
   Object.assign(pcb, { tracks, vias })
   return count
@@ -120,7 +123,7 @@ function trimLoose(pcb) {
     || pcb.vias.some(via => via.net === track.net && Math.hypot(via.x - end[0], via.y - end[1]) <= via.size / 2 + TOUCH)
     || pcb.tracks.some(other => other !== track && other.net === track.net && other.layer === track.layer && onPath(end, other.points, other.width / 2 + TOUCH))
   const trimTrack = track => {
-    if (!track.net) return false
+    if (!track.net || isKept(track)) return false
     const loose = [track.points.at(-1), track.points[0]].findIndex(end => !anchored(track, end))
     if (loose < 0) return false
     const points = loose ? [...track.points].reverse() : track.points
@@ -131,7 +134,7 @@ function trimLoose(pcb) {
     else pcb.tracks.splice(pcb.tracks.indexOf(track), 1)
     return true
   }
-  const isOrphan = via => via.net && copperLayers(pcb).filter(layer => covered(via.net, layer, [via.x, via.y])
+  const isOrphan = via => via.net && !isKept(via) && copperLayers(pcb).filter(layer => covered(via.net, layer, [via.x, via.y])
     || pads.some(pad => pad.layers.includes(layer) && pointToPadDistance([via.x, via.y], pad) <= via.size / 2 + TOUCH)
     || pcb.tracks.some(track => track.layer === layer && onPath([via.x, via.y], track.points, (via.size + track.width) / 2 + TOUCH))).length < 2
 
@@ -162,7 +165,7 @@ function openLoops(pcb) {
     if (mine.length < 2 || board.tracks.length < mine.length) continue
     const breaks = () => boardState(board).ratsnest.length
     const before = breaks()
-    for (const track of [...board.tracks].sort((a, b) => lengthOf(b.points) - lengthOf(a.points))) {
+    for (const track of board.tracks.filter(item => !isKept(item)).sort((a, b) => lengthOf(b.points) - lengthOf(a.points))) {
       const all = board.tracks
       board.tracks = all.filter(item => item !== track)
       if (breaks() > before) {
@@ -185,12 +188,12 @@ function mergeRuns(pcb) {
     const touching = pcb.tracks.filter(other => other !== track && other.layer === track.layer && onPath(end, other.points, TOUCH))
     if (touching.length !== 1) return null
     const [other] = touching
-    return other.net === track.net && other.width === track.width && (same(other.points[0], end) || same(other.points.at(-1), end)) ? other : null
+    return !isKept(other) && other.net === track.net && other.width === track.width && (same(other.points[0], end) || same(other.points.at(-1), end)) ? other : null
   }
   for (let again = true; again;) {
     again = false
     for (const track of pcb.tracks) {
-      const end = track.net && [track.points.at(-1), track.points[0]].find(point => mate(track, point))
+      const end = track.net && !isKept(track) && [track.points.at(-1), track.points[0]].find(point => mate(track, point))
       if (!end) continue
       const other = mate(track, end)
       const head = same(track.points.at(-1), end) ? track.points : [...track.points].reverse()
@@ -218,7 +221,7 @@ function straighten(pcb, clearance) {
     const layer = copperLayers(pcb).indexOf(track.layer)
     const clear = points => obstacles.pathLevel(points, layer, track.width, track.net, {}) === FREE
     const isFine = end => pads.some(pad => pad.net === track.net && Math.min(pad.rw, pad.rh) < FINE_PAD && pointToPadDistance(end, pad) <= TOUCH)
-    if (!track.net || track.points.length < 3 || !clear(track.points)) continue
+    if (!track.net || isKept(track) || track.points.length < 3 || !clear(track.points)) continue
     const joints = jointsOf(pcb, pads, track).filter(position => position > TOUCH && position < lengthOf(track.points) - TOUCH)
     const fixed = new Set([0, track.points.length - 1])
     if (isFine(track.points[0])) fixed.add(1)
@@ -269,7 +272,7 @@ function widenSupply(pcb, clearance, net) {
   }
   for (const track of [...pcb.tracks]) {
     const wanted = netWidth(pcb, net)
-    if (track.net !== net || track.width >= wanted - 0.01) continue
+    if (track.net !== net || isKept(track) || track.width >= wanted - 0.01) continue
     const layer = copperLayers(pcb).indexOf(track.layer)
     const total = lengthOf(track.points)
     const count = Math.ceil(total / PIECE)
@@ -309,7 +312,7 @@ function widenSupply(pcb, clearance, net) {
 
 function boardScore(pcb, clearance) {
   const { issues } = verifyBoard(pcb, { passes: 2, clearance })
-  return { errors: issues.filter(issue => issue.level === 'error').length, open: issues.filter(issue => issue.text.startsWith('Unrouted')).length }
+  return { issues, errors: issues.filter(issue => issue.level === 'error').length, open: issues.filter(issue => issue.text.startsWith('Unrouted')).length }
 }
 
 const boardTotals = pcb => ({ tracks: pcb.tracks.length, vias: pcb.vias.length, length: Math.round(pcb.tracks.reduce((sum, track) => sum + lengthOf(track.points), 0) * 10) / 10 })
@@ -346,7 +349,7 @@ function cleanBoard(pcb, clearance) {
     if (isPower(net) && !poured.has(net)) attempt(`wider ${net}`, (board, gap) => widenSupply(board, gap, net))
   }
   attempt('leftovers', board => trimLoose(board) + tidyBoard(board))
-  return { steps, before, after: boardTotals(pcb), start, score }
+  return { steps, before, after: boardTotals(pcb), start: { errors: start.errors, open: start.open }, score: { errors: score.errors, open: score.open }, kept: pcb.tracks.concat(pcb.vias).filter(isKept).length, broken: handProblems(pcb, score.issues) }
 }
 
 const netKey = design => {
@@ -435,7 +438,8 @@ function cleanSheet(sch) {
   return { steps, before, after: totals() }
 }
 
-export function cleanDesign(design, { clearance = fabRules(design).clearance } = {}) {
+export function cleanDesign(design, { clearance = fabRules(design).clearance, all = false } = {}) {
+  if (all) releaseHand(design)
   const result = design.kind === 'sch' ? cleanSheet(design) : cleanBoard(design, clearance)
   const pruned = pruneDefs(design)
   if (pruned) result.steps.push({ name: 'unused part data', count: pruned })

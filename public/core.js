@@ -77,13 +77,17 @@ function dismiss(el) {
   }, 180)
 }
 
-export function toast(text, kind = 'ok') {
+export function toast(text, kind = 'ok', action = null) {
   const p = prefs()
   const box = $('#toasts')
   const el = document.createElement('div')
   el.className = `toast ${kind}`
-  el.innerHTML = `${icon(kind === 'ok' ? 'check' : 'alert')}<span>${esc(text)}</span><button class="toast-x" title="Dismiss">${icon('x')}</button>`
+  el.innerHTML = `${icon(kind === 'ok' ? 'check' : 'alert')}<span>${esc(text)}</span>${action ? `<button class="toast-do">${esc(action.label)}</button>` : ''}<button class="toast-x" title="Dismiss">${icon('x')}</button>`
   el.querySelector('.toast-x').onclick = () => dismiss(el)
+  if (action) el.querySelector('.toast-do').onclick = () => {
+    dismiss(el)
+    action.fn()
+  }
   box.append(el)
   const live = [...box.children].filter(t => !t.classList.contains('out'))
   live.slice(0, Math.max(0, live.length - p.maxToasts)).forEach(dismiss)

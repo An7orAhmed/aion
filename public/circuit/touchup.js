@@ -1,3 +1,4 @@
+import { releaseHand } from './hand.js'
 import { check } from './core.js'
 import { alignParts } from './align.js'
 import { polishBoard } from './polish.js'
@@ -20,7 +21,8 @@ function keepIfSafe(design, work) {
 
 export const alignSafely = (design, { limit } = {}) => keepIfSafe(design, trial => ({ moved: alignParts(trial, { limit }).length }))
 
-export const polishSafely = (design, { rounds = POLISH_ROUNDS, timeMs = POLISH_MS, widths, fixed = new Set() } = {}) => keepIfSafe(design, trial => {
+export const polishSafely = (design, { rounds = POLISH_ROUNDS, timeMs = POLISH_MS, widths, all = false, fixed = new Set() } = {}) => keepIfSafe(design, trial => {
+  if (all) releaseHand(trial)
   const held = trial.tracks.filter(track => fixed.has(track.id) && !track.locked)
   for (const track of held) track.locked = true
   const flaws = polishBoard(trial, { rounds, timeMs, widths })

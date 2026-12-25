@@ -550,8 +550,34 @@ function coin(b, info) {
   b.post(info.area.cx, info.area.cy, 1.4, r * 0.97, 3.2, STEEL, 0.3, { segs: 48 })
 }
 
+function heatsink(b, info) {
+  const { cx, cy, w, h } = info.area
+  const isWide = w >= h
+  const [long, deep] = isWide ? [w, h] : [h, w]
+  const tall = clamp(deep * 1.1, 10, 30)
+  const metal = [0.62, 0.64, 0.67, 0.75, 0.4]
+  const slab = (along, across, length, thick) => isWide
+    ? b.block(cx + along, cy + across, 0.05, length, thick, tall, metal, 0.1)
+    : b.block(cx + across, cy + along, 0.05, thick, length, tall, metal, 0.1)
+  slab(0, 0, long * 0.98, Math.max(1.6, deep * 0.14))
+  const fins = clamp(Math.round(long / 6), 3, 24)
+  for (let index = 0; index < fins; index++) slab((index / (fins - 1) - 0.5) * (long * 0.98 - 1.2), 0, 1.2, deep * 0.98)
+}
+
+function wireLink(b, info) {
+  const { frame, span } = alongPads(b, info)
+  frame.revolve([-span / 2, 0, 0.9], [1, 0, 0], [[0, 0], [0.35, 0], [0.35, span], [0, span]], TIN)
+  for (const sign of [-1, 1]) frame.post(sign * span / 2, 0, 0, 0.35, 1.2, TIN)
+}
+
+const isLink = info => two(info) && (/wire_?link|(^|[_:-])link|jumper_?wire/.test(info.library) || /^W\d/.test(info.ref))
+const isMount = info => info.pads.length === 1 && /^(H|MH|MK|TP)\d/.test(info.ref)
+
 const two = info => info.pads.length === 2
 const RECIPES = [
+  [isMount, null],
+  [isLink, wireLink],
+  [info => /^HS\d/.test(info.ref) || /heat_?sink/.test(info.name) && !/to-?\d/.test(info.name) && !/^[UQD]\d/.test(info.ref), heatsink],
   [info => !info.pads.length || /mounting_?hole|test_?point|fiducial|jumper|logo|symbol/.test(info.library), null],
   [info => /esp-?\d|esp32|esp8266|wroom|wrover|devkit|pill|rf_module|module|rfm\d|nrf24/.test(`${info.library} ${info.text}`) && info.pads.length >= 8, radio],
   [info => /battery|cr20\d\d|coin/.test(info.library), coin],
@@ -565,7 +591,7 @@ const RECIPES = [
   [info => /idc|box_?header/.test(info.library), (b, info) => shroud(b, info, PLASTIC, 9)],
   [info => /button|switch|sw_|tact/.test(info.library), button],
   [info => /fuse/.test(info.library) && info.through && two(info), fuse],
-  [info => /to-?220|to-?247|to-?218|to-?3p/.test(info.name), power],
+  [info => /to-?126|to-?220|to-?247|to-?218|to-?3p/.test(info.name), power],
   [info => /to-?92/.test(info.name), small],
   [info => /led/.test(info.library) && info.through, lamp],
   [info => /^(cp_eia|cp_tantalum)|tantalum/.test(info.name) && two(info), tantalum],
@@ -598,6 +624,16 @@ function tails(b, pads) {
 
 export const modelNames = design => (design.parts || []).map(part => modelFor(defOf(design, part), part.footprint, part.model)?.name).filter(Boolean)
 
+const recipeOf = info => (RECIPES.find(([match]) => match(info)) || [null, FALLBACK])[1]
+
+export const partShapes = design => (design.parts || []).map(part => {
+  const def = defOf(design, part)
+  const fit = def && modelFor(def, part.footprint, part.model)
+  if (fit) return { part, shape: modelOf(fit.name) ? `model ${fit.name}` : `model ${fit.name} not found`, isPlain: !modelOf(fit.name) }
+  const recipe = def ? recipeOf(describe(part, def)) : null
+  return { part, shape: recipe ? recipe.name || 'plain box' : 'nothing', isPlain: recipe === FALLBACK }
+})
+
 export function buildParts(design, toBoard) {
   const vertices = []
   const labels = []
@@ -618,7 +654,7 @@ export function buildParts(design, toBoard) {
     const mesh = fit && modelOf(fit.name)
     if (mesh) pushModel(fitModel(builder, info.pads, fit.row), mesh)
     else {
-      const recipe = (RECIPES.find(([match]) => match(info)) || [null, FALLBACK])[1]
+      const recipe = recipeOf(info)
       const label = (frame, text, x, y, z, w, h, color = LASER) => {
         if (!text || w <= 0 || h <= 0) return
         const upright = h > w * 1.3

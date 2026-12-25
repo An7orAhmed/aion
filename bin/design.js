@@ -20,27 +20,37 @@ import { routeAndPolish } from '../public/circuit/touchup.js'
 import { TRACK_STYLES, fitCorners, setTrackStyle } from '../public/circuit/trackstyle.js'
 import { netStyle } from '../public/circuit/netclass.js'
 import { reviewDesign } from '../public/circuit/review.js'
+import { renderDesign } from '../lib/circuit/render.js'
+import { loadModels } from '../lib/enclosure/files.js'
+import { VIEW_NAMES, renderBoard } from '../lib/enclosure/render.js'
+import { atomicWrite } from '../lib/files.js'
+import { partShapes } from '../public/circuit/parts3d.js'
+import { handCount, releaseHand } from '../public/circuit/hand.js'
+import { listModels } from '../lib/circuit/models.js'
 import { RULES } from '../lib/circuit/rules.js'
 import { PAPERS, addSheet, nearestSheet, removeSheet, sheetSize, splitSheets, updateSheet } from '../public/circuit/sheets.js'
 
 const HELP = `design <command>
-  rules [large|sch|pcb|finish]
+  rules [${Object.keys(RULES).join('|')}]
   search <words> [--footprint]
   part <id> [--footprint]
   mkpart <name> <def.json>
   import <file.kicad_sym|.kicad_mod|.lib|.mod|.lbr|.json|.wrl>
   export <kicad|gerber|bom> <outdir> [--sch f.ahsch] [--pcb f.ahpcb]
   show <file>
+  render <file> <out.png|out.pdf> [--sheet number or name] [--layers B.Cu,F.Silk]
+  render <pcb> <out.png> --3d [--views ${VIEW_NAMES.join(',')}]
+  models <pcb>                                 3D shape of every part
   sheet <sch>
   sheet <sch> add [name] [--paper A4] [--portrait]
   sheet <sch> set <number or name> [--name text] [--paper A3] [--portrait|--landscape]
   sheet <sch> remove <number or name> [--force]
   add <file> <partId> [--sheet number or name] [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
-  set <file> <ref> [--value v] [--footprint id] [--sheet number or name] [--at x,y] [--rot deg] [--side F|B]
+  set <file> <ref> [--value v] [--footprint id] [--sheet number or name] [--at x,y] [--rot deg] [--side F|B] [--model name|auto]
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
   wire <sch> [--dry]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
-  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds] [--rough]
+  autoroute <pcb> [--reroute] [--all] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds] [--rough]
   layers <pcb> [1|2|4|6|8]
   fab <pcb> [--profile ${Object.keys(PROFILES).join('|')}] [--clearance mm] [--track mm] [--via size/drill] [--hole mm]
   pour <pcb> [--layer F.Cu|In1.Cu|B.Cu|both|all] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
@@ -57,10 +67,11 @@ const HELP = `design <command>
   fanout <pcb> [reach mm] [--width mm] [--gap mm] [--off]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
-  polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry]
+  polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry] [--all]
   check <file> [--passes 2]
   review <file>
-  clean <file> [--dry]`
+  clean <file> [--dry] [--all]
+--all also changes the tracks the user drew by hand. Use it only when the user asks`
 
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
@@ -72,7 +83,7 @@ const { values: flags, positionals } = parseArgs({
     'min-width': { type: 'string' }, gap: { type: 'string' }, spoke: { type: 'string' }, solid: { type: 'boolean' }, thermal: { type: 'boolean' },
     sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
     isolation: { type: 'string' }, match: { type: 'string' }, rough: { type: 'boolean' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
-    direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
+    direct: { type: 'boolean' }, all: { type: 'boolean' }, model: { type: 'string' }, views: { type: 'string' }, layers: { type: 'string' }, '3d': { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
 })
@@ -148,10 +159,36 @@ const commands = {
       console.log(file)
     }
   },
+  async render() {
+    const [file, out = ''] = args
+    if (!(flags['3d'] ? /\.png$/i : /\.(png|pdf)$/i).test(out)) throw new Error(`Give an output ${flags['3d'] ? '.png' : '.png or .pdf'}`)
+    const { design } = await readDesign(file)
+    await fillDefs(design)
+    if (!flags['3d']) {
+      const files = await renderDesign(design, path.resolve(out), { sheet: flags.sheet === undefined ? null : sheetOf(design, flags.sheet), layers: flags.layers?.split(',') })
+      return console.log(files.join('\n'))
+    }
+    if (design.kind !== 'pcb') throw new Error('Only a board has a 3D view')
+    const views = flags.views ? flags.views.split(',') : undefined
+    const unknown = views?.find(view => !VIEW_NAMES.includes(view))
+    if (unknown) throw new Error(`No view ${unknown}, there are: ${VIEW_NAMES.join(' ')}`)
+    await loadModels(design)
+    await atomicWrite(path.resolve(out), renderBoard(design, { views }))
+    console.log(path.resolve(out))
+  },
+  async models() {
+    const { design } = await readDesign(args[0])
+    if (design.kind !== 'pcb') throw new Error('Only a board has 3D parts')
+    await fillDefs(design)
+    await loadModels(design)
+    console.log(partShapes(design).map(({ part, shape, isPlain }) => `${part.ref} ${part.footprint}: ${shape}${isPlain ? ', needs a better shape' : ''}`).join('\n'))
+    console.log(`own models: ${(await listModels()).join(' ') || 'none'}`)
+  },
   async show() {
     const { design } = await readDesign(args[0])
     await fillDefs(design)
     if (design.kind === 'sch') console.log(sheetList(design))
+    if (design.kind === 'pcb' && handCount(design)) console.log(`${handCount(design)} tracks and vias drawn by the user, keep them`)
     const place = part => design.kind === 'sch' && design.sheets.length > 1 ? ` on "${nearestSheet(design.sheets, part.x, part.y).name}"` : ''
     for (const part of design.parts) console.log(`${part.ref} ${part.part || part.footprint} ${part.value} at ${part.x},${part.y}${place(part)} rot ${part.rot || 0} | ${pinsOf(design, part).map(pin => `${pin.num}${pin.name && pin.name !== pin.num ? `:${pin.name}` : ''}@${pin.x},${pin.y}`).join(' ')}`)
     for (const [net, pins] of Object.entries(design.kind === 'sch' ? schematicNets(design) : design.nets)) console.log(`net ${net}: ${pins.join(' ')}`)
@@ -191,6 +228,12 @@ const commands = {
     if (flags.at) [part.x, part.y] = onSheet(design, point(flags.at)).map(value => snap(value, GRID[design.kind]))
     if (flags.rot !== undefined) part.rot = Number(flags.rot)
     if (flags.side) part.side = flags.side
+    if (flags.model === 'auto') delete part.model
+    else if (flags.model) {
+      const known = await listModels()
+      if (!known.includes(flags.model)) throw new Error(`No model ${flags.model}, there are: ${known.join(' ') || 'none, import a .wrl first'}`)
+      part.model = flags.model
+    }
     await fillDefs(design)
   }),
   connect: () => edit(args[0], design => {
@@ -239,6 +282,7 @@ const commands = {
     const passes = Number(flags.passes) || 2
     const res = (flags.rough ? autoRoute : routeAndPolish)(design, {
       reroute: Boolean(flags.reroute),
+      all: Boolean(flags.all),
       clearance: Number(flags.clearance) || fabRules(design).clearance,
       width: flags.width ? Number(flags.width) : undefined,
       timeMs: (Number(flags.time) || 120) * 1000,
@@ -405,6 +449,7 @@ const commands = {
     }))
     const errorsOf = () => problemsIn(design)
     await fillDefs(design)
+    if (flags.all) releaseHand(design)
     const start = errorsOf()
     const { before, after } = polishBoard(design, { widths, rounds: Number(flags.rounds) || 3, timeMs: (Number(flags.time) || 120) * 1000, log: console.log })
     const end = errorsOf()
@@ -419,15 +464,17 @@ const commands = {
   },
   async clean() {
     const { design, stamp } = await readDesign(args[0])
-    const { steps, before, after, start, score } = cleanDesign(await fillDefs(design))
+    const { steps, before, after, start, score, kept, broken } = cleanDesign(await fillDefs(design), { all: Boolean(flags.all) })
     const totals = values => Object.entries(values).map(([name, value]) => `${name} ${value}`).join(', ')
-    if (!steps.length) return console.log('already clean')
+    const mine = [...(kept ? [`${kept} locked or drawn by the user, kept`] : []), ...(broken || []).map(issue => `error in kept copper, tell the user: ${issue.text}`)]
+    if (!steps.length && !flags.all) return console.log(['already clean', ...mine].join('\n'))
     if (!flags.dry) await writeDesign(args[0], design, stamp)
     console.log([
       ...steps.map(step => step.undone ? `${step.name}: skipped, it would break the design` : `${step.name}: ${step.count}`),
       `before: ${totals(before)}`,
       `after: ${totals(after)}`,
       ...(score ? [`errors ${start.errors} to ${score.errors}, unrouted ${start.open} to ${score.open}`] : []),
+      ...mine,
       ...(flags.dry ? ['dry run, nothing saved'] : [])
     ].join('\n'))
   },

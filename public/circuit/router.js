@@ -1,3 +1,4 @@
+import { isKept, releaseHand } from './hand.js'
 import { copperLayers, trackLayers, fabRules, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
 import { createObstacles, FREE, SOFT, HARD } from './obstacles.js'
 import { cornerRadius, netWidth, routeRank } from './netclass.js'
@@ -334,9 +335,10 @@ export function autoRoute(pcb, options = {}) {
   const clearance = Math.max(rules.minClearance, options.clearance ?? rules.clearance)
   const verifyPasses = Math.max(2, options.verifyPasses ?? 2)
   const deadline = Date.now() + (options.timeMs ?? 60000)
+  if (options.all) releaseHand(pcb)
   if (options.reroute) {
-    pcb.tracks = []
-    pcb.vias = []
+    pcb.tracks = (pcb.tracks || []).filter(isKept)
+    pcb.vias = (pcb.vias || []).filter(isKept)
   }
   pcb.tracks ||= []
   pcb.vias ||= []

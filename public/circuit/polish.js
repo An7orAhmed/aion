@@ -1,3 +1,4 @@
+import { isKept } from './hand.js'
 import { copperLayers, fabRules, boardPads, boardState, pointToPadDistance, round, segmentDistance } from './core.js'
 import { tessellateTrack, trackCornerRadius } from './geometry.js'
 import { FREE } from './obstacles.js'
@@ -103,8 +104,8 @@ export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0
     return layers.size === 1 && !viaNets.has(net) ? [...layers][0] : null
   }
   const drop = (net, tracks) => {
-    for (const track of byNet.get(net) || []) if (!track.locked) obstacles.remove(track.id)
-    for (const track of tracks) if (!track.locked) obstacles.addTrack(track)
+    for (const track of byNet.get(net) || []) if (!isKept(track)) obstacles.remove(track.id)
+    for (const track of tracks) if (!isKept(track)) obstacles.addTrack(track)
     byNet.set(net, tracks)
   }
   const scoreOf = (net, tracks) => {
@@ -251,18 +252,18 @@ export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0
     return false
   }
 
-  const hasClash = (net, tracks) => tracks.some(track => !track.locked && !fits(tessellateTrack(track.points, trackCornerRadius(track), 0.02), track.layer, track.width, net))
+  const hasClash = (net, tracks) => tracks.some(track => !isKept(track) && !fits(tessellateTrack(track.points, trackCornerRadius(track), 0.02), track.layer, track.width, net))
 
   const problemsOf = net => {
     const [tracks, own] = [byNet.get(net), padsOf.get(net) || []]
-    const bad = new Set(tracks.filter(track => !track.locked && (hasClash(net, [track]) || trackProblems(track, own).length)))
-    for (const { ids } of jointProblems(tracks, own)) for (const track of tracks) if (ids.includes(track.id) && !track.locked) bad.add(track)
+    const bad = new Set(tracks.filter(track => !isKept(track) && (hasClash(net, [track]) || trackProblems(track, own).length)))
+    for (const { ids } of jointProblems(tracks, own)) for (const track of tracks) if (ids.includes(track.id) && !isKept(track)) bad.add(track)
     return bad
   }
 
   const chainOf = (net, seed) => {
     const own = padsOf.get(net) || []
-    const loose = byNet.get(net).filter(track => !track.locked)
+    const loose = byNet.get(net).filter(track => !isKept(track))
     const chain = new Set([seed])
     const meets = (one, other) => [one.points[0], one.points.at(-1)].some(end => !own.some(pad => pointToPadDistance(end, pad) <= 1e-6) && legsOf(other.points).some(([a, b]) => segmentDistance(end, a, b) <= other.width / 2))
     for (const track of chain) for (const other of loose) if (!chain.has(other) && (meets(track, other) || meets(other, track))) chain.add(other)
@@ -293,7 +294,7 @@ export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0
   const blockersOf = (net, chain) => {
     const layer = layerFor(net)
     const before = byNet.get(net)
-    const owners = new Map([...byNet].flatMap(([name, tracks]) => name === net || !layerFor(name) ? [] : tracks.filter(track => !track.locked).map(track => [track.id, { name, track }])))
+    const owners = new Map([...byNet].flatMap(([name, tracks]) => name === net || !layerFor(name) ? [] : tracks.filter(track => !isKept(track)).map(track => [track.id, { name, track }])))
     const hits = new Set()
     liftTracks(net, chain)
     for (let guard = 0; guard < 40; guard++) {
@@ -338,7 +339,7 @@ export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0
     let changed = 0
     for (const net of nets) {
       if (Date.now() > deadline || !problemsOf(net).size) continue
-      const whole = new Set(byNet.get(net).filter(track => !track.locked))
+      const whole = new Set(byNet.get(net).filter(track => !isKept(track)))
       changed += padsOf.get(net).length <= WHOLE_NET_PADS && attempt(new Map([[net, whole]]), [[net]]) ? 1 : 0
       changed += fixNet(net)
     }
@@ -350,7 +351,7 @@ export function polishBoard(pcb, { clearance = fabRules(pcb).clearance, step = 0
     const own = padsOf.get(net)
     const flaws = () => byNet.get(net).reduce((sum, track) => sum + trackProblems(track, own).length, 0) + jointProblems(byNet.get(net), own).length
     for (const width of widthsFor(net).slice(0, -1)) for (const track of byNet.get(net)) {
-      if (track.locked || track.width >= width || !fits(tessellateTrack(track.points, trackCornerRadius(track), 0.02), track.layer, width, net)) continue
+      if (isKept(track) || track.width >= width || !fits(tessellateTrack(track.points, trackCornerRadius(track), 0.02), track.layer, width, net)) continue
       const [old, count] = [track.width, flaws()]
       track.width = width
       if (flaws() > count) track.width = old

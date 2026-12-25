@@ -2,6 +2,7 @@ import { trackCornerRadius, tessellateTrack } from './geometry.js'
 import { runMultiAlgorithmDrc } from './drc.js'
 import { setPartDetails } from './bom.js'
 import { computeAllPours, joinPours } from './pour.js'
+import { electricalIssues } from './erc.js'
 import { lengthIssues } from './lengths.js'
 import { LAYER_COUNTS, PROFILES, copperLayers, fabRules, isSingleSided, profileOf, trackLayers } from './profiles.js'
 import { newSheet, normalizeSheets, sheetIssues } from './sheets.js'
@@ -455,13 +456,14 @@ export function verifyBoard(design, options = {}) {
   for (const ref of new Set(refs.filter((ref, index) => refs.indexOf(ref) !== index))) report('error', `Duplicate ${ref}`, [ref])
   for (const part of design.parts) if (!defOf(design, part)) report('error', `${part.ref} has no part data`, [part.id])
   if (design.kind === 'sch') {
-    const connected = new Set(Object.values(schematicNets(design)).flat())
+    const nets = schematicNets(design)
+    const connected = new Set(Object.values(nets).flat())
     for (const part of design.parts) {
       if (!part.footprint) report('warn', `${part.ref} has no footprint`, [part.id])
       const open = pinsOf(design, part).filter(pin => !connected.has(pin.key) && pin.type !== 'no_connect')
       if (open.length) report('warn', `${part.ref} open pins: ${open.map(pin => pin.num).join(', ')}`, [part.id])
     }
-    issues.push(...sheetIssues(design))
+    issues.push(...electricalIssues(design, nets), ...sheetIssues(design))
     return { issues, summary: { passes: 1, algorithms: ['schematic-erc'], shorts: 0, errors: issues.filter(i => i.level === 'error').length, warnings: issues.filter(i => i.level === 'warn').length, clean: issues.length === 0 } }
   }
   issues.push(...lengthIssues(design))

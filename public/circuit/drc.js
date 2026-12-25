@@ -142,7 +142,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     for (const id of ids) if (id) entry.ids.add(id)
   }
 
-  for (const line of ratsnest) report('warn', `Unrouted ${line.net}: ${line.from.key} to ${line.to.key}`, [], 'connectivity')
+  for (const line of ratsnest) report('warn', `Unrouted ${line.net}: ${line.from.key} to ${line.to.key}`, [line.from.ref, line.to.ref], 'connectivity')
 
   for (const { text, ids } of copperQuality(design, pads, zones)) report('warn', text, ids, 'quality')
 

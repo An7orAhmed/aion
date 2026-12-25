@@ -446,3 +446,11 @@
 - [ ] Open the 3MF in a slicer and print a real case
 - [ ] STEP export
 - [ ] Own fonts for text
+
+## Checks, own edits, agent rules
+- [x] Clean, polish and reroute keep tracks and vias drawn by hand or locked
+- [x] Toast when an edit makes a short, breaks a rule or opens a net
+- [x] ERC and DRC button with an issue panel, next and previous, zoom to the spot
+- [x] New selection, net and issue colors for dark and light themes
+- [x] Agent rules for look, own edits, parts and 3D, enclosure. `render` and `models` commands
+- [ ] 3D shapes for box film capacitors and current transformers
