@@ -392,6 +392,7 @@
 
 ## Design page layout and rules
 - [x] KiCad like layout: bar on top, rails left and right, full screen canvas, opens on SCH
+- [x] One left rail: tools, separator, view controls. Position and check chips of SCH and PCB sit in the taskbar
 - [x] Split view: pick each pane from its header tag, choice is saved
 - [x] Design rules dialog with profiles: JLCPCB, JLCPCB multilayer, standard, single layer, hand made, plus own values
 - [x] Single layer boards: route, check, pour and Gerber on B.Cu only

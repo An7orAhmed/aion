@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { setTaskbarStatus } from './dockwin.js'
 import { $, $$, esc, api, run, toast, loading, empty, debounce, modal, closeLayer, confirmBox } from './core.js'
 import { pages, top, state, on } from './shared.js'
 import { browseFolder } from './clone.js'
@@ -83,6 +84,11 @@ const HELP = [
 
 function showHelp() {
   modal('Shortcuts', `<div class="cv-help">${HELP.map(([title, rows]) => `<div><div class="cv-help-h">${title}</div>${rows.map(([k, v]) => `<div class="cv-help-r"><kbd>${esc(k)}</kbd><span>${esc(v)}</span></div>`).join('')}</div>`).join('')}</div>`, '')
+}
+
+function activate(view) {
+  active = view
+  for (const other of views) other.statusEl.classList.toggle('on', other === view)
 }
 
 function setActiveNet(name) {
@@ -356,7 +362,9 @@ function createView(host, project, file) {
     </div>
     ${kind === 'pcb' ? '<div class="cv-diff" hidden><div class="cv-diff-head"></div><div class="cv-diff-list"></div></div>' : ''}
     <div class="cv-body">
-      <div class="cv-rail left" role="toolbar" aria-label="View" aria-orientation="vertical">
+      <div class="cv-rail" role="toolbar" aria-label="Tools and view" aria-orientation="vertical">
+        ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
+        <span class="cv-sep"></span>
         <button class="btn sm mono" data-do="unit" title="Unit: mm or thou (Q)"></button>
         <button class="btn sm icon" data-do="nets" title="Inspect & highlight nets">${icon('nets')}</button>
         ${kind === 'pcb' ? `<button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm icon" data-do="rules" title="Design rules">${icon('sliders')}</button>` : ''}
@@ -365,15 +373,18 @@ function createView(host, project, file) {
         <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
       </div>
       <svg class="cv-svg ${kind}" tabindex="0"></svg>
-      <div class="cv-rail right" role="toolbar" aria-label="Tools" aria-orientation="vertical">
-        ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      </div>
     </div>
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
-    <div class="cv-foot"><div class="chips" data-status></div><span style="flex:1"></span><span class="mono small muted cv-coords" data-coords></span></div>
   </div>`
   const svg = $('svg.cv-svg', host)
-  const coordsEl = $('[data-coords]', host)
+  const statusEl = document.createElement('div')
+  statusEl.className = 'cv-status'
+  statusEl.setAttribute('role', 'group')
+  statusEl.setAttribute('aria-label', `${PANES[kind][1]} status`)
+  statusEl.innerHTML = `<span class="mono small muted cv-coords" data-coords></span><span class="cv-status-kind" title="${PANES[kind][1]}">${icon(PANES[kind][0])}</span><div class="chips" data-status></div>`
+  view.statusEl = statusEl
+  const coordsEl = $('[data-coords]', statusEl)
+  const chipsEl = $('[data-status]', statusEl)
 
   const at = event => {
     const matrix = svg.getScreenCTM().inverse()
@@ -383,7 +394,6 @@ function createView(host, project, file) {
   const snapped = point => point.map(value => snap(value, view.grid))
 
   const updateCoords = () => {
-    if (!coordsEl) return
     const [x, y] = view.cursor
     const parts = [`${size(x, COARSE[unit])}, ${size(y, COARSE[unit])}`]
     if (view.hoverInfo) parts.unshift(view.hoverInfo)
@@ -905,7 +915,7 @@ function createView(host, project, file) {
       ...(others > 0 ? [`<span class="chip">+${others}</span>`] : []),
       ...(view.float ? ['<span class="chip on">Click to place · Esc cancel</span>'] : [])
     ]
-    $('[data-status]', host).innerHTML = chips.join('')
+    chipsEl.innerHTML = chips.join('')
   }
 
   const saveNow = async () => {
@@ -954,7 +964,7 @@ function createView(host, project, file) {
   async function load() {
     if (view.dirty || (view.design && (drag || view.float))) return
     const data = await api(query(project, file, view.stamp ? `&stamp=${view.stamp}` : '')).catch(error => ({ error: error.message }))
-    if (data.error) return ($('[data-status]', host).innerHTML = `<span class="chip bad">${esc(data.error)}</span>`)
+    if (data.error) return (chipsEl.innerHTML = `<span class="chip bad">${esc(data.error)}</span>`)
     if (views.includes(view)) showVersion(data.version)
     if (!data.design || view.dirty || drag || view.float) return
     const first = !view.design
@@ -1771,8 +1781,8 @@ function createView(host, project, file) {
     }
   }
 
-  host.addEventListener('click', event => {
-    active = view
+  const onAction = event => {
+    activate(view)
     const tool = event.target.closest('[data-tool]')
     if (tool) {
       if (view.float) endFloat(false)
@@ -1787,7 +1797,9 @@ function createView(host, project, file) {
     if (unmark) return change(design => removeItems(design, [unmark.dataset.unmark]))
     const action = event.target.closest('[data-do]')
     if (action) actions[action.dataset.do](event)
-  })
+  }
+  host.addEventListener('click', onAction)
+  statusEl.addEventListener('click', onAction)
 
   let holdTimer = 0
   let held = false
@@ -1799,7 +1811,7 @@ function createView(host, project, file) {
     if (!type || event.button !== 0 || !view.design) return
     holdTimer = setTimeout(() => {
       held = true
-      active = view
+      activate(view)
       type()
     }, HOLD_MS)
   })
@@ -1830,7 +1842,7 @@ function createView(host, project, file) {
 
   svg.addEventListener('pointerdown', event => {
     if (!view.design) return
-    active = view
+    activate(view)
     svg.focus()
     closeCtx()
     const point = at(event)
@@ -2240,9 +2252,14 @@ addEventListener('keydown', event => {
 
 addEventListener('keyup', event => active?.keyUp?.(event))
 
+addEventListener('hashchange', () => {
+  if (!location.hash.startsWith('#/design/')) setTaskbarStatus([])
+})
+
 pages.design = async main => {
   clearInterval(poll)
   views.forEach(view => view.stopJob())
+  setTaskbarStatus([])
   if (viewer3d) { viewer3d.destroy(); viewer3d = null }
   const [, , encoded, wanted] = location.hash.split('/')
   const project = decodeURIComponent(encoded || '')
@@ -2273,7 +2290,8 @@ pages.design = async main => {
   const files = { sch, pcb }
   shared = []
   views = panes.flatMap((pane, index) => files[pane] ? [createView(hosts[index], project, files[pane])] : [])
-  active = views[0] || null
+  activate(views[0] || null)
+  if (location.hash.startsWith('#/design/')) setTaskbarStatus(views.map(view => view.statusEl))
   const current = views
   const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d') }) : null
   viewer3d = board3d

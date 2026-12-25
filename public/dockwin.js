@@ -49,12 +49,18 @@ let runProvider = null
 let popoutHandler = null
 let hiddenBeforeCanvas = null
 const taskbarStart = []
+const taskbarStatus = document.createElement('div')
+taskbarStatus.className = 'tb-status'
 
 const bottomInset = () => TASKBAR_H + (parseFloat(document.documentElement.style.getPropertyValue('--term-h')) || 0)
 
 export function addTaskbarStart(fn) {
   taskbarStart.push(fn)
   renderTaskbar()
+}
+
+export function setTaskbarStatus(nodes) {
+  taskbarStatus.replaceChildren(...nodes)
 }
 
 export function setTaskbarRunProvider(fn) {
@@ -1518,6 +1524,7 @@ export function renderTaskbar() {
   const clockHtml = `<div class="tb-clock" title="${esc(c.full)}"><span class="tb-time">${esc(c.time)}</span><span class="tb-date">${esc(c.date)}</span></div>`
 
   bar.innerHTML = `<div class="tb-pill"><div class="tb-tools">${taskbarStart.map(fn => fn()).join('')}</div><span class="tb-sep"></span><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${clockHtml}</div></div>`
+  $('.tb-right', bar).before(taskbarStatus)
   ensureClockTimer()
 }
 
