@@ -54,12 +54,43 @@ const splitSteps = levels => levels.flatMap((level, i) => {
   })
 })
 
-export function createKit(wasm) {
+const MEMO_AGE = 8
+
+export const createCache = () => ({ entries: new Map(), tick: 0 })
+
+const handlesIn = (value, depth = 0) => {
+  if (!value || typeof value !== 'object' || depth > 3 || ArrayBuffer.isView(value)) return []
+  if (typeof value.delete === 'function' && !(value instanceof Map)) return [value]
+  return Object.values(value).flatMap(entry => handlesIn(entry, depth + 1))
+}
+
+function sweep({ entries, tick }) {
+  const old = [...entries].filter(([, entry]) => tick - entry.tick > entry.age)
+  if (!old.length) return
+  for (const [key] of old) entries.delete(key)
+  const alive = new Set([...entries.values()].flatMap(entry => entry.handles))
+  for (const handle of new Set(old.flatMap(([, entry]) => entry.handles))) if (!alive.has(handle)) handle.delete()
+}
+
+export function createKit(wasm, cache = null) {
   const { Manifold, CrossSection } = wasm
-  const made = []
+  const made = new Set()
+  if (cache) cache.tick++
   const keep = thing => {
-    made.push(thing)
+    made.add(thing)
     return thing
+  }
+  const memo = (key, make, age = MEMO_AGE) => {
+    if (!cache) return make()
+    let entry = cache.entries.get(key)
+    if (!entry) {
+      const value = make()
+      entry = { value, age, handles: handlesIn(value) }
+      for (const handle of entry.handles) made.delete(handle)
+      cache.entries.set(key, entry)
+    }
+    entry.tick = cache.tick
+    return entry.value
   }
 
   const section = rings => keep(CrossSection.evenOdd(rings))
@@ -86,7 +117,7 @@ export function createKit(wasm) {
   const rod = (x, y, low, high, radius, top = radius) => keep(keep(Manifold.cylinder(high - low, radius, top, segments(Math.max(radius, top)))).translate(x, y, low))
 
   return {
-    Manifold, CrossSection, keep, section, grow, extrude, union, empty, stack, box, rod,
+    Manifold, CrossSection, keep, memo, section, grow, extrude, union, empty, stack, box, rod,
     add: (a, b) => keep(a.add(b)),
     cut: (a, b) => keep(a.subtract(b)),
     both: (a, b) => keep(a.intersect(b)),
@@ -94,7 +125,8 @@ export function createKit(wasm) {
     mark: solid => keep(solid.asOriginal()),
     free: () => {
       for (const thing of made) thing.delete()
-      made.length = 0
+      made.clear()
+      if (cache) sweep(cache)
     }
   }
 }

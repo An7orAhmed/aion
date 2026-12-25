@@ -40,7 +40,7 @@ export function pickMesh(ray, part, offset, clip) {
     distance = t
     const normal = [e1y * e2z - e1z * e2y, e1z * e2x - e1x * e2z, e1x * e2y - e1y * e2x]
     const size = Math.hypot(...normal) || 1
-    best = { distance, point, normal: normal.map(value => value / size), code: v[i + 11] }
+    best = { distance, point, normal: normal.map(value => value / size), code: v[i + 11], corners: [i, j, k].map(at => [v[at], v[at + 1], v[at + 2]]) }
   }
   return best && { ...best, part }
 }

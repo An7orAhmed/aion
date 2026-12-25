@@ -244,3 +244,14 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧵 Follow width | Double tap a track runs `startFrom()`, the Follow box uses `followWidth()` (track, then pad, then net class) |
 | 👀 Render | `design render` in `lib/circuit/render.js` (PDF, PNG through `qlmanage`), `--3d` uses `renderBoard()` |
 | 🧊 3D shapes | `design models` lists shapes from `partShapes()`, new heatsink and wire link shapes |
+
+## Phase 21: enclosure upgrade
+
+| Area | How |
+|---|---|
+| ⚡ Speed | `createCache()` and `kit.memo()` in `solids.js`. `build.js` keeps the finished base and lid, each item is one step on top. A step key is the key before it plus the tool id, so old results are never mixed |
+| 📨 Worker | Sends `parts` first, then `done` with the checks. Parts that did not change come as `same`. `codes` maps an item id to its pick code |
+| 🔩 Screws | `planClosing()` in `fasten.js` picks the screw, spots and extra room together |
+| 🎨 Render | Edge lines, floor and fill light in `public/circuit/gl3d.js`, colors in `palette.js` |
+| 🔌 Ports | `ports.js` holds the cutout sizes, item type `port` |
+| 🧩 Extras | `extras.js`: rubber feet and button caps |

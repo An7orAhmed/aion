@@ -1,16 +1,17 @@
 import { SIDES, homeOf } from './model.js'
 import { applyMatrix, createKit, matrixOf } from './solids.js'
-import { createLayout } from './layout.js'
-import { freeAxes, gridSpots, mirrored, toolFor, turned } from './tools.js'
-import { addRests, addScrews, addStandoffs, cornerRoom, cornerSpots, joinOf, pickScrew, snapRidges } from './fasten.js'
+import { freeAxes, gridSpots, mirrored, toolFor, turned, widthOf } from './tools.js'
+import { addRests, addScrews, addStandoffs, pickScrew, planClosing, pryNotches, snapRidges } from './fasten.js'
 
 const EPSILON = 0.01
+const NEAR = 0.02
+const ids = new WeakMap()
+let lastId = 0
 
-function withCornerRoom(shell, board, join, screw) {
-  if (join !== 'corner' || !board || !['rect', 'path'].includes(shell.outline)) return shell
-  const extra = cornerRoom(screw)
-  const [left, right, front, back] = shell.room
-  return { ...shell, room: [Math.max(left, extra), Math.max(right, extra), front, back] }
+const idOf = thing => {
+  if (!thing) return 0
+  if (!ids.has(thing)) ids.set(thing, ++lastId)
+  return ids.get(thing)
 }
 
 function refTarget(item, board, layout) {
@@ -37,7 +38,7 @@ function toolsOf(kit, source, { layout, board, files }) {
   const tools = []
   const frames = []
   const spots = gridSpots(item.repeat)
-  const reach = Math.max(1, ...(item.size || [item.d || 1])) / 2
+  const reach = widthOf(item) / 2
   for (const spot of mirrored(item, item.mirror, layout?.center || [0, 0])) {
     let axes
     let origin
@@ -67,51 +68,49 @@ function toolsOf(kit, source, { layout, board, files }) {
   return { solid: kit.mark(kit.union(tools)), frame: { ...frames[0], count: frames.length, on: item.on || null, at: item.at, resized: { size: item.size, d: item.d } } }
 }
 
-function splitShell(kit, layout, solid, join) {
-  const { split, shell, bounds, outer, inner, slope } = layout
+function shellSides(kit, layout, plan) {
+  const { split, shell, bounds, outer, inner, slope, height } = layout
+  const body = kit.mark(kit.stack(outer, layout.outerLevels()))
+  const solid = kit.cut(body, kit.mark(kit.stack(inner, layout.innerLevels())))
   const [x0, y0, x1, y1] = [bounds[0] - 500, bounds[1] - 500, bounds[2] + 500, bounds[3] + 500]
-  const below = kit.box([x0, y0, -500], [x1, y1, split])
-  const above = kit.box([x0, y0, split], [x1, y1, layout.height + 500])
-  if (shell.lip <= 0) return { base: kit.both(solid, below), lid: kit.both(solid, above) }
+  const zones = { base: kit.box([x0, y0, -500], [x1, y1, split]), lid: kit.box([x0, y0, split], [x1, y1, height + 500]) }
+  const plain = { base: kit.both(solid, zones.base), lid: kit.both(solid, zones.lid) }
+  if (shell.lip <= 0) return { body, zones, sides: plain }
   const lean = -split * slope
   const wall = kit.grow(outer, lean - shell.wall / 2, 'Round')
   const hollow = kit.grow(inner, lean - EPSILON, 'Round')
   const ring = (edge, low, high) => kit.cut(kit.extrude(edge, low, high), kit.extrude(hollow, low - 1, high + 1))
-  const tongue = kit.both(solid, ring(wall, split - EPSILON, split + shell.lip))
+  const lip = ring(wall, split - EPSILON, split + shell.lip)
   const pocket = ring(kit.grow(wall, shell.fit, 'Round'), split - 1, split + shell.lip + shell.fit)
-  let base = kit.add(kit.both(solid, below), tongue)
-  let lid = kit.cut(kit.both(solid, above), pocket)
-  const ridges = join === 'snap' && shell.lip >= 2 ? snapRidges(kit, layout, wall, tongue) : []
-  if (ridges.length) {
-    base = kit.add(base, kit.union(ridges.map(ridge => ridge.ridge)))
-    lid = kit.cut(lid, kit.union(ridges.map(ridge => ridge.groove)))
+  const tongue = kit.both(solid, lip)
+  return {
+    body, zones: { ...zones, lip, pocket }, wall, tongue: plan.join === 'snap' && shell.lip >= 2 ? tongue : null,
+    sides: { base: kit.add(plain.base, tongue), lid: kit.cut(plain.lid, pocket) }
   }
-  return { base, lid, ridges: ridges.length }
 }
 
-function fastenShell(kit, context, sides, solid, issues) {
-  const { layout, board, join, screw } = context
+function hardwareOf(kit, { layout, board, plan }, body) {
+  const { join, usesBoard, name, spots, failed } = plan
+  const { shell } = layout
+  const issues = []
   const hardware = []
   const groups = { base: { posts: [], holes: [] }, lid: { posts: [], holes: [] } }
-  const usesBoard = join === 'board' && board?.holes.length
   if (join === 'board' && !usesBoard) issues.push({ level: 'error', text: 'The board has no mounting holes, close with corner or snap' })
-  if (usesBoard || join === 'corner') {
-    const spots = usesBoard ? board.holes.map(({ x, y }) => [x, y]) : cornerSpots(layout, screw)
-    const screws = addScrews(kit, layout, board, spots, screw, Boolean(usesBoard))
+  if (failed) issues.push({ level: 'error', text: failed })
+  if (spots) {
+    const screws = addScrews(kit, layout, board, spots, name, usesBoard)
     groups.base = screws.base
     groups.lid = screws.lid
-    if (screws.failed) issues.push({ level: 'error', text: `No ${screw} screw fits, add height or use a smaller screw` })
-    else {
-      hardware.push({ count: spots.length, name: `${screw}×${screws.length}`, use: 'case' })
-      if (layout.shell.thread === 'insert') hardware.push({ count: spots.length, name: `${screw} heat insert`, use: 'case' })
-    }
+    hardware.push({ count: spots.length, name: `${name}×${screws.length}`, use: 'case' })
+    if (shell.thread === 'insert') hardware.push({ count: spots.length, name: `${name} heat insert`, use: 'case' })
   }
   if (board && !usesBoard) {
     if (board.holes.length) {
-      const { posts, holes, length } = addStandoffs(kit, layout, board, pickScrew({ ...layout.shell, screw: 'auto' }, board.holes))
+      const size = pickScrew({ ...shell, screw: 'auto' }, board.holes)
+      const { posts, holes, length } = addStandoffs(kit, layout, board, size)
       groups.base.posts.push(...posts)
       groups.base.holes.push(...holes)
-      hardware.push({ count: posts.length, name: `${pickScrew({ ...layout.shell, screw: 'auto' }, board.holes)}×${length}`, use: 'board' })
+      hardware.push({ count: posts.length, name: `${size}×${length}`, use: 'board' })
     } else {
       const rests = addRests(kit, layout, board)
       groups.base.posts.push(...rests.base)
@@ -119,69 +118,133 @@ function fastenShell(kit, context, sides, solid, issues) {
       if (!rests.complete) issues.push({ level: 'warn', text: 'Board corners are full, some rests are missing' })
     }
   }
-  const out = {}
-  for (const side of ['base', 'lid']) {
-    const { posts, holes } = groups[side]
-    out[side] = sides[side]
-    if (posts.length) out[side] = kit.add(out[side], kit.mark(kit.both(kit.union(posts), solid)))
-    if (holes.length) out[side] = kit.cut(out[side], kit.mark(kit.union(holes)))
-  }
-  return { ...out, hardware }
+  if (shell.pry && !spots) groups.lid.holes.push(...pryNotches(kit, layout))
+  const solidOf = ({ posts, holes }) => ({
+    posts: posts.length ? kit.mark(kit.both(kit.union(posts), body)) : null,
+    holes: holes.length ? kit.mark(kit.union(holes)) : null
+  })
+  return { issues, hardware, base: solidOf(groups.base), lid: solidOf(groups.lid) }
+}
+
+function finishSide(kit, solid, { posts, holes }) {
+  const filled = posts ? kit.add(solid, posts) : solid
+  return holes ? kit.cut(filled, holes) : filled
 }
 
 const cleanError = error => error?.name === 'ManifoldError' ? `Bad geometry (${error.code})` : error.message
+const touches = (a, b) => a.min.every((value, k) => value < b.max[k] + NEAR && b.min[k] < a.max[k] + NEAR)
 
-export function buildCase(wasm, doc, board, files = {}) {
-  const kit = createKit(wasm)
+export function buildCase(wasm, doc, board, files = {}, cache = null) {
+  const kit = createKit(wasm, cache)
   const issues = []
   const owners = new Map()
   const frames = {}
-  const solids = {}
-  let layout = null
+  const states = {}
+  const context = { board, files, layout: null, plan: null }
   let hardware = []
-  try {
-    const context = { board, files, layout: null }
-    if (doc.shell) {
-      context.join = joinOf(doc.shell, board)
-      context.screw = pickScrew(doc.shell, context.join === 'board' ? board?.holes : [])
-      layout = context.layout = createLayout(withCornerRoom(doc.shell, board, context.join, context.screw), board, kit)
-    }
+  let shellKey = ''
+  let shell = null
+  let fixed = null
 
-    const apply = home => {
-      for (const item of doc.items) {
-        if (item.off || homeOf(item) !== home) continue
-        try {
-          if ((item.on || item.ref) && !layout) throw new Error('Faces need a case')
-          if (item.on && !SIDES[home]) throw new Error('Faces work on the case only, use a position')
-          const { solid, frame } = toolsOf(kit, item, context)
-          solid.volume()
-          owners.set(solid.originalID(), item.id)
-          frames[item.id] = frame
-          if (item.op === 'add') solids[home] = solids[home] ? kit.add(solids[home], solid) : solid
-          else if (!solids[home]) throw new Error('Nothing to cut yet')
-          else {
-            const before = solids[home].volume()
-            solids[home] = kit.cut(solids[home], solid)
-            if (before - solids[home].volume() < 0.01) issues.push({ level: 'warn', id: item.id, text: 'Cuts nothing' })
-          }
-        } catch (error) {
-          issues.push({ level: 'error', id: item.id, text: cleanError(error) })
-        }
+  const step = (state, kind, solid, id) => {
+    const key = `${state.key}|${kind}${id}`
+    return kit.memo(key, () => {
+      const next = kind === '+' ? kit.add(state.solid, solid) : kit.cut(state.solid, solid)
+      return { key, solid: next, changed: Math.abs(state.solid.volume() - next.volume()) >= 0.01 }
+    })
+  }
+
+  const applyTool = (home, item, tool) => {
+    const id = tool.solid.originalID()
+    const isAdd = item.op === 'add'
+    if (home !== 'shell') {
+      if (!states[home]) {
+        if (!isAdd) throw new Error('Nothing to cut yet')
+        states[home] = { key: `tool${id}`, solid: tool.solid }
+        return true
+      }
+      states[home] = step(states[home], isAdd ? '+' : '-', tool.solid, id)
+      return states[home].changed
+    }
+    const box = tool.solid.boundingBox()
+    let changed = false
+    for (const side of ['base', 'lid']) {
+      if (!touches(box, kit.memo(`${shellKey}|box|${side}|${isAdd}`, () => isAdd ? sideZone(side) : states[side].solid.boundingBox()))) continue
+      const piece = kit.memo(`${shellKey}|${side}|${isAdd}|piece${id}`, () => ({ solid: isAdd ? addedPiece(side, tool.solid) : fixed[side].posts ? kit.cut(tool.solid, fixed[side].posts) : tool.solid }))
+      if (piece.solid.isEmpty()) continue
+      states[side] = step(states[side], isAdd ? '+' : '-', piece.solid, `${id}.${side}`)
+      changed ||= states[side].changed
+    }
+    return changed
+  }
+
+  const sideZone = side => {
+    const { split, shell: { lip } } = context.layout
+    const far = 1e6
+    return side === 'base' ? { min: [-far, -far, -far], max: [far, far, split + Math.max(0, lip)] } : { min: [-far, -far, split], max: [far, far, far] }
+  }
+
+  const addedPiece = (side, solid) => {
+    const { zones } = shell
+    let piece = kit.both(solid, zones[side])
+    if (side === 'base' && zones.lip) piece = kit.add(piece, kit.both(solid, zones.lip))
+    if (side === 'lid' && zones.pocket) piece = kit.cut(piece, zones.pocket)
+    return fixed[side].holes ? kit.cut(piece, fixed[side].holes) : piece
+  }
+
+  const toolKey = item => `${shellKey}|tool|${JSON.stringify(item)}|${item.file ? idOf(files[item.file]) : ''}`
+
+  const apply = home => {
+    for (const item of doc.items) {
+      if (item.off || homeOf(item) !== home) continue
+      try {
+        if ((item.on || item.ref) && !context.layout) throw new Error('Faces need a case')
+        if (item.on && !SIDES[home]) throw new Error('Faces work on the case only, use a position')
+        const tool = kit.memo(toolKey(item), () => {
+          const made = toolsOf(kit, item, context)
+          made.solid.volume()
+          return made
+        })
+        owners.set(tool.solid.originalID(), item.id)
+        frames[item.id] = tool.frame
+        if (!applyTool(home, item, tool) && item.op === 'cut') issues.push({ level: 'warn', id: item.id, text: 'Cuts nothing' })
+      } catch (error) {
+        issues.push({ level: 'error', id: item.id, text: cleanError(error) })
       }
     }
+  }
 
-    if (layout) {
-      const body = kit.mark(kit.stack(layout.outer, layout.outerLevels()))
-      const hollow = kit.mark(kit.stack(layout.inner, layout.innerLevels()))
-      solids.shell = kit.cut(body, hollow)
+  const addRidges = () => {
+    const { layout } = context
+    const band = { min: [-1e6, -1e6, layout.split], max: [1e6, 1e6, layout.split + layout.shell.lip] }
+    const near = doc.items.filter(item => !item.off && item.op === 'cut' && homeOf(item) === 'shell' && frames[item.id]).map(item => kit.memo(toolKey(item), () => toolsOf(kit, item, context)).solid).filter(solid => touches(solid.boundingBox(), band))
+    const key = `${shellKey}|ridges|${near.map(solid => solid.originalID())}`
+    const found = kit.memo(key, () => {
+      const list = snapRidges(kit, layout, shell.wall, near.length ? kit.cut(shell.tongue, kit.union(near)) : shell.tongue)
+      return { count: list.length, ridges: list.length ? kit.union(list.map(entry => entry.ridge)) : null, grooves: list.length ? kit.union(list.map(entry => entry.groove)) : null }
+    })
+    if (found.count < 2) issues.push({ level: 'warn', text: 'No room for the snap ridges, use a taller lip' })
+    if (!found.count) return
+    states.base = step(states.base, '+', found.ridges, key)
+    states.lid = step(states.lid, '-', found.grooves, key)
+  }
+
+  try {
+    if (doc.shell) {
+      const { colors, ...form } = doc.shell
+      shellKey = `${JSON.stringify(form)}|${idOf(board)}`
+      context.plan = kit.memo(`${shellKey}|plan`, () => planClosing(kit, doc.shell, board))
+      context.layout = context.plan.layout
+      shell = kit.memo(`${shellKey}|sides`, () => shellSides(kit, context.layout, context.plan))
+      fixed = kit.memo(`${shellKey}|fixed`, () => hardwareOf(kit, context, shell.body))
+      issues.push(...fixed.issues)
+      hardware = fixed.hardware
+      for (const side of ['base', 'lid']) states[side] = kit.memo(`${shellKey}|${side}`, () => ({ key: `${shellKey}|${side}`, solid: finishSide(kit, shell.sides[side], fixed[side]) }))
       apply('shell')
-      const sides = splitShell(kit, layout, solids.shell, context.join)
-      if (context.join === 'snap' && sides.ridges !== undefined && sides.ridges < 2) issues.push({ level: 'warn', text: 'No room for the snap ridges, use a taller lip' })
-      const closed = fastenShell(kit, context, sides, body, issues)
-      hardware = closed.hardware
-      solids.base = closed.base
-      solids.lid = closed.lid
-      delete solids.shell
+      if (context.plan.join === 'snap' && context.layout.shell.lip > 0) {
+        if (shell.tongue) addRidges()
+        else issues.push({ level: 'warn', text: 'No room for the snap ridges, use a taller lip' })
+      }
       apply('base')
       apply('lid')
     }
@@ -191,19 +254,16 @@ export function buildCase(wasm, doc, board, files = {}) {
   }
 
   const parts = [
-    ...(solids.base ? [{ id: 'base', name: 'Base', color: doc.shell.colors.base, solid: solids.base }] : []),
-    ...(solids.lid ? [{ id: 'lid', name: 'Lid', color: doc.shell.colors.lid, solid: solids.lid }] : []),
-    ...doc.parts.filter(part => solids[part.id]).map(part => {
-      const matrix = matrixOf(freeAxes(part), part.at)
-      return { id: part.id, name: part.name, color: part.color, off: part.off, custom: true, matrix, solid: solids[part.id] }
-    })
+    ...(states.base ? [{ id: 'base', name: 'Base', color: doc.shell.colors.base, ...states.base }] : []),
+    ...(states.lid ? [{ id: 'lid', name: 'Lid', color: doc.shell.colors.lid, ...states.lid }] : []),
+    ...doc.parts.filter(part => states[part.id]).map(part => ({ id: part.id, name: part.name, color: part.color, off: part.off, custom: true, matrix: matrixOf(freeAxes(part), part.at), ...states[part.id] }))
   ].filter(part => {
     if (!part.solid.isEmpty()) return true
     issues.push({ level: 'error', text: `${part.name} is empty` })
     return false
   })
-  for (const part of doc.parts) if (!solids[part.id]) issues.push({ level: 'warn', text: `${part.name} has no shapes yet` })
-  return { kit, layout, parts, owners, frames, issues, hardware, free: kit.free }
+  for (const part of doc.parts) if (!states[part.id]) issues.push({ level: 'warn', text: `${part.name} has no shapes yet` })
+  return { kit, layout: context.layout, shellKey, screwSpots: context.plan?.spots || [], parts, owners, frames, issues, hardware, free: kit.free }
 }
 
 export const inWorld = (frame, matrix) => matrix ? { ...frame, matrix: matrixOf([0, 1, 2].map(k => {

@@ -444,6 +444,12 @@
 - [x] Drag, resize, text, vents, logo path, undo and redo
 - [x] `bin/case.js` for agents with PNG renders and checks
 - [x] 3MF and STL export, versions keep the case
+- [x] Cached builds, only the changed shape is computed again
+- [x] Edge lines, floor grid, soft shadow, hatched section on X, Y or Z with flip
+- [x] 29 ready cutouts: USB, HDMI, RJ45, fans, switches, displays
+- [x] Measure, copy and paste, snap to center and neighbours, live size while dragging, Esc cancels a drag
+- [x] Rubber feet, button caps, pry slot for snap cases
+- [x] Screws find a size and place that fits, failed saves retry
 - [ ] Open the 3MF in a slicer and print a real case
 - [ ] STEP export
 - [ ] Own fonts for text

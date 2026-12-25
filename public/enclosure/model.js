@@ -1,3 +1,5 @@
+import { PORTS } from './ports.js'
+
 export const CASE_FILE = /\.ahcase$/
 export const ITEM_CODE = 10000
 export const FACES = ['front', 'back', 'left', 'right', 'top', 'bottom']
@@ -38,12 +40,13 @@ export const SHELL_FIELDS = [
   choice('screwFrom', 'Screw from', ['bottom', 'top'], { group: 'Join' }),
   choice('thread', 'Thread', ['tap', 'insert'], { group: 'Join' }),
   number('lip', 'Lip', 0, 20, 0.5, { group: 'Join' }),
-  number('fit', 'Fit gap', 0.05, 1, 0.05, { group: 'Join' })
+  number('fit', 'Fit gap', 0.05, 1, 0.05, { group: 'Join' }),
+  number('pry', 'Pry slot', 0, 60, 1, { group: 'Join', when: shell => !['board', 'corner'].includes(shell.join) })
 ]
 
 export const SHELL = {
   outline: 'rect', corner: 5, edge: 1.5, edgeStyle: 'round', taper: 0, height: null, inside: [80, 50, 25], room: [0, 0, 0, 0], gap: 1, lift: null, head: 2,
-  wall: 2.4, floor: 2.4, roof: 2.4, split: null, join: 'auto', screw: 'auto', screwFrom: 'bottom', thread: 'tap', lip: 2.5, fit: 0.2, colors: { base: '#3d4450', lid: '#e8eaee' }
+  wall: 2.4, floor: 2.4, roof: 2.4, split: null, join: 'auto', screw: 'auto', screwFrom: 'bottom', thread: 'tap', lip: 2.5, fit: 0.2, pry: 0, colors: { base: '#3d4450', lid: '#e8eaee' }
 }
 
 export const LOOKS = {
@@ -67,6 +70,7 @@ export const SHAPES = {
   path: { label: 'Path or logo', icon: 'pencil', fields: [{ key: 'path', label: 'SVG path', type: 'text' }, { ...SIZE, auto: true }, BEVEL, ROUND, TAPER, ENDS], defaults: { path: 'M0 -5 L5 4 L-5 4 Z', size: [12, 12] } },
   text: { label: 'Text', icon: 'textNote', fields: [{ key: 'text', label: 'Text', type: 'text' }, number('height', 'Letter height', 1.5, 200, 0.5), number('weight', 'Stroke', 0.3, 30, 0.1, { auto: true })], defaults: { text: 'TEXT', height: 6, depth: 0.6 } },
   vent: { label: 'Vent', icon: 'rows', fields: [SIZE, choice('pattern', 'Pattern', ['slots', 'bars', 'holes', 'hex']), number('hole', 'Opening', 0.6, 30, 0.2), number('bar', 'Rib', 0.6, 30, 0.2)], defaults: { size: [30, 12], pattern: 'slots', hole: 2, bar: 2 } },
+  port: { label: 'Port', icon: 'plug', fields: [choice('port', 'Port', Object.keys(PORTS)), number('spare', 'Extra gap', 0, 3, 0.1)], defaults: { port: 'usb-c' }, only: 'cut' },
   sphere: { label: 'Sphere', icon: 'globe', fields: [DIAMETER], defaults: { d: 12 } },
   revolve: { label: 'Turned', icon: 'rotateCw', fields: [{ key: 'points', label: 'r,z points', type: 'points' }], defaults: { points: [[0, 0], [8, 0], [8, 8], [6, 10], [0, 10]] } },
   tab: { label: 'Mount ear', icon: 'link', fields: [{ ...SIZE, names: ['W', 'L'] }, number('thick', 'Thickness', 1, 30, 0.5), number('hole', 'Hole', 0, 30, 0.1)], defaults: { size: [14, 14], thick: 3, hole: 4.5 }, only: 'add' },
@@ -221,5 +225,5 @@ export function normalizeCase(source) {
   }
 }
 
-export const labelOf = item => item.name || (item.type === 'text' ? item.text : item.ref) || SHAPES[item.type].label
+export const labelOf = item => item.name || (item.type === 'text' ? item.text : item.type === 'port' ? item.port : item.ref) || SHAPES[item.type].label
 export const homeOf = item => item.part || (item.on === 'top' ? 'lid' : item.on === 'bottom' ? 'base' : 'shell')

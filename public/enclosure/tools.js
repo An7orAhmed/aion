@@ -1,6 +1,7 @@
 import { strokeText } from '../circuit/strokefont.js'
 import { edgeSteps, matrixOf, regular, rotationAxes, roundedRect, segments } from './solids.js'
 import { fitRings, pathRings } from './svgpath.js'
+import { portRings, portWidth } from './ports.js'
 
 const FREE_DEPTH = 10
 const ADD_DEPTH = 2
@@ -33,6 +34,8 @@ function ventRings({ size: [w, h], pattern, hole, bar }) {
   return spread(h, rowStep).flatMap((y, row) => spread(w - (row % 2 ? pitch : 0), pitch).map(x => regular(6, hole / Math.sqrt(3), hole / Math.sqrt(3), Math.PI / 6, [x, y])))
 }
 
+export const widthOf = item => item.type === 'port' ? portWidth(item.port) : Math.max(1, ...(item.size || [item.d || 1]))
+
 function outlineOf(kit, item) {
   const { type, size, d } = item
   if (type === 'box') return kit.section([roundedRect(0, 0, ...size, item.radius)])
@@ -41,6 +44,7 @@ function outlineOf(kit, item) {
   if (type === 'path') return kit.section(fitRings(pathRings(item.path), size))
   if (type === 'text') return textRings(kit, item)
   if (type === 'vent') return kit.section(ventRings(item))
+  if (type === 'port') return portRings(kit, item.port, item.spare)
   if (type === 'keyhole') {
     const slot = roundedRect(0, item.length / 2, item.slot, item.length + item.slot, item.slot / 2)
     return kit.keep(kit.section([regular(segments(d / 2), d / 2)]).add(kit.section([slot])))
@@ -103,7 +107,8 @@ export function toolFor(kit, item, { face, files }) {
   if (item.type === 'tab') return { solid: tabSolid(kit, item, face ? face.skin + face.wall * 0.8 : 0), size: [item.size[0], item.thick], low: 0, high: item.size[1] }
   if (item.type === 'revolve') {
     const outline = kit.section([item.points.map(([r, z]) => [Math.max(0, r), z])])
-    const solid = kit.keep(outline.revolve(segments(Math.max(...item.points.map(point => point[0])))))
+    const turnedSolid = kit.keep(outline.revolve(segments(Math.max(...item.points.map(point => point[0])))))
+    const solid = isCut && face ? kit.keep(turnedSolid.rotate(180, 0, 0)) : turnedSolid
     const { min, max } = solid.boundingBox()
     return { solid, size: boxSize(solid), low: min[2], high: max[2] }
   }

@@ -1,6 +1,9 @@
 const CREASE = Math.cos(40 * Math.PI / 180)
+const SHARP = Math.cos(32 * Math.PI / 180)
 const WORDS = 12
+const TREAD = 0.5
 const FILLET = 2.5
+const SHALLOW = 1.25
 
 export function meshOf(solid) {
   const mesh = solid.getMesh()
@@ -19,58 +22,99 @@ export function meshOf(solid) {
   return { positions, triangles, owners }
 }
 
-export function shadeMesh({ positions, triangles, owners }, color, idOf, surface = [0, 0.62]) {
+function faceNormals({ positions, triangles }) {
   const count = triangles.length / 3
   const normals = new Float32Array(count * 3)
-  const starts = new Uint32Array(positions.length / 3 + 1)
+  const lengths = new Float32Array(count)
   for (let t = 0; t < count; t++) {
-    const [a, b, c] = [0, 1, 2].map(k => triangles[t * 3 + k] * 3)
-    const [ux, uy, uz] = [positions[b] - positions[a], positions[b + 1] - positions[a + 1], positions[b + 2] - positions[a + 2]]
-    const [vx, vy, vz] = [positions[c] - positions[a], positions[c + 1] - positions[a + 1], positions[c + 2] - positions[a + 2]]
-    normals[t * 3] = uy * vz - uz * vy
-    normals[t * 3 + 1] = uz * vx - ux * vz
-    normals[t * 3 + 2] = ux * vy - uy * vx
-    for (let k = 0; k < 3; k++) starts[triangles[t * 3 + k] + 1]++
+    const a = triangles[t * 3] * 3, b = triangles[t * 3 + 1] * 3, c = triangles[t * 3 + 2] * 3
+    const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2]
+    const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2]
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+    normals[t * 3] = nx
+    normals[t * 3 + 1] = ny
+    normals[t * 3 + 2] = nz
+    lengths[t] = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1
   }
-  for (let i = 1; i < starts.length; i++) starts[i] += starts[i - 1]
+  return { normals, lengths }
+}
+
+function trianglesAround(triangles, vertexCount) {
+  const starts = new Uint32Array(vertexCount + 1)
+  for (let i = 0; i < triangles.length; i++) starts[triangles[i] + 1]++
+  for (let i = 1; i <= vertexCount; i++) starts[i] += starts[i - 1]
   const cursor = starts.slice()
   const around = new Uint32Array(triangles.length)
-  for (let i = 0; i < triangles.length; i++) around[cursor[triangles[i]]++] = Math.floor(i / 3)
-  const lengths = Float32Array.from({ length: count }, (_, t) => Math.hypot(normals[t * 3], normals[t * 3 + 1], normals[t * 3 + 2]) || 1)
-  const out = new Float32Array(triangles.length * WORDS)
-  for (let t = 0; t < count; t++) {
-    const [nx, ny, nz] = [normals[t * 3], normals[t * 3 + 1], normals[t * 3 + 2]]
-    const id = idOf(owners[t])
+  for (let i = 0; i < triangles.length; i++) around[cursor[triangles[i]]++] = (i / 3) | 0
+  return { starts, around }
+}
+
+function sharpEdges({ positions, triangles }, { normals, lengths }, { starts, around }) {
+  const lines = []
+  for (let t = 0; t < triangles.length / 3; t++) {
     for (let k = 0; k < 3; k++) {
-      const vertex = triangles[t * 3 + k]
-      let [x, y, z] = [0, 0, 0]
-      for (let i = starts[vertex]; i < starts[vertex + 1]; i++) {
+      const from = triangles[t * 3 + k], to = triangles[t * 3 + (k + 1) % 3]
+      if (from > to) continue
+      for (let i = starts[from]; i < starts[from + 1]; i++) {
         const other = around[i]
-        const [ox, oy, oz] = [normals[other * 3], normals[other * 3 + 1], normals[other * 3 + 2]]
-        if (nx * ox + ny * oy + nz * oz < CREASE * lengths[t] * lengths[other]) continue
+        const at = other * 3
+        if (other === t || (triangles[at] !== to && triangles[at + 1] !== to && triangles[at + 2] !== to)) continue
+        const cosine = normals[t * 3] * normals[at] + normals[t * 3 + 1] * normals[at + 1] + normals[t * 3 + 2] * normals[at + 2]
+        if (cosine < SHARP * lengths[t] * lengths[other]) for (const vertex of [from, to]) lines.push(positions[vertex * 3], positions[vertex * 3 + 1], positions[vertex * 3 + 2])
+        break
+      }
+    }
+  }
+  return Float32Array.from(lines)
+}
+
+export function shadeMesh(mesh, color, codeOf, surface = [0, 0.62]) {
+  const { positions, triangles, owners } = mesh
+  const faces = faceNormals(mesh)
+  const ring = trianglesAround(triangles, positions.length / 3)
+  const { normals, lengths } = faces
+  const { starts, around } = ring
+  const vertices = new Float32Array(triangles.length * WORDS)
+  const codes = new Map()
+  let to = 0
+  for (let t = 0; t < triangles.length / 3; t++) {
+    const nx = normals[t * 3], ny = normals[t * 3 + 1], nz = normals[t * 3 + 2]
+    const owner = owners[t]
+    if (!codes.has(owner)) codes.set(owner, codeOf(owner))
+    const code = codes.get(owner)
+    const limit = CREASE * lengths[t]
+    for (let k = 0; k < 3; k++, to += WORDS) {
+      const vertex = triangles[t * 3 + k]
+      let x = 0, y = 0, z = 0
+      for (let i = starts[vertex]; i < starts[vertex + 1]; i++) {
+        const other = around[i] * 3
+        const ox = normals[other], oy = normals[other + 1], oz = normals[other + 2]
+        if (nx * ox + ny * oy + nz * oz < limit * lengths[around[i]]) continue
         x += ox
         y += oy
         z += oz
       }
-      const size = Math.hypot(x, y, z) || 1
-      const to = (t * 3 + k) * WORDS
-      out[to] = positions[vertex * 3]
-      out[to + 1] = positions[vertex * 3 + 1]
-      out[to + 2] = positions[vertex * 3 + 2]
-      out[to + 3] = x / size
-      out[to + 4] = y / size
-      out[to + 5] = z / size
-      out.set(color, to + 6)
-      out.set(surface, to + 9)
-      out[to + 11] = id
+      const size = Math.sqrt(x * x + y * y + z * z) || 1
+      vertices[to] = positions[vertex * 3]
+      vertices[to + 1] = positions[vertex * 3 + 1]
+      vertices[to + 2] = positions[vertex * 3 + 2]
+      vertices[to + 3] = x / size
+      vertices[to + 4] = y / size
+      vertices[to + 5] = z / size
+      vertices[to + 6] = color[0]
+      vertices[to + 7] = color[1]
+      vertices[to + 8] = color[2]
+      vertices[to + 9] = surface[0]
+      vertices[to + 10] = surface[1]
+      vertices[to + 11] = code
     }
   }
-  return out
+  return { vertices, edges: sharpEdges(mesh, faces, ring) }
 }
 
 export const rgbOf = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255)
 
-const boundsOf = positions => {
+export const boundsOf = positions => {
   const [min, max] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]
   for (let i = 0; i < positions.length; i += 3) {
     for (let k = 0; k < 3; k++) {
@@ -79,6 +123,16 @@ const boundsOf = positions => {
     }
   }
   return { min, max }
+}
+
+export function moveMesh(mesh, m) {
+  if (!m) return mesh
+  const { positions: p } = mesh
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2]
+    for (let k = 0; k < 3; k++) p[i + k] = m[k] * x + m[4 + k] * y + m[8 + k] * z + m[12 + k]
+  }
+  return mesh
 }
 
 export function forPrint(part) {
@@ -100,12 +154,13 @@ export function overhangArea({ positions, triangles }) {
   for (let i = 0; i < triangles.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map(k => triangles[i + k] * 3)
     const top = Math.max(positions[a + 2], positions[b + 2], positions[c + 2])
-    if (top < 0.05) continue
+    if (top < SHALLOW) continue
     const [ux, uy, uz] = [positions[b] - positions[a], positions[b + 1] - positions[a + 1], positions[b + 2] - positions[a + 2]]
     const [vx, vy, vz] = [positions[c] - positions[a], positions[c + 1] - positions[a + 1], positions[c + 2] - positions[a + 2]]
     const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
     const size = Math.hypot(...n)
     if (top < FILLET && n[2] > -0.999 * size) continue
+    if (size / Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(vx - ux, vy - uy, vz - uz)) < TREAD && n[2] < -0.999 * size) continue
     if (n[2] < -0.72 * size) area += size / 2
   }
   return area

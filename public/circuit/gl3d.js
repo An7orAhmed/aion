@@ -45,6 +45,59 @@ const CLIP = `
   void clip(vec3 at) { if (dot(at, uClip.xyz) > uClip.w) discard; }
 `
 
+const LINE_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  uniform mat4 uVp;
+  uniform vec3 uOffset;
+  out vec3 vPos;
+  void main() {
+    vPos = aPos + uOffset;
+    gl_Position = uVp * vec4(vPos, 1.0);
+    gl_Position.z -= 0.0004 * gl_Position.w;
+  }`
+
+const LINE_FS = `${HEAD}${CLIP}
+  in vec3 vPos;
+  uniform vec4 uInk;
+  out vec4 color;
+  void main() {
+    clip(vPos);
+    color = vec4(uInk.rgb * uInk.a, uInk.a);
+  }`
+
+const FLOOR_VS = `${HEAD}
+  uniform mat4 uVp;
+  uniform vec3 uCenter;
+  uniform float uReach;
+  out vec2 vAt;
+  void main() {
+    vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
+    vAt = corner * uReach;
+    gl_Position = uVp * vec4(uCenter + vec3(vAt, 0.0), 1.0);
+  }`
+
+const FLOOR_FS = `${HEAD}
+  in vec2 vAt;
+  uniform vec3 uInk;
+  uniform vec2 uHalf;
+  uniform float uReach;
+  uniform float uSoft;
+  out vec4 color;
+  float lines(float gap) {
+    vec2 at = vAt / gap;
+    vec2 width = fwidth(at);
+    vec2 near = abs(fract(at - 0.5) - 0.5) / width;
+    return (1.0 - min(min(near.x, near.y), 1.0)) * (1.0 - smoothstep(0.15, 0.5, max(width.x, width.y)));
+  }
+  void main() {
+    float fade = 1.0 - smoothstep(0.45, 1.0, length(vAt) / uReach);
+    float grid = max(lines(10.0) * 0.1, lines(50.0) * 0.2) * fade;
+    float away = length(max(abs(vAt) - uHalf + uSoft * 0.4, 0.0)) / uSoft;
+    float shadow = 0.34 * exp(-away * away * 1.6) * fade;
+    float alpha = shadow + grid * (1.0 - shadow);
+    color = vec4(uInk * grid * (1.0 - shadow), alpha);
+  }`
+
 const SOLID_VS = `${HEAD}
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNormal;
@@ -78,14 +131,18 @@ const SOLID_FS = `${HEAD}${LIGHTING}${CLIP}
   uniform vec3 uAccent;
   uniform vec4 uCap;
   uniform float uAlpha;
+  uniform float uFill;
   out vec4 color;
   void main() {
     clip(vPos);
     if (uCap.a > 0.5 && !gl_FrontFacing) {
-      color = vec4(uCap.rgb, 1.0);
+      float stripe = smoothstep(0.42, 0.5, abs(fract((gl_FragCoord.x + gl_FragCoord.y) / 16.0) - 0.5));
+      color = vec4(uCap.rgb * (1.0 - 0.22 * stripe), 1.0);
       return;
     }
     vec3 shaded = shade(vColor, vSurface.x, vSurface.y, vNormal, vPos);
+    vec3 facing = uView * normalize(vNormal);
+    shaded += (1.0 - shaded) * vColor * uFill * max(dot(gl_FrontFacing ? facing : -facing, vec3(0.62, -0.1, 0.77)), 0.0);
     float tint = vId < 0.0 ? 0.0 : abs(vId - uPicked) < 0.5 ? 0.5 : abs(vId - uHover) < 0.5 ? 0.24 : 0.0;
     color = vec4(mix(shaded, uAccent, tint), 1.0) * uAlpha;
   }`
@@ -211,7 +268,8 @@ function program(gl, vertex, fragment) {
 }
 
 export function createRenderer(gl) {
-  const programs = { solid: program(gl, SOLID_VS, SOLID_FS), face: program(gl, FACE_VS, FACE_FS), label: program(gl, LABEL_VS, LABEL_FS), depth: program(gl, DEPTH_VS, DEPTH_FS) }
+  const programs = { solid: program(gl, SOLID_VS, SOLID_FS), face: program(gl, FACE_VS, FACE_FS), label: program(gl, LABEL_VS, LABEL_FS), depth: program(gl, DEPTH_VS, DEPTH_FS), line: program(gl, LINE_VS, LINE_FS), floor: program(gl, FLOOR_VS, FLOOR_FS) }
+  const nothing = gl.createVertexArray()
   const meshes = {}
   const textures = {}
   const texels = {}
@@ -237,7 +295,7 @@ export function createRenderer(gl) {
     const stride = sizes.reduce((sum, size) => sum + size, 0)
     gl.bindVertexArray(mesh.array)
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), gl.STATIC_DRAW)
     let offset = 0
     sizes.forEach((size, index) => {
       gl.enableVertexAttribArray(index)
@@ -261,10 +319,10 @@ export function createRenderer(gl) {
     texels[name] = [1 / image.width, 1 / image.height]
   }
 
-  const drawMesh = (name, first = 0, count = meshes[name]?.count) => {
+  const drawMesh = (name, first = 0, count = meshes[name]?.count, mode = gl.TRIANGLES) => {
     if (!count) return
     gl.bindVertexArray(meshes[name].array)
-    gl.drawArrays(gl.TRIANGLES, first, count)
+    gl.drawArrays(mode, first, count)
   }
 
   const bind = (unitIndex, texture, location) => {
@@ -273,7 +331,7 @@ export function createRenderer(gl) {
     gl.uniform1i(location, unitIndex)
   }
 
-  const render = ({ camera, radius, showParts, hover, picked, accent, bodies = [], showBoard = true, boardOffset = [0, 0, 0], clip = [0, 0, 0, 1], cap = [0, 0, 0] }) => {
+  const render = ({ camera, radius, showParts, hover, picked, accent, bodies = [], showBoard = true, boardOffset = [0, 0, 0], clip = [0, 0, 0, 1], cap = [0, 0, 0], fill = 0, floor = null }) => {
     const { right, up, back, eye, distance, tangent, aspect } = camera
     const light = unit([0, 1, 2].map(k => right[k] * -0.5 + up[k] * 0.62 + back[k] * 0.72))
     const lightRight = unit(cross(up, light))
@@ -340,6 +398,7 @@ export function createRenderer(gl) {
     gl.uniform1f(programs.solid.at('uPicked'), picked)
     gl.uniform3fv(programs.solid.at('uAccent'), accent)
     gl.uniform1f(programs.solid.at('uAlpha'), 1)
+    gl.uniform1f(programs.solid.at('uFill'), 0)
     gl.uniform4fv(programs.solid.at('uCap'), [0, 0, 0, 0])
     if (showBoard) {
       drawMesh('walls')
@@ -350,7 +409,7 @@ export function createRenderer(gl) {
     }
     if (!bodies.length) return
     gl.useProgram(programs.solid.id)
-    const isClipped = clip.slice(0, 3).some(Boolean)
+    gl.uniform1f(programs.solid.at('uFill'), fill)
     const paint = body => {
       gl.uniform3fv(programs.solid.at('uOffset'), body.offset)
       gl.uniform1f(programs.solid.at('uAlpha'), body.alpha)
@@ -358,17 +417,51 @@ export function createRenderer(gl) {
       gl.uniform1f(programs.solid.at('uPicked'), body.plain ? -1 : picked)
       drawMesh(body.name)
     }
-    gl.uniform4fv(programs.solid.at('uCap'), [...cap, isClipped ? 1 : 0])
+    gl.uniform4fv(programs.solid.at('uCap'), [...cap, clip.slice(0, 3).some(Boolean) ? 1 : 0])
     solid.forEach(paint)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.depthMask(false)
+    const outline = list => {
+      gl.useProgram(programs.line.id)
+      gl.uniformMatrix4fv(programs.line.at('uVp'), false, vp)
+      gl.uniform4fv(programs.line.at('uClip'), clip)
+      for (const { name, offset, ink } of list) {
+        if (!ink) continue
+        gl.uniform3fv(programs.line.at('uOffset'), offset)
+        gl.uniform4fv(programs.line.at('uInk'), ink)
+        drawMesh(`${name}-edges`, 0, meshes[`${name}-edges`]?.count, gl.LINES)
+      }
+    }
+    outline(solid)
+    if (floor && eye[2] > floor.center[2]) {
+      gl.useProgram(programs.floor.id)
+      gl.uniformMatrix4fv(programs.floor.at('uVp'), false, vp)
+      gl.uniform3fv(programs.floor.at('uCenter'), floor.center)
+      gl.uniform3fv(programs.floor.at('uInk'), floor.ink)
+      gl.uniform2fv(programs.floor.at('uHalf'), floor.half)
+      gl.uniform1f(programs.floor.at('uReach'), floor.reach)
+      gl.uniform1f(programs.floor.at('uSoft'), floor.soft)
+      gl.bindVertexArray(nothing)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
     if (!clear.length) return
+    gl.useProgram(programs.solid.id)
     gl.uniform4fv(programs.solid.at('uCap'), [0, 0, 0, 0])
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.enable(gl.CULL_FACE)
     gl.depthMask(false)
-    clear.forEach(paint)
-    gl.depthMask(true)
+    for (const side of [gl.FRONT, gl.BACK]) {
+      gl.cullFace(side)
+      clear.forEach(paint)
+    }
     gl.disable(gl.CULL_FACE)
+    outline(clear)
+    gl.depthMask(true)
+    gl.disable(gl.BLEND)
   }
 
   const drawLabels = (vp, clip, offset) => {
@@ -390,7 +483,18 @@ export function createRenderer(gl) {
     maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
     setFaces: data => setMesh('faces', data, [3, 1, 2]),
     setWalls: data => setMesh('walls', data, [3, 3, 3, 2, 1]),
-    setBody: (name, data) => setMesh(name, data, [3, 3, 3, 2, 1]),
+    setBody: (name, data, edges) => {
+      setMesh(name, data, [3, 3, 3, 2, 1])
+      setMesh(`${name}-edges`, edges, [3])
+    },
+    dropBody: name => {
+      for (const key of [name, `${name}-edges`]) {
+        if (!meshes[key]) continue
+        gl.deleteBuffer(meshes[key].buffer)
+        gl.deleteVertexArray(meshes[key].array)
+        delete meshes[key]
+      }
+    },
     setParts: data => setMesh('parts', data, [3, 3, 3, 2, 1]),
     setLabels: (data, atlas) => {
       setMesh('labels', data, [3, 2])

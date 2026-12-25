@@ -1,11 +1,15 @@
 import { ringProbe } from '../circuit/geometry.js'
 import { SCREWS, SCREW_LENGTHS } from './model.js'
+import { createLayout } from './layout.js'
 
 const POST_WALL = 1.8
 const HEAD_WALL = 1.4
 const MIN_SEAT = 2
 const REST = 5
 const REST_FIT = 0.2
+const WALL_BITE = 0.8
+const BOARD_AIR = 0.3
+const MAX_GROW = 10
 const SNAP = { radius: 0.7, out: 0.45, length: 0.22 }
 
 export function pickScrew(shell, holes = []) {
@@ -20,9 +24,11 @@ export const joinOf = (shell, board) => shell.join === 'auto' ? (board?.holes.le
 function chooseLength({ near, far, between, screw }) {
   const deepest = Math.max(MIN_SEAT, near - screw.headHeight)
   for (const length of SCREW_LENGTHS) {
-    const seat = Math.max(MIN_SEAT, Math.min(deepest, length - between - 2.5 * screw.d))
-    const bite = length - between - seat
-    if (bite >= 2 * screw.d && bite <= far - 1) return { length, seat, bite }
+    const least = Math.max(2 * screw.d, length - between - deepest)
+    const most = Math.min(far - 1, length - between - MIN_SEAT)
+    if (least > most) continue
+    const bite = Math.max(least, Math.min(most, 2.5 * screw.d))
+    return { length, seat: length - between - bite, bite }
   }
   return null
 }
@@ -30,9 +36,7 @@ function chooseLength({ near, far, between, screw }) {
 const boreOf = (screw, shell) => shell.thread === 'insert' ? screw.insert : screw.tap
 
 function column(kit, { x, y, near, far, between, screw, shell, fit }) {
-  const plan = chooseLength({ near, far, between, screw })
-  if (!plan) return null
-  const { seat, bite, length } = plan
+  const { seat, bite, length } = chooseLength({ near, far, between, screw })
   const bore = boreOf(screw, shell) / 2
   const headRadius = screw.head / 2
   const headPost = kit.rod(x, y, 0.2, near, headRadius + HEAD_WALL)
@@ -43,20 +47,61 @@ function column(kit, { x, y, near, far, between, screw, shell, fit }) {
   return { headPost, headHole, threadPost, threadHole, length }
 }
 
-export function addScrews(kit, layout, board, spots, name, between) {
+const reachOf = (layout, usesBoard) => {
+  const [low, high] = usesBoard ? [layout.boardZ, layout.height - layout.boardTop] : [layout.split, layout.height - layout.split]
+  return layout.shell.screwFrom === 'top' ? { near: high, far: low } : { near: low, far: high }
+}
+
+const bossRadius = (screw, shell) => Math.max(screw.head / 2 + HEAD_WALL, boreOf(screw, shell) / 2 + POST_WALL)
+
+function widened(shell, by) {
+  if (!by || shell.outline === 'path') return shell
+  if (shell.outline === 'board') return { ...shell, gap: shell.gap + by }
+  const [left, right, front, back] = shell.room
+  return { ...shell, room: [left + by, right + by, front, back] }
+}
+
+function raised(shell, layout, by, usesBoard) {
+  if (!by) return shell
+  if (usesBoard && shell.screwFrom === 'top') return { ...shell, lift: layout.lift + by }
+  return { ...shell, head: shell.head + by }
+}
+
+export function planClosing(kit, shell, board) {
+  const join = joinOf(shell, board)
+  const usesBoard = join === 'board' && Boolean(board?.holes.length)
+  const plain = createLayout(shell, board, kit)
+  if (!usesBoard && join !== 'corner') return { join, usesBoard, layout: plain }
+  const wanted = pickScrew(shell, usesBoard ? board.holes : [])
+  const sizes = Object.keys(SCREWS)
+  const names = shell.screw === 'auto' ? sizes.slice(0, sizes.indexOf(wanted) + 1).reverse() : [wanted]
+  const canGrow = shell.height === null && !(usesBoard && shell.screwFrom === 'top' && shell.lift !== null)
+  const between = usesBoard ? board.t : 0
+  for (let up = 0; up <= (canGrow ? MAX_GROW : 0); up += 0.5) {
+    const tall = raised(shell, plain, up, usesBoard)
+    const layout = up ? createLayout(tall, board, kit) : plain
+    const name = names.find(entry => chooseLength({ ...reachOf(layout, usesBoard), between, screw: SCREWS[entry] }))
+    if (!name) continue
+    if (usesBoard) return { join, usesBoard, layout, name, spots: board.holes.map(({ x, y }) => [x, y]) }
+    for (let out = 0; out <= (board && shell.outline !== 'path' ? 2 * MAX_GROW : 0); out++) {
+      const wide = out ? createLayout(widened(tall, out), board, kit) : layout
+      const spots = cornerSpots(wide, name, board)
+      if (spots) return { join, usesBoard, layout: wide, name, spots }
+    }
+    return { join, usesBoard, layout, failed: 'No room for corner screws, make the outline bigger' }
+  }
+  return { join, usesBoard, layout: plain, failed: `No ${wanted} screw fits, add height or use a smaller screw` }
+}
+
+export function addScrews(kit, layout, board, spots, name, usesBoard) {
   const { shell, height } = layout
   const screw = SCREWS[name]
   const fromTop = shell.screwFrom === 'top'
-  const [low, high] = between ? [layout.boardZ, height - layout.boardTop] : [layout.split, height - layout.split]
-  const [near, far] = fromTop ? [high, low] : [low, high]
-  const out = { base: { posts: [], holes: [] }, lid: { posts: [], holes: [] }, length: 0, failed: false }
+  const { near, far } = reachOf(layout, usesBoard)
+  const out = { base: { posts: [], holes: [] }, lid: { posts: [], holes: [] }, length: 0 }
   const turn = solid => fromTop ? kit.keep(kit.keep(solid.rotate(180, 0, 0)).translate(0, 0, height)) : solid
   for (const [x, y] of spots) {
-    const parts = column(kit, { x, y: fromTop ? -y : y, near, far, between: between ? board.t : 0, screw, shell, fit: between ? 0.1 : 0.05 })
-    if (!parts) {
-      out.failed = true
-      continue
-    }
+    const parts = column(kit, { x, y: fromTop ? -y : y, near, far, between: usesBoard ? board.t : 0, screw, shell, fit: usesBoard ? 0.1 : 0.05 })
     const [headSide, threadSide] = fromTop ? [out.lid, out.base] : [out.base, out.lid]
     headSide.posts.push(turn(parts.headPost))
     headSide.holes.push(turn(parts.headHole))
@@ -109,22 +154,36 @@ export function addRests(kit, layout, board) {
   }
 }
 
-export function cornerSpots(layout, name) {
-  const radius = SCREWS[name].head / 2 + HEAD_WALL
+function cornerSpots(layout, name, board) {
+  const radius = bossRadius(SCREWS[name], layout.shell)
   const [cx, cy] = layout.center
   const [x0, y0, x1, y1] = layout.bounds
   const probes = layout.innerRings.map(ringProbe)
-  const depth = (x, y) => Math.max(...probes.map(probe => probe(x, y)))
-  return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([tx, ty]) => {
-    for (let t = 1; t > 0.1; t -= 0.004) {
-      const [x, y] = [cx + (tx - cx) * t, cy + (ty - cy) * t]
-      if (depth(x, y) >= radius - 0.8) return [x, y]
+  const onBoard = board ? ringProbe(board.ring) : () => -Infinity
+  const isFree = (x, y) => Math.max(...probes.map(probe => probe(x, y))) >= radius - WALL_BITE && onBoard(x, y) <= -radius - BOARD_AIR
+  const [spanX, spanY] = [(x1 - x0) / 2, (y1 - y0) / 2]
+  const reach = Math.min(40, Math.hypot(spanX, spanY))
+  const spots = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x1, y1, -1, -1], [x0, y1, 1, -1]].map(([tx, ty, sx, sy]) => {
+    for (let away = radius; away < reach; away += 0.5) {
+      for (const lean of [45, 35, 55, 25, 65, 15, 75]) {
+        const [dx, dy] = [Math.cos(lean * Math.PI / 180) * away, Math.sin(lean * Math.PI / 180) * away]
+        if (dx < spanX && dy < spanY && isFree(tx + sx * dx, ty + sy * dy)) return [tx + sx * dx, ty + sy * dy]
+      }
     }
-    return [cx, cy]
+    return null
   })
+  return spots.every(Boolean) ? spots : null
 }
 
-export const cornerRoom = name => SCREWS[name].head + HEAD_WALL * 2 - 0.5
+export function pryNotches(kit, layout) {
+  const { shell, split, center } = layout
+  return ['left', 'right'].map(face => {
+    const { origin: [x], skin, wall, missed } = layout.faceAt(face, [center[1], split], shell.pry / 2)
+    if (missed) return null
+    const deep = skin + wall * 0.45
+    return kit.box([x - deep, center[1] - shell.pry / 2, split - 0.01], [x + deep, center[1] + shell.pry / 2, split + 1.4])
+  }).filter(Boolean)
+}
 
 export function snapRidges(kit, layout, middle, tongue) {
   const { split, shell } = layout

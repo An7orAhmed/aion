@@ -74,13 +74,14 @@ const partHtml = part => `
   ${control(AT, part.at, VEC)}
   ${control({ key: 'rot', label: 'Rotate °', type: 'list', step: 15 }, part.rot || [0, 0, 0], VEC)}`
 
-const boardHtml = (ref, { board }) => {
+const boardHtml = (ref, { board, doc }) => {
   const part = board.parts.find(entry => entry.ref === ref)
   if (!part) return ''
   const size = part.max.map((value, k) => (value - part.min[k]).toFixed(1)).join(' × ')
   return `<div class="cs-head">${icon('cpu')}<b>${esc(ref)}</b><span class="small muted ellipsis">${esc(part.value)}</span></div>
     <div class="cs-row"><span class="cs-label">Size</span><span class="mono small">${size}</span></div>
-    <button type="button" class="btn" data-do="openPart">${icon('scissors')}Make opening</button>`
+    <button type="button" class="btn" data-do="openPart">${icon('scissors')}Make opening</button>
+    ${part.kind === 'button' && part.side === 'F' && doc.shell ? `<button type="button" class="btn" data-do="cap">${icon('target')}Button cap</button>` : ''}`
 }
 
 function listHtml({ doc, selected, issues }) {

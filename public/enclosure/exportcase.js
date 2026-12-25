@@ -41,8 +41,7 @@ export function openCaseExport({ project, file, view, flush }) {
     const label = button.innerHTML
     button.disabled = true
     button.innerHTML = '<span class="spin sm"></span>Exporting'
-    await flush()
-    const out = await run(api('/api/case/export', { method: 'POST', body: { project, file, formats: [...picked], folder: folder.value } })).catch(() => null)
+    const out = await run(flush().then(() => api('/api/case/export', { method: 'POST', body: { project, file, formats: [...picked], folder: folder.value } }))).catch(() => null)
     if (!box.isConnected) return
     button.innerHTML = label
     refresh()

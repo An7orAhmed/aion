@@ -9,18 +9,25 @@ import { boardFrame, buildBoard, drawFace, faceColors, surfaceColors } from '../
 import { buildParts, modelNames } from '../circuit/parts3d.js'
 import { createRenderer, packLabels } from '../circuit/gl3d.js'
 import { addOpenings, boardCenter, boardContext, openingFor, plainBoard } from './board.js'
-import { ITEM_CODE, LOOKS, SHAPES, SHELL, SIDES, homeOf, nextId, normalizeCase, normalizeItem } from './model.js'
+import { LOOKS, SHAPES, SHELL, SIDES, homeOf, labelOf, nextId, normalizeCase, normalizeItem } from './model.js'
 import { PRESETS, createOrbit } from './orbit.js'
 import { createPanel } from './panel.js'
 import { alongAxis, axisOf, onPlane, pickBoard, pickMesh, pointIn } from './pick.js'
 import { openCaseExport } from './exportcase.js'
 import { openCaseHelp } from './help.js'
+import { buttonCap, feetFor } from './extras.js'
+import { inkFor, paletteOf } from './palette.js'
 
 const SAVE_MS = 500
 const HISTORY = 100
 const MERGE_MS = 900
 const SNAP = 0.5
 const FINE = 0.1
+const PULL = 0.8
+const CORNER_PX = 12
+const RETRY_MS = 4000
+const CUT_SIGN = [1, -1, 1]
+const CUT_POSE = [{ yaw: Math.PI / 2 - 0.35, pitch: 0.35 }, { yaw: -0.35, pitch: 0.35 }, { yaw: -0.35, pitch: 1 }]
 const FACE_AT = { front: [0, 2], back: [0, 2], left: [1, 2], right: [1, 2], top: [0, 1], bottom: [0, 1] }
 const CAP = [0.93, 0.45, 0.24]
 const PRESET_KEYS = { 1: 'iso', 2: 'front', 3: 'right', 4: 'back', 5: 'top', 6: 'under' }
@@ -29,13 +36,15 @@ const TOOLS = [
   ['hole', 'square', 'Cut a rectangle (R)', 'r', { type: 'box', op: 'cut' }],
   ['round', 'circle', 'Cut a round hole (C)', 'c', { type: 'cylinder', op: 'cut' }],
   ['vent', 'rows', 'Vent (B)', 'b', { type: 'vent', op: 'cut' }],
+  ['port', 'plug', 'Port cutout (U)', 'u', { type: 'port' }],
   ['keyhole', 'lock', 'Wall hook (K)', 'k', { type: 'keyhole' }], null,
   ['text', 'textNote', 'Text (T)', 't', { type: 'text', op: 'cut', depth: 0.6 }],
   ['logo', 'pencil', 'Logo or SVG path (L)', 'l', { type: 'path', op: 'cut', depth: 0.8 }], null,
   ['block', 'box', 'Add a block (A)', 'a', { type: 'box', op: 'add', depth: 3 }],
   ['peg', 'target', 'Add a peg (P)', 'p', { type: 'cylinder', op: 'add', depth: 3 }],
   ['tab', 'link', 'Mount ear (E)', 'e', { type: 'tab' }],
-  ['dome', 'globe', 'Add a dome (O)', 'o', { type: 'sphere', op: 'add' }]
+  ['dome', 'globe', 'Add a dome (O)', 'o', { type: 'sphere', op: 'add' }], null,
+  ['measure', 'ruler', 'Measure (M)', 'm']
 ]
 const PRESET_OF = Object.fromEntries(TOOLS.filter(tool => tool?.[4]).map(tool => [tool[0], tool[4]]))
 const TOOL_KEYS = Object.fromEntries(TOOLS.filter(Boolean).map(tool => [tool[3], tool[0]]))
@@ -44,7 +53,7 @@ const query = (project, file, stamp) => `project=${encodeURIComponent(project)}&
 
 export function createCaseView(host, { project, file, lead = '', onSelect = () => {} }) {
   const view = { kind: 'case', file, doc: null, board: null, selected: null, issues: null, stats: [], hardware: [], facts: null }
-  const ui = { tool: 'select', explode: 0, section: null, xray: false, board: true, hidden: new Set(), hover: -1 }
+  const ui = { tool: 'select', explode: 0, section: null, axis: 1, flip: false, xray: false, board: true, hidden: new Set(), hover: -1 }
   let stamp = ''
   let boardStamp = ''
   let pcb = null
@@ -58,6 +67,9 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   let dirty = false
   const waiting = []
   let drag = null
+  let clipboard = null
+  let marks = []
+  let hoverEvent = null
   let closed = false
 
   host.innerHTML = `<div class="cv-pane cs-pane">
@@ -72,6 +84,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       <label class="cs-slide" title="Open up (X)">${icon('layers')}<input type="range" min="0" max="1" step="0.01" value="0" data-explode aria-label="Open up"></label>
       <button class="btn sm icon" data-do="section" title="Section (S)" aria-label="Section" aria-pressed="false">${icon('scissors')}</button>
       <input type="range" class="cs-range" min="0" max="1" step="0.005" value="0.5" data-section hidden aria-label="Section position">
+      <button class="btn sm icon" data-do="sectionAxis" title="Section axis" aria-label="Section axis" hidden>Y</button>
+      <button class="btn sm icon" data-do="sectionFlip" title="Flip the section" aria-label="Flip the section" hidden>${icon('swap')}</button>
       <button class="btn sm icon" data-do="xray" title="See through (Z)" aria-label="See through" aria-pressed="false">${icon('eye')}</button>
       <button class="btn sm icon primary" data-do="board" title="Show the board (G)" aria-label="Show the board" aria-pressed="true">${icon('pcbMode')}</button>
       <button class="btn sm" data-hide="lid" title="Lid" aria-pressed="true">Lid</button>
@@ -85,10 +99,11 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
         <button class="btn sm icon" data-do="stl" title="Place an STL file" aria-label="Place an STL file">${icon('box3d')}</button>
         <span class="cv-sep"></span>
         <button class="btn sm icon" data-do="openings" title="Open every port" aria-label="Open every port">${icon('magnet')}</button>
+        <button class="btn sm icon" data-do="feet" title="Rubber feet" aria-label="Rubber feet">${icon('grid')}</button>
         <span class="cv-grow"></span>
         <button class="btn sm icon" data-do="help" title="Shortcuts (?)" aria-label="Shortcuts">${icon('helpCircle')}</button>
       </div>
-      <div class="cv-3d-stage cs-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D case"></canvas><div class="cs-handles"></div><div class="cs-busy" hidden><span class="spin sm"></span></div></div>
+      <div class="cv-3d-stage cs-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D case"></canvas><svg class="cs-over" aria-hidden="true"><line/><circle r="4"/><circle r="4"/></svg><div class="cs-handles"></div><div class="cs-tip mono" role="status" hidden></div><div class="cs-busy" hidden><span class="spin sm"></span></div></div>
       <aside class="cs-panel" aria-label="Properties"></aside>
     </div>
     <input type="file" accept=".stl" hidden data-stl>
@@ -98,13 +113,15 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   const stage = $('.cs-stage', host)
   const handles = $('.cs-handles', host)
   const busy = $('.cs-busy', host)
+  const over = $('.cs-over', host)
+  const tip = $('.cs-tip', host)
   const statusEl = document.createElement('div')
   statusEl.className = 'cv-status cs-status on'
   view.statusEl = statusEl
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: false })
   let renderer = gl && createRenderer(gl)
   if (!gl) stage.insertAdjacentHTML('beforeend', `<div class="empty">${icon('alert')}<div>WebGL is off in this browser</div></div>`)
-  let accent = [0.3, 0.56, 0.94]
+  let palette = paletteOf(host)
 
   const worker = new Worker('/enclosure/worker.js', { type: 'module' })
   let sent = 0
@@ -116,14 +133,23 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     const tall = view.facts?.height || 0
     return { lid: tall * 1.5 * ui.explode, board: tall * 0.65 * ui.explode }
   }
-  const offsetOf = part => shift().map((value, k) => value + (k === 2 && part.id === 'lid' ? lifts().lid : 0))
+  const isInCase = ({ custom, min, max }) => {
+    if (!custom || !view.facts) return false
+    const [x0, y0, x1, y1] = view.facts.bounds
+    const [x, y] = [0, 1].map(k => (min[k] + max[k]) / 2)
+    return x > x0 && x < x1 && y > y0 && y < y1 && min[2] > view.facts.boardZ
+  }
+  const liftOf = part => part.id === 'lid' ? lifts().lid : isInCase(part) ? lifts().lid * 0.8 : 0
+  const offsetOf = part => shift().map((value, k) => value + (k === 2 ? liftOf(part) : 0))
   const boardOffset = () => shift().map((value, k) => value + (k === 2 ? (view.facts?.boardZ || 0) + BOARD_THICKNESS / 2 + lifts().board : 0))
   const visibleParts = () => (result?.parts || []).filter(part => !ui.hidden.has(part.id) && !part.off)
   const showsBoard = () => Boolean(ui.board && pcb && view.facts)
   const clipPlane = () => {
     if (ui.section === null || !view.facts) return null
-    const [, low, , high] = view.facts.bounds
-    return [0, -1, 0, -(low + (high - low) * ui.section + shift()[1])]
+    const { bounds: [x0, y0, x1, y1], height } = view.facts
+    const [low, high] = [[x0, x1], [y0, y1], [0, height]][ui.axis]
+    const sign = CUT_SIGN[ui.axis] * (ui.flip ? -1 : 1)
+    return [...[0, 1, 2].map(k => k === ui.axis ? sign : 0), sign * (low + (high - low) * ui.section + shift()[ui.axis])]
   }
 
   const bounds = () => {
@@ -133,7 +159,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   }
 
   const codeOf = selected => {
-    if (selected?.kind === 'item') return ITEM_CODE + view.doc.items.findIndex(item => item.id === selected.id)
+    if (selected?.kind === 'item') return result?.codes[selected.id] ?? -1
     if (selected?.kind === 'board') return view.board?.parts.find(part => part.ref === selected.id)?.index ?? -1
     return -1
   }
@@ -143,18 +169,22 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     const { min, max } = bounds()
     const radius = Math.hypot(...min.map((value, k) => Math.max(Math.abs(value), Math.abs(max[k])))) + 2
     orbit.setLimit(radius * 1.5)
+    const floorAt = visibleParts().filter(part => part.id !== 'lid' || ui.hidden.has('base'))
+    const ground = floorAt.length ? Math.min(...floorAt.map(part => part.min[2] + offsetOf(part)[2])) : min[2]
     renderer.render({
-      camera: orbit.camera(), radius, showParts: true, hover: ui.hover, picked: codeOf(view.selected), accent,
+      camera: orbit.camera(), radius, showParts: true, hover: ui.hover, picked: codeOf(view.selected), accent: palette.accent, fill: 0.4,
+      floor: { center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, ground - 0.05], half: [(max[0] - min[0]) / 2, (max[1] - min[1]) / 2], reach: radius * 1.05, soft: Math.max(6, radius * 0.16), ink: palette.ink },
       showBoard: showsBoard(), boardOffset: boardOffset(), clip: clipPlane() || [0, 0, 0, 1], cap: CAP,
-      bodies: visibleParts().map(part => ({ name: `body-${part.id}`, offset: offsetOf(part), alpha: ui.xray && !part.custom ? 0.3 : 1 }))
+      bodies: visibleParts().map(part => ({ name: `body-${part.id}`, offset: offsetOf(part), alpha: ui.xray && !part.custom ? 0.22 : 1, ink: inkFor(part.color) }))
     })
     placeHandles()
+    placeMarks()
   }
   const orbit = createOrbit(canvas, draw)
 
   const frameOf = () => view.selected?.kind === 'item' ? result?.frames[view.selected.id] : null
   const itemOf = () => view.selected?.kind === 'item' ? view.doc?.items.find(item => item.id === view.selected.id) : null
-  const frameShift = item => offsetOf({ id: homeOf(item) })
+  const frameShift = item => offsetOf(result?.parts.find(part => part.id === homeOf(item)) || { id: homeOf(item) })
   const grip = () => {
     const { kind, id } = view.selected || {}
     if (kind === 'item') {
@@ -167,7 +197,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     const [x, y] = [0, 1].map(k => (solid.min[k] + solid.max[k]) / 2)
     return { entry, frame: { matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1], size: [0, 0], low: solid.min[2], high: solid.max[2] }, list: 'parts', shift: offsetOf(solid) }
   }
-  const sizeSlot = item => item.size || item.ref ? (['box', 'path', 'vent', 'tab'].includes(item.type) ? 'size' : 'd') : 'd' in item ? 'd' : item.type === 'text' ? 'height' : null
+  const sizeSlot = item => item.type === 'port' ? null : item.size || item.ref ? (['box', 'path', 'vent', 'tab'].includes(item.type) ? 'size' : 'd') : 'd' in item ? 'd' : item.type === 'text' ? 'height' : null
 
   const handleSpots = held => {
     if (!held || ui.tool !== 'select') return []
@@ -216,6 +246,39 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     })
   }
 
+  const markSpot = ({ point, home }) => {
+    const move = home === 'board' ? boardOffset().map((value, k) => k === 2 ? value - (view.facts?.boardZ || 0) - BOARD_THICKNESS / 2 : value) : offsetOf(result.parts.find(part => part.id === home) || { id: home })
+    return orbit.project(point.map((value, k) => value + move[k]))
+  }
+  const showTip = (text, x, y) => {
+    tip.hidden = !text
+    if (!text) return
+    tip.textContent = text
+    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, calc(-100% - 14px))`
+  }
+  const placeMarks = () => {
+    const spots = marks.map(markSpot)
+    const [line, ...dots] = over.children
+    dots.forEach((dot, index) => {
+      const at = spots[index]
+      dot.style.display = at ? '' : 'none'
+      if (at) dot.style.transform = `translate(${at[0]}px, ${at[1]}px)`
+    })
+    const [a, b] = spots
+    line.style.display = a && b ? '' : 'none'
+    if (!a || !b) {
+      if (ui.tool === 'measure') showTip('')
+      return
+    }
+    for (const [name, value] of [['x1', a[0]], ['y1', a[1]], ['x2', b[0]], ['y2', b[1]]]) line.setAttribute(name, value)
+    const spans = marks[1].point.map((value, k) => Math.abs(value - marks[0].point[k]))
+    showTip(`${Math.hypot(...spans).toFixed(2)} mm  x ${spans[0].toFixed(1)}  y ${spans[1].toFixed(1)}  z ${spans[2].toFixed(1)}`, (a[0] + b[0]) / 2, Math.min(a[1], b[1]))
+  }
+  const clearMarks = () => {
+    marks = []
+    showTip('')
+  }
+
   const showStatus = () => {
     const errors = (view.issues || []).filter(issue => issue.level === 'error').length
     const warns = (view.issues || []).filter(issue => issue.level === 'warn').length
@@ -246,7 +309,9 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       button.classList.toggle('primary', on)
       button.setAttribute('aria-pressed', String(on))
     }
-    $('[data-section]', host).hidden = ui.section === null
+    for (const name of ['[data-section]', '[data-do="sectionAxis"]', '[data-do="sectionFlip"]']) $(name, host).hidden = ui.section === null
+    $('[data-do="sectionAxis"]', host).textContent = 'XYZ'[ui.axis]
+    $('[data-do="feet"]', host).hidden = !view.doc?.shell
     $('[data-do="undo"]', host).disabled = !undo.length
     $('[data-do="redo"]', host).disabled = !redo.length
     canvas.classList.toggle('cs-placing', ui.tool !== 'select')
@@ -255,6 +320,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   const afterBuild = action => running ? waiting.push(action) : action()
 
   const requestBuild = live => {
+    if (!live) loadFiles(view.doc).then(count => count && !closed && requestBuild())
     queued = { id: ++sent, type: 'build', doc: view.doc, live: Boolean(live) }
     if (running) return
     running = true
@@ -263,27 +329,37 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     setTimeout(() => (busy.hidden = !running || closed), 400)
   }
 
+  const takeParts = data => {
+    const isFirst = !result
+    const before = new Map((result?.parts || []).map(part => [part.id, part]))
+    for (const part of data.parts) {
+      if (part.same) {
+        const { vertices, edges, min, max } = before.get(part.id)
+        Object.assign(part, { vertices, edges, min, max })
+      } else renderer?.setBody(`body-${part.id}`, part.vertices, part.edges)
+      before.delete(part.id)
+    }
+    for (const id of before.keys()) renderer?.dropBody(`body-${id}`)
+    result = data
+    view.facts = data.facts
+    if (!pivot) {
+      const [first] = data.parts
+      pivot = data.facts ? [(data.facts.bounds[0] + data.facts.bounds[2]) / 2, (data.facts.bounds[1] + data.facts.bounds[3]) / 2, data.facts.height / 2] : first ? first.min.map((value, k) => (value + first.max[k]) / 2) : null
+    }
+    if (isFirst) orbit.fit(bounds(), PRESETS.iso, true)
+    orbit.refresh()
+  }
+
   worker.addEventListener('message', ({ data }) => {
     if (closed) return
+    if (data.type === 'parts') return takeParts(data)
     running = false
     busy.hidden = true
     if (data.error) toast(data.error, 'bad')
-    else {
-      const isFirst = !result
-      result = data
-      view.facts = data.facts
-      if (data.issues) Object.assign(view, { issues: data.issues, stats: data.stats, hardware: data.hardware })
-      if (isFirst || !pivot) {
-        const boxes = data.parts
-        pivot = data.facts ? [(data.facts.bounds[0] + data.facts.bounds[2]) / 2, (data.facts.bounds[1] + data.facts.bounds[3]) / 2, data.facts.height / 2] : boxes.length ? boxes[0].min.map((value, k) => (value + boxes[0].max[k]) / 2) : null
-      }
-      for (const part of data.parts) renderer?.setBody(`body-${part.id}`, part.vertices)
-      if (isFirst) orbit.fit(bounds(), PRESETS.iso, true)
-      if (data.issues) {
-        panel.render()
-        showStatus()
-      }
-      orbit.refresh()
+    else if (data.issues) {
+      Object.assign(view, { issues: data.issues, stats: data.stats, hardware: data.hardware })
+      panel.render()
+      showStatus()
     }
     if (queued) {
       running = true
@@ -302,15 +378,25 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     if (saving) return saving
     if (!dirty) return
     dirty = false
+    let failed = false
     const body = { project, file, doc: view.doc, stamp }
     saving = api('/api/case', { method: 'PUT', body }).then(out => (stamp = out.stamp), error => {
-      if (error.message !== 'Changed on disk') return toast(error.message, 'bad')
+      if (error.message !== 'Changed on disk') {
+        toast(error.message, 'bad')
+        failed = true
+        return
+      }
       toast('The file changed on disk, loaded it. Undo brings yours back', 'bad')
       dirty = false
       stamp = ''
     })
     await saving
     saving = null
+    if (failed) {
+      dirty = true
+      if (!closed) saveTimer = setTimeout(save, RETRY_MS)
+      return false
+    }
     if (dirty) return save()
   }
   const saveSoon = () => {
@@ -368,6 +454,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   }
 
   view.select = selected => {
+    if (selected) clearMarks()
     view.selected = selected
     if (selected) ui.tool = 'select'
     panel.render()
@@ -454,7 +541,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     fit: () => orbit.fit(bounds()),
     section() {
       ui.section = ui.section === null ? Number($('[data-section]', host).value) : null
-      if (ui.section !== null) orbit.fit(bounds(), { yaw: -0.35, pitch: 0.35 })
+      ui.flip = false
+      if (ui.section !== null) orbit.fit(bounds(), CUT_POSE[ui.axis])
     },
     xray: () => (ui.xray = !ui.xray),
     board: () => (ui.board = !ui.board),
@@ -491,11 +579,60 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       })
       view.select(null)
     },
+    sectionAxis() {
+      ui.axis = (ui.axis + 1) % 3
+      ui.flip = false
+      orbit.fit(bounds(), CUT_POSE[ui.axis])
+    },
+    sectionFlip() {
+      ui.flip = !ui.flip
+      const { yaw, pitch } = CUT_POSE[ui.axis]
+      const turned = ui.axis === 2 ? { yaw, pitch: -pitch } : { yaw: yaw + Math.PI, pitch }
+      orbit.fit(bounds(), ui.flip ? turned : { yaw, pitch })
+    },
+    feet() {
+      const feet = attempt(doc => {
+        const item = normalizeItem({ ...feetFor(view.facts), id: nextId(doc.items, 'feet') })
+        doc.items.push(item)
+        return item.id
+      })
+      if (!feet) return
+      view.select({ kind: 'item', id: feet })
+      orbit.fit(bounds(), PRESETS.under)
+    },
+    cap() {
+      const part = view.board.parts.find(entry => entry.ref === view.selected.id)
+      const id = attempt(doc => buttonCap(doc, part, view.facts, result.frames))
+      if (id) view.select({ kind: 'part', id })
+    },
+    copy() {
+      const { kind, id } = view.selected || {}
+      if (kind === 'item') clipboard = { items: [itemOf()] }
+      if (kind === 'part') clipboard = { part: view.doc.parts.find(part => part.id === id), items: view.doc.items.filter(item => item.part === id) }
+    },
+    paste() {
+      if (!clipboard) return
+      const { part, items } = structuredClone(clipboard)
+      const aside = at => at.map((value, k) => k ? value : round(value + (part ? 25 : 5)))
+      if (!part) {
+        const [{ id, ...copy }] = items
+        if (copy.part && !SIDES[copy.part] && !view.doc.parts.some(entry => entry.id === copy.part)) delete copy.part
+        return addItem(copy, { at: aside(copy.at) })
+      }
+      const made = attempt(doc => {
+        const id = nextId(doc.parts, 'part')
+        doc.parts.push({ ...part, id, name: `${part.name} copy`, at: aside(part.at) })
+        for (const item of items) doc.items.push({ ...item, id: nextId(doc.items, item.type), part: id })
+        return id
+      })
+      if (made) view.select({ kind: 'part', id: made })
+    },
     duplicate() {
-      const item = itemOf()
-      if (!item) return
-      const { id, ...copy } = item
-      addItem(copy, { at: item.at.map((value, k) => k ? value : round(value + 5)) })
+      const kept = clipboard
+      clipboard = null
+      actions.copy()
+      actions.paste()
+      clipboard = kept
     }
   }
   view.run = name => {
@@ -507,6 +644,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   const setTool = tool => {
     ui.tool = tool
     if (tool !== 'select') view.selected = null
+    clearMarks()
     panel.render()
     refreshButtons()
     orbit.refresh()
@@ -540,7 +678,24 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     return { on: [['left', 'right'], ['front', 'back'], ['bottom', 'top']][axis][high ? 1 : 0], inside: !isOutward }
   }
 
+  const mark = event => {
+    const hit = hitAt(event)
+    if (!hit) return clearMarks()
+    if (marks.length > 1) clearMarks()
+    if (hit.board) {
+      const ray = orbit.rayAt(event.clientX, event.clientY)
+      const move = shift().map((value, k) => k === 2 ? value + lifts().board : value)
+      return marks.push({ home: 'board', point: ray.origin.map((value, k) => value + ray.direction[k] * hit.distance - move[k]) })
+    }
+    const rect = canvas.getBoundingClientRect()
+    const nearest = hit.corners.map(point => ({ point, at: markSpot({ point, home: hit.part.id }) })).filter(({ at }) => at)
+      .map(({ point, at }) => ({ point, away: Math.hypot(at[0] - event.clientX + rect.left, at[1] - event.clientY + rect.top) }))
+      .sort((a, b) => a.away - b.away)[0]
+    marks.push({ home: hit.part.id, point: nearest?.away < CORNER_PX ? nearest.point : hit.point })
+  }
+
   const place = event => {
+    if (ui.tool === 'measure') return mark(event)
     const hit = hitAt(event)
     const preset = PRESET_OF[ui.tool]
     if (hit?.part) {
@@ -575,11 +730,39 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     return true
   }
 
+  const snapLines = (item, slots) => {
+    const on = frameOf()?.on || item.on
+    if (!on || item.ref || !view.facts) return () => []
+    const { bounds: [x0, y0, x1, y1], height } = view.facts
+    const centers = [(x0 + x1) / 2, (y0 + y1) / 2, height / 2]
+    const others = view.doc.items.filter(other => other.id !== item.id && other.on === on && !other.ref && !other.off)
+    return k => [{ value: centers[slots[k]], name: 'center' }, ...others.map(other => ({ value: other.at[k], name: labelOf(other) }))]
+  }
+
+  const tipFor = edit => {
+    if (edit.at) return edit.at.map((value, k) => `${'XYZ'[drag.slots?.[k] ?? k]} ${value}`).join('  ')
+    if (edit.size) return edit.size.join(' × ')
+    if (edit.d) return `⌀ ${edit.d}`
+    return `${edit.height ?? edit.depth} mm`
+  }
+
+  const cancelDrag = () => {
+    const { before } = drag
+    drag = null
+    showTip('')
+    adopt(before)
+    requestBuild()
+    panel.render()
+    orbit.refresh()
+  }
+
   const dragItem = event => {
+    if (!drag?.kind) return
     const { kind, item, list, origin, axes, start, resized, world } = drag
     const step = event.shiftKey ? FINE : SNAP
     const ray = orbit.rayAt(event.clientX, event.clientY)
     const edit = {}
+    let note = ''
     if (kind === 'depth' || kind === 'lift') {
       const now = alongAxis(ray, origin, axes[2])
       if (now === null) return
@@ -592,7 +775,17 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       if (kind === 'move') {
         const local = world ? [0, 1, 2].map(k => axisOf(world, k).reduce((sum, value, i) => sum + value * delta[i], 0)) : delta
         const slots = item.on || item.ref ? FACE_AT[frameOf()?.on || item.on] : [0, 1, 2]
-        edit.at = item.at.map((value, k) => snapTo(value + local[slots[k]], step))
+        const linesFor = event.shiftKey ? () => [] : snapLines(item, slots)
+        const hits = []
+        drag.slots = slots
+        edit.at = item.at.map((value, k) => {
+          const wanted = value + local[slots[k]]
+          const line = linesFor(k).map(entry => ({ ...entry, away: Math.abs(entry.value - wanted) })).sort((a, b) => a.away - b.away)[0]
+          if (!line || line.away > PULL) return snapTo(wanted, step)
+          hits.push(line.name)
+          return round(line.value)
+        })
+        note = hits.length ? `  ⌖ ${[...new Set(hits)].join(', ')}` : ''
       } else {
         const reach = axis => Math.abs(now.reduce((sum, value, k) => sum + (value - origin[k]) * axis[k], 0)) * 2
         const size = item.size || resized.size
@@ -603,6 +796,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       }
     }
     drag.moved = true
+    const rect = stage.getBoundingClientRect()
+    showTip(tipFor(edit) + note, event.clientX - rect.left, event.clientY - rect.top)
     try {
       change(doc => {
         Object.assign(doc[list].find(entry => entry.id === item.id), edit)
@@ -611,6 +806,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   }
 
   const endItemDrag = () => {
+    showTip('')
     if (!drag.moved) return
     if (view.doc !== drag.before) remember(drag.before)
     requestBuild()
@@ -629,6 +825,25 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     drag = { kind: 'orbit', pan: pointers.size > 1 || event.button === 1 || event.button === 2 || event.shiftKey, moved: drag?.moved && pointers.size > 1, from: middle(), spread: spread(), yaw: orbit.pose.yaw, pitch: orbit.pose.pitch, target: [...orbit.pose.target] }
   }
 
+  const setHover = code => {
+    if (code === ui.hover) return
+    ui.hover = code
+    orbit.refresh()
+  }
+  const showHover = () => {
+    const event = hoverEvent
+    hoverEvent = null
+    if (!event || closed || pointers.size) return
+    const hit = hitAt(event)
+    const code = hit?.board ? hit.board.index : hit?.code ?? -1
+    canvas.style.cursor = ui.tool !== 'select' ? (hit?.part ? 'crosshair' : '') : code >= 0 ? 'pointer' : ''
+    setHover(code)
+  }
+  canvas.addEventListener('pointerleave', () => {
+    hoverEvent = null
+    setHover(-1)
+  })
+
   canvas.addEventListener('pointerdown', event => {
     canvas.focus({ preventScroll: true })
     canvas.setPointerCapture(event.pointerId)
@@ -644,13 +859,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   canvas.addEventListener('pointermove', event => {
     if (!pointers.has(event.pointerId)) {
       if (event.pointerType !== 'mouse') return
-      const hit = hitAt(event)
-      const code = hit?.board ? hit.board.index : hit?.code ?? -1
-      canvas.style.cursor = ui.tool !== 'select' ? (hit?.part ? 'crosshair' : '') : code >= 0 ? 'pointer' : ''
-      if (code !== ui.hover) {
-        ui.hover = code
-        orbit.refresh()
-      }
+      if (!hoverEvent) requestAnimationFrame(showHover)
+      hoverEvent = event
       return
     }
     pointers.set(event.pointerId, [event.clientX, event.clientY])
@@ -679,7 +889,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       if (ui.tool !== 'select') place(event)
       else {
         const hit = hitAt(event)
-        const item = hit?.code >= ITEM_CODE ? view.doc.items[hit.code - ITEM_CODE] : null
+        const item = hit?.code >= 0 ? view.doc.items.find(entry => result.codes[entry.id] === hit.code) : null
         if (hit?.board) view.select({ kind: 'board', id: hit.board.ref })
         else if (item) view.select({ kind: 'item', id: item.id })
         else view.select(hit?.part?.custom ? { kind: 'part', id: hit.part.id } : null)
@@ -764,6 +974,14 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
 
   const nudge = (dx, dy, fine) => {
     const item = itemOf()
+    const part = view.selected?.kind === 'part' ? view.selected.id : null
+    if (part) {
+      const by = [dx, dy, 0].map(value => value * (fine ? FINE : SNAP))
+      return attempt(doc => {
+        const target = doc.parts.find(entry => entry.id === part)
+        target.at = target.at.map((value, k) => round(value + by[k]))
+      }, { key: `${part}.nudge` })
+    }
     if (!item) return orbit.turn(orbit.pose.yaw + dx * 0.12, orbit.pose.pitch + dy * 0.12)
     const step = fine ? FINE : SNAP
     const flip = ['back', 'left', 'bottom'].includes(frameOf()?.on || item.on) ? -1 : 1
@@ -778,6 +996,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       if (key === 'z') return view.run(event.shiftKey ? 'redo' : 'undo')
       if (key === 'y') return view.run('redo')
       if (key === 'd') return view.run('duplicate')
+      if (key === 'c' && ['item', 'part'].includes(view.selected?.kind)) return view.run('copy')
+      if (key === 'v' && clipboard) return view.run('paste')
       return false
     }
     if (event.altKey) return false
@@ -791,6 +1011,11 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       ui.explode = ui.explode ? 0 : 1
       $('[data-explode]', host).value = ui.explode
       return orbit.fit(bounds())
+    }
+    if (key === 'Escape' && drag?.before) return cancelDrag()
+    if (key === 'Escape' && marks.length) {
+      clearMarks()
+      return orbit.refresh()
     }
     if (key === 'Escape') return ui.tool !== 'select' ? setTool('select') : view.select(null)
     return false
@@ -817,11 +1042,17 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   }
 
   const known = new Set()
-  const loadFiles = doc => Promise.all(doc.items.filter(item => item.type === 'mesh' && item.file && !known.has(item.file)).map(async item => {
-    known.add(item.file)
-    const bytes = await fetch(`/api/case/mesh?${query(project, item.file)}`).then(res => res.ok ? res.arrayBuffer() : null).catch(() => null)
-    worker.postMessage({ type: 'file', name: item.file, bytes })
-  }))
+  const loadFiles = async doc => {
+    const names = [...new Set(doc.items.filter(item => item.type === 'mesh' && /\.stl$/i.test(item.file || '') && !known.has(item.file)).map(item => item.file))]
+    const loaded = await Promise.all(names.map(async name => {
+      known.add(name)
+      const bytes = await fetch(`/api/case/mesh?${query(project, name)}`).then(res => res.ok ? res.arrayBuffer() : null).catch(() => null)
+      if (bytes) worker.postMessage({ type: 'file', name, bytes })
+      else known.delete(name)
+      return Boolean(bytes)
+    }))
+    return loaded.filter(Boolean).length
+  }
 
   const loadBoard = async doc => {
     if (!doc.board?.file) {
@@ -878,7 +1109,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     }
   }
   view.flush = async () => {
-    while (dirty || saving) await save()
+    while (dirty || saving) if (await save() === false) throw new Error('Could not save the case')
   }
 
   const resize = () => {
@@ -896,14 +1127,18 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   canvas.addEventListener('webglcontextrestored', () => {
     if (closed) return
     renderer = createRenderer(gl)
-    for (const part of result?.parts || []) renderer.setBody(`body-${part.id}`, part.vertices)
+    for (const part of result?.parts || []) renderer.setBody(`body-${part.id}`, part.vertices, part.edges)
     drawBoard()
     orbit.refresh()
   })
-  const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-  probe.fillStyle = getComputedStyle(host).getPropertyValue('--accent').trim() || '#4b8ff0'
-  probe.fillRect(0, 0, 1, 1)
-  accent = [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map(value => value / 255)
+  const repaint = () => {
+    palette = paletteOf(host)
+    orbit.refresh()
+  }
+  const scheme = matchMedia('(prefers-color-scheme: dark)')
+  scheme.addEventListener('change', repaint)
+  const themeWatch = new MutationObserver(repaint)
+  themeWatch.observe(document.documentElement, { attributes: true })
   refreshButtons()
 
   view.destroy = () => {
@@ -913,6 +1148,8 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     worker.terminate()
     orbit.destroy()
     observer.disconnect()
+    themeWatch.disconnect()
+    scheme.removeEventListener('change', repaint)
     gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
   return view
