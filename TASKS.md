@@ -453,4 +453,6 @@
 - [x] ERC and DRC button with an issue panel, next and previous, zoom to the spot
 - [x] New selection, net and issue colors for dark and light themes
 - [x] Agent rules for look, own edits, parts and 3D, enclosure. `render` and `models` commands
+- [x] Highlight has the exact track shape and width
+- [x] Double tap a track to start tracking with its width and layer, Follow box picks the width
 - [ ] 3D shapes for box film capacitors and current transformers

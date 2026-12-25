@@ -2109,18 +2109,12 @@ body:has(.dv) .toasts { z-index: 958; }
 .cv-svg rect.cv-marquee.cross { fill: color-mix(in srgb, var(--good) 12%, transparent); stroke: var(--good); }
 .cv-svg rect.cv-marquee:not(.cross) { stroke-dasharray: none; }
 .cv-svg.panning, .cv-svg.panning * { cursor: grabbing !important; }
-.cv-svg .cv-halo { fill: none; opacity: .38; pointer-events: none; }
-.cv-svg path.cv-halo.sel { stroke: var(--cv-sel); }
-.cv-svg path.cv-halo.net { stroke: var(--cv-net); }
-.cv-svg path.cv-halo.lit { stroke: var(--cv-focus); }
-.cv-svg path.cv-halo.lit-other { stroke: var(--cv-info); }
 .cv-svg .focus.other { --cv-focus: var(--cv-info); }
-.cv-svg.sch .sel .cv-wire, .cv-svg.sch .cv-wire.net-hl, .cv-svg.sch .focus .cv-wire { stroke-width: .5; }
 .cv-svg.netting .cv-line:not(.sel) > .cv-track:not(.net-hl) { opacity: .3; }
 .cv-svg.netting .cv-pour-fill:not(.net-hl) { opacity: .3; }
 .cv-svg.focusing [data-id]:not(.focus), .cv-svg.focusing .cv-pour-fill, .cv-svg.focusing .cv-rats, .cv-svg.focusing .cv-junc { opacity: .28; }
 .cv-svg.focusing .focus, .cv-svg.focusing .focus > .cv-track { opacity: 1; }
-.cv-svg .focus > :is(path, circle, rect):not(.cv-pad):not(.cv-hit):not(.cv-drill):not(.cv-hitline):not(.cv-halo) { stroke: var(--cv-focus); }
+.cv-svg .focus > :is(path, circle, rect):not(.cv-pad):not(.cv-hit):not(.cv-drill):not(.cv-hitline) { stroke: var(--cv-focus); }
 .cv-svg .focus > text:not(.cv-num) { fill: var(--cv-focus); }
 .cv-svg text.focus { fill: var(--cv-focus); }
 .cv-svg :is(.cv-ring, .cv-spot) { pointer-events: none; vector-effect: non-scaling-stroke; }
@@ -2133,6 +2127,8 @@ body:has(.dv) .toasts { z-index: 958; }
 @keyframes cv-pulse { from { transform: scale(3); opacity: .2; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cv-svg .cv-ring.pulse { animation: none; } }
 .cv-check { gap: 4px; }
+.cv-follow { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 6px; font-size: 12px; color: var(--text-2); cursor: pointer; }
+.cv-follow input { width: 13px; height: 13px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .cv-checks { flex: none; display: flex; flex-direction: column; width: min(290px, 45%); min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
 .cv-checks[hidden] { display: none; }
 .cv-checks-head { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }

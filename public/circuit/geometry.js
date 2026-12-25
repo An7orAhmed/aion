@@ -108,6 +108,21 @@ export function trackSvgPath(points, radius = 0.5) {
   return out.join(' ')
 }
 
+export function trackPart(points, radius, index) {
+  const away = (point, leg) => segmentGap(point, points[leg], points[leg + 1])
+  const mine = tessellateTrack(points, radius).filter(point => {
+    const own = away(point, index)
+    return points.every((_, leg) => leg === points.length - 1 || own <= away(point, leg) + 1e-3)
+  })
+  return mine.length > 1 ? mine : [points[index], points[index + 1]]
+}
+
+const segmentGap = ([x, y], [ax, ay], [bx, by]) => {
+  const [dx, dy] = [bx - ax, by - ay]
+  const ratio = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+  return Math.hypot(ax + ratio * dx - x, ay + ratio * dy - y)
+}
+
 export function traceCanvasPath(ctx, points, radius = 0.5) {
   if (!points || points.length < 2) return
   const ops = filletCorners(points, radius)

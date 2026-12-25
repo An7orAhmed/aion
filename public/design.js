@@ -8,7 +8,7 @@ import { ACTIVE, allRuns } from './live.js'
 import { LAYER_COUNTS, PROFILES, RULE_GROUPS, fabRules, isSingleSided, profileOf, setRules, trackLayers } from './circuit/profiles.js'
 import { GRID, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
-import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
+import { trackCornerRadius, trackPart, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineDistance, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
@@ -24,7 +24,7 @@ import { openPdfExport } from './pdfexport.js'
 import { openExportDialog } from './exportdialog.js'
 import { ORIENTATIONS, PAPERS, addSheet, moveSheet, nearestSheet, removeSheet, sheetBox, sheetFrame, sheetSize, splitSheets, updateSheet } from './circuit/sheets.js'
 import { TRACK_STYLES, fitCorners, setTrackStyle } from './circuit/trackstyle.js'
-import { classOf, cornerRadius, netStyle } from './circuit/netclass.js'
+import { classOf, cornerRadius, netStyle, netWidth } from './circuit/netclass.js'
 import { GRIDS, TRACK_WIDTHS, UNITS, boardWidths, formatLength, nearest, otherUnit, parseLength, stepValue } from './circuit/units.js'
 import { diffBoards } from './circuit/diff.js'
 import { diffSheets } from './circuit/diffsheet.js'
@@ -50,7 +50,7 @@ const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Desi
 const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Layout hints'] }
 const FOCUS_WIDTH = { sch: 90, pcb: 26 }
 const MAX_MARKS = 150
-const HALO = { sch: 1.1, pcb: 0.5 }
+const FOLLOW_KEY = 'design-follow-width'
 const TIDY_TASKS = ['clean', 'align', 'polish', 'wire']
 const COARSE = { mm: 2, th: 0 }
 let unit = UNITS.includes(localStorage.getItem(UNIT_KEY)) ? localStorage.getItem(UNIT_KEY) : 'mm'
@@ -93,7 +93,7 @@ let compareWith = ''
 let compareProject = ''
 
 const HELP = [
-  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire/track', 'Select connected trace'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
+  ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire', 'Select connected wire'], ['Double-click track', 'Start a track with its width'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['Checks', [['K', 'Run ERC or DRC'], ['[ ]', 'Previous, next issue']]],
@@ -373,7 +373,7 @@ function createView(host, project, file) {
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
       <button class="btn sm icon" data-do="delete" title="Delete (Del)">${icon('trash')}</button>
       <span class="cv-sep"></span>
-      ${kind === 'pcb' ? '<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><button class="btn sm" data-do="trackStyle"></button>' : ''}
+      ${kind === 'pcb' ? '<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><label class="cv-follow" title="New tracks take the width of the track or pad they start on"><input type="checkbox" data-follow>Follow</label><button class="btn sm" data-do="trackStyle"></button>' : ''}
       <button class="btn sm mono" data-do="grid" title="Grid snap size, hold to type"></button>
       <span class="cv-sep"></span>
       ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
@@ -864,10 +864,8 @@ function createView(host, project, file) {
     const lineSvg = (item, base, width, hitW, smooth = false) => {
       const segs = selectedSegs(view.selected, item)
       const dAttr = smooth ? trackSvgPath(item.points, trackCornerRadius(item)) : pathData(item.points)
-      const overlay = segs?.length ? segs.map(i => ['cv-halo sel', 'cv-segsel'].map(name => `<path class="${name}" style="stroke-width:${name === 'cv-segsel' ? width : round(width + HALO[kind])}px" d="${pathData([item.points[i], item.points[i + 1]])}"/>`).join('')).join('') : ''
-      const glow = view.focus?.ids.has(item.id) ? item.id === view.focus.other ? 'lit-other' : 'lit' : view.selected.has(item.id) ? 'sel' : base.includes('net-hl') ? 'net' : ''
-      const halo = glow ? `<path class="cv-halo ${glow}" style="stroke-width:${round(width + HALO[kind])}px" d="${dAttr}"/>` : ''
-      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}">${halo}<path class="${base}"${kind === 'pcb' ? ` style="stroke-width:${width}px"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
+      const overlay = (segs ?? []).map(index => `<path class="cv-segsel" style="stroke-width:${width}px" d="${pathData(smooth ? trackPart(item.points, trackCornerRadius(item), index) : [item.points[index], item.points[index + 1]])}"/>`).join('')
+      return `<g data-id="${item.id}" class="${classes(item, 'cv-line')}"><path class="${base}"${kind === 'pcb' ? ` style="stroke-width:${width}px"` : ''} d="${dAttr}"/>${overlay}<path class="cv-hitline" stroke-width="${hitW}" d="${dAttr}"/></g>`
     }
     const track = item => {
       const dim = item.layer !== view.layer ? 'dim' : ''
@@ -1146,6 +1144,41 @@ function createView(host, project, file) {
     return (design.tracks || []).find(t => t.net && t.layer === layer && t.points.slice(1).some((p, i) => segmentDistance([x, y], t.points[i], p) < 0.05))?.net || ''
   }
 
+  const followBox = $('[data-follow]', host)
+  if (followBox) followBox.checked = localStorage.getItem(FOLLOW_KEY) !== 'off'
+  followBox?.addEventListener('change', () => {
+    localStorage.setItem(FOLLOW_KEY, followBox.checked ? 'on' : 'off')
+    svg.focus()
+  })
+  const onTrackLine = (points, point) => {
+    const index = nearestSeg(points, point)
+    const [[ax, ay], [bx, by]] = [points[index], points[index + 1]]
+    const [dx, dy] = [bx - ax, by - ay]
+    const [x, y] = snapped(point)
+    const ratio = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+    return [round(ax + dx * ratio), round(ay + dy * ratio)]
+  }
+  const trackAt = point => view.design.tracks.find(track => track.layer === view.layer && lineDistance(track.points, point) <= track.width / 2 + 0.01)
+  const followWidth = point => {
+    const { tracks } = view.design
+    const track = trackAt(point)
+    if (track) return track.width
+    const pad = getBoardState(view.design).pads.find(item => Math.hypot(item.x - point[0], item.y - point[1]) < 0.6)
+    if (!pad?.net) return view.trackWidth
+    const joined = tracks.filter(item => item.net === pad.net && lineDistance(item.points, [pad.x, pad.y]) < Math.min(pad.rw, pad.rh) / 2)
+    return joined.length ? Math.max(...joined.map(item => item.width)) : Math.max(netWidth(view.design, pad.net), fabRules(view.design).minTrackWidth)
+  }
+  const startFrom = (track, point) => {
+    select([])
+    view.tool = 'track'
+    view.layer = track.layer
+    view.trackWidth = track.width
+    const start = near(point)
+    view.draft = [view.snapPin ? start : onTrackLine(track.points, point)]
+    view.cursor = view.draft[0]
+    render()
+  }
+
   const finishDraft = ({ via = false } = {}) => {
     const points = view.draft
     view.draft = null
@@ -1228,6 +1261,7 @@ function createView(host, project, file) {
     const last = view.draft?.at(-1)
     if (last && last[0] === point[0] && last[1] === point[1]) return finishDraft()
     const onPin = view.design.parts.some(part => pinsOf(view.design, part).some(pin => Math.hypot(pin.x - point[0], pin.y - point[1]) < 0.3))
+    if (!last && followBox?.checked) view.trackWidth = followWidth(point)
     view.draft = last ? appendPoints(view.draft, routeBend(last, point, kind, view.flipBend, view.freeAngle)) : [point]
     if ((onPin || (last && lineHit(point))) && view.draft.length > 1) return finishDraft()
     render()
@@ -1282,7 +1316,8 @@ function createView(host, project, file) {
         }
       }
     }
-    return snapped(point)
+    const track = view.tool === 'track' && !view.draft && trackAt(point)
+    return track ? onTrackLine(track.points, point) : snapped(point)
   }
 
   async function pickPart() {
@@ -2345,13 +2380,16 @@ function createView(host, project, file) {
     if (view.draft) return finishDraft()
     if (view.zoneDraft?.length > 2) return closeZone()
     if (view.tool !== 'select' || view.pending || view.float) return
-    const plabel = event.target.closest('.cv-plabel')
+    const target = document.elementFromPoint(event.clientX, event.clientY) || event.target
+    const plabel = target.closest('.cv-plabel')
     if (plabel) {
       select([plabel.dataset.part])
       return editPart()
     }
-    const id = idAt(event, at(event))
+    const id = idAt({ target }, at(event))
     if (!id) return
+    const track = kind === 'pcb' && view.design.tracks.find(item => item.id === id)
+    if (track) return startFrom(track, at(event))
     if (lineAt(id)) return selectConnected(id)
     select([id])
     properties(id)

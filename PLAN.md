@@ -240,5 +240,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🚨 Warnings | `newProblems()` compares the checks before and after a save, the toast has a Show button |
 | 🔍 ERC, DRC | Check button or K. `check` task in `task-worker.js`, side panel `renderChecks()` in `public/design.js`, `erc.js` finds joined supplies, joined outputs, loose wires and labels |
 | 🎯 Focus | `locate.js` turns an issue into items and spots, `focusIssue()` zooms and dims the rest. Colors are `--cv-sel`, `--cv-net`, `--cv-focus` in `app.css` |
+| 🖍️ Highlight | Only recolors, never wider than the track. `trackPart()` in `geometry.js` cuts one segment out of a rounded track |
+| 🧵 Follow width | Double tap a track runs `startFrom()`, the Follow box uses `followWidth()` (track, then pad, then net class) |
 | 👀 Render | `design render` in `lib/circuit/render.js` (PDF, PNG through `qlmanage`), `--3d` uses `renderBoard()` |
 | 🧊 3D shapes | `design models` lists shapes from `partShapes()`, new heatsink and wire link shapes |
