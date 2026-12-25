@@ -1,0 +1,11 @@
+{
+  "name": "Firmware",
+  "order": 90,
+  "server": "server/index.js",
+  "styles": [
+    "ui/firmware.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

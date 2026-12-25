@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AION</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <!-- app styles -->
+  <script src="/apps/shell/ui/theme.js"></script>
+</head>
+<body>
+  <div class="app">
+    <nav class="side" id="side"></nav>
+    <main class="main" id="main"></main>
+  </div>
+  <div id="win-stage" class="win-stage"></div>
+  <div id="layer"></div>
+  <div id="taskbar" class="taskbar"></div>
+  <section id="terminal" class="terminal" aria-label="Terminal" inert></section>
+  <section id="notices" class="notices" aria-label="Notifications" hidden></section>
+  <div class="toasts" id="toasts"></div>
+  <div class="tip" id="tip"></div>
+  <script type="module" src="/apps/shell/ui/main.js"></script>
+</body>
+</html>

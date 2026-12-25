@@ -1,0 +1,14 @@
+LOOK, turn the wish of the user into a form
+- Read the request, photos and sketches first. Name the form in one line before building: outline, edges, proportions, colors, one accent
+- Pick the outline: rect (most products), round (sensors, hubs), board (tight fit), path (own SVG outline in mm)
+- Soft look: corner 8 to 14, edge 3 to 5 round. Technical look: corner 2 to 4, edge 1 to 2 chamfer. Slim look: lower head, taper 2 to 6
+- One accent is enough: a recessed panel, a groove, a vent field, a colored knob. Line up ports, text and vents on shared centers
+- Proportions first: outline and height, then edges, then details. No detail saves a bad box
+- Repeat few sizes: one edge radius family, one vent rib, one text height, one margin on the whole case
+- Group what belongs together: ports on the back or one side, controls and display on the front or top. Leave the other faces calm
+- Openings follow the port: 0.4 to 0.6 mm wider on each side, same corner style, all on one height line
+- Text names every port and control, same size and baseline, engraved. No decoration without a reason
+- Screws on the bottom, mirrored positions. No visible seam on the front when the split can move
+- Keep even margins: text and vents 4 mm or more from edges
+- Contrast base and lid with `shell colors.base=#RRGGBB colors.lid=#RRGGBB`
+- Always look at your work: `render <file> out.png` and open the image. Compare it with the request, fix, render again

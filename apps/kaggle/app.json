@@ -1,0 +1,10 @@
+{
+  "name": "Kaggle",
+  "order": 110,
+  "server": "server/index.js",
+  "uses": [
+    "git",
+    "projects",
+    "shell"
+  ]
+}

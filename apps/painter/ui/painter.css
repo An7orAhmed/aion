@@ -1,0 +1,62 @@
+/* Sketch */
+.drawer.sketch-drawer .drawer-head { padding: 8px 10px; }
+.drawer.sketch-drawer .drawer-body { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+body.popout-mode .drawer.sketch-cover { z-index: 50; }
+.sk-top, .sk-foot { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 10px; }
+.sk-top { flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.sk-foot { gap: 6px; border-top: 1px solid var(--line); }
+.sk-space { flex: 1; }
+.sk-sep { flex: none; background: var(--line); }
+.sk-top .sk-sep { width: 1px; height: 20px; margin: 0 4px; }
+.sk-rail .sk-sep { width: 20px; height: 1px; margin: 3px 0; }
+.sk-rail .sk-btn { height: 28px; }
+.sk-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text-2); font: inherit; cursor: pointer; }
+.sk-btn:hover { background: var(--hover); color: var(--text); }
+.sk-btn.on { background: var(--accent-soft); color: var(--accent); }
+.sk-btn:disabled { opacity: .35; cursor: default; }
+.sk-btn svg.i { width: 16px; height: 16px; }
+.sk-colors { display: flex; align-items: center; gap: 5px; }
+.sk-color { position: relative; flex: none; width: 20px; height: 20px; padding: 0; border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); border-radius: 50%; background: var(--c); cursor: pointer; }
+.sk-color.on { outline: 2px solid var(--accent); outline-offset: 1.5px; }
+.sk-custom { overflow: hidden; background: conic-gradient(#e5484d, #f5c518, #2f9e44, #1c7ed6, #7048e8, #e5484d); }
+.sk-custom.on { overflow: visible; background: var(--c); }
+.sk-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+.sk-width { display: flex; align-items: center; gap: 6px; }
+.sk-width input { width: 84px; padding: 0; accent-color: var(--accent); }
+.sk-dot { flex: none; border-radius: 50%; margin: auto; box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent); }
+.sk-fill, .sk-paper { width: 15px; height: 15px; border: 1.8px solid currentColor; border-radius: 4px; }
+.sk-fill.soft { background: color-mix(in srgb, currentColor 30%, transparent); }
+.sk-fill.solid { background: currentColor; }
+.sk-paper { border-width: 1px; border-radius: 2px; background: #fff; }
+.sk-paper.dark { background: #15161a; }
+.sk-paper.none { background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 7px 7px; }
+.sk-mid { flex: 1; display: flex; min-height: 0; }
+.sk-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 42px; padding: 6px 0; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
+.sk-stage { --ink: rgba(0, 0, 0, .26); position: relative; flex: 1; min-width: 0; overflow: hidden; outline: none; background-color: #fff; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sk-stage[data-paper="dark"] { --ink: rgba(255, 255, 255, .26); background-color: #15161a; }
+.sk-stage[data-paper="none"] { background: repeating-conic-gradient(#ececec 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
+.sk-stage.grid::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, var(--ink) 1px, transparent 1.5px); background-size: var(--grid) var(--grid); background-position: calc(var(--gx) - var(--grid) / 2) calc(var(--gy) - var(--grid) / 2); }
+.sk-stage[data-mode="select"] { cursor: default; }
+.sk-stage[data-mode="hand"] { cursor: grab; }
+.sk-stage[data-mode="hand"]:active { cursor: grabbing; }
+.sk-stage[data-mode="text"] { cursor: text; }
+.sk-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sk-svg .gone { opacity: .15; }
+.sk-box { fill: none; stroke: var(--accent); stroke-dasharray: 4 3; }
+.sk-marquee { fill: var(--accent-soft); stroke: var(--accent); }
+.sk-handle { fill: #fff; stroke: var(--accent); stroke-width: 1.5; }
+.sk-text { position: absolute; z-index: 2; padding: 0; border: 0; border-radius: 2px; outline: 1px dashed var(--accent); outline-offset: 4px; background: none; font-family: ui-sans-serif, -apple-system, system-ui, sans-serif; line-height: 1.25; white-space: pre; overflow: hidden; resize: none; }
+.sk-zoom, .sk-symbols { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); cursor: default; }
+.sk-zoom { right: 10px; bottom: 10px; display: flex; padding: 2px; }
+.sk-zoom .sk-btn { width: 26px; height: 26px; }
+.sk-zoom .sk-pct { width: 44px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.sk-symbols { left: 8px; bottom: 8px; z-index: 3; width: 232px; max-height: calc(100% - 16px); padding: 8px; overflow: auto; }
+.sk-symbols[hidden] { display: none; }
+.sk-group > span { display: block; padding: 4px 4px 2px; color: var(--muted); font-size: 11px; }
+.sk-group > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.sk-group .sk-btn { width: 100%; height: 34px; }
+.sk-group .sk-btn svg.i { width: 20px; height: 20px; }
+.input.sk-name { width: 130px; min-width: 60px; height: 30px; padding: 0 9px; font-size: 13px; }
+.sk-format { flex: none; display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 8px; }
+.sk-format button { height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.sk-format button.on { background: var(--accent-soft); color: var(--accent); }

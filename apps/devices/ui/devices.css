@@ -1,0 +1,34 @@
+.adb, .adb-guide { display: flex; flex-direction: column; gap: 10px; }
+.adb-head { margin-bottom: 8px; }
+.adb-icon svg.i { width: 24px; height: 24px; color: var(--accent); }
+.adb-device .chips { margin-top: 4px; }
+.adb-ways { width: 100%; }
+.adb-ways .tab { flex: 1; justify-content: center; }
+.adb-way { display: flex; flex-direction: column; gap: 12px; }
+.adb-way form, .adb-guide form { gap: 6px; }
+.adb-way .input, .adb-guide .input { height: 32px; min-width: 0; }
+.adb-code { width: 92px; }
+.adb-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.adb-steps > svg.i { width: 12px; height: 12px; color: var(--muted); }
+.adb-qrbox { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; }
+.adb-qr { width: 220px; border-radius: 12px; overflow: hidden; }
+.adb-qr svg { display: block; width: 100%; }
+.adb-title { display: flex; align-items: center; gap: 8px; }
+.adb-step { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+.adb-step .col { flex: 1; min-width: 0; gap: 8px; align-items: flex-start; }
+.adb-step form, .adb-cmd { width: 100%; }
+.adb-step form .input { flex: 1; }
+.adb-num { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.adb-cmd { display: flex; align-items: center; gap: 8px; }
+.adb-cmd code { flex: 1; min-width: 0; }
+.drawer.mirror-drawer .drawer-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.drawer.mirror-drawer .drawer-head { padding: 8px 10px; gap: 8px; }
+.mirror-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); }
+.mirror-quality { width: 88px; height: 30px; padding: 0 6px; font-size: 12px; }
+.mirror-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; background: #000; }
+.mirror-stage:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.mirror-stage canvas { display: block; outline: none; touch-action: none; }
+.mirror-cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #fff; }
+.mirror-cover[hidden] { display: none; }
+.mirror-end { align-items: center; gap: 12px; text-align: center; padding: 16px; }
+.mirror-end > svg.i { width: 34px; height: 34px; }

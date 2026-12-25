@@ -1,0 +1,12 @@
+{
+  "name": "Devices",
+  "order": 100,
+  "server": "server/index.js",
+  "styles": [
+    "ui/devices.css"
+  ],
+  "uses": [
+    "projects",
+    "shell"
+  ]
+}

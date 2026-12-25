@@ -1,0 +1,17 @@
+{
+  "name": "Circuit designer",
+  "order": 70,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/circuit.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "enclosure",
+    "firmware",
+    "git",
+    "projects",
+    "shell"
+  ]
+}

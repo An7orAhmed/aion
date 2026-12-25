@@ -1,0 +1,25 @@
+import { pruneThumbs } from './thumbs.js'
+import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './media.js'
+import { listDir, searchFiles, readFile, rawFile, writeFile } from './fsbrowse.js'
+import { clipInfo, copyToClip } from './clipboard.js'
+
+export function routes(route) {
+  route('GET', '/api/media/list', ({ query }) => mediaList(query.get('project'), query.get('path')))
+  route('POST', '/api/media/op', ({ body }) => mediaOp(body))
+  route('GET', '/api/clipboard', () => clipInfo())
+  route('POST', '/api/clipboard', ({ body }) => copyToClip(body))
+  route('GET', '/api/fs/list', ({ query }) => listDir(query.get('project'), query.get('path')))
+  route('GET', '/api/fs/search', ({ query }) => searchFiles(query.get('project'), query.get('q')))
+  route('GET', '/api/fs/read', ({ query }) => readFile(query.get('project'), query.get('path')))
+  route('GET', '/api/fs/raw', async ({ query }) => ({ __raw: await rawFile(query.get('project'), query.get('path')) }))
+  route('PUT', '/api/fs/write', ({ body }) => writeFile(body.project, body.path, body.content))
+  const media = ({ req, res, query }) => streamMedia(req, res, query.get('project'), query.get('path'), query.get('dl') === '1')
+  route('GET', '/api/media/raw', media, { stream: true })
+  route('HEAD', '/api/media/raw', media, { stream: true })
+  route('GET', '/api/media/thumb', ({ req, res, query }) => streamThumb(req, res, query.get('project'), query.get('path'), Number(query.get('w')) || 240), { stream: true })
+  route('POST', '/api/media/upload', ({ req, query }) => uploadMedia(req, query.get('project'), query.get('path'), query.get('name')), { rawBody: true })
+}
+
+export function init() {
+  pruneThumbs().catch(() => {})
+}

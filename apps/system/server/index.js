@@ -1,0 +1,37 @@
+import { listTrash, restoreTrash, purgeTrash } from '../../../core/trash.js'
+import { getSettings, setSettings } from '../../../core/settings.js'
+import { pickFolder } from '../../../core/platform.js'
+import { PORT } from '../../../core/http.js'
+import { listJobs, getJob } from '../../../core/jobs.js'
+import { readText, writeText, httpError, listBackups, readBackup, restoreBackup } from '../../../core/files.js'
+import { quickScan, quickClean } from './quickclean.js'
+import { scanCleaner, runCleaner } from './cleaner.js'
+
+const SERVICE_LABEL = 'local.aion'
+const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL
+
+export function routes(route) {
+  route('GET', '/api/file', ({ query }) => readText(query.get('path') || ''))
+  route('PUT', '/api/file', ({ body }) => writeText(body.path, body.content))
+  route('GET', '/api/settings', () => getSettings())
+  route('PUT', '/api/settings', ({ body }) => setSettings(body))
+  route('GET', '/api/service', () => ({ managed: managed(), pid: process.pid, startedAt: Date.now() - process.uptime() * 1000, node: process.version, port: PORT }))
+  route('POST', '/api/service/restart', () => {
+    if (!managed()) throw httpError(400, 'Not running as the background service')
+    setTimeout(() => process.kill(process.pid, 'SIGTERM'), 300)
+    return { ok: true, pid: process.pid }
+  })
+  route('GET', '/api/jobs', () => listJobs())
+  route('GET', '/api/jobs/:id', ({ params }) => getJob(params.id))
+  route('POST', '/api/pick-folder', ({ body }) => pickFolder(body))
+  route('GET', '/api/cleaner', () => scanCleaner())
+  route('POST', '/api/cleaner', ({ body }) => runCleaner(body.ids))
+  route('GET', '/api/quickclean', () => quickScan())
+  route('POST', '/api/quickclean', ({ body }) => quickClean(body))
+  route('GET', '/api/trash', () => listTrash())
+  route('POST', '/api/trash/restore', ({ body }) => restoreTrash(body.id))
+  route('POST', '/api/trash/purge', ({ body }) => purgeTrash(body.id))
+  route('GET', '/api/backups', () => listBackups())
+  route('GET', '/api/backups/view', ({ query }) => readBackup(query.get('id') || ''))
+  route('POST', '/api/backups/restore', ({ body }) => restoreBackup(body.id))
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Git",
+  "order": 30,
+  "server": "server/index.js",
+  "styles": [
+    "ui/git.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "projects",
+    "shell"
+  ]
+}

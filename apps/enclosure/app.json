@@ -1,0 +1,13 @@
+{
+  "name": "Enclosure designer",
+  "order": 80,
+  "server": "server/index.js",
+  "styles": [
+    "ui/enclosure.css"
+  ],
+  "uses": [
+    "circuit",
+    "git",
+    "shell"
+  ]
+}

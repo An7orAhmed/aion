@@ -1,0 +1,27 @@
+{
+  "name": "Projects",
+  "order": 20,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "home",
+      "label": "Home",
+      "icon": "laptop",
+      "order": 10
+    }
+  ],
+  "styles": [
+    "ui/projects.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "circuit",
+    "devices",
+    "files",
+    "firmware",
+    "git",
+    "kaggle",
+    "shell"
+  ]
+}

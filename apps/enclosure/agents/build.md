@@ -1,0 +1,16 @@
+BUILD
+- The case is only as good as the board model. Run `models <pcb>` of the circuit CLI first, a plain box may have a wrong height
+- Cables need room: 15 mm behind a plug opening, 25 mm for a screw terminal
+- Keep 1 mm air around parts and 3 mm over hot parts or tall capacitors
+- Work in rounds: shell, look. Openings, look. Details, look. Never add ten items before a render
+- Units mm. Origin is the board center (case center without a board). x right, y back, z up from the case bottom
+- Faces: front (low y), back, left, right, top, bottom. On a side face at=along,height. On top or bottom at=x,y. Always world coordinates
+- Start: `new`, then `board` to see parts, heights and connectors, then `shell`, `openings`, items, `check`, `render`
+- An item with ref=J1 follows that part when the board changes. at is then an offset. Use it for every port, LED, button and display
+- Known connectors, switches, fans and displays: `add <file> port port=usb-c on=back at=0,8`. `rules fields` lists them, compare with the datasheet and use spare= for more air
+- op=cut goes through the wall unless depth is set. op=add stands out from the face, inside=true builds on the inner side
+- mirror=x|y|xy copies to the other side. repeat=columns,rows,dx,dy makes a grid
+- Items run in list order. Change what exists with `set`, do not add a second item over the first
+- Own parts (knob, button cap, stand, bracket, clip): `part <file> add knob at=60,0,0`, then items with part=knob. Their coordinates are local, at= only moves the part in the view
+- Without a case (only own parts): `new <file> --free`
+- The user edits the same file by hand. Read it again before a change and keep their items

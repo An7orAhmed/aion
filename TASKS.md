@@ -55,7 +55,7 @@
 - [x] Project size and build cache cleaner (git tracked never removed, ambiguous folders only when git ignored)
 - [x] My PC free up space: temp, trash, app caches, npm, pnpm, yarn, bun, pip, uv, poetry, pub, Gradle, Android, Xcode, CocoaPods, Cargo, Go, Homebrew, VS Code, Docker, AION trash (macOS, Linux, Windows paths)
 - [x] Native folder picker for Add project (macOS osascript, Linux zenity or kdialog, Windows FolderBrowserDialog)
-- [x] Portable shell, kill tree, open with, disk, memory, battery (lib/platform.js)
+- [x] Portable shell, kill tree, open with, disk, memory, battery (core/platform.js)
 
 ## Phase 6: git and live status
 - [x] Detect servers started outside AION (lsof, ss, netstat) and show them on cards
@@ -92,20 +92,20 @@
 - [x] Background refresh keeps panel scroll and typed text (only header chips update while editing)
 - [x] Collapsed sidebar shows run count as a corner badge on the icon
 - [x] Run chat: reply box stays typeable while the agent works, only Send is disabled
-- [x] Run chat renders markdown in agent replies (public/md.js)
+- [x] Run chat renders markdown in agent replies (apps/shell/ui/md.js)
 - [x] Finished run and process bubbles clear from the canvas 3s after you open them (read state kept in localStorage)
-- [x] Text inputs keep their value across page switch, tab switch and reload (public/drafts.js), cleared after a successful send or save
-- [x] File editor and viewer: line numbers, light syntax highlighter with auto detect (public/editor.js), select lines or click line numbers then Ask AI
-- [x] Done and failed runs and tasks play a tung sound, show a system notification when the tab is in background, toast when in front (public/notify.js)
+- [x] Text inputs keep their value across page switch, tab switch and reload (apps/shell/ui/drafts.js), cleared after a successful send or save
+- [x] File editor and viewer: line numbers, light syntax highlighter with auto detect (apps/shell/ui/editor.js), select lines or click line numbers then Ask AI
+- [x] Done and failed runs and tasks play a tung sound, show a system notification when the tab is in background, toast when in front (apps/shell/ui/notify.js)
 - [x] Files tab search bar (fuzzy, skips heavy folders, ⌘P to focus)
 - [x] Projects page uses the same project list as Home (/api/projects/known)
-- [x] Token burn card on Insights: startup context per agent, context files, skills, duplicate skills, plugins, MCP servers, hooks, heavy tool outputs, with one click disable or open (lib/burn.js)
+- [x] Token burn card on Insights: startup context per agent, context files, skills, duplicate skills, plugins, MCP servers, hooks, heavy tool outputs, with one click disable or open (apps/ai-agents/server/burn.js)
 - [x] Skills list skips hidden folders like .trash
 - [x] Toasts bottom center with deeper shadow
-- [x] Attach files or images to chat (button, paste, drag and drop) in run reply, project AI tab and New run; Claude gets --add-dir, Codex gets --image (lib/attachments.js, public/attach.js)
-- [x] Settings page: sound on or off, volume, test, system popup with permission, notify on done failed stopped, from runs or tasks, toast stack, auto dismiss and delay, max shown (public/prefs.js, public/settingspage.js)
+- [x] Attach files or images to chat (button, paste, drag and drop) in run reply, project AI tab and New run; Claude gets --add-dir, Codex gets --image (apps/ai-agents/server/attachments.js, apps/ai-agents/ui/attach.js)
+- [x] Settings page: sound on or off, volume, test, system popup with permission, notify on done failed stopped, from runs or tasks, toast stack, auto dismiss and delay, max shown (apps/shell/ui/prefs.js, apps/system/ui/settingspage.js)
 - [x] Toasts stack into a deck, expand on hover, close button, pause dismiss while hovered
-- [x] Saved Home layouts: save current by name, apply, overwrite, delete, reset asks first (lib/layouts.js, `~/.aion/layouts.json`)
+- [x] Saved Home layouts: save current by name, apply, overwrite, delete, reset asks first (apps/projects/server/layouts.js, `~/.aion/layouts.json`)
 - [x] Research & Study template: inbox, sources, notes by topic, flashcards, questions, glossary, INDEX.md, AGENTS.md rules for agents, study.json marker
 - [x] Study tab for research projects: progress ring, counts, one click AI actions (organize, find sources, summarize, flashcards, gaps, quiz), map, notes by topic, reader (lib/study.js)
 - [x] Fill screen button for the file editor drawer, Files tab editor and Study reader, Esc to exit
@@ -118,7 +118,7 @@
 - [x] Visual conflict resolver with save and stage
 - [x] Browser check on a demo repo with real conflicts
 - [x] Follow-ups from project docs: open items in plan files, FOLLOWUPS.md or NEXT.md, and Follow-ups or Next steps sections in root, docs/ and doc/ markdown, shown in Tasks tab and project page with a file chip, tick writes back
-- [x] Prompt cache indicator in run chat: warm countdown chip, expired chip with restore token burn and cost, warning above reply, resume warning in New run (lib/promptcache.js), cache minutes in Settings
+- [x] Prompt cache indicator in run chat: warm countdown chip, expired chip with restore token burn and cost, warning above reply, resume warning in New run (apps/ai-agents/server/promptcache.js), cache minutes in Settings
 - [x] Add project dialog opens instantly, tool lookup in one shell with background refresh and startup warmup
 
 ## Phase 8: editor and cache engine
@@ -129,15 +129,15 @@
 - [x] Canvas keeps its place when leaving home with the side dock open
 - [x] Chat panel opens when an AI chat starts from the project panel
 - [x] Think level picker for Claude and Codex runs
-- [x] Appearance settings: Dark, Light and JARVIS themes, JARVIS HUD color swatches plus custom, default cyan, top bar button cycles themes (public/appearance.js)
+- [x] Appearance settings: Dark, Light and JARVIS themes, JARVIS HUD color swatches plus custom, default cyan, top bar button cycles themes (apps/system/ui/appearance.js)
 - [x] Token burn fixes: run cost uses the change in Claude's running total (logs as fallback), old run costs repaired from session logs, cache engine prices pings from usage and follows each chat's real cache TTL (1h), Compact button for chats over 200K, compact shown in chat
 - [x] Overview and Insights price 1 hour cache writes at 2x input (cacheWrite1h token field, sessions cache v6)
-- [x] AI options remembered per project: agent, provider, model, permission and think level, saved on change in the project AI tab and on Start in New run, used by study actions too (public/aiprefs.js, localStorage `hub.aiprefs`)
-- [x] Embedded projects: PlatformIO, ESP-IDF, Zephyr and Arduino detected, tools looked up (pio in ~/.platformio, arduino-cli in Arduino IDE app, ESP-IDF export.sh, west); Run tab Firmware group with build, flash, serial monitor and a serial port picker; missing tool shows a red chip (lib/embedded.js)
-- [x] UART tab for firmware projects: port, baud, frame, connect, line mode with endings, history and hex send, keys mode (type into device), hex view, timestamps, follow, save log, clear, DTR/RTS reset via pyserial; port auto pauses during flash and reopens after (lib/serial.js, public/uart.js)
-- [x] Schematic and PCB projects: KiCad, Proteus, Altium, EasyEDA, Fusion, EAGLE, LTspice, Fritzing detected in root and hardware subfolders; Design group opens in the installed app; kicad-cli ERC, DRC, gerbers with drill, BOM, schematic PDF, STEP, 3D render into fab/ (lib/eda.js)
+- [x] AI options remembered per project: agent, provider, model, permission and think level, saved on change in the project AI tab and on Start in New run, used by study actions too (apps/ai-agents/ui/aiprefs.js, localStorage `hub.aiprefs`)
+- [x] Embedded projects: PlatformIO, ESP-IDF, Zephyr and Arduino detected, tools looked up (pio in ~/.platformio, arduino-cli in Arduino IDE app, ESP-IDF export.sh, west); Run tab Firmware group with build, flash, serial monitor and a serial port picker; missing tool shows a red chip (apps/firmware/server/embedded.js)
+- [x] UART tab for firmware projects: port, baud, frame, connect, line mode with endings, history and hex send, keys mode (type into device), hex view, timestamps, follow, save log, clear, DTR/RTS reset via pyserial; port auto pauses during flash and reopens after (apps/firmware/server/serial.js, apps/firmware/ui/uart.js)
+- [x] Schematic and PCB projects: KiCad, Proteus, Altium, EasyEDA, Fusion, EAGLE, LTspice, Fritzing detected in root and hardware subfolders; Design group opens in the installed app; kicad-cli ERC, DRC, gerbers with drill, BOM, schematic PDF, STEP, 3D render into fab/ (apps/circuit/server/eda.js)
 - [x] Auto scan and Add project suggestions share one marker check: firmware (PlatformIO, ESP-IDF, Zephyr, Arduino, MPLAB X, STM32Cube, Keil, IAR, Microchip Studio, mikroC, CCS, Proton/Positron Basic, bare .hex) and all EDA files; hardware/pcb subfolders map to the parent project; Project Backups and KiCad version templates skipped; suggestions also look in KiCad, Arduino, PlatformIO, MPLAB X and STM32CubeIDE default folders
-- [x] Vendor firmware: open in MPLAB X or STM32CubeIDE when installed, PICkit 2 flash with pk2cmd (part read from .bas Device line or MPLAB X config), STM32CubeProgrammer SWD flash and probe (lib/vendorfw.js)
+- [x] Vendor firmware: open in MPLAB X or STM32CubeIDE when installed, PICkit 2 flash with pk2cmd (part read from .bas Device line or MPLAB X config), STM32CubeProgrammer SWD flash and probe (apps/firmware/server/vendorfw.js)
 - [ ] Flash and UART check on a real board; Windows serial bridge untested
 
 ## Phase 9: Learn page
@@ -174,25 +174,25 @@
 - [x] Runs: send while working; Claude gets it mid turn over stream-json stdin, Codex and queued runs hold it for the next turn
 - [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.aion/worktrees`
 - [x] Home card right click: Mark as media / Unmark media on folder and repo cards, saved in `workspace.json` `media`
-- [x] Media: copy, cut, paste, rename, download, delete as icon buttons with `data-tip` tooltips (`public/tips.js`); drag a box on empty grid space to select (Cmd/Shift adds), auto scroll at edges
+- [x] Media: copy, cut, paste, rename, download, delete as icon buttons with `data-tip` tooltips (`apps/shell/ui/tips.js`); drag a box on empty grid space to select (Cmd/Shift adds), auto scroll at edges
 - [x] Media panel: refresh next to breadcrumbs, new file and new folder as small icons at row end, open in page in panel header
 - [x] Browser context menu off site wide (kept in inputs and editors); media grid right click menu for tiles and empty space
 - [x] Home: open run chat goes to a minimized dock (canvas bottom left) when another card opens; click a chip to restore, x to drop
-- [x] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry): official OpenAI prices in `lib/pricing.js`, `codex-auto-review` has no public price
+- [x] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry): official OpenAI prices in `apps/ai-agents/server/pricing.js`, `codex-auto-review` has no public price
 - [x] Project file explorer opens and edits .env files (.env, .env.local, ...)
 - [x] Learn AI setting (Settings › AI): own agent, provider, model and think level for course ideas, syllabus and lessons; defaults to the main AI
 - [x] Google Antigravity agent (`agy`): runs over stream-json stdin (`{"event":"user","message":...}`) so follow ups reach it mid run, resume with `--conversation`, modes Auto, Edits, Plan only, Full access (`--dangerously-skip-permissions`), tool steps and final text in chat, blocked tools note, models from `agy models` cached 10 min, Ask AI via `--output-format json`
 - [x] Prices for Gemini models (Antigravity cost shows $0): official Gemini 4 and Helium prices
 - [x] Minimized run chips glow when the run finishes (green), fails (red) or needs you (amber); stops once you open it
-- [x] Project Files tab: drag to box select, Cmd/Shift click, right click menu (open, copy, cut, paste, paste into folder, copy path, copy relative path, rename, delete, new file, new folder, select all, refresh), keys Cmd+A/C/X/V, F2, Delete, Enter, Esc; new file and folder icons by the breadcrumbs (`public/fileops.js`, uses `/api/media/op`)
+- [x] Project Files tab: drag to box select, Cmd/Shift click, right click menu (open, copy, cut, paste, paste into folder, copy path, copy relative path, rename, delete, new file, new folder, select all, refresh), keys Cmd+A/C/X/V, F2, Delete, Enter, Esc; new file and folder icons by the breadcrumbs (`apps/files/ui/fileops.js`, uses `/api/media/op`)
 - [x] Files tab handles 100k file folders: virtual list (only visible rows render, 34px rows), selection and drag hit test work on data not DOM, server folder listing stats in sync chunks and sorts with Intl.Collator (2.2s to 0.65s)
-- [x] Files and Media copy and cut use the macOS system clipboard (`lib/clipboard.js` via osascript JXA, file URLs): paste in Finder works, files copied in Finder paste into the app, cut then paste in the app moves (only while the clipboard is unchanged), shared client `public/fileclip.js`; other OSes keep an in app clipboard
+- [x] Files and Media copy and cut use the macOS system clipboard (`apps/files/server/clipboard.js` via osascript JXA, file URLs): paste in Finder works, files copied in Finder paste into the app, cut then paste in the app moves (only while the clipboard is unchanged), shared client `apps/files/ui/fileclip.js`; other OSes keep an in app clipboard
 - [x] Chat header: switch agent, model and think level. Model and think apply next turn; agent switch starts a fresh session and sends the chat log (user, replies, tool steps, last 60k chars) as a handoff with the next message (`POST /api/runs/:id/config`)
 - [x] AI tab Start button locks with a spinner while the run starts
 - [x] Chat history pages: opens with the last 15 turns (max 600 events), older turns load when you scroll near the top (`GET /api/runs/:id?before=<index>`), scroll position stays put
 - [x] AI tab load: `agy models` results (also failures) cached 10 min, stale list served while it refreshes, first fetch waits max 1.5s (was 6s on every load when agy failed)
 - [x] Chat drawer: agent, model, think level and 5h/Wk limits share one row (wraps only when narrow)
-- [x] Clone from git (`POST /api/git/clone`, `public/clone.js`): canvas right click, Add project Git tab, card menu Clone here, Files tab (Clone here, Clone into folder), Media panel; https or ssh URLs, gh token or credentials dialog, new repo pinned to the canvas. Credentials prompt moved to `public/gitauth.js`
+- [x] Clone from git (`POST /api/git/clone`, `apps/git/ui/clone.js`): canvas right click, Add project Git tab, card menu Clone here, Files tab (Clone here, Clone into folder), Media panel; https or ssh URLs, gh token or credentials dialog, new repo pinned to the canvas. Credentials prompt moved to `apps/git/ui/gitauth.js`
 
 ## Phase 11: Kaggle
 - [x] CLI install and sign in (browser, token)
@@ -264,7 +264,7 @@
 - [x] Stock, unit price and total by number of boards, min order and price breaks
 - [x] Pick saved as `lcsc` on parts, kept in sync to PCB, cleared when value or footprint changes
 - [x] LCSC code in BOM CSV and export
-- [x] Auto pick: cheapest in stock part for every empty row, only when value and package match (`public/circuit/partmatch.js`)
+- [x] Auto pick: cheapest in stock part for every empty row, only when value and package match (`apps/circuit/shared/partmatch.js`)
 - [x] Retry when the part search is busy (500, 503, empty reply), part numbers go to LCSC first
 - [x] Sort BOM and search columns up or down
 - [x] KiCad export has `.kicad_pro`, linked symbols and footprints, format for KiCad 7 and newer
@@ -276,7 +276,7 @@
 - [x] Refs and notes on the Gerber silkscreen
 
 ## Circuit: large designs
-- [x] Rules in one place (`lib/circuit/rules.js`), agents read them with `design rules [large|sch|pcb|finish]`
+- [x] Rules in one place (`apps/circuit/server/rules.js`), agents read them with `design rules [large|sch|pcb|finish]`
 - [x] Router rewrite: exact clearance, moves its own tracks when stuck, keeps user tracks, ground vias for pours, time limit
 - [x] Net classes: `design class`, used by router, check and pour, copied on `sync`
 - [x] `design clean`: duplicates, loose ends, loops, joined and straighter runs, wider supplies, undo per step when a check gets worse; broom button in the canvas
@@ -473,3 +473,13 @@
 
 ## Hide folders
 - [x] Hiding a folder or group also hides every project inside, adding it back restores them
+
+## App structure
+- [x] One folder per app in `apps/`, kernel in `core/`, loaded from `app.json`
+- [x] Styles, routes and pages split per app
+- [x] Agent instructions as Markdown in `apps/<id>/agents/`, own additions in `~/.aion/agents/`
+- [x] Knowledge and lessons folders, AI runs read and write them
+- [x] Symbols, footprints and 3D models in their own folders
+- [x] User data, agent files and memory ignored by git
+- [ ] Split the large files: `design.js`, `business.js`, `dockwin.js`
+- [ ] Knowledge and lessons view in the AI page

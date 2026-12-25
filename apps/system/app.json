@@ -1,0 +1,28 @@
+{
+  "name": "System",
+  "order": 130,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "backups",
+      "label": "Backups",
+      "icon": "archive",
+      "order": 40
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "icon": "settings",
+      "order": 50
+    }
+  ],
+  "styles": [
+    "ui/system.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "projects",
+    "shell"
+  ]
+}

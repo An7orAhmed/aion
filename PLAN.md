@@ -5,60 +5,92 @@ Runs at `http://localhost:9999` as a launchd user service.
 
 ## Stack
 - Node 26, no npm packages
-- Vanilla JS single page app in `public/`
+- Vanilla JS single page app, one folder per app in `apps/`
 - Data lives in `~/.aion` (cache, backups, logs)
 
-## Layout
+## Structure
+| Path | Role |
+|---|---|
+| `server.js` | Boot: data folders, apps, routes, sockets |
+| `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, circuit, enclosure, firmware, devices, kaggle, business, system |
+| `bin/` | `design.js`, `case.js`, `check.js` |
+
+Inside an app:
+
+| Path | Role |
+|---|---|
+| `app.json` | Name, order, server, ui, styles, nav, uses |
+| `server/` | Node code. `index.js` exports `routes(route)` and, if needed, `init`, `start`, `stop`, `sockets`, `hello` |
+| `ui/` | Browser code and styles. Registers with `pages`, `on`, `pageOptions`, `openers` from `apps/shell/ui/shared.js` |
+| `shared/` | Runs in both |
+| `agents/` | Instructions for AI, Markdown |
+| `library/` | Shipped `symbols`, `footprints`, `models` (circuit) |
+
+New app: add `apps/<id>/` with `app.json`, restart, done. An app that fails to load is skipped with a toast. The browser only gets `ui`, `shared`, `library` and `vendor`. After a change run `node bin/check.js`: imports, core rules, declared `uses`.
+
+Old paths `public/` and `lib/` are local links for scripts in other projects, ignored by git. New scripts import from `apps/`.
+
+## Data, never in git
+| Path | Role |
+|---|---|
+| `~/.aion/knowledge/` | Facts the AI learned, one file per topic |
+| `~/.aion/lessons/` | Short lessons, one file per app |
+| `~/.aion/agents/<app>/<name>.md` | Own instructions, added after the shipped `apps/<app>/agents/<name>.md` |
+| `~/.aion/libraries/symbols` `footprints` `models` | Own SCH, PCB and 3D parts |
+| `~/.aion/libraries/kicad` | KiCad libraries |
+
+## Modules
 | Path | Role |
 |---|---|
 | `server.js` | HTTP server, routing, security checks |
-| `lib/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
-| `lib/identity.js` | AION name and persona, given to every AI chat |
-| `lib/files.js` | Safe read, atomic write, backups, secret file blocklist |
-| `lib/toml.js` | Small TOML reader for Codex MCP |
-| `lib/mcp.js` | List, add, remove, copy MCP servers across agents |
-| `lib/skills.js` | Find, create, copy skills |
-| `lib/plugins.js` | Claude plugins and marketplaces, other agents' extensions |
-| `lib/sessions.js` | Claude and Codex history, transcripts, token usage with cache |
-| `lib/savers.js` | rtk and caveman status |
-| `lib/models.js` | Daily Claude model scan from the Models API (OAuth token or `ANTHROPIC_API_KEY`), newest per family in `~/.aion/models.json`, toast on new models |
-| `lib/pricing.js` | Model prices ($/1M tokens), user overrides in `~/.aion/prices.json` |
-| `lib/insights.js` | Cost, streaks, heatmap, tools, budgets, live sessions |
-| `lib/tracker.js` | Projects (TASKS.md, branch), conversation logs and follow-ups from `~/.agents/conversations` |
-| `lib/manager.js` | Detect installs, install, uninstall, reset or clear config, leftovers, job runner |
-| `public/backups.js` | Backups and Trash tabs: card grid, search, pages |
-| `public/settingspage.js` | Settings: General, Appearance, AI, Runs (with cache engine), Notifications (with toasts) |
-| `lib/trash.js` | Restorable trash in `~/.aion/trash` with a manifest per entry |
-| `lib/settings.js` | Budgets and live window in `~/.aion/settings.json` |
-| `lib/layouts.js` | Named Home canvas layouts in `~/.aion/layouts.json` |
-| `lib/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
-| `lib/serial.js` `public/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
-| `lib/adb.js` `public/devices.js` `public/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
-| `lib/mirror.js` `public/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
-| `lib/terminal.js` `public/terminal.js` `public/term/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
-| `public/runtray.js` | Chats in the taskbar: every running one stays, a finished one leaves when it is closed |
-| `public/notices.js` | Notification center in the taskbar, newest 50 in the browser, fed by `notify.js`, catches what ended while the page was closed |
-| `lib/quickclean.js` `public/quickclean.js` | Quick cleanup on the My PC card: safe caches, leftover dev processes without a parent (never launchd jobs or apps), memory purge when `sudo` needs no password |
-| `lib/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
-| `lib/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
-| `lib/kaggle.js` `public/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
-| `lib/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
-| `public/circuit/` | Shared design model, nets, checks, built in parts (browser and Node) |
-| `public/circuit/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
-| `lib/circuit/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
-| `lib/circuit/versions.js` `public/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
-| `public/circuit/zones.js` | Copper zones: a pour with `points`, its settings and outline checks. `pour.js` fills it |
-| `public/circuit/diff.js` | Board diff by real geometry: parts, tracks, vias, texts, outline, pours, pad nets. Split or renumbered tracks are not a change |
-| `public/exportdialog.js` `public/circuit/exportpath.js` | Export dialog: pick KiCad, Gerber, BOM, choose the folder, open it after. Project folder saves to `export/<format>`, any other folder to `<board>-<format>` |
-| `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
-| `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
-| `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
-| `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
-| `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.aion/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
-| `public/sketch.js` `public/sketch/` | Sketch window: tools, history, export, attach. `model.js` shapes, hit test and SVG, `symbols.js` symbol sets |
-| `public/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu |
-| `public/shared.js` | Shared UI state, helpers, page registry |
-| `public/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
+| `apps/ai-agents/server/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
+| `apps/ai-agents/server/identity.js` | AION name and persona, given to every AI chat |
+| `core/files.js` | Safe read, atomic write, backups, secret file blocklist |
+| `apps/ai-agents/server/toml.js` | Small TOML reader for Codex MCP |
+| `apps/ai-agents/server/mcp.js` | List, add, remove, copy MCP servers across agents |
+| `apps/ai-agents/server/skills.js` | Find, create, copy skills |
+| `apps/ai-agents/server/plugins.js` | Claude plugins and marketplaces, other agents' extensions |
+| `apps/ai-agents/server/sessions.js` | Claude and Codex history, transcripts, token usage with cache |
+| `apps/ai-agents/server/savers.js` | rtk and caveman status |
+| `apps/ai-agents/server/models.js` | Daily Claude model scan from the Models API (OAuth token or `ANTHROPIC_API_KEY`), newest per family in `~/.aion/models.json`, toast on new models |
+| `apps/ai-agents/server/pricing.js` | Model prices ($/1M tokens), user overrides in `~/.aion/prices.json` |
+| `apps/ai-agents/server/insights.js` | Cost, streaks, heatmap, tools, budgets, live sessions |
+| `apps/ai-agents/server/tracker.js` | Projects (TASKS.md, branch), conversation logs and follow-ups from `~/.agents/conversations` |
+| `apps/ai-agents/server/manager.js` | Detect installs, install, uninstall, reset or clear config, leftovers, job runner |
+| `apps/system/ui/backups.js` | Backups and Trash tabs: card grid, search, pages |
+| `apps/system/ui/settingspage.js` | Settings: General, Appearance, AI, Runs (with cache engine), Notifications (with toasts) |
+| `core/trash.js` | Restorable trash in `~/.aion/trash` with a manifest per entry |
+| `core/settings.js` | Budgets and live window in `~/.aion/settings.json` |
+| `apps/projects/server/layouts.js` | Named Home canvas layouts in `~/.aion/layouts.json` |
+| `apps/firmware/server/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
+| `apps/firmware/server/serial.js` `apps/firmware/ui/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
+| `apps/devices/server/adb.js` `apps/devices/ui/devices.js` `apps/devices/ui/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
+| `apps/devices/server/mirror.js` `apps/devices/ui/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
+| `apps/terminal/server/terminal.js` `apps/terminal/ui/terminal.js` `apps/terminal/ui/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
+| `apps/ai-agents/ui/runtray.js` | Chats in the taskbar: every running one stays, a finished one leaves when it is closed |
+| `apps/shell/ui/notices.js` | Notification center in the taskbar, newest 50 in the browser, fed by `notify.js`, catches what ended while the page was closed |
+| `apps/system/server/quickclean.js` `apps/system/ui/quickclean.js` | Quick cleanup on the My PC card: safe caches, leftover dev processes without a parent (never launchd jobs or apps), memory purge when `sudo` needs no password |
+| `apps/firmware/server/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
+| `apps/circuit/server/eda.js` | Schematic and PCB tool detection, open and kicad-cli export commands |
+| `apps/kaggle/server/kaggle.js` `apps/kaggle/ui/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
+| `apps/kaggle/server/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
+| `apps/circuit/shared/` | Shared design model, nets, checks, built in parts (browser and Node) |
+| `apps/circuit/ui/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
+| `apps/circuit/server/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
+| `apps/circuit/server/versions.js` `apps/circuit/ui/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
+| `apps/circuit/shared/zones.js` | Copper zones: a pour with `points`, its settings and outline checks. `pour.js` fills it |
+| `apps/circuit/shared/diff.js` | Board diff by real geometry: parts, tracks, vias, texts, outline, pours, pad nets. Split or renumbered tracks are not a change |
+| `apps/circuit/ui/exportdialog.js` `apps/circuit/shared/exportpath.js` | Export dialog: pick KiCad, Gerber, BOM, choose the folder, open it after. Project folder saves to `export/<format>`, any other folder to `<board>-<format>` |
+| `apps/circuit/ui/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
+| `apps/ai-agents/server/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
+| `apps/shell/ui/icons.js` `apps/shell/ui/brands.js` `apps/shell/ui/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
+| `apps/files/server/media.js` `apps/files/ui/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
+| `apps/files/server/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.aion/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
+| `apps/painter/ui/sketch.js` `apps/painter/ui/` | Sketch window: tools, history, export, attach. `model.js` shapes, hit test and SVG, `symbols.js` symbol sets |
+| `apps/shell/ui/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu |
+| `apps/shell/ui/shared.js` | Shared UI state, helpers, page registry |
+| `apps/ai-agents/ui/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
 | `service/` | launchd install and uninstall scripts |
 
 ## Pages
@@ -74,53 +106,53 @@ Home (canvas), Overview (with usage, token savers, agents), AI (tabs: Agents, Ex
 ## Phase 2: run agents from the web
 Start, watch and continue Claude Code and Codex runs from the browser, several at once.
 
-- `lib/ws.js`: small WebSocket server (no packages), Host and Origin checked, heartbeat
-- `lib/runs.js`: run queue with max parallel, spawns `claude -p --output-format stream-json` or `codex exec --json`, normalizes events, resumes by session id for replies, stop kills the process group. Runs saved in `~/.aion/runs/<id>.json` plus `<id>.jsonl` events
-- `lib/providers.js`: providers per agent (Anthropic login, OpenAI login, Ollama, LM Studio, custom base URL). Keys in `~/.aion/credentials.json` (600, never sent to the UI)
-- `lib/watch.js`: fs.watch on session and log folders, pushes `changed` events so pages refresh live
-- `public/live.js`: WebSocket client with reconnect and topic subscribe
-- `public/runs.js`: Runs page (list, live stream, reply, stop, split view), New run modal (project, agents rows with provider, model, permission, worktree, resume)
+- `core/ws.js`: small WebSocket server (no packages), Host and Origin checked, heartbeat
+- `apps/ai-agents/server/runs.js`: run queue with max parallel, spawns `claude -p --output-format stream-json` or `codex exec --json`, normalizes events, resumes by session id for replies, stop kills the process group. Runs saved in `~/.aion/runs/<id>.json` plus `<id>.jsonl` events
+- `apps/ai-agents/server/providers.js`: providers per agent (Anthropic login, OpenAI login, Ollama, LM Studio, custom base URL). Keys in `~/.aion/credentials.json` (600, never sent to the UI)
+- `apps/ai-agents/server/watch.js`: fs.watch on session and log folders, pushes `changed` events so pages refresh live
+- `apps/shell/ui/live.js`: WebSocket client with reconnect and topic subscribe
+- `apps/ai-agents/ui/runs.js`: Runs page (list, live stream, reply, stop, split view), New run modal (project, agents rows with provider, model, permission, worktree, resume)
 - Entry points: Tracker task and follow-up play buttons, project drawer, History session Continue
 - Permission modes: Claude auto, acceptEdits, plan, bypassPermissions. Codex auto review, read-only, workspace-write, full access
 - Worktree option uses each CLI's own `--worktree` so parallel runs on one repo stay apart
 - Claude runs use `--input-format stream-json --permission-prompt-tool stdio` with stdin kept open until the turn result: AskUserQuestion and permission prompts come as `control_request` (`can_use_tool`), shown as `run.asks`, answered by `POST /api/runs/:id/answer`. Replies while working go straight to stdin
-- `lib/codexapp.js`: Codex runs use `codex app-server` with `experimentalApi` and `features.default_mode_request_user_input`; `initialize`, `thread/start` or `thread/resume`, `turn/start` with `collaborationMode` default (needed for a blocking question). Permissions map to sandbox, approvalPolicy and approvalsReviewer (`auto` uses `auto_review`). Server requests become `run.asks`; replies use `turn/steer`, and fall back to `run.inbox` for the next turn when the turn already ended
+- `apps/ai-agents/server/codexapp.js`: Codex runs use `codex app-server` with `experimentalApi` and `features.default_mode_request_user_input`; `initialize`, `thread/start` or `thread/resume`, `turn/start` with `collaborationMode` default (needed for a blocking question). Permissions map to sandbox, approvalPolicy and approvalsReviewer (`auto` uses `auto_review`). Server requests become `run.asks`; replies use `turn/steer`, and fall back to `run.inbox` for the next turn when the turn already ended
 
 ## Phase 3: Home canvas
 Home is a pan and zoom mindmap: the laptop in the center, projects around it, running servers and agent runs as small satellites.
 
-- `lib/workspace.js`: project list (tracker projects plus pinned, minus hidden), type detection (Next, React, Vite, Expo, Flutter, Python, Django, FastAPI, Streamlit, Flask, Go, Rust, Docker Compose, Make, Node), commands per type, custom commands, git status, system stats, open in Finder, VS Code, Terminal
-- `lib/procs.js`: dev process manager. Runs commands in a login shell, own process group, live log over WebSocket, URL detection, stdin input (Flutter hot reload), stop escalation, orphan cleanup on restart, kill all on service stop
-- `lib/fsbrowse.js`: browse, read, edit, raw image files inside known projects only, secret files blocked, realpath checked
-- `public/canvas.js`: pan, zoom, pinch, node drag, fit
-- `public/home.js`: nodes, edges, satellites, search, layout saved per browser
-- `public/projectpanel.js`: side panel tabs: Run, Files, Logs, AI, Tasks
+- `apps/projects/server/workspace.js`: project list (tracker projects plus pinned, minus hidden), type detection (Next, React, Vite, Expo, Flutter, Python, Django, FastAPI, Streamlit, Flask, Go, Rust, Docker Compose, Make, Node), commands per type, custom commands, git status, system stats, open in Finder, VS Code, Terminal
+- `apps/projects/server/procs.js`: dev process manager. Runs commands in a login shell, own process group, live log over WebSocket, URL detection, stdin input (Flutter hot reload), stop escalation, orphan cleanup on restart, kill all on service stop
+- `apps/files/server/fsbrowse.js`: browse, read, edit, raw image files inside known projects only, secret files blocked, realpath checked
+- `apps/shell/ui/canvas.js`: pan, zoom, pinch, node drag, fit
+- `apps/projects/ui/home.js`: nodes, edges, satellites, search, layout saved per browser
+- `apps/projects/ui/projectpanel.js`: side panel tabs: Run, Files, Logs, AI, Tasks
 
 ## Phase 4: polish
-- `lib/catalog.js`: popular MCP servers, live MCP Registry search (registry.modelcontextprotocol.io), plugin marketplaces with install and uninstall through `claude plugin`
-- `public/extensions.js`: merged Extensions page with tabs, catalog install modal with env and header fields
+- `apps/ai-agents/server/catalog.js`: popular MCP servers, live MCP Registry search (registry.modelcontextprotocol.io), plugin marketplaces with install and uninstall through `claude plugin`
+- `apps/ai-agents/ui/extensions.js`: merged Extensions page with tabs, catalog install modal with env and header fields
 - Docked side editor with wrap toggle (prose wraps by default), memory delete to trash plus MEMORY.md line removal
 - Wheel zooms the Home canvas, page titles per page, favicon
 
 ## Phase 5: disk and portability
-- `lib/platform.js`: shell per OS, kill process tree, open with app, sizes (du or walk), statfs disk, folder picker
-- `lib/projclean.js`: per project caches (Node, Next, Vite, Python, Flutter, iOS, Android, Rust, .NET), git safety checks
-- `lib/cleaner.js`: machine wide cleanup targets per OS, official clean commands when installed, otherwise delete contents inside home or temp only
+- `core/platform.js`: shell per OS, kill process tree, open with app, sizes (du or walk), statfs disk, folder picker
+- `apps/projects/server/projclean.js`: per project caches (Node, Next, Vite, Python, Flutter, iOS, Android, Rust, .NET), git safety checks
+- `apps/system/server/cleaner.js`: machine wide cleanup targets per OS, official clean commands when installed, otherwise delete contents inside home or temp only
 
 ## Phase 6: git and live status
-- `lib/git.js`: non interactive git (GIT_TERMINAL_PROMPT=0), one queue per repo, porcelain v2 status, branches, log, stash, actions, AI commit message via claude -p haiku
-- `lib/ports.js`: listening processes mapped to projects by working folder
+- `apps/git/server/git.js`: non interactive git (GIT_TERMINAL_PROMPT=0), one queue per repo, porcelain v2 status, branches, log, stash, actions, AI commit message via claude -p haiku
+- `apps/projects/server/ports.js`: listening processes mapped to projects by working folder
 
 ## Phase 7: diff viewer and merge resolver
-- `public/diffview.js`: full screen diff viewer. Commit list, file list, split or unified diff with syntax and inline change marks, wrap, lazy file render, j/k between files
+- `apps/git/ui/diffview.js`: full screen diff viewer. Commit list, file list, split or unified diff with syntax and inline change marks, wrap, lazy file render, j/k between files
 - Compare any two points: base (parent, branch, tag, any commit) and target (uncommitted, branch, any commit). Shift click or the target button on a commit sets the base
 - Merge from the Git tab with a Preview (diff from merge base), conflict banner with Abort and Continue
 - Visual resolver: ours and theirs side by side per conflict, pick ours, theirs, both, base, or edit the result, then save and stage
-- `lib/git.js`: `history`, `compare`, `compareFile`, `mergeBase`, `opState`, `conflict`, `resolveFile`, `mergeAction`
+- `apps/git/server/git.js`: `history`, `compare`, `compareFile`, `mergeBase`, `opState`, `conflict`, `resolveFile`, `mergeAction`
 
 ## Phase 8: full screen editor and local cache engine
 - Full screen file editor: project file tree on the left, Wrap, Ask AI, Save and Minimize sit in the panel header before Close, no Back button (crumbs navigate)
-- `lib/cacheengine.js`: local cache engine. Keeps idle Claude chats warm past the API's 1h TTL limit by sending a forked, non persisted `claude -p --resume` ping just before the cache expires (every 4 min on 5 min TTL, 55 min on 1h TTL). Settings: on/off, TTL, keep warm 1/4/12/24h, daily cap, stop at break even. Stats in `~/.aion/cache-engine.json`
+- `apps/ai-agents/server/cacheengine.js`: local cache engine. Keeps idle Claude chats warm past the API's 1h TTL limit by sending a forked, non persisted `claude -p --resume` ping just before the cache expires (every 4 min on 5 min TTL, 55 min on 1h TTL). Settings: on/off, TTL, keep warm 1/4/12/24h, daily cap, stop at break even. Stats in `~/.aion/cache-engine.json`
 - `GET /api/cache-engine`: config, today's spend, per chat cost per ping, per hour, rest of window, break even hours, cold restore cost
 
 ## Phase 11: Kaggle
@@ -146,8 +178,8 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🖍️ Guide | `highlights` in the file, selection goes into the AI prompt |
 | 🔌 Sch → PCB | Footprints and nets synced, ratsnest shows what is left |
 | ✅ Checks | Open pins, missing footprint, unrouted, short, clearance |
-| 🛒 BOM | LCSC part per row, live stock and price, saved as `lcsc` on parts. `lib/circuit/lcsc.js`, `public/bom.js` |
-| 📏 Rules | `lib/circuit/rules.js`, printed by `design rules`. Net classes in `classes` of the design file |
+| 🛒 BOM | LCSC part per row, live stock and price, saved as `lcsc` on parts. `apps/circuit/server/lcsc.js`, `apps/circuit/ui/bom.js` |
+| 📏 Rules | `apps/circuit/server/rules.js`, printed by `design rules`. Net classes in `classes` of the design file |
 | 🧭 Router | `router.js` on exact gaps from `obstacles.js`, rip up and retry |
 | ✨ Copper quality | `quality.js` finds odd angles, width steps, jogs, off center ends. `align.js` lines parts up, `polish.js` redraws bad runs chain by chain. `trackGap` on the board and class `isolation` are kept by router, check and clean |
 | 🪭 Fanout | `fanout.js` holds the box around fine pitch parts, `design.fanout` has reach, width and gap. Check, router, quality and KiCad export relax there, isolation never |
@@ -159,7 +191,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 📤 Export | KiCad project, sch, pcb, netlist. Gerber, mask, silk, outline, drill. BOM, pick and place. Written to `export/` |
 | 📄 Sheets | `sheets.js`: all sheets sit side by side in one space, `sheets` in the `.ahsch` holds name, paper and origin. An item belongs to the sheet it lies on. Same label name joins nets over sheets. KiCad export writes one file per sheet |
 | 🖨️ PDF | `print.js` turns a design into layer art and page layout, `pdf.js` writes vector PDF and the SVG preview, `pdfexport.js` is the dialog |
-| 🎯 KiCad match | `public/circuit/labels.js` holds text and junction layout for canvas and export. Pour holes joined by `solidPolygons`, round tracks by `trackPieces` in `geometry.js` |
+| 🎯 KiCad match | `apps/circuit/shared/labels.js` holds text and junction layout for canvas and export. Pour holes joined by `solidPolygons`, round tracks by `trackPieces` in `geometry.js` |
 | ⏭️ Later | Altium and EasyEDA import, old KiCad `.lib`, SVG export, 4 layers |
 
 
@@ -177,48 +209,48 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 
 | Area | How |
 |---|---|
-| 〰️ Wires | `wirePins()` in `public/circuit/wire.js`: grid search around parts, keeps the netlist or falls back to labels |
+| 〰️ Wires | `wirePins()` in `apps/circuit/shared/wire.js`: grid search around parts, keeps the netlist or falls back to labels |
 | 🔎 Review | `localNets()` counts near pins joined only by labels |
 
 ## Phase 15: speed
 
 | Area | How |
 |---|---|
-| 🧵 Browser | `public/circuit/background.js` starts `task-worker.js` for route and clean. The result is dropped if the board changed |
-| 🖥️ Server | `lib/circuit/checker.js` keeps one `check-worker.js` alive and caches issues by file stamp |
+| 🧵 Browser | `apps/circuit/ui/background.js` starts `task-worker.js` for route and clean. The result is dropped if the board changed |
+| 🖥️ Server | `apps/circuit/server/checker.js` keeps one `check-worker.js` alive and caches issues by file stamp |
 | 📄 Files | Stay JSON. Parse is 1 to 2 ms, the time was in `check` |
 
 ## Phase 16: layout, design rules, export
 
 | Area | How |
 |---|---|
-| 🖥️ Layout | `.cv-bar` on top, `.cv-rail` left and right in `public/design.js`. `PANES`, `splitPanes()`, `paneTag()` drive the split view |
-| 📏 Profiles | `public/circuit/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
-| 📤 Export | `lib/circuit/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `aion.kicad_wks` |
+| 🖥️ Layout | `.cv-bar` on top, `.cv-rail` left and right in `apps/circuit/ui/design.js`. `PANES`, `splitPanes()`, `paneTag()` drive the split view |
+| 📏 Profiles | `apps/circuit/shared/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
+| 📤 Export | `apps/circuit/server/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `aion.kicad_wks` |
 | 🧪 Test project | `~/MyWork/Embedded/555-timer` |
-| ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `clearanceRules` in `export.js` |
-| 🗑️ Versions | `removeVersion()` in `lib/circuit/versions.js`, `askDelete()` in `public/versions.js` |
+| ⚡ Isolated supplies | `apps/circuit/shared/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `clearanceRules` in `export.js` |
+| 🗑️ Versions | `removeVersion()` in `apps/circuit/server/versions.js`, `askDelete()` in `apps/circuit/ui/versions.js` |
 
 ## Phase 17: open tasks closed
 
 | Area | How |
 |---|---|
-| 💲 Prices | `public/pricematch.js` picks a price for server and dialog, `DEFAULT_PRICES` in `lib/pricing.js` |
-| 🧹 Touch up | `public/circuit/touchup.js`: align, polish and route plus polish run on a copy, kept only if errors do not rise. All in `task-worker.js` |
-| 🛑 Drop guard | `landsOn()` in `public/circuit/overlap.js`, only new overlaps count |
-| 🔍 Compare | `diffSheets()` in `public/circuit/diffsheet.js`, `compareAll()` covers both split panes |
-| 🔌 Labels to wires | `wireLabels()` in `public/circuit/wire.js`, the netlist must stay the same |
-| 📐 Net classes | `public/classeditor.js` in the rules dialog, `lengths.js` for `match` |
-| 📥 Imports | `lib/circuit/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.aion/libraries/models`, `part.model` picks one |
-| 🔤 Silkscreen | `public/circuit/strokefont.js` draws refs and notes in Gerber |
+| 💲 Prices | `apps/ai-agents/shared/pricematch.js` picks a price for server and dialog, `DEFAULT_PRICES` in `apps/ai-agents/server/pricing.js` |
+| 🧹 Touch up | `apps/circuit/shared/touchup.js`: align, polish and route plus polish run on a copy, kept only if errors do not rise. All in `task-worker.js` |
+| 🛑 Drop guard | `landsOn()` in `apps/circuit/shared/overlap.js`, only new overlaps count |
+| 🔍 Compare | `diffSheets()` in `apps/circuit/shared/diffsheet.js`, `compareAll()` covers both split panes |
+| 🔌 Labels to wires | `wireLabels()` in `apps/circuit/shared/wire.js`, the netlist must stay the same |
+| 📐 Net classes | `apps/circuit/ui/classeditor.js` in the rules dialog, `lengths.js` for `match` |
+| 📥 Imports | `apps/circuit/server/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.aion/libraries/models`, `part.model` picks one |
+| 🔤 Silkscreen | `apps/circuit/shared/strokefont.js` draws refs and notes in Gerber |
 | 🌊 Pour | `computePour` in `pour.js` refills the changed box only, exports always fill fully |
 
 ## Phase 18: Sketch
 
 | Area | How |
 |---|---|
-| 🖌️ Open | `openSketch()` in `public/sketch.js`, or any button with `data-act="sketchOpen"`. One window, drawing kept in `localStorage` until attached |
-| 📎 Attach | `latestAttachTarget()` in `public/attach.js`: the chat it was opened from, else the last used chat, else a new run |
+| 🖌️ Open | `openSketch()` in `apps/painter/ui/sketch.js`, or any button with `data-act="sketchOpen"`. One window, drawing kept in `localStorage` until attached |
+| 📎 Attach | `latestAttachTarget()` in `apps/ai-agents/ui/attach.js`: the chat it was opened from, else the last used chat, else a new run |
 | 🖼️ Export | PNG at 2x, or SVG with the shapes in `<metadata>` so it opens again as an editable sketch |
 | 📁 Files | Files and Media menus open a picture or start a new sketch. Save never overwrites |
 
@@ -226,25 +258,25 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 
 | Area | How |
 |---|---|
-| 📄 File | `*.ahcase`, JSON. Schema in `public/enclosure/model.js`, units mm, origin is the board center |
-| 🧊 Engine | Manifold 4.0.0 in `public/vendor/manifold`. `build.js` runs in `worker.js` for the browser and in Node for the CLI |
+| 📄 File | `*.ahcase`, JSON. Schema in `apps/enclosure/shared/model.js`, units mm, origin is the board center |
+| 🧊 Engine | Manifold 4.0.0 in `apps/enclosure/vendor/manifold`. `build.js` runs in `worker.js` for the browser and in Node for the CLI |
 | 🔌 Board | `board.js` reads the PCB and its 3D parts. An item with `ref: J1` follows that part |
-| ✋ Edit | Case pane in `public/design.js`, `view.js` for handles, undo and saves, `panel.js` for fields |
-| 🤖 Agents | `bin/case.js`: `rules`, `show`, `board`, `shell`, `add`, `set`, `render`, `check`, `export`. Rules in `lib/enclosure/rules.js` |
+| ✋ Edit | Case pane in `apps/circuit/ui/design.js`, `view.js` for handles, undo and saves, `panel.js` for fields |
+| 🤖 Agents | `bin/case.js`: `rules`, `show`, `board`, `shell`, `add`, `set`, `render`, `check`, `export`. Rules in `apps/enclosure/server/rules.js` |
 | 🔍 Checks | `checks.js`: hits, closed connectors, loose pieces, bed size, overhang, thin walls |
-| 🖨️ Print | 3MF with colors and STL, `lib/enclosure/export.js`. Lid is flipped for the bed |
+| 🖨️ Print | 3MF with colors and STL, `apps/enclosure/server/export.js`. Lid is flipped for the bed |
 
 ## Phase 20: checks, own edits, agent eyes
 
 | Area | How |
 |---|---|
-| ✋ Own edits | `public/circuit/hand.js`: tracks and vias changed in the canvas get `hand`. `isKept()` (hand or locked) is respected by clean, polish and reroute, `--all` or "Clean my edits too" lets go |
+| ✋ Own edits | `apps/circuit/shared/hand.js`: tracks and vias changed in the canvas get `hand`. `isKept()` (hand or locked) is respected by clean, polish and reroute, `--all` or "Clean my edits too" lets go |
 | 🚨 Warnings | `newProblems()` compares the checks before and after a save, the toast has a Show button |
-| 🔍 ERC, DRC | Check button or K. `check` task in `task-worker.js`, side panel `renderChecks()` in `public/design.js`, `erc.js` finds joined supplies, joined outputs, loose wires and labels |
+| 🔍 ERC, DRC | Check button or K. `check` task in `task-worker.js`, side panel `renderChecks()` in `apps/circuit/ui/design.js`, `erc.js` finds joined supplies, joined outputs, loose wires and labels |
 | 🎯 Focus | `locate.js` turns an issue into items and spots, `focusIssue()` zooms and dims the rest. Colors are `--cv-sel`, `--cv-net`, `--cv-focus` in `app.css` |
 | 🖍️ Highlight | Only recolors, never wider than the track. `trackPart()` in `geometry.js` cuts one segment out of a rounded track |
 | 🧵 Follow width | Double tap a track runs `startFrom()`, the Follow box uses `followWidth()` (track, then pad, then net class) |
-| 👀 Render | `design render` in `lib/circuit/render.js` (PDF, PNG through `qlmanage`), `--3d` uses `renderBoard()` |
+| 👀 Render | `design render` in `apps/circuit/server/render.js` (PDF, PNG through `qlmanage`), `--3d` uses `renderBoard()` |
 | 🧊 3D shapes | `design models` lists shapes from `partShapes()`, new heatsink and wire link shapes |
 
 ## Phase 21: enclosure upgrade
@@ -254,6 +286,6 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | ⚡ Speed | `createCache()` and `kit.memo()` in `solids.js`. `build.js` keeps the finished base and lid, each item is one step on top. A step key is the key before it plus the tool id, so old results are never mixed |
 | 📨 Worker | Sends `parts` first, then `done` with the checks. Parts that did not change come as `same`. `codes` maps an item id to its pick code |
 | 🔩 Screws | `planClosing()` in `fasten.js` picks the screw, spots and extra room together |
-| 🎨 Render | Edge lines, floor and fill light in `public/circuit/gl3d.js`, colors in `palette.js` |
+| 🎨 Render | Edge lines, floor and fill light in `apps/circuit/ui/gl3d.js`, colors in `palette.js` |
 | 🔌 Ports | `ports.js` holds the cutout sizes, item type `port` |
 | 🧩 Extras | `extras.js`: rubber feet and button caps |

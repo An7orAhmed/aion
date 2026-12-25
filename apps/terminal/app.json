@@ -1,0 +1,12 @@
+{
+  "name": "Terminal",
+  "order": 50,
+  "server": "server/index.js",
+  "ui": "ui/terminal.js",
+  "styles": [
+    "ui/terminal.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

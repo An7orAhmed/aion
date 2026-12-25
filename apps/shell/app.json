@@ -1,0 +1,10 @@
+{
+  "name": "Shell",
+  "order": 0,
+  "styles": [
+    "ui/shell.css"
+  ],
+  "stylesLast": [
+    "ui/windows.css"
+  ]
+}

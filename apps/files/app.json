@@ -1,0 +1,15 @@
+{
+  "name": "Files",
+  "order": 40,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/files.css"
+  ],
+  "uses": [
+    "git",
+    "painter",
+    "projects",
+    "shell"
+  ]
+}

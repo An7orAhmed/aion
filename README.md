@@ -1,4 +1,4 @@
-<p align="center"><img src="public/favicon.svg" width="96" alt="AION"></p>
+<p align="center"><img src="apps/shell/ui/favicon.svg" width="96" alt="AION"></p>
 
 <h1 align="center">AION</h1>
 
@@ -22,7 +22,7 @@
 
 ## One identity
 
-Every chat answers as AION, whichever agent runs it. The name and persona live in `lib/identity.js`. Ask which model is behind it and it tells you what it knows.
+Every chat answers as AION, whichever agent runs it. The persona lives in `apps/ai-agents/agents/persona.md`. Ask which model is behind it and it tells you what it knows.
 
 ## Requirements
 
@@ -51,6 +51,18 @@ launchctl kickstart -k gui/$(id -u)/local.aion   # restart after code changes
 Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
 
 Coming from Agent Hub, the old name? Run `./service/install.sh` once. It replaces the old service and moves `~/.agent-hub` to `~/.aion`.
+
+## Structure
+
+```
+core/            kernel: loader, http, files, jobs
+apps/<id>/       one folder per app, drop one in to add it
+  app.json       name, nav, entry files
+  server/ ui/ shared/ agents/ library/
+~/.aion/         your data, never in git
+  knowledge/ lessons/ agents/
+  libraries/symbols footprints models
+```
 
 ## Project docs
 

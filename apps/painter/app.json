@@ -1,0 +1,12 @@
+{
+  "name": "Painter",
+  "order": 60,
+  "ui": "ui/sketch.js",
+  "styles": [
+    "ui/painter.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "shell"
+  ]
+}

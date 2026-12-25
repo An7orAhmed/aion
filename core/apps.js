@@ -1,0 +1,57 @@
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { httpError } from './files.js'
+
+const APPS_DIR = fileURLToPath(new URL('../apps/', import.meta.url))
+const PUBLIC_DIRS = new Set(['ui', 'shared', 'library', 'vendor'])
+const ID = /^[a-z][a-z0-9-]*$/
+const SHELL = 'shell'
+
+const apps = []
+
+async function readManifest(id) {
+  const manifest = JSON.parse(await fsp.readFile(path.join(APPS_DIR, id, 'app.json'), 'utf8'))
+  return { styles: [], stylesLast: [], uses: [], order: 100, ...manifest, id }
+}
+
+export async function loadApps() {
+  const entries = await fsp.readdir(APPS_DIR, { withFileTypes: true })
+  const found = await Promise.all(entries.filter(e => e.isDirectory() && ID.test(e.name)).map(e => readManifest(e.name).catch(error => {
+    console.error(`App ${e.name}: ${error.message}`)
+    return null
+  })))
+  for (const manifest of found.filter(Boolean).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))) {
+    const app = { manifest, server: {} }
+    if (manifest.server) {
+      try {
+        app.server = await import(new URL(`../apps/${manifest.id}/${manifest.server}`, import.meta.url))
+      } catch (error) {
+        console.error(`App ${manifest.id} did not load`, error)
+        app.error = error.message
+      }
+    }
+    apps.push(app)
+  }
+  return apps
+}
+
+const publicList = () => apps.map(({ manifest: { id, name, nav, ui }, error }) => ({ id, name, nav, ui, ...(error ? { error } : {}) }))
+
+async function indexPage() {
+  const html = await fsp.readFile(path.join(APPS_DIR, SHELL, 'ui', 'index.html'), 'utf8')
+  const linksOf = key => apps.flatMap(({ manifest }) => manifest[key].map(file => `  <link rel="stylesheet" href="/apps/${manifest.id}/${file}">`))
+  const links = [...linksOf('styles'), ...linksOf('stylesLast')]
+  return html.replace('  <!-- app styles -->', links.join('\n'))
+}
+
+export async function site(pathname) {
+  if (pathname === '/apps.json') return { text: JSON.stringify(publicList()), type: 'application/json' }
+  if (pathname === '/favicon.svg') return { file: path.join(APPS_DIR, SHELL, 'ui', 'favicon.svg') }
+  if (!pathname.startsWith('/apps/')) return { text: await indexPage(), type: 'text/html; charset=utf-8' }
+  const [id, folder, ...rest] = decodeURIComponent(pathname).slice('/apps/'.length).split('/')
+  const base = path.join(APPS_DIR, id, folder || '')
+  const file = path.resolve(base, ...rest)
+  if (!ID.test(id) || !PUBLIC_DIRS.has(folder) || !file.startsWith(base + path.sep)) throw httpError(403, 'Forbidden')
+  return { file }
+}

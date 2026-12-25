@@ -1,0 +1,22 @@
+{
+  "name": "Business",
+  "order": 120,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "business",
+      "label": "Business",
+      "icon": "store",
+      "order": 20,
+      "when": "businessEnabled"
+    }
+  ],
+  "styles": [
+    "ui/business.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "shell"
+  ]
+}
