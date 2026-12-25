@@ -1462,7 +1462,7 @@ export function renderTaskbar() {
 
   const winList = [...wins.values()].filter(r => r.el.isConnected)
   const popList = [...popouts.values()].filter(p => p.win && !p.win.closed)
-  const runList = (runProvider?.() || []).filter(r => !winList.some(w => w.runId === r.id) && !popList.some(p => p.runId === r.id))
+  const runList = (runProvider?.(new Set(popList.map(p => p.runId))) || []).filter(r => !winList.some(w => w.el.dataset.run === r.id) && !popList.some(p => p.runId === r.id))
 
   bar.hidden = false
   document.body.classList.add('has-taskbar')
@@ -1487,9 +1487,9 @@ export function renderTaskbar() {
   }).join('')
 
   const runItemsHtml = runList.map(r => {
-    return `<div class="tb-item minimized ${r.live ? 'live' : ''} ${r.alert ? `glow ${r.alert}` : ''}">
+    return `<div class="tb-item ${r.isOpen ? 'active' : 'minimized'} ${r.live ? 'live' : ''} ${r.alert ? `glow ${r.alert}` : ''}">
       <button class="tb-open" data-act="homeRestoreRun" data-id="${esc(r.id)}" title="${esc(r.title)}"><span class="tb-dot" style="background:${esc(r.color)}"></span><span class="ellipsis">${esc(r.name)}</span></button>
-      <button class="tb-x" data-act="homeDropRun" data-id="${esc(r.id)}" title="Dismiss" aria-label="Dismiss ${esc(r.name)}">${icon('x')}</button>
+      ${r.live ? '' : `<button class="tb-x" data-act="homeDropRun" data-id="${esc(r.id)}" title="Dismiss" aria-label="Dismiss ${esc(r.name)}">${icon('x')}</button>`}
     </div>`
   }).join('')
 

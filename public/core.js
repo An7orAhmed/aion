@@ -1,6 +1,6 @@
 import { prefs } from './prefs.js'
 import { icon } from './icons.js'
-import { dockWinBtns, hasFloatingWindows, setPopup } from './dockwin.js'
+import { dockWinBtns, hasFloatingWindows, renderTaskbar, setPopup } from './dockwin.js'
 
 export const $ = (sel, root = document) => root.querySelector(sel)
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
@@ -126,6 +126,7 @@ export function closeLayer() {
   closeHandler = null
   $('#layer').innerHTML = ''
   document.body.classList.remove('has-dock', 'dock-floating')
+  renderTaskbar()
 }
 
 export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '', newWindow = false } = {}) {

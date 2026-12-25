@@ -7,7 +7,7 @@ import { askPrompt } from './editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { bindSlashCommands } from './slash.js'
-import { dockWinBtns, syncPopupBtns, focusWindowByKey, updateWindowMeta } from './dockwin.js'
+import { dockWinBtns, syncPopupBtns, focusWindowByKey, renderTaskbar, updateWindowMeta } from './dockwin.js'
 
 export const PERM_LABELS = {
   claude: { auto: 'Auto', acceptEdits: 'Edits', plan: 'Plan only', bypassPermissions: 'Full access' },
@@ -557,6 +557,7 @@ export async function openRunDrawer(id) {
   if (!r) return toast('Run not found', 'bad')
   const d = drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' })
   d.dataset.run = id
+  renderTaskbar()
   await Promise.all([loadEvents(id).catch(() => {}), loadOptions().catch(() => null)])
   const body = $('.drawer-body', d)
   if (!body || !d.isConnected || getRunMeta(id) == null) return

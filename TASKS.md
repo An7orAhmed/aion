@@ -302,6 +302,7 @@
 - [x] Quick cleanup button on the My PC card, orphans listed before they are stopped
 - [ ] Linux check of terminal and orphan search
 - [ ] Windows terminal
+- [x] Running chats always sit in the taskbar, finished ones leave when closed
 
 ## Learn removed, web icons
 - [x] Learn page, project tab, template, AI setting and API removed. Old study folders stay on disk as normal projects

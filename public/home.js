@@ -3,9 +3,10 @@ import { $, $$, esc, api, ago, bytes, run, modal, drawer, closeLayer, empty, toa
 import { on, state, dot, agentOf, pages } from './shared.js'
 import { typeBadge } from './types.js'
 import { createCanvas } from './canvas.js'
-import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared, getRunMeta } from './live.js'
+import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from './live.js'
 import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from './runs.js'
+import { dropFromTray, keepInTray, trayRuns } from './runtray.js'
 import { mountChatHead } from './chathead.js'
 import './clone.js'
 import { addKaggleTab } from './kaggle.js'
@@ -477,7 +478,6 @@ function render() {
   const q = (state.ui.homeQ || '').toLowerCase().trim()
   $('#nodes').innerHTML = centerHtml() + groups.map(g => groupHtml(g, q)).join('') + visibleProjects().map(p => projectHtml(p, q)).join('')
   renderLinks()
-  paintDock()
 }
 
 function settle(key) {
@@ -515,42 +515,36 @@ function bbox() {
   return { x: Math.min(...xs) - NODE_W / 2, y: Math.min(...ys) - 60, w: Math.max(...xs) - Math.min(...xs) + NODE_W, h: Math.max(...ys) - Math.min(...ys) + 140 }
 }
 
-const minRuns = () => (state.ui.minRuns ||= []).filter(id => getRunMeta(id))
-const runSign = r => `${r.status}:${r.turns || 0}:${r.asks?.length || 0}`
-const runAlert = r => r.asks?.length ? 'ask' : ['failed', 'interrupted'].includes(r.status) ? 'bad' : r.status === 'done' ? 'ok' : ''
-
 function minimizeRun(except) {
   const id = $('#layer .drawer.run-drawer')?.dataset.run
   if (!id || id === except) return
   closeLayer()
-  state.ui.minRuns = [id, ...minRuns().filter(x => x !== id)].slice(0, 8)
-  state.ui.minSeen = { ...state.ui.minSeen, [id]: runSign(getRunMeta(id)) }
-  paintDock()
+  keepInTray(id)
 }
 
 function openRun(id) {
   minimizeRun(id)
-  state.ui.minRuns = minRuns().filter(x => x !== id)
-  paintDock()
   openRunDrawer(id)
 }
 
-function taskbarRuns() {
-  return minRuns().map(id => {
-    const r = getRunMeta(id)
+function toggleRun(id) {
+  if ($('#layer .drawer.run-drawer')?.dataset.run === id) minimizeRun()
+  else openRun(id)
+}
+
+function dropRun(id) {
+  if ($('#layer .drawer.run-drawer')?.dataset.run === id) closeLayer()
+  dropFromTray(id)
+}
+
+function taskbarRuns(poppedIds) {
+  return trayRuns(poppedIds).map(({ run: r, isOpen, isLive: live, alert }) => {
     const name = data?.projects.find(x => x.path === r.project)?.name || String(r.project || '').split('/').pop() || r.title
-    const alert = runSign(r) !== state.ui.minSeen?.[id] && runAlert(r)
-    return { id, name, title: r.title, color: agentOf(r.agent).color, live: ACTIVE.has(r.status), alert }
+    return { id: r.id, name, title: r.title, color: agentOf(r.agent).color, live, isOpen, alert }
   })
 }
 
 setTaskbarRunProvider(taskbarRuns)
-
-function paintDock() {
-  const dock = $('#mindock')
-  if (dock) dock.hidden = true
-  renderTaskbar()
-}
 
 function openPanel(path, tab, { forceDock = false } = {}) {
   const p = data?.projects.find(x => x.path === path)
@@ -613,6 +607,7 @@ async function load() {
   data = w
   setProcs(w.procs)
   setExternal(w.external)
+  renderTaskbar()
   if (!getSystem()) setSystem(w.system)
   layout(w.projects)
   render()
@@ -645,7 +640,6 @@ pages.home = async main => {
       </div>
     </div>
     <div class="canvas-loading" id="cload"><div class="loader-orbit"><span></span><span></span><span></span>${icon('laptop')}</div><div class="small muted">Loading projects</div></div>
-    <div class="hud bl min-dock" id="mindock" hidden></div>
     <aside class="ppanel" id="ppanel" hidden></aside>
   </div>`
   main.classList.add('canvas-page')
@@ -866,11 +860,8 @@ on('homeMedia', async el => {
   await run(api('/api/workspace/media', { method: 'POST', body: { path: el.dataset.path, media } }), media ? 'Marked as media' : 'Unmarked media')
   await load()
 })
-on('homeRestoreRun', el => openRun(el.dataset.id))
-on('homeDropRun', el => {
-  state.ui.minRuns = minRuns().filter(x => x !== el.dataset.id)
-  paintDock()
-})
+on('homeRestoreRun', el => toggleRun(el.dataset.id))
+on('homeDropRun', el => dropRun(el.dataset.id))
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
 on('homeFit', () => data && canvas?.fit(bbox()))
 function applyPositions(next, nextCollapsed = [...collapsed]) {

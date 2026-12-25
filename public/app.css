@@ -2768,6 +2768,7 @@ body.has-taskbar:not(.popout-mode) .toasts { bottom: calc(58px + var(--term-h));
   border-style: dashed;
 }
 .tb-item.minimized:hover { opacity: 1; }
+.tb-item.live .tb-open { padding-right: 10px; }
 .tb-item.live .tb-dot { animation: tb-blink 1.4s ease-in-out infinite; }
 .tb-item.glow.ok { border-color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent); }
 .tb-item.glow.bad { border-color: var(--bad); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
