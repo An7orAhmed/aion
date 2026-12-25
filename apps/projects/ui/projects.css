@@ -126,6 +126,9 @@ body.has-dock .home .ppanel { display: none; }
   body.has-dock .home .hud.tr { right: 16px; }
   body.has-dock .home .min-dock { max-width: calc(100% - 32px); }
 }
+@media (max-width: 520px) {
+  .home .hud.tl { top: 60px; }
+}
 .snode.side-r { transform: translate(0, -50%); }
 .snode.side-l { transform: translate(-100%, -50%); }
 #sats .snode { z-index: 1; }

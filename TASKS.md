@@ -495,3 +495,6 @@
 ## Smooth pour edges
 - [x] Pour edges, necks and thermal gaps are true arcs and lines, same shape on canvas, print and Gerber
 - [ ] Faster refill after a move, edge fitting runs on the whole pour
+
+## Home theme toggle
+- [x] Light and dark toggle in the Home header, goes back to the last used theme of each mode

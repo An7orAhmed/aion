@@ -8,6 +8,7 @@ import { renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
 import { mountChatHead } from '../../ai-agents/ui/chathead.js'
+import { nextModeTheme, setTheme } from '../../system/ui/appearance.js'
 import '../../git/ui/clone.js'
 import { addKaggleTab } from '../../kaggle/ui/kaggle.js'
 import { addCircuitTab } from '../../circuit/ui/design.js'
@@ -619,6 +620,12 @@ async function load() {
   return w
 }
 
+function themeToggleHtml() {
+  const [, , label, mode] = nextModeTheme()
+  const title = `Switch to ${label}`
+  return `<button class="btn icon" data-act="homeTheme" title="${title}" aria-label="${title}">${icon(mode === 'light' ? 'sun' : 'moon')}</button>`
+}
+
 pages.home = async main => {
   positions = readLayout()
   collapsed = readCollapsed()
@@ -638,6 +645,7 @@ pages.home = async main => {
         <button class="btn icon" data-act="homeLayouts" title="Saved layouts">${icon('layers')}</button>
         <button class="btn icon" data-act="homeLayout" title="Reset layout">${icon('grid')}</button>
       </div>
+      ${themeToggleHtml()}
     </div>
     <div class="canvas-loading" id="cload"><div class="loader-orbit"><span></span><span></span><span></span>${icon('laptop')}</div><div class="small muted">Loading projects</div></div>
     <aside class="ppanel" id="ppanel" hidden></aside>
@@ -870,6 +878,11 @@ on('homeMedia', async el => {
 on('homeRestoreRun', el => toggleRun(el.dataset.id))
 on('homeDropRun', el => dropRun(el.dataset.id))
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
+on('homeTheme', el => {
+  setTheme(nextModeTheme()[0])
+  el.outerHTML = themeToggleHtml()
+  $('[data-act="homeTheme"]')?.focus()
+})
 on('homeFit', () => data && canvas?.fit(bbox()))
 function applyPositions(next, nextCollapsed = [...collapsed]) {
   positions = next

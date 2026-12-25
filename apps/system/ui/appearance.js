@@ -106,10 +106,21 @@ export function applyAccent(theme = currentTheme()) {
   root.style.setProperty('--hud', savedAccent('jarvis') || THEME_DEFAULTS.jarvis)
 }
 
+const modeOf = theme => isLightTheme(theme) ? 'light' : 'dark'
+const rememberTheme = theme => localStorage.setItem(`theme.${modeOf(theme)}`, theme)
+
 export function setTheme(name) {
+  rememberTheme(currentTheme())
+  rememberTheme(name)
   root.dataset.theme = name
   localStorage.setItem('theme', name)
   applyAccent(name)
+}
+
+export function nextModeTheme() {
+  const mode = isLightTheme(currentTheme()) ? 'dark' : 'light'
+  const last = localStorage.getItem(`theme.${mode}`)
+  return THEMES.find(([id, , , themeMode]) => id === last && themeMode === mode) || THEMES.find(([id]) => id === mode)
 }
 
 export function setAccent(color, theme = currentTheme()) {
