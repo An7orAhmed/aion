@@ -104,57 +104,35 @@ function zonesAbove(pcb, pourDef) {
   return order.slice(own + 1).filter(pour => pour.points && pour.net !== pourDef.net)
 }
 
-function squaredDistances(isTarget, cols, rows) {
-  const [far, longest] = [1e12, Math.max(cols, rows)]
-  const field = Float64Array.from({ length: cols * rows }, (_, index) => isTarget(index) ? 0 : far)
-  const [line, hull, bounds] = [new Float64Array(longest), new Int32Array(longest), new Float64Array(longest + 1)]
-  const sweep = (count, start, stride) => {
-    for (let i = 0; i < count; i++) line[i] = field[start + i * stride]
-    let last = 0
-    hull[0] = 0
-    bounds[0] = -Infinity
-    bounds[1] = Infinity
-    for (let i = 1; i < count; i++) {
-      let cut = 0
-      do {
-        const j = hull[last]
-        cut = (line[i] + i * i - line[j] - j * j) / (2 * i - 2 * j)
-      } while (cut <= bounds[last] && --last >= 0)
-      hull[++last] = i
-      bounds[last] = cut
-      bounds[last + 1] = Infinity
-    }
-    for (let i = 0, k = 0; i < count; i++) {
-      while (bounds[k + 1] < i) k++
-      field[start + i * stride] = (i - hull[k]) ** 2 + line[hull[k]]
+const CELL = 1
+const cellKey = (column, row) => column * 10000 + row
+
+function bucketsOf(boxes) {
+  const buckets = new Map()
+  for (const box of boxes) {
+    for (let column = Math.floor(box.minX / CELL); column <= Math.floor(box.maxX / CELL); column++) {
+      for (let row = Math.floor(box.minY / CELL); row <= Math.floor(box.maxY / CELL); row++) {
+        const key = cellKey(column, row)
+        const bucket = buckets.get(key)
+        if (bucket) bucket.push(box)
+        else buckets.set(key, [box])
+      }
     }
   }
-  for (let column = 0; column < cols; column++) sweep(rows, column, cols)
-  for (let row = 0; row < rows; row++) sweep(cols, row * cols, 1)
-  return field
+  return (x, y) => buckets.get(cellKey(Math.floor(x / CELL), Math.floor(y / CELL))) || []
 }
 
-const thinReach = (step, minWidth) => minWidth / 2 + step / 2
-
-function dropThinCopper(sdf, cols, rows, step, minWidth) {
-  const reach = thinReach(step, minWidth)
-  const toEdge = squaredDistances(index => sdf[index] <= 0, cols, rows)
-  const toCore = squaredDistances(index => toEdge[index] * step * step >= reach * reach, cols, rows)
-  for (let index = 0; index < sdf.length; index++) sdf[index] = Math.min(sdf[index], reach + Math.SQRT2 * step - Math.sqrt(toCore[index]) * step)
-}
-
-function thinWindow(raw, thin, cols, rows, step, minWidth, [x0, x1, y0, y1]) {
-  const margin = Math.ceil(thinReach(step, minWidth) * 2 / step) + 4
-  const grow = ([left, right, top, bottom], by) => [Math.max(0, left - by), Math.min(cols - 1, right + by), Math.max(0, top - by), Math.min(rows - 1, bottom + by)]
-  const touched = grow([x0, x1, y0, y1], margin)
-  const [left, right, top, bottom] = grow(touched, margin)
-  const width = right - left + 1
-  const patch = new Float32Array(width * (bottom - top + 1))
-  for (let row = top; row <= bottom; row++) patch.set(raw.subarray(row * cols + left, row * cols + right + 1), (row - top) * width)
-  dropThinCopper(patch, width, bottom - top + 1, step, minWidth)
-  for (let row = touched[2]; row <= touched[3]; row++) {
-    const from = (row - top) * width - left
-    thin.set(patch.subarray(from + touched[0], from + touched[1] + 1), row * cols + touched[0])
+function distanceToRings(rings, reach) {
+  const near = bucketsOf(rings.flatMap(ring => ring.map((a, index) => {
+    const b = ring[(index + 1) % ring.length]
+    return { a, b, minX: Math.min(a[0], b[0]) - reach, maxX: Math.max(a[0], b[0]) + reach, minY: Math.min(a[1], b[1]) - reach, maxY: Math.max(a[1], b[1]) + reach }
+  })))
+  return (x, y) => {
+    let least = reach * reach
+    for (const { a, b, minX, maxX, minY, maxY } of near(x, y)) {
+      if (x >= minX && x <= maxX && y >= minY && y <= maxY) least = Math.min(least, segDistSq(x, y, a[0], a[1], b[0], b[1]))
+    }
+    return Math.sqrt(least)
   }
 }
 
@@ -219,32 +197,23 @@ const MS_TABLE = [
   []
 ]
 
-function extractSmoothContours(sdf, cols, rows, ox, oy, step) {
+function extractContours(sdf, cols, rows, ox, oy, step, valueAt) {
   const stride = cols + 1
   const edgeNext = new Map()
   const edgePos = new Map()
 
   const frac = (a, b) => Math.max(0.002, Math.min(0.998, a / (a - b)))
 
+  const vertical = stride * (rows + 1)
   const edgeKeyAndPos = (gx, gy, side, v0, v1, v2, v3) => {
-    if (side === 0) {
-      const k = `h:${gy}:${gx}`
-      if (!edgePos.has(k)) edgePos.set(k, [r3(ox + (gx + frac(v0, v1)) * step), r3(oy + gy * step)])
-      return k
+    const key = side === 0 ? gy * stride + gx : side === 2 ? (gy + 1) * stride + gx : vertical + gy * stride + (side === 1 ? gx + 1 : gx)
+    if (!edgePos.has(key)) {
+      const along = side === 0 ? frac(v0, v1) : side === 1 ? frac(v1, v2) : side === 2 ? frac(v3, v2) : frac(v0, v3)
+      edgePos.set(key, side % 2
+        ? [ox + (side === 1 ? gx + 1 : gx) * step, oy + (gy + along) * step]
+        : [ox + (gx + along) * step, oy + (side === 2 ? gy + 1 : gy) * step])
     }
-    if (side === 1) {
-      const k = `v:${gy}:${gx + 1}`
-      if (!edgePos.has(k)) edgePos.set(k, [r3(ox + (gx + 1) * step), r3(oy + (gy + frac(v1, v2)) * step)])
-      return k
-    }
-    if (side === 2) {
-      const k = `h:${gy + 1}:${gx}`
-      if (!edgePos.has(k)) edgePos.set(k, [r3(ox + (gx + frac(v3, v2)) * step), r3(oy + (gy + 1) * step)])
-      return k
-    }
-    const k = `v:${gy}:${gx}`
-    if (!edgePos.has(k)) edgePos.set(k, [r3(ox + gx * step), r3(oy + (gy + frac(v0, v3)) * step)])
-    return k
+    return key
   }
 
   const addSeg = (kFrom, kTo) => {
@@ -265,9 +234,9 @@ function extractSmoothContours(sdf, cols, rows, ox, oy, step) {
       if (code === 0 || code === 15) continue
       let pairs = MS_TABLE[code]
       if (!pairs) {
-        const center = (v0 + v1 + v2 + v3) * 0.25 > 0
-        if (code === 5) pairs = center ? [[3, 2], [1, 0]] : [[3, 0], [1, 2]]
-        else pairs = center ? [[0, 3], [2, 1]] : [[0, 1], [2, 3]]
+        const isJoined = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].every(along => valueAt(ox + (gx + along) * step, oy + (gy + (code === 5 ? along : 1 - along)) * step) > 0)
+        if (code === 5) pairs = isJoined ? [[3, 2], [1, 0]] : [[3, 0], [1, 2]]
+        else pairs = isJoined ? [[0, 3], [2, 1]] : [[0, 1], [2, 3]]
       }
       for (let p = 0; p < pairs.length; p++) {
         const kA = edgeKeyAndPos(gx, gy, pairs[p][0], v0, v1, v2, v3)
@@ -294,10 +263,7 @@ function extractSmoothContours(sdf, cols, rows, ox, oy, step) {
       if (next === start) break
       cur = next
     }
-    if (loop.length >= 3) {
-      const simplified = simplifyRing(loop, Math.min(0.02, step * 0.08))
-      if (simplified.length >= 3) rings.push(simplified)
-    }
+    if (loop.length >= 3) rings.push(loop)
   }
   return rings
 }
@@ -313,36 +279,112 @@ function pourSignature(pcb, pourDef, step) {
   ])
 }
 
-function refineRing(ring, limitAt) {
-  const [piece, probe] = [0.06, 0.004]
-  const settled = ring.flatMap((a, index) => {
-    const b = ring[(index + 1) % ring.length]
-    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / piece))
-    return Array.from({ length: count }, (_, part) => {
-      let [x, y] = [a[0] + (b[0] - a[0]) * part / count, a[1] + (b[1] - a[1]) * part / count]
-      for (let pass = 0; pass < 4; pass++) {
-        const short = 0.008 - limitAt(x, y)
-        if (short <= 0) break
-        const [gx, gy] = [limitAt(x + probe, y) - limitAt(x - probe, y), limitAt(x, y + probe) - limitAt(x, y - probe)]
-        const slope = Math.hypot(gx, gy)
-        if (slope < 1e-6) break
-        x += gx / slope * short
-        y += gy / slope * short
+function openNarrowGaps(sdf, copperAt, { cols, rows, ox, oy, step }) {
+  const stride = cols + 1
+  const closed = []
+  for (let gy = 0; gy <= rows; gy++) {
+    for (let gx = 0; gx <= cols; gx++) {
+      const index = gy * stride + gx
+      const value = sdf[index]
+      if (value <= 0 || value >= step) continue
+      for (const [dx, dy] of [[1, 0], [0, 1]]) {
+        if (gx + dx > cols || gy + dy > rows) continue
+        const other = sdf[index + dx + dy * stride]
+        if (other <= 0 || value + other >= step) continue
+        const open = step - value - other
+        const count = Math.ceil(open / 0.02) + 1
+        const isSplit = Array.from({ length: count }, (_, part) => value + open * (part + 0.5) / count).some(along => copperAt(ox + gx * step + dx * along, oy + gy * step + dy * along) < 0)
+        if (isSplit) closed.push(value < other ? index : index + dx + dy * stride)
       }
-      return [r3(x), r3(y)]
-    })
-  })
-  return simplifyRing(settled, 0.002)
+    }
+  }
+  for (const index of closed) sdf[index] = -0.001
 }
 
-export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, exact = false } = {}) {
+function cornerBetween(a, b) {
+  const cross = a.nx * b.ny - a.ny * b.nx
+  if (a.nx * b.nx + a.ny * b.ny > 0.9 || Math.abs(cross) < 0.1) return null
+  const [alongA, alongB] = [a.nx * a.x + a.ny * a.y, b.nx * b.x + b.ny * b.y]
+  const [x, y] = [(alongA * b.ny - alongB * a.ny) / cross, (a.nx * alongB - b.nx * alongA) / cross]
+  return Math.max(Math.hypot(x - a.x, y - a.y), Math.hypot(x - b.x, y - b.y)) < 0.3 ? [x, y] : null
+}
+
+function crossing([ax, ay], [bx, by], [cx, cy], [dx, dy]) {
+  const [ux, uy, vx, vy] = [bx - ax, by - ay, dx - cx, dy - cy]
+  const cross = ux * vy - uy * vx
+  if (Math.abs(cross) < 1e-12) return null
+  const along = ((cx - ax) * vy - (cy - ay) * vx) / cross
+  const across = ((cx - ax) * uy - (cy - ay) * ux) / cross
+  return along > 0 && along < 1 && across > 0 && across < 1 ? [r3(ax + ux * along), r3(ay + uy * along)] : null
+}
+
+function dropFolds(ring) {
+  const [span, longest] = [12, 0.5]
+  const points = [...ring]
+  for (let index = 0; index < points.length; index++) {
+    const at = offset => points[(index + offset) % points.length]
+    let length = 0
+    for (let ahead = 2; ahead <= Math.min(span, points.length / 2 - 1) && length < longest; ahead++) {
+      length += Math.hypot(at(ahead)[0] - at(ahead - 1)[0], at(ahead)[1] - at(ahead - 1)[1])
+      const meet = crossing(at(0), at(1), at(ahead), at(ahead + 1))
+      if (!meet) continue
+      const folded = new Set(Array.from({ length: ahead }, (_, step) => at(step + 1)))
+      const start = at(0)
+      const rest = points.filter(point => !folded.has(point))
+      rest.splice(rest.indexOf(start) + 1, 0, meet)
+      points.splice(0, points.length, ...rest)
+      index = Math.max(-1, rest.indexOf(start) - 1)
+      break
+    }
+  }
+  return points
+}
+
+function fitRing(ring, copperAt, level) {
+  const [piece, probe, reach, settled] = [0.09, 0.002, 0.1, 0.002]
+  const fit = (x, y) => {
+    for (let pass = 0; ; pass++) {
+      const value = copperAt(x, y)
+      const short = level - value
+      const [gx, gy] = [copperAt(x + probe, y) - value, copperAt(x, y + probe) - value]
+      const slope = Math.hypot(gx, gy)
+      if (Math.abs(short) < settled || pass === 6 || slope < probe / 2) return { x, y, nx: gx / (slope || 1), ny: gy / (slope || 1), isSettled: short < settled }
+      const move = Math.max(-reach, Math.min(reach, short)) / slope
+      x += gx * move
+      y += gy * move
+    }
+  }
+  const fitted = ring.flatMap((a, index) => {
+    const b = ring[(index + 1) % ring.length]
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / piece))
+    return Array.from({ length: count }, (_, part) => fit(a[0] + (b[0] - a[0]) * part / count, a[1] + (b[1] - a[1]) * part / count))
+  })
+  const kept = fitted.filter(point => point.isSettled)
+  const points = kept.length > 2 ? kept : fitted
+  const floor = level - 0.004
+  const between = (a, b, depth) => {
+    const corner = cornerBetween(a, b)
+    if (corner && copperAt(...corner) >= floor) return [corner]
+    const span = Math.hypot(b.x - a.x, b.y - a.y)
+    if (!depth || span < 0.01) return []
+    const count = Math.max(2, Math.ceil(span / 0.05))
+    const isClear = Array.from({ length: count - 1 }, (_, part) => (part + 1) / count).every(along => copperAt(a.x + (b.x - a.x) * along, a.y + (b.y - a.y) * along) >= floor)
+    if (isClear) return []
+    const middle = fit((a.x + b.x) / 2, (a.y + b.y) / 2)
+    return middle.isSettled ? [...between(a, middle, depth - 1), [middle.x, middle.y], ...between(middle, b, depth - 1)] : []
+  }
+  const sharp = points.flatMap((point, index) => [[point.x, point.y], ...between(point, points[(index + 1) % points.length], 4)])
+  return dropFolds(simplifyRing(sharp, 0.002).map(point => point.map(r3)))
+}
+
+export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } = {}) {
   const ox = pcb.outline?.x ?? 0
   const oy = pcb.outline?.y ?? 0
   const ow = Math.max(4, pcb.outline?.w || 50)
   const oh = Math.max(4, pcb.outline?.h || 40)
   const effStep = Math.max(0.15, Math.min(0.25, ow * oh > 8000 ? 0.25 : Math.min(step, 0.2)))
 
-  const sig = useCache ? pourSignature(pcb, pourDef, effStep) + exact : ''
+  const sig = useCache ? pourSignature(pcb, pourDef, effStep) : ''
   if (useCache && pourCache.has(sig)) return pourCache.get(sig)
 
   const cols = Math.max(4, Math.ceil(ow / effStep))
@@ -350,7 +392,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const stride = cols + 1
   const vCount = stride * (rows + 1)
   const zones = zonesAbove(pcb, pourDef)
-  const fillKey = useCache && !exact ? JSON.stringify([ox, oy, ow, oh, pcb.outline?.radius, pcb.outline?.notches, effStep, pourDef, zones]) : ''
+  const fillKey = useCache ? JSON.stringify([ox, oy, ow, oh, pcb.outline?.radius, pcb.outline?.notches, effStep, pourDef, zones]) : ''
   const known = fillCache.get(fillKey)
 
   const bx0 = (pourDef.bounds?.x ?? ox) + pourDef.edgeClearance
@@ -362,20 +404,15 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const edgeDistance = outlineProbe(pcb.outline)
   const zoneDistance = pourDef.points && ringProbe(pourDef.points)
 
+  const baseAt = (x, y) => {
+    const inset = zoneDistance ? zoneDistance(x, y) : sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
+    return shaped || zoneDistance ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
+  }
   const base = known?.base || new Float32Array(vCount)
   if (!known) for (let gy = 0; gy <= rows; gy++) {
-    const y = oy + gy * effStep
-    const rowOff = gy * stride
-    for (let gx = 0; gx <= cols; gx++) {
-      const x = ox + gx * effStep
-      const inset = zoneDistance ? zoneDistance(x, y) : sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
-      base[rowOff + gx] = shaped || zoneDistance ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
-    }
+    for (let gx = 0; gx <= cols; gx++) base[gy * stride + gx] = baseAt(ox + gx * effStep, oy + gy * effStep)
   }
 
-  const cell = 1
-  const limits = new Map()
-  const cellsOf = (low, high) => Array.from({ length: Math.floor(high / cell) - Math.floor(low / cell) + 1 }, (_, index) => Math.floor(low / cell) + index)
   const wholeGrid = [0, cols, 0, rows]
   const gridBox = ({ minX, maxX, minY, maxY }) => [
     Math.max(0, Math.floor((minX - ox) / effStep)), Math.min(cols, Math.ceil((maxX - ox) / effStep)),
@@ -384,11 +421,6 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const cuts = new Map()
   const cut = (shape, minX, maxX, minY, maxY, fn) => cuts.set(shape.join(), { minX, maxX, minY, maxY, fn })
   const applyRect = (sdf, { minX, maxX, minY, maxY, fn }, within = wholeGrid) => {
-    if (exact) for (const column of cellsOf(minX, maxX)) for (const row of cellsOf(minY, maxY)) {
-      const key = `${column},${row}`
-      if (!limits.has(key)) limits.set(key, [])
-      limits.get(key).push({ minX, maxX, minY, maxY, fn })
-    }
     const [left, right, top, bottom] = gridBox({ minX, maxX, minY, maxY })
     const [gx0, gx1, gy0, gy1] = [Math.max(left, within[0]), Math.min(right, within[1]), Math.max(top, within[2]), Math.min(bottom, within[3])]
     for (let gy = gy0; gy <= gy1; gy++) {
@@ -402,17 +434,17 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     }
   }
 
-  for (const ko of pourDef.keepouts) {
-    const kx0 = ko.x, ky0 = ko.y, kx1 = ko.x + ko.w, ky1 = ko.y + ko.h
-    const kr = ko.radius ?? 0.5
-    cut(['keepout', kx0, ky0, kx1, ky1, kr], kx0 - effStep, kx1 + effStep, ky0 - effStep, ky1 + effStep, (x, y) => -sdfInsideRoundedRect(x, y, kx0, ky0, kx1, ky1, kr))
-  }
-
   const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
   const isolationGap = createIsolation(pcb)
   const clearanceTo = net => Math.max(netClearance(pcb, net, ownClearance), isolationGap(pourDef.net, net))
-  const padMargin = effStep * 1.5
+  const halfWidth = pourDef.minWidth / 2
+  const padMargin = effStep * 1.5 + halfWidth
   const { holeToPour, minEdgeClearance } = fabRules(pcb)
+  for (const ko of pourDef.keepouts) {
+    const kx0 = ko.x, ky0 = ko.y, kx1 = ko.x + ko.w, ky1 = ko.y + ko.h
+    const kr = ko.radius ?? 0.5
+    cut(['keepout', kx0, ky0, kx1, ky1, kr], kx0 - padMargin, kx1 + padMargin, ky0 - padMargin, ky1 + padMargin, (x, y) => -sdfInsideRoundedRect(x, y, kx0, ky0, kx1, ky1, kr))
+  }
   for (const { net, points, clearance } of zones) {
     const probe = ringProbe(points)
     const gap = Math.max(clearanceTo(net), clearance)
@@ -448,7 +480,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   for (const track of pcb.tracks || []) {
     if (track.layer !== pourDef.layer || !track.points || track.points.length < 2) continue
     const isSame = Boolean(track.net && track.net === pourDef.net)
-    const pts = tessellateTrack(track.points, trackCornerRadius(track), exact ? 0.003 : 0.025)
+    const pts = tessellateTrack(track.points, trackCornerRadius(track), 0.003)
     if (isSame) {
       for (let i = 0; i < pts.length; i++) sameNetSeeds.push(pts[i])
       continue
@@ -471,6 +503,19 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     cut(['via', via.x, via.y, r], via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
   }
 
+  const spokeHalf = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
+  const spokesSurvive = spokeHalf >= halfWidth + effStep / 2
+  const reliefs = ownPads.map(([pad, rx, ry]) => {
+    const gap = pourDef.thermalGap
+    const m = gap + padMargin
+    const fn = (x, y) => {
+      const away = padDist(x, y, pad)
+      return Math.max(away - gap, 0.04 - away, spokeHalf - Math.abs(x - pad.x), spokeHalf - Math.abs(y - pad.y))
+    }
+    return { pad, rx, ry, minX: pad.x - rx - m, maxX: pad.x + rx + m, minY: pad.y - ry - m, maxY: pad.y + ry + m, fn }
+  })
+  if (spokesSurvive) for (const { pad, rx, ry, minX, maxX, minY, maxY, fn } of reliefs) cut(['relief', pad.x, pad.y, rx, ry, pad.shape], minX, maxX, minY, maxY, fn)
+
   const changed = known && [...cuts].filter(([key]) => !known.cuts.has(key)).concat([...known.cuts].filter(([key]) => !cuts.has(key))).map(([, box]) => gridBox(box)).filter(([left, right, top, bottom]) => left <= right && top <= bottom)
   const dirty = changed?.length ? [Math.min(...changed.map(box => box[0])), Math.max(...changed.map(box => box[1])), Math.min(...changed.map(box => box[2])), Math.max(...changed.map(box => box[3]))] : null
   const isLocal = known && (!dirty || (dirty[1] - dirty[0] + 1) * (dirty[3] - dirty[2] + 1) < vCount * REFILL_SHARE)
@@ -478,29 +523,40 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const area = isLocal ? dirty : wholeGrid
   if (isLocal && dirty) for (let gy = dirty[2]; gy <= dirty[3]; gy++) raw.set(base.subarray(gy * stride + dirty[0], gy * stride + dirty[1] + 1), gy * stride + dirty[0])
   if (area) for (const item of cuts.values()) applyRect(raw, item, area)
-  const thin = !pourDef.minWidth ? raw : isLocal ? known.thin : raw.slice()
-  if (pourDef.minWidth && isLocal && dirty) thinWindow(raw, thin, stride, rows + 1, effStep, pourDef.minWidth, dirty)
-  else if (pourDef.minWidth && !isLocal) dropThinCopper(thin, stride, rows + 1, effStep, pourDef.minWidth)
   if (fillKey) {
     fillCache.delete(fillKey)
     if (fillCache.size >= MAX_FILLS) fillCache.delete(fillCache.keys().next().value)
-    fillCache.set(fillKey, { base, raw, thin, cuts })
+    fillCache.set(fillKey, { base, raw, cuts })
   }
-  const sdf = thin.slice()
-
-  for (const [pad, rx, ry] of ownPads) {
-    const tg = pourDef.thermalGap
-    const sw = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
-    const m = tg + padMargin
-    const relief = (x, y) => {
-      const pd = padDist(x, y, pad)
-      const dOuter = pd - tg
-      const dInner = 0.04 - pd
-      const dSpoke = Math.max(sw - Math.abs(x - pad.x), sw - Math.abs(y - pad.y))
-      return Math.max(dOuter, dInner, dSpoke)
+  const leastOf = near => (x, y, start) => {
+    let least = start
+    for (const box of near(x, y)) {
+      if (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY) least = Math.min(least, box.fn(x, y))
     }
-    applyRect(sdf, { minX: pad.x - rx - m, maxX: pad.x + rx + m, minY: pad.y - ry - m, maxY: pad.y + ry + m, fn: relief })
+    return least
   }
+  const cutAt = leastOf(bucketsOf(cuts.values()))
+  const rawAt = (x, y) => cutAt(x, y, baseAt(x, y))
+  const contoursOf = (field, valueAt) => extractContours(field, cols, rows, ox, oy, effStep, valueAt)
+  const sdf = raw.slice()
+  let wideAt = rawAt
+  if (halfWidth) {
+    const core = contoursOf(raw.map(value => value - halfWidth), (x, y) => rawAt(x, y) - halfWidth).map(ring => fitRing(ring, rawAt, halfWidth))
+    const toCore = distanceToRings(core, halfWidth + effStep * 2)
+    const widen = (value, x, y) => value >= halfWidth ? value : Math.min(value, halfWidth + 0.004 - toCore(x, y))
+    wideAt = (x, y) => widen(rawAt(x, y), x, y)
+    for (let index = 0; index < vCount; index++) {
+      if (sdf[index] > -effStep * 1.5 && sdf[index] < halfWidth) sdf[index] = widen(sdf[index], ox + index % stride * effStep, oy + Math.floor(index / stride) * effStep)
+    }
+  }
+  let copperAt = wideAt
+  if (!spokesSurvive) {
+    for (const relief of reliefs) applyRect(sdf, relief)
+    const reliefAt = leastOf(bucketsOf(reliefs))
+    copperAt = (x, y) => reliefAt(x, y, wideAt(x, y))
+  }
+
+  if (halfWidth) openNarrowGaps(sdf, copperAt, { cols, rows, ox, oy, step: effStep })
 
   let islandsRemoved = 0
   if (pourDef.removeIslands) {
@@ -558,15 +614,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     }
   }
 
-  const limitAt = (x, y) => {
-    let least = 1
-    for (const box of limits.get(`${Math.floor(x / cell)},${Math.floor(y / cell)}`) || []) {
-      if (x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY) least = Math.min(least, box.fn(x, y))
-    }
-    return least
-  }
-  const contours = extractSmoothContours(sdf, cols, rows, ox, oy, effStep)
-  const rings = exact ? contours.map(ring => refineRing(ring, limitAt)) : contours
+  const rings = contoursOf(sdf, copperAt).map(ring => fitRing(ring, copperAt, 0.008)).filter(ring => ring.length >= 3)
   const result = {
     pour: pourDef,
     rings,

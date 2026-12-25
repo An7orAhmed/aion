@@ -144,7 +144,7 @@ export function boardArt(pcb) {
     const [w, h] = padDimensions(part, pad)
     return { ...pad, w, h, hole: pad.drill ? holeSize(part, pad) : null, sides: pad.drill ? 'FB' : part.side === 'B' ? 'B' : 'F' }
   }))
-  return { pcb, pads, pours: computeAllPours(pcb, boardState(pcb).pads, { step: 0.25, exact: true }) }
+  return { pcb, pads, pours: computeAllPours(pcb, boardState(pcb).pads, { step: 0.25 }) }
 }
 
 function copperOps({ pcb, pads, pours }, layer, color) {

@@ -491,3 +491,7 @@
 - [x] Built in apps first, then installed tools, then offer an install, for every agent
 - [x] App list for agents is read live from `app.json` and `abilities.md`
 - [x] `bin/sketch.js` so agents can draw diagrams for Painter
+
+## Smooth pour edges
+- [x] Pour edges, necks and thermal gaps are true arcs and lines, same shape on canvas, print and Gerber
+- [ ] Faster refill after a move, edge fitting runs on the whole pour

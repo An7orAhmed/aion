@@ -153,7 +153,7 @@ function shapeLines(part, shape) {
 function gerberFiles(pcb, name) {
   const files = {}
   const pads = padsOf(pcb)
-  const pours = computeAllPours(pcb, pads, { step: 0.25, exact: true })
+  const pours = computeAllPours(pcb, pads, { step: 0.25 })
   for (const [layer, suffix] of trackLayers(pcb).map((layer, index) => [layer, layer === 'F.Cu' ? 'F_Cu.gtl' : layer === 'B.Cu' ? 'B_Cu.gbl' : `In${index}_Cu.g${index + 1}`])) {
     const out = layerWriter(`${name} ${layer}`)
     for (const p of pours.filter(item => item.pour.layer === layer)) {
@@ -352,7 +352,7 @@ function kicadPcb(board, name, sch, footprints) {
     }
   }
   for (const via of pcb.vias) out.push(`  (via (at ${n(via.x)} ${n(via.y)}) (size ${n(via.size)}) (drill ${n(via.drill)}) (layers "F.Cu" "B.Cu") (net ${code(via.net)}))`)
-  const filled = computeAllPours(pcb, pads, { step: 0.25, exact: true })
+  const filled = computeAllPours(pcb, pads, { step: 0.25 })
   const order = pourOrder(filled.map(({ pour }) => pour))
   filled.forEach(({ pour, rings }, index) => {
     const b = pour.bounds || { x, y, w, h }
