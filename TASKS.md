@@ -432,6 +432,7 @@
 - [x] Open from the taskbar, chat, Files, Media, Home and the right click menu
 - [x] Attach as PNG or SVG, copy, download, save to the folder
 - [x] Edit a picture or an old sketch SVG
+- [x] Dot grid background, dots sit on the snap points
 
 ## Fine pitch fanout
 - [x] `fanout` command, check, router and quality use it

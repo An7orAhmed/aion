@@ -3133,10 +3133,10 @@ body.popout-mode .drawer.sketch-cover { z-index: 50; }
 .sk-paper.none { background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 7px 7px; }
 .sk-mid { flex: 1; display: flex; min-height: 0; }
 .sk-rail { flex: none; display: flex; flex-direction: column; align-items: center; gap: 1px; width: 42px; padding: 6px 0; border-right: 1px solid var(--line); overflow-y: auto; scrollbar-width: none; }
-.sk-stage { --ink: rgba(0, 0, 0, .08); position: relative; flex: 1; min-width: 0; overflow: hidden; outline: none; background-color: #fff; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
-.sk-stage[data-paper="dark"] { --ink: rgba(255, 255, 255, .09); background-color: #15161a; }
+.sk-stage { --ink: rgba(0, 0, 0, .26); position: relative; flex: 1; min-width: 0; overflow: hidden; outline: none; background-color: #fff; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sk-stage[data-paper="dark"] { --ink: rgba(255, 255, 255, .26); background-color: #15161a; }
 .sk-stage[data-paper="none"] { background: repeating-conic-gradient(#ececec 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
-.sk-stage.grid::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(var(--ink) 1px, transparent 1px), linear-gradient(90deg, var(--ink) 1px, transparent 1px); background-size: var(--grid) var(--grid); background-position: var(--gx) var(--gy); }
+.sk-stage.grid::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, var(--ink) 1px, transparent 1.5px); background-size: var(--grid) var(--grid); background-position: calc(var(--gx) - var(--grid) / 2) calc(var(--gy) - var(--grid) / 2); }
 .sk-stage[data-mode="select"] { cursor: default; }
 .sk-stage[data-mode="hand"] { cursor: grab; }
 .sk-stage[data-mode="hand"]:active { cursor: grabbing; }
