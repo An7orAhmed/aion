@@ -44,7 +44,8 @@ import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
 import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
 import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
-import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats, versionList, duplicateVersion, switchVersion, deleteVersion, openVersion } from './lib/circuit/project.js'
+import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, openExport, versionList, duplicateVersion, switchVersion, deleteVersion, editVersion, openVersion } from './lib/circuit/project.js'
+import { listModels, readModel } from './lib/circuit/models.js'
 import { searchParts, libraryStatus } from './lib/circuit/library.js'
 import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
 import { openTerminal, listTerminals, closeAllTerminals } from './lib/terminal.js'
@@ -154,7 +155,7 @@ route('POST', '/api/ai/test', async () => {
   return { text: text.trim().slice(0, 200), ms: Date.now() - at }
 })
 route('GET', '/api/cache-engine', () => engineStatus())
-route('GET', '/api/prices', () => getPrices())
+route('GET', '/api/prices', async () => ({ ...await getPrices(), scanned: (await modelStatus()).claude }))
 route('PUT', '/api/prices', ({ body }) => setPrices(body.custom))
 
 route('GET', '/api/manage', async () => Object.fromEntries(await Promise.all(Object.keys(PACKAGES).map(async id => [id, await detect(id)]))))
@@ -222,6 +223,7 @@ route('GET', '/api/circuit/versions', ({ query }) => versionList(query.get('proj
 route('POST', '/api/circuit/versions', ({ body }) => duplicateVersion(body))
 route('POST', '/api/circuit/versions/use', ({ body }) => switchVersion(body))
 route('POST', '/api/circuit/versions/delete', ({ body }) => deleteVersion(body))
+route('POST', '/api/circuit/versions/rename', ({ body }) => editVersion(body))
 route('GET', '/api/circuit/versions/design', ({ query }) => openVersion(query.get('project'), query.get('version'), query.get('file')))
 route('POST', '/api/circuit/projects', ({ body }) => createCircuit(body))
 route('POST', '/api/circuit/sync', ({ body }) => syncDesign(body))
@@ -229,9 +231,11 @@ route('GET', '/api/circuit/parts', ({ query }) => searchParts(query.get('q'), qu
 route('GET', '/api/circuit/part', ({ query }) => partDef(query.get('id'), query.get('kind')))
 route('GET', '/api/circuit/libraries', () => libraryStatus())
 route('POST', '/api/circuit/libraries', () => installKicad())
+route('GET', '/api/circuit/models', () => listModels())
+route('GET', '/api/circuit/model', ({ query }) => readModel(query.get('name')))
 route('POST', '/api/circuit/import', ({ body }) => importPartsFile(body))
 route('POST', '/api/circuit/export', ({ body }) => exportProject(body))
-route('GET', '/api/circuit/formats', () => exportFormats())
+route('POST', '/api/circuit/export/open', ({ body }) => openExport(body))
 route('GET', '/api/circuit/lcsc/search', ({ query }) => searchLcsc(query.get('q')))
 route('GET', '/api/circuit/lcsc/best', ({ query }) => bestLcsc(Object.fromEntries(query)))
 route('GET', '/api/circuit/lcsc/offers', ({ query }) => lcscOffers(query.get('codes')))
@@ -254,7 +258,7 @@ route('POST', '/api/workspace/import', ({ body }) => importProjects(body.paths))
 route('GET', '/api/workspace/disk', ({ query }) => scanProject(query.get('project')))
 route('POST', '/api/workspace/clean', ({ body }) => cleanProject(body.project, body.paths))
 route('POST', '/api/workspace/delete', ({ body }) => deleteProjectFolder(body.project, body))
-route('POST', '/api/pick-folder', () => pickFolder())
+route('POST', '/api/pick-folder', ({ body }) => pickFolder(body))
 route('GET', '/api/cleaner', () => scanCleaner())
 route('POST', '/api/cleaner', ({ body }) => runCleaner(body.ids))
 route('GET', '/api/terminals', () => listTerminals())
@@ -417,6 +421,8 @@ function match(parts, u) {
   return params
 }
 
+const BIG_BODIES = ['/api/attachments', '/api/circuit/import']
+
 async function readBody(req, limit = 4 * 1024 * 1024) {
   const chunks = []
   let size = 0
@@ -525,7 +531,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (handler) {
-      const body = req.method === 'GET' ? {} : await readBody(req, url.pathname === '/api/attachments' ? 30 * 1024 * 1024 : undefined)
+      const body = req.method === 'GET' ? {} : await readBody(req, BIG_BODIES.includes(url.pathname) ? 30 * 1024 * 1024 : undefined)
       const out = await handler({ params, query: url.searchParams, body, req })
       if (out?.__raw) return send(req, res, 200, out.__raw.data, out.__raw.type, { sandbox: Boolean(out.__raw.sandbox) })
       return send(req, res, 200, out)

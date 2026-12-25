@@ -6,15 +6,17 @@ import { askGitCredentials } from './gitauth.js'
 const nameOf = url => url.trim().replace(/[/\s]+$/, '').split(/[/:]/).pop().replace(/\.git$/, '')
 const LABEL = `${icon('download')}Clone`
 
-export async function browseFolder(btn, input) {
+export async function browseFolder(btn, input, purpose = 'project') {
   const label = btn.innerHTML
   btn.disabled = true
   btn.innerHTML = `<span class="spin sm"></span>Choose in dialog`
-  const out = await api('/api/pick-folder', { method: 'POST' }).catch(e => ({ error: e.message }))
+  const out = await api('/api/pick-folder', { method: 'POST', body: { purpose, start: input.value } }).catch(e => ({ error: e.message }))
   btn.disabled = false
   btn.innerHTML = label
   if (out.error) return toast(out.error, 'bad')
-  if (out.path) input.value = out.path
+  if (!out.path) return
+  input.value = out.short
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 async function clone(body, m) {

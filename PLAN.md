@@ -25,6 +25,8 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/insights.js` | Cost, streaks, heatmap, tools, budgets, live sessions |
 | `lib/tracker.js` | Projects (TASKS.md, branch), conversation logs and follow-ups from `~/.agents/conversations` |
 | `lib/manager.js` | Detect installs, install, uninstall, reset or clear config, leftovers, job runner |
+| `public/backups.js` | Backups and Trash tabs: card grid, search, pages |
+| `public/settingspage.js` | Settings: General, Appearance, AI, Runs (with cache engine), Notifications (with toasts) |
 | `lib/trash.js` | Restorable trash in `~/.agent-hub/trash` with a manifest per entry |
 | `lib/settings.js` | Budgets and live window in `~/.agent-hub/settings.json` |
 | `lib/layouts.js` | Named Home canvas layouts in `~/.agent-hub/layouts.json` |
@@ -45,6 +47,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/circuit/versions.js` `public/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
 | `public/circuit/zones.js` | Copper zones: a pour with `points`, its settings and outline checks. `pour.js` fills it |
 | `public/circuit/diff.js` | Board diff by real geometry: parts, tracks, vias, texts, outline, pours, pad nets. Split or renumbered tracks are not a change |
+| `public/exportdialog.js` `public/circuit/exportpath.js` | Export dialog: pick KiCad, Gerber, BOM, choose the folder, open it after. Project folder saves to `export/<format>`, any other folder to `<board>-<format>` |
 | `public/design.js` | Schematic and PCB canvas, page `#/design/<project>` |
 | `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
 | `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
@@ -190,3 +193,17 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧪 Test project | `~/MyWork/Embedded/555-timer` |
 | ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `isolationRules` in `export.js` |
 | 🗑️ Versions | `removeVersion()` in `lib/circuit/versions.js`, `askDelete()` in `public/versions.js` |
+
+## Phase 17: open tasks closed
+
+| Area | How |
+|---|---|
+| 💲 Prices | `public/pricematch.js` picks a price for server and dialog, `DEFAULT_PRICES` in `lib/pricing.js` |
+| 🧹 Touch up | `public/circuit/touchup.js`: align, polish and route plus polish run on a copy, kept only if errors do not rise. All in `task-worker.js` |
+| 🛑 Drop guard | `landsOn()` in `public/circuit/overlap.js`, only new overlaps count |
+| 🔍 Compare | `diffSheets()` in `public/circuit/diffsheet.js`, `compareAll()` covers both split panes |
+| 🔌 Labels to wires | `wireLabels()` in `public/circuit/wire.js`, the netlist must stay the same |
+| 📐 Net classes | `public/classeditor.js` in the rules dialog, `lengths.js` for `match` |
+| 📥 Imports | `lib/circuit/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.agent-hub/libraries/models`, `part.model` picks one |
+| 🔤 Silkscreen | `public/circuit/strokefont.js` draws refs and notes in Gerber |
+| 🌊 Pour | `computePour` in `pour.js` refills the changed box only, exports always fill fully |

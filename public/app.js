@@ -12,6 +12,7 @@ import { addNotice } from './notices.js'
 import './terminal.js'
 import './quickclean.js'
 import './settingspage.js'
+import './backups.js'
 import { connect, subscribe, activeCount, getRunMeta } from './live.js'
 import { installBadge, manageTab } from './manage.js'
 import { openHomePanel } from './home.js'
@@ -570,73 +571,6 @@ on('range', el => keepScroll(() => {
 on('usageView', el => keepScroll(() => {
   state.ui.usageView = el.dataset.v
 }))
-
-pages.backups = async main => {
-  const btab = state.ui.backupTab || 'backups'
-  const btabs = `<div class="tabs" style="margin-bottom:14px"><button class="tab ${btab === 'backups' ? 'on' : ''}" data-act="backupTab" data-tab="backups">${icon('archive')} Backups</button><button class="tab ${btab === 'trash' ? 'on' : ''}" data-act="backupTab" data-tab="trash">${icon('trash')} Trash</button></div>`
-  if (btab === 'trash') return trashPage(main, btabs)
-  main.innerHTML = top('Backups', { search: 'Search backups' }) + btabs + loading()
-  const list = await api('/api/backups')
-  const render = () => {
-    const filtered = list.filter(b => match(state.ui.q, b.original))
-    const groups = Object.groupBy(filtered, b => b.stamp)
-    $('#bk').innerHTML = Object.keys(groups).length ? Object.entries(groups).map(([stamp, files]) => {
-      const when = new Date(stamp.replace(/T(\d+)-(\d+)-(\d+)-(\d+)Z/, 'T$1:$2:$3.$4Z'))
-      return `<div class="card" style="margin-bottom:12px"><h3>${icon('archive')}${when.toLocaleString()}<span class="sp"></span><span class="small muted">${ago(when.getTime())}</span></h3>
-        <div class="list">${files.map(b => `<div class="item" style="cursor:default">${icon('file')}<span class="mono ellipsis" style="flex:1">${esc(b.original)}</span>
-          <button class="btn sm icon" data-act="bkView" data-id="${esc(b.id)}" data-name="${esc(b.original)}" title="View">${icon('eye')}</button>
-          <button class="btn sm" data-act="bkRestore" data-id="${esc(b.id)}" data-name="${esc(b.original)}">${icon('restore')}<span class="hide-sm">Restore</span></button></div>`).join('')}</div></div>`
-    }).join('') : empty('archive', 'No backups yet')
-  }
-  main.innerHTML = top('Backups', { search: 'Search backups' }) + btabs + '<div id="bk"></div>'
-  render()
-  bindSearch(render)
-}
-
-async function trashPage(main, tabs) {
-  const actions = `<button class="btn danger" data-act="trashPurge" data-id="*">${icon('trash')}<span class="hide-sm">Empty trash</span></button>`
-  main.innerHTML = top('Backups') + tabs + loading()
-  const list = await api('/api/trash')
-  const total = list.reduce((a, t) => a + t.size, 0)
-  main.innerHTML = top('Backups', { actions: list.length ? actions : '' }) + tabs + (list.length ? `<div class="filters"><span class="chip">${list.length} item${list.length > 1 ? 's' : ''}</span><span class="chip">${bytes(total)}</span></div><div class="card list">${list.map(t => `
-    <div class="item" style="cursor:default">${icon('trash')}
-      <div class="col" style="flex:1"><b class="ellipsis">${esc(t.label)}</b><span class="small muted ellipsis mono">${esc(t.items.join(' · ') || t.id)}</span></div>
-      <span class="small muted hide-sm">${bytes(t.size)} · ${ago(t.time)}</span>
-      ${t.restorable ? `<button class="btn sm" data-act="trashRestore" data-id="${esc(t.id)}">${icon('restore')}<span class="hide-sm">Restore</span></button>` : ''}
-      <button class="btn sm icon danger" data-act="trashPurge" data-id="${esc(t.id)}" title="Delete forever">${icon('x')}</button>
-    </div>`).join('')}</div>` : empty('trash', 'Trash is empty'))
-}
-
-on('backupTab', el => {
-  state.ui.backupTab = el.dataset.tab
-  route()
-})
-
-on('trashRestore', async el => {
-  await run(api('/api/trash/restore', { method: 'POST', body: { id: el.dataset.id } }), 'Restored')
-  state.agents = await api('/api/agents')
-  route()
-})
-
-on('trashPurge', async el => {
-  const all = el.dataset.id === '*'
-  if (!await confirmBox(all ? 'Empty trash' : 'Delete forever', all ? 'Delete everything in trash? This cannot be undone.' : 'Delete this item for good? This cannot be undone.')) return
-  await run(api('/api/trash/purge', { method: 'POST', body: { id: el.dataset.id } }), 'Deleted')
-  route()
-})
-
-on('bkView', async el => {
-  const d = drawer(el.dataset.name, loading())
-  const b = await api(`/api/backups/view?id=${encodeURIComponent(el.dataset.id)}`).catch(e => ({ error: e.message }))
-  const bodyEl = $('.drawer-body', d)
-  if (bodyEl) bodyEl.innerHTML = b.error ? empty('alert', b.error) : `<pre class="code">${esc(b.content)}</pre>`
-})
-
-on('bkRestore', async el => {
-  if (!await confirmBox('Restore backup', `Replace ${el.dataset.name} with this copy? The current file is backed up first.`, 'Restore')) return
-  await run(api('/api/backups/restore', { method: 'POST', body: { id: el.dataset.id } }), 'Restored')
-  route()
-})
 
 on('open', el => openFile(el.dataset.path, { title: el.dataset.title }))
 on('openMem', el => openFile(el.dataset.path, { title: el.dataset.title, deletable: true }))

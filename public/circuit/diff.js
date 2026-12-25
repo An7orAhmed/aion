@@ -7,12 +7,12 @@ const MIN_LENGTH = 0.05
 const PARALLEL = 0.99
 
 const same = (a, b) => Math.abs(a - b) <= TOLERANCE
-const samePlace = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= TOLERANCE
-const sameData = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+export const samePlace = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= TOLERANCE
+export const sameData = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const mm = value => `${round(value)}mm`
-const lengthOf = segs => segs.reduce((sum, { a, b }) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0)
+export const lengthOf = segs => segs.reduce((sum, { a, b }) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0)
 
-function pairUp(before, after, matches) {
+export function pairUp(before, after, matches) {
   const left = [...before]
   const pairs = []
   const added = []
@@ -77,7 +77,7 @@ function splitSeg(seg, ranges) {
   return { open, hit }
 }
 
-function splitCopper(pieces, others, sameWidth) {
+export function splitCopper(pieces, others, sameWidth) {
   const open = []
   const hit = []
   const bounded = others.filter(item => item.segs.length).map(withBounds)
@@ -198,11 +198,11 @@ function diffVias(before, after) {
   ]
 }
 
-function diffTexts(before, after) {
-  const equal = pairUp(before, after, (old, note) => old.text === note.text && samePlace(old, note) && old.size === note.size)
-  const { pairs, added, removed } = pairUp(equal.removed, equal.added, (old, note) => old.text === note.text || samePlace(old, note))
-  const row = (type, note, detail = '', old) => ({ type, what: 'text', label: note.text, detail, at: [note.x, note.y], note, old })
-  const describe = (old, note) => [old.text !== note.text && `was ${old.text}`, !samePlace(old, note) && 'moved', old.size !== note.size && 'size'].filter(Boolean).join(' · ')
+export function diffTexts(before, after, what = 'text', key = 'text') {
+  const equal = pairUp(before, after, (old, note) => old[key] === note[key] && samePlace(old, note) && old.size === note.size)
+  const { pairs, added, removed } = pairUp(equal.removed, equal.added, (old, note) => old[key] === note[key] || samePlace(old, note))
+  const row = (type, note, detail = '', old) => ({ type, what, label: note[key], detail, at: [note.x, note.y], note, old })
+  const describe = (old, note) => [old[key] !== note[key] && `was ${old[key]}`, !samePlace(old, note) && 'moved', old.size !== note.size && 'size'].filter(Boolean).join(' · ')
   return [
     ...added.map(note => row('added', note)),
     ...removed.map(note => row('removed', note)),

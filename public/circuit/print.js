@@ -1,4 +1,4 @@
-import { boardState, defOf, padDimensions, pinsOf, schematicNets, transform } from './core.js'
+import { boardState, copperLayers, defOf, padDimensions, pinsOf, schematicNets, transform } from './core.js'
 import { boardFrame } from './board3d.js'
 import { outlinePolygon, roundedRectPolygon, tessellateTrack, trackCornerRadius } from './geometry.js'
 import { holeSize } from './edit.js'
@@ -9,16 +9,18 @@ import { PAPERS, sheetBox, sheetFrame, sheetSize, splitSheets } from './sheets.j
 export const AS_DRAWN = 'sheet'
 export const PRINT_LAYERS = [
   ['F.Cu', 'Top copper', '#c8372d'],
+  ...['#b8860b', '#3f9142', '#c2571a', '#5b6ee1', '#a8577e', '#5f7f86'].map((color, index) => [`In${index + 1}.Cu`, `Inner ${index + 1}`, color]),
   ['B.Cu', 'Bottom copper', '#2f6fd0'],
   ['F.Silk', 'Top silk', '#222222'],
   ['B.Silk', 'Bottom silk', '#7a4fb0'],
   ['F.Mask', 'Top mask', '#a63ea6'],
   ['B.Mask', 'Bottom mask', '#0f8b8d']
 ]
+export const printLayers = pcb => PRINT_LAYERS.filter(([id]) => !id.endsWith('.Cu') || copperLayers(pcb).includes(id))
 export const CHAR_WIDTH = 0.6
 
 const OVERLAY_OPACITY = 0.35
-const STACK = ['B.Silk', 'B.Mask', 'B.Cu', 'F.Cu', 'F.Mask', 'F.Silk']
+const STACK = ['B.Silk', 'B.Mask', 'B.Cu', ...[6, 5, 4, 3, 2, 1].map(index => `In${index}.Cu`), 'F.Cu', 'F.Mask', 'F.Silk']
 const PILOT_RADIUS = 0.2
 const MARK_WIDTH = 0.1
 const CROP_REACH = 3
@@ -145,12 +147,12 @@ export function boardArt(pcb) {
   return { pcb, pads, pours: computeAllPours(pcb, boardState(pcb).pads, { step: 0.25, exact: true }) }
 }
 
-function copperOps({ pcb, pads, pours }, side, color) {
-  const layer = `${side}.Cu`
+function copperOps({ pcb, pads, pours }, layer, color) {
+  const side = layer.split('.')[0]
   return [
     ...pours.filter(({ pour, rings }) => pour.layer === layer && rings.length).map(({ rings }) => area(rings, color)),
     ...pcb.tracks.filter(track => track.layer === layer).map(track => line(tessellateTrack(track.points, trackCornerRadius(track)), color, track.width)),
-    ...pads.filter(pad => pad.sides.includes(side) && !(pad.drill && pad.num === '')).map(pad => padArea(pad, 0, color)),
+    ...pads.filter(pad => (pad.drill || pad.sides.includes(side)) && !(pad.drill && pad.num === '')).map(pad => padArea(pad, 0, color)),
     ...pcb.vias.map(via => dot(via.x, via.y, via.size / 2, color))
   ]
 }
@@ -183,8 +185,7 @@ function boardForms(art, { mono, negative }) {
   ]
   const pilots = [...pads.filter(pad => pad.hole), ...pcb.vias].map(({ x, y, drill }) => dot(x, y, Math.min(PILOT_RADIUS, drill / 2), WHITE))
   const ops = {
-    'F.Cu': copperOps(art, 'F', colorOf['F.Cu']),
-    'B.Cu': copperOps(art, 'B', colorOf['B.Cu']),
+    ...Object.fromEntries(copperLayers(pcb).map(layer => [layer, copperOps(art, layer, colorOf[layer])])),
     'F.Silk': silkOps(art, 'F', colorOf['F.Silk']),
     'B.Silk': silkOps(art, 'B', colorOf['B.Silk']),
     'F.Mask': maskOps('F'),
@@ -196,7 +197,7 @@ function boardForms(art, { mono, negative }) {
   }
   if (negative) {
     const board = area([outlinePolygon(frame)], BLACK)
-    for (const [id] of PRINT_LAYERS) ops[`negative-${id}`] = [board, ...recolor(ops[id], WHITE)]
+    for (const [id] of printLayers(pcb)) ops[`negative-${id}`] = [board, ...recolor(ops[id], WHITE)]
     for (const id of ['holes', 'pilots']) ops[`negative-${id}`] = recolor(ops[id], BLACK)
   }
   const clip = { x: frame.x - CLIP_MARGIN, y: frame.y - CLIP_MARGIN, w: frame.w + CLIP_MARGIN * 2, h: frame.h + CLIP_MARGIN * 2 }
@@ -272,7 +273,7 @@ function groupStack(group, options) {
     if (!several) return 1
     if (id.endsWith('.Mask')) return 0.4
     if (options.mono && id.startsWith('B')) return 0.45
-    return id === 'F.Cu' && group.includes('B.Cu') ? 0.75 : 1
+    return id.endsWith('.Cu') && id !== group.find(other => other.endsWith('.Cu')) ? 0.75 : 1
   }
   const holeForm = { full: 'holes', pilot: 'pilots' }[options.holes]
   if (options.negative && !several) return [

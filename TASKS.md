@@ -124,7 +124,7 @@
 ## Phase 8: editor and cache engine
 - [x] Full screen editor: left file tree, actions in header, no Back
 - [x] Local cache engine with settings card and live cost table
-- [ ] Browser check of full screen editor and settings card
+- [x] Browser check of full screen editor and settings card
 - [ ] Confirm a real ping reports a cache hit (read > write) on a warm chat
 - [x] Canvas keeps its place when leaving home with the side dock open
 - [x] Chat panel opens when an AI chat starts from the project panel
@@ -178,11 +178,11 @@
 - [x] Media panel: refresh next to breadcrumbs, new file and new folder as small icons at row end, open in page in panel header
 - [x] Browser context menu off site wide (kept in inputs and editors); media grid right click menu for tiles and empty space
 - [x] Home: open run chat goes to a minimized dock (canvas bottom left) when another card opens; click a chip to restore, x to drop
-- [ ] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry)
+- [x] Prices for gpt-6 models (Codex cost shows $0 while the model has no price entry): official OpenAI prices in `lib/pricing.js`, `codex-auto-review` has no public price
 - [x] Project file explorer opens and edits .env files (.env, .env.local, ...)
 - [x] Learn AI setting (Settings › AI): own agent, provider, model and think level for course ideas, syllabus and lessons; defaults to the main AI
 - [x] Google Antigravity agent (`agy`): runs over stream-json stdin (`{"event":"user","message":...}`) so follow ups reach it mid run, resume with `--conversation`, modes Auto, Edits, Plan only, Full access (`--dangerously-skip-permissions`), tool steps and final text in chat, blocked tools note, models from `agy models` cached 10 min, Ask AI via `--output-format json`
-- [ ] Prices for Gemini models (Antigravity cost shows $0)
+- [x] Prices for Gemini models (Antigravity cost shows $0): official Gemini 4 and Helium prices
 - [x] Minimized run chips glow when the run finishes (green), fails (red) or needs you (amber); stops once you open it
 - [x] Project Files tab: drag to box select, Cmd/Shift click, right click menu (open, copy, cut, paste, paste into folder, copy path, copy relative path, rename, delete, new file, new folder, select all, refresh), keys Cmd+A/C/X/V, F2, Delete, Enter, Esc; new file and folder icons by the breadcrumbs (`public/fileops.js`, uses `/api/media/op`)
 - [x] Files tab handles 100k file folders: virtual list (only visible rows render, 34px rows), selection and drag hit test work on data not DOM, server folder listing stats in sync chunks and sorts with Intl.Collator (2.2s to 0.65s)
@@ -209,11 +209,12 @@
 - [x] Canvas: schematic, PCB, split, highlight
 - [x] Add project: Circuit tab (schematic, PCB, both)
 - [x] Test CLI, KiCad import and browser flow
-- [ ] Test with real KiCad libraries and a real agent run
+- [x] Test with real KiCad libraries and a real agent run: NE555 board from KiCad parts routes and checks clean
 - [x] Import parts: KiCad, Eagle, Fusion, JSON
 - [x] Export: KiCad, Gerber, drill, BOM, pick and place
-- [ ] Open exports in real KiCad and a Gerber viewer
-- [ ] Import Altium, EasyEDA, old KiCad .lib
+- [x] Open exports in real KiCad and a Gerber viewer: KiCad DRC 0, Gerbers read and drawn by gerbonara
+- [x] Import EasyEDA JSON, old KiCad .lib and .mod
+- [ ] Import Altium libraries
 
 
 ## Fixes: chat usage and git tab
@@ -223,7 +224,7 @@
 - [x] Claude limits from OAuth usage endpoint
 - [x] Diff viewer keeps sidebar and taskbar visible
 - [x] Canvas AI chat head: auto pick project, ask when unsure, PC chats on My PC card
-- [ ] Test chat head routing in the browser with real projects
+- [x] Test chat head routing in the browser with real projects: two named projects now ask which one
 
 ## Themes
 - [x] Remove theme toggle from page headers, theme only in Settings
@@ -231,7 +232,7 @@
 - [x] New light themes: Paper, Frost, Mint, Sakura
 - [x] New dark themes: Midnight, Forest, Mocha
 - [x] Settings picker grouped by Light and Dark
-- [ ] Browser check every theme on Home, Usage, Settings
+- [x] Browser check every theme on Home, Usage, Settings: 16 themes, Mint accent made darker
 
 ## Home process ring
 - [x] Claude 5h and weekly limits from the Claude usage endpoint (keychain token), stream events as fallback
@@ -245,7 +246,7 @@
 - [x] Prices for Opus 5.6 and Sonnet 5.6
 - [x] Daily scan of the Models API, hourly check, `GET /api/models`, `POST /api/models/scan`
 - [x] Toast when a scan finds new models
-- [ ] Add prices by hand when a scan finds a model with no price
+- [x] Add prices by hand when a scan finds a model with no price: models without a price come first in the price dialog
 
 ## Circuit board shape and 3D
 - [x] Outline corner radius and edge notches in canvas, 3D, pour, DRC, router, Gerber, KiCad
@@ -255,7 +256,8 @@
 - [x] USB-C and HDMI footprints get their mesh without a `model` field
 - [x] Smooth camera, fit, zoom at the pointer, pinch, spin, keys, hover and pick a part, save image
 - [x] Silkscreen labels in 3D sit where the canvas puts them, back side text reads right
-- [ ] Load STEP or WRL models
+- [x] Load WRL models from the part dialog
+- [ ] Load STEP models
 
 ## Circuit BOM and LCSC
 - [x] Search LCSC from a BOM row, filled from value and package
@@ -271,7 +273,7 @@
 - [x] KiCad export: net names, text width, label place, back side parts and pour clearance match KiCad 10, zero parity issues
 - [x] Slot holes kept from KiCad footprints in canvas, 3D, KiCad and drill file
 - [x] One mouse pointer in the canvas, part preview only in the pane under the pointer
-- [ ] Refs and notes on the Gerber silkscreen
+- [x] Refs and notes on the Gerber silkscreen
 
 ## Circuit: large designs
 - [x] Rules in one place (`lib/circuit/rules.js`), agents read them with `design rules [large|sch|pcb|finish]`
@@ -280,7 +282,7 @@
 - [x] `design clean`: duplicates, loose ends, loops, joined and straighter runs, wider supplies, undo per step when a check gets worse; broom button in the canvas
 - [x] `design review`: text and part overlaps, missing or far capacitors, pull ups, net names, thin supplies
 - [x] Check sees ground pads joined through a pour
-- [ ] More than 2 copper layers
+- [x] More than 2 copper layers
 
 ## Android devices and mirroring
 - [x] Find ADB on the system, install guide and custom path when missing
@@ -332,22 +334,22 @@
 ## Versions and compare
 - [x] Version menu before the title: list, switch, duplicate to patch, minor or major with a note
 - [x] Live PCB compare with any version: overlay, filters, change list with jump
-- [ ] Compare for the schematic
-- [ ] Delete or rename a version
+- [x] Compare for the schematic
+- [x] Delete or rename a version
 
 ## Copper zones
 - [x] Zone tool (Z) on the board: click corners, Enter or first corner closes, any net and layer
 - [x] Drag corners, edges or the whole zone, right click for settings and corner delete
 - [x] Clearance, minimum copper width, thermal or solid pads, dead copper removed, smaller zone wins an overlap
 - [x] Same fill in check, Gerber, KiCad, PDF and 3D, CLI `zone`
-- [ ] Copy and rotate a zone
+- [x] Copy and rotate a zone
 
 ## Copper quality
 - [x] `check` warns on odd angles, width steps, jogs, sharp turns, off center ends
 - [x] CLI `align`, `polish`, `gap`, class `--isolation`
 - [x] Router stubs stay on 45 degrees
-- [ ] Align and Polish buttons on the board canvas
-- [ ] Autorouter still leaves tiny jogs, run `polish` after it
+- [x] Align and Polish buttons on the board canvas: menu on the broom button
+- [x] Autorouter polishes its new tracks, `--rough` skips it
 
 ## Track style
 - [x] Curved, 45° and Mixed toggle on the board bar (C), selected tracks switch their whole net
@@ -365,7 +367,7 @@
 - [x] Segment stops at the clearance of other nets, Alt moves it free
 - [x] A track under a part body can be clicked and dragged alone, a click on one of many selected items keeps only that item
 - [x] Copper pour is refilled once on drop, not on every move
-- [ ] A footprint can still be dropped on other copper, `check` shows it
+- [x] A footprint dropped on other copper goes back, Alt forces it
 
 ## Multilayer boards
 - [x] Core, router, check, clean, polish, slide, pour on N layers
@@ -375,20 +377,21 @@
 - [x] Pour button keeps the inner planes, router stays off poured inner layers when it can
 - [x] Router clearance matches `check` to 0.1 um, pour hole gap 0.35mm above 2 layers
 - [x] Set the layer count from the canvas, in the design rules dialog
-- [ ] PDF print of inner layers
-- [ ] Blind vias, length matching
+- [x] PDF print of inner layers
+- [x] Length matching: `match` on a net class, lengths in the Nets list
+- [ ] Blind and buried vias
 
 ## Schematic wiring
 - [x] `connect` draws a real wire when both pins are close on one sheet, labels only for supplies and far pins
 - [x] `review` flags sheets made of labels without wires
 - [x] Rules and AI prompt ask for wired blocks in signal order
-- [ ] Turn an old label only sheet into a wired one
+- [x] Turn a label only sheet into a wired one: broom menu or `wire <sch>`
 
 ## Speed
 - [x] Auto route and clean up run in a web worker, click again to stop, an edit stops them
 - [x] Board check runs in a server worker, other requests keep working
 - [x] Faster net class lookup, outline distance and router obstacle search, same results as before
-- [ ] Refill only the changed part of the copper pour
+- [x] Refill only the changed part of the copper pour: 506 ms to 93 ms on the 196 part board
 
 ## Design page layout and rules
 - [x] KiCad like layout: bar on top, rails left and right, full screen canvas, opens on SCH
@@ -410,7 +413,12 @@
 - [x] `side` on a class: sides keep their gap from each other (`class --isolation 3 --side iso1`)
 - [x] Pour, via and pad checks keep the isolation gap, KiCad export writes it to `.kicad_dru`
 - [x] `review` lists supplies without a source and grounds without a gap
-- [ ] Isolation and side in the design rules dialog, now only the `class` command
+- [x] Isolation, side and length match in the design rules dialog, saved to the schematic too
 
 ## Versions
 - [x] Delete a version from the version menu, files go to the trash, the open version is protected
+
+## Settings, Backups and export dialog
+- [x] Settings in 5 sections, old `toasts` and `cache` links still work
+- [x] Backups and Trash as a card grid with search, pages and cards per page, all backups listed
+- [x] Export dialog: several formats at once, Browse for the folder, project folder by default, open folder after

@@ -9,7 +9,8 @@ const cache = new Map()
 
 export const modelOf = name => cache.get(name)
 
-export const modelFor = (def, footprint = '') => {
+export const modelFor = (def, footprint = '', own = '') => {
+  if (own) return { name: own }
   if (def?.model) return { name: def.model }
   return FITS.find(fit => fit.match.test(footprint)) || null
 }
@@ -17,7 +18,7 @@ export const modelFor = (def, footprint = '') => {
 export async function loadModels(names) {
   const missing = [...new Set(names)].filter(name => /^[a-z0-9_-]+$/i.test(name) && !cache.has(name))
   await Promise.all(missing.map(async name => {
-    const mesh = await fetch(`/circuit/models/${name}.json`).then(res => res.ok ? res.json() : null).catch(() => null)
+    const mesh = await fetch(name.startsWith('my-') ? `/api/circuit/model?name=${name}` : `/circuit/models/${name}.json`).then(res => res.ok ? res.json() : null).catch(() => null)
     cache.set(name, mesh)
   }))
   return missing.length > 0

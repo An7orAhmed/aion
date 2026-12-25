@@ -596,7 +596,7 @@ function tails(b, pads) {
   }
 }
 
-export const modelNames = design => (design.parts || []).map(part => modelFor(defOf(design, part), part.footprint)?.name).filter(Boolean)
+export const modelNames = design => (design.parts || []).map(part => modelFor(defOf(design, part), part.footprint, part.model)?.name).filter(Boolean)
 
 export function buildParts(design, toBoard) {
   const vertices = []
@@ -614,7 +614,7 @@ export function buildParts(design, toBoard) {
     const builder = createBuilder(vertices, { origin: toBoard([part.x, part.y]), ax: axis(1, 0), ay: axis(0, 1), side }, index)
     const first = vertices.length
     const info = describe(part, def)
-    const fit = modelFor(def, part.footprint)
+    const fit = modelFor(def, part.footprint, part.model)
     const mesh = fit && modelOf(fit.name)
     if (mesh) pushModel(fitModel(builder, info.pads, fit.row), mesh)
     else {

@@ -1,6 +1,6 @@
 import { icon } from './icons.js'
 import { $, $$, esc, toast, modal, loading } from './core.js'
-import { AS_DRAWN, PCB_DEFAULTS, PCB_PRESETS, PRINT_LAYERS, SCH_DEFAULTS, boardArt, fillCopies, layoutBoard, layoutSheets, printForms } from './circuit/print.js'
+import { AS_DRAWN, PCB_DEFAULTS, PCB_PRESETS, SCH_DEFAULTS, boardArt, fillCopies, layoutBoard, layoutSheets, printForms, printLayers } from './circuit/print.js'
 import { PAPERS } from './circuit/sheets.js'
 import { formsSvg, pageSvg, renderPdf } from './circuit/pdf.js'
 
@@ -46,10 +46,10 @@ const sheetGroups = sheets => `
     <div class="cv-pdf-layers">${sheets.map((sheet, index) => `<button type="button" data-sheetid="${esc(sheet.id)}"><span class="mono">${index + 1}</span><span>${esc(sheet.name)}</span></button>`).join('')}</div>`) : ''}
   ${group('settings', 'Style', switches([['frame', 'Frame and title'], ['mono', 'Black only']]))}`
 
-const boardGroups = `
+const boardGroups = design => `
   ${group('sparkles', 'Presets', `<div class="cv-pdf-presets">${PRESETS.map(([id, ic, label]) => `<button type="button" data-preset="${id}">${icon(ic)}${label}</button>`).join('')}</div>`)}
   ${group('layers', 'Layers', `
-    <div class="cv-pdf-layers">${PRINT_LAYERS.map(([id, label, color]) => `<button type="button" data-layer="${id}"><svg class="cv-pdf-dot" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="${color}"/></svg><span>${label}</span></button>`).join('')}</div>
+    <div class="cv-pdf-layers">${printLayers(design).map(([id, label, color]) => `<button type="button" data-layer="${id}"><svg class="cv-pdf-dot" viewBox="0 0 8 8" aria-hidden="true"><circle cx="4" cy="4" r="4" fill="${color}"/></svg><span>${label}</span></button>`).join('')}</div>
     ${row('Pages', choices('pages', [['stacked', 'Stacked'], ['sheet', 'Side by side'], ['layers', 'One each']]))}
     ${row('Mirror', choices('mirror', [['off', 'Off'], ['top', 'Top'], ['bottom', 'Bottom'], ['all', 'All']]))}
     ${row('Holes', choices('holes', [['off', 'Off'], ['full', 'Full size'], ['pilot', 'Center dot']]))}`)}
@@ -67,8 +67,11 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
   const title = [name, version].filter(Boolean).join(' ')
   const allSheets = () => design.sheets.map(sheet => sheet.id)
   const options = savedOptions(kind)
-  if (!isBoard) options.sheets = allSheets()
-  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${isBoard ? boardGroups : sheetGroups(design.sheets)}</div><div class="cv-pdf-side"><div class="cv-pdf-bar"><div class="chips" data-info></div><button type="button" class="btn icon" data-zoom="out" title="Zoom out" aria-label="Zoom out">${icon('minus')}</button><span class="mono small" data-zoomtext></span><button type="button" class="btn icon" data-zoom="in" title="Zoom in" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="btn icon" data-zoom="fit" title="Whole page" aria-label="Whole page">${icon('expand')}</button></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" data-reset>${icon('restore')}Reset</button><button class="btn" id="pdfview" disabled>${icon('eye')}Open</button><button class="btn" id="pdfprint" disabled>${icon('printer')}Print</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Download</button>`)
+  const onBoard = isBoard ? printLayers(design).map(([id]) => id) : []
+  const presetOf = id => ({ ...structuredClone(PCB_PRESETS[id]), layers: PCB_PRESETS[id].layers.filter(layer => onBoard.includes(layer)) })
+  if (isBoard) options.layers = options.layers.filter(layer => onBoard.includes(layer))
+  else options.sheets = allSheets()
+  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${isBoard ? boardGroups(design) : sheetGroups(design.sheets)}</div><div class="cv-pdf-side"><div class="cv-pdf-bar"><div class="chips" data-info></div><button type="button" class="btn icon" data-zoom="out" title="Zoom out" aria-label="Zoom out">${icon('minus')}</button><span class="mono small" data-zoomtext></span><button type="button" class="btn icon" data-zoom="in" title="Zoom in" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="btn icon" data-zoom="fit" title="Whole page" aria-label="Whole page">${icon('expand')}</button></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" data-reset>${icon('restore')}Reset</button><button class="btn" id="pdfview" disabled>${icon('eye')}Open</button><button class="btn" id="pdfprint" disabled>${icon('printer')}Print</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Download</button>`)
   box.classList.add('cv-pdf-modal')
   const form = $('.cv-pdf-form', box)
   const pages = $('.cv-pdf-pages', box)
@@ -129,7 +132,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
       return
     }
     mark('[data-layer]', ({ layer }) => options.layers.includes(layer))
-    mark('[data-preset]', ({ preset }) => Object.entries(PCB_PRESETS[preset]).every(([key, value]) => sameValue(value, options[key])))
+    mark('[data-preset]', ({ preset }) => Object.entries(presetOf(preset)).every(([key, value]) => sameValue(value, options[key])))
     $('[data-scale]', form).hidden = options.size !== 'custom'
     $('[data-fill]', form).disabled = options.size === 'fit'
   }
@@ -188,7 +191,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
     else if (layer) options.layers = flipItem(options.layers, layer)
     else if (sheetid) options.sheets = flipItem(options.sheets, sheetid)
     else if (sheets) options.sheets = sheets === 'all' ? allSheets() : [currentSheet]
-    else if (preset) Object.assign(options, structuredClone(PCB_PRESETS[preset]))
+    else if (preset) Object.assign(options, presetOf(preset))
     else if (key) options[key] = !options[key]
     else if (source) Object.assign(options, fillCopies(formsNow().frame, options))
     if (options.negative && options.pages === 'stacked' && options.layers.length > 1) {

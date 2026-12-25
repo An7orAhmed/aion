@@ -4,6 +4,9 @@ import { fabRules } from './core.js'
 
 const pourCache = new Map()
 const MAX_CACHE = 24
+const fillCache = new Map()
+const MAX_FILLS = 8
+const REFILL_SHARE = 0.6
 const r3 = v => Math.round(v * 1000) / 1000
 
 export function normalizePours(pcb) {
@@ -131,11 +134,28 @@ function squaredDistances(isTarget, cols, rows) {
   return field
 }
 
+const thinReach = (step, minWidth) => minWidth / 2 + step / 2
+
 function dropThinCopper(sdf, cols, rows, step, minWidth) {
-  const reach = minWidth / 2 + step / 2
+  const reach = thinReach(step, minWidth)
   const toEdge = squaredDistances(index => sdf[index] <= 0, cols, rows)
   const toCore = squaredDistances(index => toEdge[index] * step * step >= reach * reach, cols, rows)
   for (let index = 0; index < sdf.length; index++) sdf[index] = Math.min(sdf[index], reach + Math.SQRT2 * step - Math.sqrt(toCore[index]) * step)
+}
+
+function thinWindow(raw, thin, cols, rows, step, minWidth, [x0, x1, y0, y1]) {
+  const margin = Math.ceil(thinReach(step, minWidth) * 2 / step) + 4
+  const grow = ([left, right, top, bottom], by) => [Math.max(0, left - by), Math.min(cols - 1, right + by), Math.max(0, top - by), Math.min(rows - 1, bottom + by)]
+  const touched = grow([x0, x1, y0, y1], margin)
+  const [left, right, top, bottom] = grow(touched, margin)
+  const width = right - left + 1
+  const patch = new Float32Array(width * (bottom - top + 1))
+  for (let row = top; row <= bottom; row++) patch.set(raw.subarray(row * cols + left, row * cols + right + 1), (row - top) * width)
+  dropThinCopper(patch, width, bottom - top + 1, step, minWidth)
+  for (let row = touched[2]; row <= touched[3]; row++) {
+    const from = (row - top) * width - left
+    thin.set(patch.subarray(from + touched[0], from + touched[1] + 1), row * cols + touched[0])
+  }
 }
 
 function rdpOpen(pts, tolSq) {
@@ -329,7 +349,9 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const rows = Math.max(4, Math.ceil(oh / effStep))
   const stride = cols + 1
   const vCount = stride * (rows + 1)
-  const sdf = new Float32Array(vCount)
+  const zones = zonesAbove(pcb, pourDef)
+  const fillKey = useCache && !exact ? JSON.stringify([ox, oy, ow, oh, pcb.outline?.radius, pcb.outline?.notches, effStep, pourDef, zones]) : ''
+  const known = fillCache.get(fillKey)
 
   const bx0 = (pourDef.bounds?.x ?? ox) + pourDef.edgeClearance
   const by0 = (pourDef.bounds?.y ?? oy) + pourDef.edgeClearance
@@ -340,29 +362,35 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const edgeDistance = outlineProbe(pcb.outline)
   const zoneDistance = pourDef.points && ringProbe(pourDef.points)
 
-  for (let gy = 0; gy <= rows; gy++) {
+  const base = known?.base || new Float32Array(vCount)
+  if (!known) for (let gy = 0; gy <= rows; gy++) {
     const y = oy + gy * effStep
     const rowOff = gy * stride
     for (let gx = 0; gx <= cols; gx++) {
       const x = ox + gx * effStep
       const inset = zoneDistance ? zoneDistance(x, y) : sdfInsideRoundedRect(x, y, bx0, by0, bx1, by1, cr)
-      sdf[rowOff + gx] = shaped || zoneDistance ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
+      base[rowOff + gx] = shaped || zoneDistance ? Math.min(inset, edgeDistance(x, y) - pourDef.edgeClearance) : inset
     }
   }
 
   const cell = 1
   const limits = new Map()
   const cellsOf = (low, high) => Array.from({ length: Math.floor(high / cell) - Math.floor(low / cell) + 1 }, (_, index) => Math.floor(low / cell) + index)
-  const applyRect = (minX, maxX, minY, maxY, fn) => {
+  const wholeGrid = [0, cols, 0, rows]
+  const gridBox = ({ minX, maxX, minY, maxY }) => [
+    Math.max(0, Math.floor((minX - ox) / effStep)), Math.min(cols, Math.ceil((maxX - ox) / effStep)),
+    Math.max(0, Math.floor((minY - oy) / effStep)), Math.min(rows, Math.ceil((maxY - oy) / effStep))
+  ]
+  const cuts = new Map()
+  const cut = (shape, minX, maxX, minY, maxY, fn) => cuts.set(shape.join(), { minX, maxX, minY, maxY, fn })
+  const applyRect = (sdf, { minX, maxX, minY, maxY, fn }, within = wholeGrid) => {
     if (exact) for (const column of cellsOf(minX, maxX)) for (const row of cellsOf(minY, maxY)) {
       const key = `${column},${row}`
       if (!limits.has(key)) limits.set(key, [])
       limits.get(key).push({ minX, maxX, minY, maxY, fn })
     }
-    const gx0 = Math.max(0, Math.floor((minX - ox) / effStep))
-    const gx1 = Math.min(cols, Math.ceil((maxX - ox) / effStep))
-    const gy0 = Math.max(0, Math.floor((minY - oy) / effStep))
-    const gy1 = Math.min(rows, Math.ceil((maxY - oy) / effStep))
+    const [left, right, top, bottom] = gridBox({ minX, maxX, minY, maxY })
+    const [gx0, gx1, gy0, gy1] = [Math.max(left, within[0]), Math.min(right, within[1]), Math.max(top, within[2]), Math.min(bottom, within[3])]
     for (let gy = gy0; gy <= gy1; gy++) {
       const y = oy + gy * effStep
       const rowOff = gy * stride
@@ -377,7 +405,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   for (const ko of pourDef.keepouts) {
     const kx0 = ko.x, ky0 = ko.y, kx1 = ko.x + ko.w, ky1 = ko.y + ko.h
     const kr = ko.radius ?? 0.5
-    applyRect(kx0 - effStep, kx1 + effStep, ky0 - effStep, ky1 + effStep, (x, y) => -sdfInsideRoundedRect(x, y, kx0, ky0, kx1, ky1, kr))
+    cut(['keepout', kx0, ky0, kx1, ky1, kr], kx0 - effStep, kx1 + effStep, ky0 - effStep, ky1 + effStep, (x, y) => -sdfInsideRoundedRect(x, y, kx0, ky0, kx1, ky1, kr))
   }
 
   const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
@@ -385,12 +413,12 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   const clearanceTo = net => Math.max(netClearance(pcb, net, ownClearance), isolationGap(pourDef.net, net))
   const padMargin = effStep * 1.5
   const { holeToPour, minEdgeClearance } = fabRules(pcb)
-  for (const { net, points, clearance } of zonesAbove(pcb, pourDef)) {
+  for (const { net, points, clearance } of zones) {
     const probe = ringProbe(points)
     const gap = Math.max(clearanceTo(net), clearance)
     const [xs, ys] = [0, 1].map(axis => points.map(point => point[axis]))
     const m = gap + padMargin
-    applyRect(Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...ys) - m, Math.max(...ys) + m, (x, y) => -probe(x, y) - gap)
+    cut(['zone', gap, ...points], Math.min(...xs) - m, Math.max(...xs) + m, Math.min(...ys) - m, Math.max(...ys) + m, (x, y) => -probe(x, y) - gap)
   }
   const sameNetSeeds = []
   const ownPads = []
@@ -407,7 +435,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     const drillR = pad.drill ? pad.drill * 0.5 + holeToPour : 0
     const clr = Math.max(clearanceTo(pad.net), pad.drill && !pad.num ? minEdgeClearance : 0)
     const m = Math.max(clr, drillR) + padMargin
-    applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
+    cut(['pad', pad.x, pad.y, rx, ry, pad.shape, clr, drillR], pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
       let d = padDist(x, y, pad) - clr
       if (drillR > 0) {
         const hd = Math.hypot(x - pad.x, y - pad.y) - drillR
@@ -429,7 +457,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     const m = r + padMargin
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i]
-      applyRect(Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[1], b[1]) - m, Math.max(a[1], b[1]) + m, (x, y) => Math.sqrt(segDistSq(x, y, a[0], a[1], b[0], b[1])) - r)
+      cut(['track', a, b, r], Math.min(a[0], b[0]) - m, Math.max(a[0], b[0]) + m, Math.min(a[1], b[1]) - m, Math.max(a[1], b[1]) + m, (x, y) => Math.sqrt(segDistSq(x, y, a[0], a[1], b[0], b[1])) - r)
     }
   }
 
@@ -440,22 +468,38 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
     }
     const r = Math.max((via.size || 0.7) * 0.5 + clearanceTo(via.net), (via.drill || 0.35) * 0.5 + holeToPour)
     const m = r + padMargin
-    applyRect(via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
+    cut(['via', via.x, via.y, r], via.x - m, via.x + m, via.y - m, via.y + m, (x, y) => Math.hypot(x - via.x, y - via.y) - r)
   }
 
-  if (pourDef.minWidth) dropThinCopper(sdf, stride, rows + 1, effStep, pourDef.minWidth)
+  const changed = known && [...cuts].filter(([key]) => !known.cuts.has(key)).concat([...known.cuts].filter(([key]) => !cuts.has(key))).map(([, box]) => gridBox(box)).filter(([left, right, top, bottom]) => left <= right && top <= bottom)
+  const dirty = changed?.length ? [Math.min(...changed.map(box => box[0])), Math.max(...changed.map(box => box[1])), Math.min(...changed.map(box => box[2])), Math.max(...changed.map(box => box[3]))] : null
+  const isLocal = known && (!dirty || (dirty[1] - dirty[0] + 1) * (dirty[3] - dirty[2] + 1) < vCount * REFILL_SHARE)
+  const raw = isLocal ? known.raw : base.slice()
+  const area = isLocal ? dirty : wholeGrid
+  if (isLocal && dirty) for (let gy = dirty[2]; gy <= dirty[3]; gy++) raw.set(base.subarray(gy * stride + dirty[0], gy * stride + dirty[1] + 1), gy * stride + dirty[0])
+  if (area) for (const item of cuts.values()) applyRect(raw, item, area)
+  const thin = !pourDef.minWidth ? raw : isLocal ? known.thin : raw.slice()
+  if (pourDef.minWidth && isLocal && dirty) thinWindow(raw, thin, stride, rows + 1, effStep, pourDef.minWidth, dirty)
+  else if (pourDef.minWidth && !isLocal) dropThinCopper(thin, stride, rows + 1, effStep, pourDef.minWidth)
+  if (fillKey) {
+    fillCache.delete(fillKey)
+    if (fillCache.size >= MAX_FILLS) fillCache.delete(fillCache.keys().next().value)
+    fillCache.set(fillKey, { base, raw, thin, cuts })
+  }
+  const sdf = thin.slice()
 
   for (const [pad, rx, ry] of ownPads) {
     const tg = pourDef.thermalGap
     const sw = Math.max(pourDef.spokeWidth * 0.5, effStep * 0.65)
     const m = tg + padMargin
-    applyRect(pad.x - rx - m, pad.x + rx + m, pad.y - ry - m, pad.y + ry + m, (x, y) => {
+    const relief = (x, y) => {
       const pd = padDist(x, y, pad)
       const dOuter = pd - tg
       const dInner = 0.04 - pd
       const dSpoke = Math.max(sw - Math.abs(x - pad.x), sw - Math.abs(y - pad.y))
       return Math.max(dOuter, dInner, dSpoke)
-    })
+    }
+    applyRect(sdf, { minX: pad.x - rx - m, maxX: pad.x + rx + m, minY: pad.y - ry - m, maxY: pad.y + ry + m, fn: relief })
   }
 
   let islandsRemoved = 0

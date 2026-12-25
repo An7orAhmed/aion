@@ -68,13 +68,14 @@ function findRoute(sch, from, to) {
   const parts = sch.parts.map(part => partBox(sch, part))
   const boxes = parts.filter(box => box[0] < area[2] && box[2] > area[0] && box[1] < area[3] && box[3] > area[1])
   const pins = sch.parts.flatMap(part => pinsOf(sch, part)).filter(pin => pin.key !== from.key && pin.key !== to.key)
-  const stops = [...pins, ...sch.labels].map(item => [item.x, item.y])
-  const others = sch.wires.filter(wire => !own.includes(wire) && !goalWires.includes(wire)).flatMap(segmentsOf)
+  const inArea = ([a, b]) => Math.max(a[0], b[0]) > area[0] - STEP && Math.min(a[0], b[0]) < area[2] + STEP && Math.max(a[1], b[1]) > area[1] - STEP && Math.min(a[1], b[1]) < area[3] + STEP
+  const others = sch.wires.filter(wire => !own.includes(wire) && !goalWires.includes(wire)).flatMap(segmentsOf).filter(inArea)
   const mine = [...own, ...goalWires].flatMap(segmentsOf)
   const cellOf = ([x, y]) => `${Math.round((x - from.x) / STEP)},${Math.round((y - from.y) / STEP)}`
   const goals = new Map([[to.x, to.y], ...cellsOn(goalWires)].map(point => [cellOf(point), point]))
   const isOnGrid = point => samePoint(point, [from.x + Math.round((point[0] - from.x) / STEP) * STEP, from.y + Math.round((point[1] - from.y) / STEP) * STEP])
   if (![...goals.values()].every(isOnGrid)) return null
+  const stops = new Set([...pins, ...sch.labels].map(item => [item.x, item.y]).filter(isOnGrid).map(cellOf))
   const starts = [[from.x, from.y], ...cellsOn(own)].filter(isOnGrid)
   const best = new Map()
   const waiting = []
@@ -105,7 +106,7 @@ function findRoute(sch, from, to) {
       if (point[0] < area[0] || point[1] < area[1] || point[0] > area[2] || point[1] > area[3]) return
       const middle = [(node.point[0] + point[0]) / 2, (node.point[1] + point[1]) / 2]
       if (boxes.some(box => inside(point, box) || inside(middle, box))) return
-      if (stops.some(stop => samePoint(stop, point)) && !goals.has(cellOf(point))) return
+      if (stops.has(cellOf(point)) && !goals.has(cellOf(point))) return
       if (mine.some(([a, b]) => segmentDistance(middle, a, b) < TOUCH)) return
       const met = others.filter(([a, b]) => segmentDistance(point, a, b) < TOUCH)
       if (met.some(([a, b]) => samePoint(a, point) || samePoint(b, point) || Math.abs((b[0] - a[0]) * dy - (b[1] - a[1]) * dx) < 1e-3)) return
@@ -164,4 +165,43 @@ export function wirePins(sch, fromKey, toKey, name) {
   sch.labels = trial.labels
   for (const pin of [from, to]) clearNames(sch, pin.ref)
   return { net: Object.keys(after).find(key => after[key].includes(from.key)), wired: true }
+}
+
+export function wireLabels(sch) {
+  const start = netsKey(schematicNets(sch))
+  const wired = []
+  const left = []
+  const groupsByWire = () => new Map(Object.entries(schematicNets({ ...sch, labels: [] })).flatMap(([group, pins]) => pins.map(pin => [pin, group])))
+  let groupOf = groupsByWire()
+  for (const { name } of localNets(sch).filter(net => !net.wired)) {
+    const spots = new Map(sch.parts.flatMap(part => pinsOf(sch, part)).map(pin => [pin.key, pin]))
+    const pins = (schematicNets(sch)[name] || []).map(key => spots.get(key))
+    const pairs = pins.flatMap((pin, index) => pins.slice(index + 1).filter(other => other.ref !== pin.ref).map(other => ({ pin, other, away: Math.abs(pin.x - other.x) + Math.abs(pin.y - other.y) })))
+      .filter(({ away }) => away <= REACH).sort((one, other) => one.away - other.away)
+    let joined = 0
+    for (const { pin, other } of pairs) {
+      if (groupOf.has(pin.key) && groupOf.get(pin.key) === groupOf.get(other.key)) continue
+      const { wires, labels, parts } = sch
+      const trial = { ...sch, wires: [...wires], labels: labels.map(label => ({ ...label })), parts: parts.map(part => ({ ...part })) }
+      const count = trial.wires.length
+      const done = wirePins(trial, pin.key, other.key)
+      if (!done.wired || trial.wires.length === count || netsKey(schematicNets(trial)) !== start) continue
+      Object.assign(sch, { wires: trial.wires, labels: trial.labels, parts: trial.parts })
+      groupOf = groupsByWire()
+      joined++
+    }
+    ;(joined ? wired : left).push(name)
+  }
+  dropSpareLabels(sch, wired, start)
+  return { wired, left }
+}
+
+function dropSpareLabels(sch, nets, wanted) {
+  for (const net of nets) {
+    const [, ...spare] = sch.labels.filter(label => label.name === net)
+    for (const label of spare) {
+      const labels = sch.labels.filter(item => item !== label)
+      if (netsKey(schematicNets({ ...sch, labels })) === wanted) sch.labels = labels
+    }
+  }
 }

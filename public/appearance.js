@@ -26,7 +26,7 @@ export const THEME_DEFAULTS = {
   light: '#2468d8',
   paper: '#b5541c',
   frost: '#0f7bd8',
-  mint: '#0f9d6e',
+  mint: '#0b7d57',
   sakura: '#d23f78',
   midnight: '#6d8dff',
   forest: '#4cc38a',

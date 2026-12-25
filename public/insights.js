@@ -1,6 +1,7 @@
 import { icon } from './icons.js'
 import { $, $$, esc, api, fmt, usd, pct, ago, run, modal, closeLayer, loading, empty, confirmBox } from './core.js'
 import { stackedBars, hbars, heatmap, meter } from './charts.js'
+import { matchPrice } from './pricematch.js'
 import { AGENT_SERIES, on, agentName, dot, chartWidth, top, pages, fillDays, nav } from './shared.js'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -165,9 +166,10 @@ on('settings', async () => {
 
 on('prices', async () => {
   const [p, usage] = await Promise.all([api('/api/prices'), api('/api/usage')])
-  const models = [...new Set([...usage.models.map(m => m.model), ...Object.keys(p.custom)])]
+  const priceOf = model => matchPrice(p, model)
+  const names = [...new Set([...usage.models.map(m => m.model), ...p.scanned, ...Object.keys(p.custom)])]
+  const models = [...names.filter(name => !priceOf(name)), ...names.filter(priceOf)]
   const fields = ['input', 'output', 'cacheRead', 'cacheWrite']
-  const priceOf = model => p.custom[model] || p.defaults[model.replace(/^.*\//, '')] || null
   const m = modal('Prices · $ per 1M tokens', `
     <div style="overflow:auto"><table><thead><tr><th>Model</th><th class="n">In</th><th class="n">Out</th><th class="n">Cache read</th><th class="n">Cache write</th></tr></thead>
     <tbody>${models.map(model => {

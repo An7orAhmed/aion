@@ -14,6 +14,7 @@ export const baseIds = keys => [...new Set([...keys].map(key => parseKey(key).id
 const segsOf = points => points.slice(1).map((point, index) => [points[index], point])
 const ptKey = ([x, y]) => `${round(x)},${round(y)}`
 const same = (a, b) => Math.abs(a[0] - b[0]) < EPS && Math.abs(a[1] - b[1]) < EPS
+const zonesIn = (design, ids) => (design.pours || []).filter(zone => zone.points && ids.has(zone.id))
 const linesOf = design => LINES.flatMap(key => design[key] || [])
 
 export function splitKeys(keys) {
@@ -150,7 +151,7 @@ export function deleteKeys(design, keys) {
 
 export function copyKeys(design, keys) {
   const { whole, segs } = splitKeys(keys)
-  const clip = { kind: design.kind, defs: {}, parts: [], labels: [], vias: [], texts: [], wires: [], tracks: [] }
+  const clip = { kind: design.kind, defs: {}, parts: [], labels: [], vias: [], texts: [], wires: [], tracks: [], pours: [] }
   for (const key of LISTS) for (const item of design[key] || []) if (whole.has(item.id)) clip[key].push(structuredClone(item))
   for (const part of clip.parts) {
     const id = design.kind === 'sch' ? part.part : part.footprint
@@ -160,7 +161,8 @@ export function copyKeys(design, keys) {
     if (whole.has(line.id)) clip[key].push(structuredClone(line))
     else if (segs.has(line.id)) for (const points of runsOf(line.points, index => segs.get(line.id).has(index))) clip[key].push({ ...structuredClone(line), points })
   }
-  const pts = [...LISTS.flatMap(key => clip[key].map(item => [item.x, item.y])), ...LINES.flatMap(key => clip[key].flatMap(line => line.points))]
+  clip.pours = structuredClone(zonesIn(design, whole))
+  const pts = [...LISTS.flatMap(key => clip[key].map(item => [item.x, item.y])), ...[...LINES, 'pours'].flatMap(key => clip[key].flatMap(line => line.points))]
   if (!pts.length) return null
   const xs = pts.map(p => p[0])
   const ys = pts.map(p => p[1])
@@ -172,8 +174,8 @@ export function pasteClip(design, clip, dx, dy) {
   const shift = ([x, y]) => [round(x + dx), round(y + dy)]
   const created = []
   Object.assign(design.defs, clip.defs)
-  const prefixes = { parts: 'p', labels: 'l', vias: 'v', texts: 'tx', wires: 'w', tracks: 't' }
-  for (const key of [...LISTS, ...LINES]) for (const src of clip[key] || []) {
+  const prefixes = { parts: 'p', labels: 'l', vias: 'v', texts: 'tx', wires: 'w', tracks: 't', pours: 'z' }
+  for (const key of [...LISTS, ...LINES, 'pours']) for (const src of clip[key] || []) {
     const item = structuredClone(src)
     item.id = newId(design, prefixes[key])
     if (item.points) item.points = item.points.map(shift)
@@ -227,7 +229,7 @@ export function moveKeys(design, keys, dx, dy, { rubber = true, grid = 1.27 } = 
     if (key !== 'texts') moving.add(ptKey([item.x, item.y]))
     ;[item.x, item.y] = shift([item.x, item.y])
   }
-  for (const zone of design.pours || []) if (zone.points && whole.has(zone.id)) zone.points = zone.points.map(shift)
+  for (const zone of zonesIn(design, whole)) zone.points = zone.points.map(shift)
   const lines = linesOf(design)
   for (const line of lines) {
     if (whole.has(line.id)) {
@@ -275,7 +277,7 @@ export function rotateKeys(design, keys, grid) {
   const { whole, segs } = splitKeys(keys)
   for (const id of segs.keys()) whole.add(id)
   const items = LISTS.flatMap(key => (design[key] || []).filter(item => whole.has(item.id)))
-  const lines = linesOf(design).filter(line => whole.has(line.id))
+  const lines = [...linesOf(design).filter(line => whole.has(line.id)), ...zonesIn(design, whole)]
   const pts = [...items.map(item => [item.x, item.y]), ...lines.flatMap(line => line.points)]
   if (!pts.length) return
   const xs = pts.map(p => p[0])

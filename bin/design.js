@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { parseArgs } from 'node:util'
 import { searchParts, getPart, saveCustom } from '../lib/circuit/library.js'
 import { readDesign, writeDesign, fillDefs, place, syncFiles, removeItems, newId } from '../lib/circuit/files.js'
-import { wirePins } from '../public/circuit/wire.js'
+import { wireLabels, wirePins } from '../public/circuit/wire.js'
 import { importParts } from '../lib/circuit/import.js'
 import { exportDesigns } from '../lib/circuit/export.js'
 import path from 'node:path'
@@ -16,6 +16,7 @@ import { setPartDetails } from '../public/circuit/bom.js'
 import { cleanDesign } from '../public/circuit/clean.js'
 import { alignParts } from '../public/circuit/align.js'
 import { polishBoard } from '../public/circuit/polish.js'
+import { routeAndPolish } from '../public/circuit/touchup.js'
 import { TRACK_STYLES, fitCorners, setTrackStyle } from '../public/circuit/trackstyle.js'
 import { netStyle } from '../public/circuit/netclass.js'
 import { reviewDesign } from '../public/circuit/review.js'
@@ -27,7 +28,7 @@ const HELP = `design <command>
   search <words> [--footprint]
   part <id> [--footprint]
   mkpart <name> <def.json>
-  import <file.kicad_sym|.kicad_mod|.lbr|.json>
+  import <file.kicad_sym|.kicad_mod|.lib|.mod|.lbr|.json|.wrl>
   export <kicad|gerber|bom> <outdir> [--sch f.ahsch] [--pcb f.ahpcb]
   show <file>
   sheet <sch>
@@ -37,8 +38,9 @@ const HELP = `design <command>
   add <file> <partId> [--sheet number or name] [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
   set <file> <ref> [--value v] [--footprint id] [--sheet number or name] [--at x,y] [--rot deg] [--side F|B]
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
+  wire <sch> [--dry]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
-  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds]
+  autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds] [--rough]
   layers <pcb> [1|2|4|6|8]
   fab <pcb> [--profile ${Object.keys(PROFILES).join('|')}] [--clearance mm] [--track mm] [--via size/drill] [--hole mm]
   pour <pcb> [--layer F.Cu|In1.Cu|B.Cu|both|all] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
@@ -50,7 +52,7 @@ const HELP = `design <command>
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
-  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--priority n] [--off]
+  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--match mm] [--priority n] [--off]
   gap <pcb> [mm]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
@@ -68,7 +70,7 @@ const { values: flags, positionals } = parseArgs({
     radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
     'min-width': { type: 'string' }, gap: { type: 'string' }, spoke: { type: 'string' }, solid: { type: 'boolean' }, thermal: { type: 'boolean' },
     sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
-    isolation: { type: 'string' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
+    isolation: { type: 'string' }, match: { type: 'string' }, rough: { type: 'boolean' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
     direct: { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
@@ -128,7 +130,8 @@ const commands = {
   },
   async import() {
     for (const file of args) {
-      const { parts } = await importParts(path.basename(file), fs.readFileSync(file, 'utf8'))
+      const { parts, model } = await importParts(path.basename(file), fs.readFileSync(file, 'utf8'))
+      if (model) console.log(`${model} model, pick it in the part dialog of the board`)
       for (const part of parts) console.log(`${part.id} ${part.kind}`)
     }
   },
@@ -224,9 +227,16 @@ const commands = {
     const issues = check(design).filter(issue => issue.level === 'error')
     return [`routed ${ids.join(', ')} (${width}mm${res.vias.length ? `, ${res.vias.length} via` : ''})`, ...issues.map(issue => issue.text)].join('\n')
   }),
+  async wire() {
+    const { design, stamp } = await readDesign(args[0])
+    if (design.kind !== 'sch') throw new Error('Only a schematic has wires')
+    const { wired, left } = wireLabels(await fillDefs(design))
+    if (wired.length && !flags.dry) await writeDesign(args[0], design, stamp)
+    console.log([`${wired.length} nets wired${flags.dry ? ', dry run, nothing saved' : ''}`, ...(left.length ? [`no room, kept as labels: ${left.join(' ')}`] : [])].join('\n'))
+  },
   autoroute: () => edit(args[0], design => {
     const passes = Number(flags.passes) || 2
-    const res = autoRoute(design, {
+    const res = (flags.rough ? autoRoute : routeAndPolish)(design, {
       reroute: Boolean(flags.reroute),
       clearance: Number(flags.clearance) || fabRules(design).clearance,
       width: flags.width ? Number(flags.width) : undefined,
@@ -237,6 +247,7 @@ const commands = {
     const errs = issues.filter(i => i.level === 'error')
     return [
       `routed ${res.routed}, failed ${res.failed.length}, shorts ${summary.shorts}, errors ${errs.length} (${summary.passes} passes · ${summary.algorithms.length} algorithms)`,
+      ...(res.polish ? [res.polish.kept ? `polished, copper flaws ${res.polish.flaws.join(' to ')}` : 'polish skipped, it would add errors'] : []),
       ...(res.timedOut ? ['time ran out, use --time for more'] : []),
       ...res.failed.map(f => `failed: ${f}`),
       ...res.narrowed.map(text => `narrowed: ${text}`),
@@ -320,7 +331,7 @@ const commands = {
     }
     const rule = { ...design.classes[name] }
     if (flags.nets) rule.nets = flags.nets.split(',').map(net => net.trim()).filter(Boolean)
-    for (const key of ['width', 'clearance', 'isolation', 'priority']) {
+    for (const key of ['width', 'clearance', 'isolation', 'match', 'priority']) {
       if (flags[key] === undefined) continue
       const value = Number(flags[key])
       if (!Number.isFinite(value) || (key !== 'priority' && value <= 0)) throw new Error(`Bad ${key} ${flags[key]}`)

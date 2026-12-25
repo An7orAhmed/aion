@@ -2,6 +2,7 @@ import { trackCornerRadius, tessellateTrack } from './geometry.js'
 import { runMultiAlgorithmDrc } from './drc.js'
 import { setPartDetails } from './bom.js'
 import { computeAllPours, joinPours } from './pour.js'
+import { lengthIssues } from './lengths.js'
 import { LAYER_COUNTS, PROFILES, copperLayers, fabRules, isSingleSided, profileOf, trackLayers } from './profiles.js'
 import { newSheet, normalizeSheets, sheetIssues } from './sheets.js'
 
@@ -463,6 +464,7 @@ export function verifyBoard(design, options = {}) {
     issues.push(...sheetIssues(design))
     return { issues, summary: { passes: 1, algorithms: ['schematic-erc'], shorts: 0, errors: issues.filter(i => i.level === 'error').length, warnings: issues.filter(i => i.level === 'warn').length, clean: issues.length === 0 } }
   }
+  issues.push(...lengthIssues(design))
   const state = boardState(design, { pours: true })
   const drc = runMultiAlgorithmDrc(design, {
     ...state,
