@@ -462,4 +462,5 @@
 - [x] Agent rules for look, own edits, parts and 3D, enclosure. `render` and `models` commands
 - [x] Highlight has the exact track shape and width
 - [x] Double tap a track to start tracking with its width and layer, Follow box picks the width
+- [x] Folders known only from the conversation log open in Files, Git and Run
 - [ ] 3D shapes for box film capacitors and current transformers
