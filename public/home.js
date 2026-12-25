@@ -322,7 +322,7 @@ function projectHtml(p, q) {
         <span class="small muted ellipsis">${p.git?.branch ? `${icon('branch')}${esc(p.git.branch)}` : esc(p.types.join(' · '))}</span></div>
     </div>
     <div class="nmeta">
-      ${live ? `<span class="chip ok" title="${ext.length ? `${ext.length} started outside Agent Hub` : 'Running'}"><span class="live-dot"></span>${live}</span>` : ''}
+      ${live ? `<span class="chip ok" title="${ext.length ? `${ext.length} started outside AION` : 'Running'}"><span class="live-dot"></span>${live}</span>` : ''}
       ${agents.length ? `<span class="chip on">${icon('bot')}${agents.length}</span>` : ''}
       ${gitChanged ? `<span class="chip warn" title="${gitChanged} uncommitted change${gitChanged === 1 ? '' : 's'} — needs commit"><span class="git-dot"></span>${gitChanged}</span>` : ''}
       ${gitAhead ? `<span class="chip on" title="${gitAhead} unpushed commit${gitAhead === 1 ? '' : 's'} — needs push">${icon('upload')}${gitAhead}</span>` : ''}
@@ -361,7 +361,7 @@ function procRow(s) {
   const tone = procTone(s)
   if (s.kind === 'ext') {
     return `<div class="pp-row ${tone}"><span class="pp-dot"></span>${icon('globe')}
-      <div class="col"><b class="ellipsis">${esc(x.self ? 'Agent Hub' : x.command)}</b><span class="small muted">:${esc(x.ports.join(', :'))} · pid ${x.pid}</span></div>
+      <div class="col"><b class="ellipsis">${esc(x.self ? 'AION' : x.command)}</b><span class="small muted">:${esc(x.ports.join(', :'))} · pid ${x.pid}</span></div>
       ${x.self ? '' : `<button class="btn sm icon danger" data-act="popStopExt" data-pid="${x.pid}" data-name="${esc(x.command)}" title="Terminate">${icon('power')}</button>`}</div>`
   }
   if (s.kind === 'proc') {
@@ -968,7 +968,7 @@ on('popStopRun', async el => {
 })
 on('popStopExt', async el => {
   hidePop()
-  if (!await confirmBox('Terminate process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside Agent Hub.`, 'Stop')) return
+  if (!await confirmBox('Terminate process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside AION.`, 'Stop')) return
   await run(api('/api/listeners/stop', { method: 'POST', body: { pid: Number(el.dataset.pid) } }), 'Terminated')
 })
 on('homeStop', el => run(api(`/api/procs/${el.dataset.proc}/stop`, { method: 'POST' }), 'Stopping'))

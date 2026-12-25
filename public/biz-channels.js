@@ -177,7 +177,7 @@ export function renderBusinessSettings(el) {
   const dataHtml = `<div class="col" style="gap:12px;min-width:0">
     <div class="card">
       <h3>${icon('archive')}Backup & Data Export</h3>
-      <div class="small muted" style="margin:-4px 0 10px">All business data is stored locally in <span class="mono">~/.agent-hub/business/</span>.</div>
+      <div class="small muted" style="margin:-4px 0 10px">All business data is stored locally in <span class="mono">~/.aion/business/</span>.</div>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <button type="button" class="btn sm primary" id="bizbkdl2">${icon('download')}Export JSON Backup</button>
         <label class="btn sm" style="cursor:pointer">${icon('upload')}Restore Backup<input type="file" id="bizbkup2" accept=".json,application/json" style="display:none"></label>
@@ -262,14 +262,14 @@ async function paintBizTabAi(el) {
   const providers = own ? o.providers.filter(p => p.agent === ai.agent) : []
   const provider = providers.find(p => p.id === ai.providerId) || providers.find(p => p.builtin && !p.local) || providers[0]
   el.innerHTML = `<h3>${icon('sparkles')}Business AI Agent</h3>
-    <div class="small muted" style="margin:-4px 0 12px">Choose which AI agent powers Business AI Chat (setup, keyword research, competitor analysis, scope), Marketing Copywriter, and Support Reply drafts.</div>
+    <div class="small muted" style="margin:-4px 0 12px">Choose which AI agent powers AION (setup, keyword research, competitor analysis, scope), Marketing Copywriter, and Support Reply drafts.</div>
     <div class="set-row">${icon('bot', 'muted')}<span class="set-label">Agent</span><div class="tabs">${AI_AGENTS.map(([id, label]) => `<button type="button" class="tab ${ai.agent === id ? 'on' : ''}" data-biztab-ai="${id}">${label}</button>`).join('')}</div></div>
     ${own ? `
       <div class="set-row">${icon('plug', 'muted')}<span class="set-label">Provider</span><select id="btprov">${providers.map(p => `<option value="${esc(p.id)}" ${p.id === provider?.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
       <div class="set-row">${icon('brain', 'muted')}<span class="set-label">Model</span>${modelSelect(provider?.models || [], ai.model, 'Default', 'id="btmodel" style="width:220px"', ai.agent)}</div>
       <div class="set-row">${icon('gauge', 'muted')}<span class="set-label">Think level</span><select id="bteffort"><option value="">Default</option>${(o.efforts[ai.agent] || []).map(x => `<option value="${x}" ${x === ai.effort ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
     ` : ''}
-    <div class="chips" style="margin-top:12px"><span class="chip">${icon('sparkles')}Business AI Chat</span><span class="chip">${icon('megaphone')}Marketing copy</span><span class="chip">${icon('headphones')}Support replies</span></div>`
+    <div class="chips" style="margin-top:12px"><span class="chip">${icon('sparkles')}AION</span><span class="chip">${icon('megaphone')}Marketing copy</span><span class="chip">${icon('headphones')}Support replies</span></div>`
   const save = patch => run(api('/api/settings', { method: 'PUT', body: { businessAi: { ...ai, ...patch } } }), 'Business AI saved').then(() => paintBizTabAi(el)).catch(() => {})
   el.querySelectorAll('[data-biztab-ai]').forEach(btn => {
     btn.onclick = () => save({ agent: btn.dataset.biztabAi, providerId: '', model: '', effort: '' })

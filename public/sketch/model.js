@@ -9,7 +9,8 @@ export const PAPERS = { white: '#ffffff', dark: '#15161a', none: '' }
 
 const TYPES = new Set([...STROKES, ...LINES, ...BOXES, 'symbol', 'text', 'image'])
 const FILLS = new Set(['none', 'soft', 'solid'])
-const DATA_ID = 'agent-hub-sketch'
+const DATA_ID = 'aion-sketch'
+const OLD_DATA_ID = 'agent-hub-sketch'
 const MAX_SHAPES = 5000
 const round = n => Math.round(n * 100) / 100
 const escapeXml = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -207,7 +208,8 @@ export function cleanSketch(raw) {
 }
 
 export function readSketch(svgText) {
-  const data = new DOMParser().parseFromString(svgText, 'image/svg+xml').getElementById(DATA_ID)?.textContent
+  const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+  const data = (doc.getElementById(DATA_ID) || doc.getElementById(OLD_DATA_ID))?.textContent
   if (!data) return null
   try {
     return cleanSketch(JSON.parse(data))

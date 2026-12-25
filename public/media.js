@@ -404,7 +404,7 @@ async function upload(files, dest = M.path) {
     await new Promise(done => {
       const xhr = new XMLHttpRequest()
       xhr.open('POST', `/api/media/upload?project=${enc(project)}&path=${enc(dest)}&name=${enc(job.name)}`)
-      xhr.setRequestHeader('x-agent-hub', '1')
+      xhr.setRequestHeader('x-aion', '1')
       xhr.upload.onprogress = e => {
         job.pct = e.lengthComputable ? e.loaded / e.total : 0
         paintTray()

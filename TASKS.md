@@ -53,12 +53,12 @@
 - [x] Find tasks and plan in root, docs/, doc/, .github (TASKS, TODO, checklist, PLAN, ROADMAP, any case)
 - [x] Package manager detection: lockfiles up to the repo root, packageManager field, pnpm workspace, deno; Python uv, poetry, pdm, pipenv, pixi, venv; Flutter fvm
 - [x] Project size and build cache cleaner (git tracked never removed, ambiguous folders only when git ignored)
-- [x] My PC free up space: temp, trash, app caches, npm, pnpm, yarn, bun, pip, uv, poetry, pub, Gradle, Android, Xcode, CocoaPods, Cargo, Go, Homebrew, VS Code, Docker, Agent Hub trash (macOS, Linux, Windows paths)
+- [x] My PC free up space: temp, trash, app caches, npm, pnpm, yarn, bun, pip, uv, poetry, pub, Gradle, Android, Xcode, CocoaPods, Cargo, Go, Homebrew, VS Code, Docker, AION trash (macOS, Linux, Windows paths)
 - [x] Native folder picker for Add project (macOS osascript, Linux zenity or kdialog, Windows FolderBrowserDialog)
 - [x] Portable shell, kill tree, open with, disk, memory, battery (lib/platform.js)
 
 ## Phase 6: git and live status
-- [x] Detect servers started outside Agent Hub (lsof, ss, netstat) and show them on cards
+- [x] Detect servers started outside AION (lsof, ss, netstat) and show them on cards
 - [x] Status bubbles avoid cards, other bubbles and lines
 - [x] Merge Usage into Overview
 - [x] Git tab: branch switch (local and remote), new and delete branch, stage, unstage, discard, diff, commit, commit and push, fetch, pull ff only, rebase pull, push with upstream, stash, history, git init, AI commit message
@@ -105,11 +105,11 @@
 - [x] Attach files or images to chat (button, paste, drag and drop) in run reply, project AI tab and New run; Claude gets --add-dir, Codex gets --image (lib/attachments.js, public/attach.js)
 - [x] Settings page: sound on or off, volume, test, system popup with permission, notify on done failed stopped, from runs or tasks, toast stack, auto dismiss and delay, max shown (public/prefs.js, public/settingspage.js)
 - [x] Toasts stack into a deck, expand on hover, close button, pause dismiss while hovered
-- [x] Saved Home layouts: save current by name, apply, overwrite, delete, reset asks first (lib/layouts.js, `~/.agent-hub/layouts.json`)
+- [x] Saved Home layouts: save current by name, apply, overwrite, delete, reset asks first (lib/layouts.js, `~/.aion/layouts.json`)
 - [x] Research & Study template: inbox, sources, notes by topic, flashcards, questions, glossary, INDEX.md, AGENTS.md rules for agents, study.json marker
 - [x] Study tab for research projects: progress ring, counts, one click AI actions (organize, find sources, summarize, flashcards, gaps, quiz), map, notes by topic, reader (lib/study.js)
 - [x] Fill screen button for the file editor drawer, Files tab editor and Study reader, Esc to exit
-- [x] Disk tab danger zone: delete project folder with typed name, trash by default or forever, refuses home level, Agent Hub data, running commands or runs
+- [x] Disk tab danger zone: delete project folder with typed name, trash by default or forever, refuses home level, AION data, running commands or runs
 
 ## Phase 7: diff viewer and merge resolver
 - [x] Full screen diff viewer with split and unified modes
@@ -152,7 +152,7 @@
 - [x] Learn hub: AI coach (topic, level, goal, time, size, already know) with Suggest paths and Build syllabus; editable plan preview, then Create course; built-in path cards and order diagram removed
 - [x] Settings, AI: global agent, provider, model, think level with Test; used by Learn coach, commit messages and as the default for runs (projects still override)
 - [x] Settings, AI: separate commit message model (blank uses the main model, think level off for it)
-- [x] Settings, General: service info (uptime, pid, Node) and Restart Agent Hub with confirm, waits for the new pid then reloads
+- [x] Settings, General: service info (uptime, pid, Node) and Restart AION with confirm, waits for the new pid then reloads
 
 ## Phase 10: media and AI page
 - [x] Media folders on Home: `media` type (mostly photos, videos, audio, or a media style folder name), quick picks for Pictures, Movies, Music, Downloads, Desktop, Documents in Add project
@@ -172,7 +172,7 @@
 - [x] Panel header stays on one line: chips scroll sideways with a fade, app buttons pinned right
 - [x] Runs: Claude asks questions in a card (options, multi select, Other, Skip), permission prompts and plan approval show Allow or Deny, Needs you chip and notification
 - [x] Runs: send while working; Claude gets it mid turn over stream-json stdin, Codex and queued runs hold it for the next turn
-- [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.agent-hub/worktrees`
+- [x] Codex runs on `codex app-server` (JSON-RPC): questions via `item/tool/requestUserInput`, shell, edit and permission approvals, steer with `turn/steer`, live text deltas, worktrees in `~/.aion/worktrees`
 - [x] Home card right click: Mark as media / Unmark media on folder and repo cards, saved in `workspace.json` `media`
 - [x] Media: copy, cut, paste, rename, download, delete as icon buttons with `data-tip` tooltips (`public/tips.js`); drag a box on empty grid space to select (Cmd/Shift adds), auto scroll at edges
 - [x] Media panel: refresh next to breadcrumbs, new file and new folder as small icons at row end, open in page in panel header
@@ -269,7 +269,7 @@
 - [x] Sort BOM and search columns up or down
 - [x] KiCad export has `.kicad_pro`, linked symbols and footprints, format for KiCad 7 and newer
 - [x] KiCad export checked in KiCad 10: same netlist, pads, labels, vias, pour and silkscreen as the canvas
-- [x] KiCad export brings its own `agenthub` symbol and footprint library, so nothing is missing or mismatched
+- [x] KiCad export brings its own `aion` symbol and footprint library, so nothing is missing or mismatched
 - [x] KiCad export: net names, text width, label place, back side parts and pour clearance match KiCad 10, zero parity issues
 - [x] Slot holes kept from KiCad footprints in canvas, 3D, KiCad and drill file
 - [x] One mouse pointer in the canvas, part preview only in the pane under the pointer
@@ -407,7 +407,7 @@
 - [x] 555 timer test project from empty to PDF, KiCad, Gerber, BOM: KiCad DRC 0, parity 0, same nets
 - [x] Export adds PWR_FLAG to every supply fed by a connector, diode, transformer or chip output. A supply with no source gets none, so KiCad and `review` still report it
 - [x] Zone spokes are never thinner than the zone min width
-- [x] KiCad removed from this Mac, the hub uses `~/.agent-hub/libraries/kicad`
+- [x] KiCad removed from this Mac, the hub uses `~/.aion/libraries/kicad`
 
 ## Isolated supplies
 - [x] `side` on a class: sides keep their gap from each other (`class --isolation 3 --side iso1`)
@@ -464,3 +464,8 @@
 - [x] Double tap a track to start tracking with its width and layer, Follow box picks the width
 - [x] Folders known only from the conversation log open in Files, Git and Run
 - [ ] 3D shapes for box film capacitors and current transformers
+
+## AION
+- [x] New name, icon, data folder `~/.aion`, service `local.aion`
+- [x] Claude, Codex, Antigravity and business chat answer as AION
+- [x] `service/install.sh` moves the old service and data

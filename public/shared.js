@@ -61,9 +61,9 @@ export const lastAiTab = () => {
 export function renderSide(page) {
   const active = aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
   const visiblePages = PAGES.filter(p => p.id !== 'business' || state.businessEnabled !== false)
-  document.title = `${PAGES.find(p => p.id === active)?.label || 'Home'} · Agent Hub`
+  document.title = `${PAGES.find(p => p.id === active)?.label || 'Home'} · AION`
   $('#side').innerHTML = `
-    <div class="brand"><div class="logo">${icon('zap')}</div>Agent Hub</div>
+    <div class="brand" title="Autonomous Intelligence Operating Network"><div class="logo">${icon('aion')}</div>AION</div>
     ${visiblePages.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${p.id === 'home' ? '<span class="count" id="runcount" title="Agents working"></span>' : ''}</a>`).join('')}
     <div class="grow"></div>
     <button class="nav side-toggle" data-act="toggleSide" title="Toggle sidebar">${icon('sidebar')}<span>Collapse</span></button>

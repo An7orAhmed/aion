@@ -421,7 +421,7 @@ on('skillOpen', async el => {
   }
   const del = $('#sdel')
   if (del) del.onclick = async () => {
-    if (!await confirmBox('Delete skill', `Move ${s.name} to ~/.agent-hub/trash?`)) return
+    if (!await confirmBox('Delete skill', `Move ${s.name} to ~/.aion/trash?`)) return
     await run(api('/api/skills', { method: 'DELETE', body: { dir: s.dir } }), 'Moved to trash')
     route()
   }
@@ -740,17 +740,17 @@ async function bootPopout() {
   if (p.kind === 'project' || p.kind === 'machine') {
     await pages.home($('#main'))
     openHomePanel(p.kind === 'project' ? p.path : null, p.tab || undefined)
-    document.title = `${p.kind === 'project' ? p.path.split('/').pop() : 'My PC'} · Agent Hub`
+    document.title = `${p.kind === 'project' ? p.path.split('/').pop() : 'My PC'} · AION`
   } else if (p.kind === 'business') {
     await pages.business($('#main'), p.node)
-    document.title = 'Business · Agent Hub'
+    document.title = 'Business · AION'
   } else if (p.kind === 'run') {
     const meta = await waitForRun(p.id)
     await openRunDrawer(p.id)
-    document.title = `${meta?.title || 'Run'} · Agent Hub`
+    document.title = `${meta?.title || 'Run'} · AION`
   } else if (p.kind === 'file') {
     await openFile(p.path, { readonly: p.readonly, title: p.title || undefined })
-    document.title = `${p.title || p.path.split('/').pop()} · Agent Hub`
+    document.title = `${p.title || p.path.split('/').pop()} · AION`
   } else {
     await route()
   }

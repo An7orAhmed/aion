@@ -6,7 +6,7 @@ import { B } from './biz-shared.js'
 
 const MODES = [
   { id: 'auto', label: 'Auto', icon: 'sparkles', placeholder: 'Ask anything about your business, paste competitor URLs, or ask to set up products, KPIs, channels…' },
-  { id: 'setup', label: 'Setup', icon: 'wrench', placeholder: 'Tell me about your business (what you sell, target customers, channels, goals) to set up Agent Hub…' },
+  { id: 'setup', label: 'Setup', icon: 'wrench', placeholder: 'Tell me about your business (what you sell, target customers, channels, goals) to set up AION…' },
   { id: 'keywords', label: 'Keywords', icon: 'search', placeholder: 'Enter a product, niche, or topic for live keyword research (e.g. "solar inverter bangladesh")…' },
   { id: 'competitors', label: 'Competitors', icon: 'target', placeholder: 'Paste competitor URL(s) or names to analyze pricing, positioning & gaps…' },
   { id: 'scope', label: 'Scope', icon: 'trend', placeholder: 'Ask for new revenue streams, bundles, untapped channels, B2B/wholesale, or 90-day roadmap…' },
@@ -19,7 +19,7 @@ const STARTERS = [
     icon: 'wrench',
     title: 'Interactive Business Setup',
     desc: 'Set up profile, channels, products, KPIs & ops tasks step by step.',
-    prompt: 'Help me set up my business in Agent Hub interactively. Check what is missing and guide me step by step.'
+    prompt: 'Help me set up my business in AION interactively. Check what is missing and guide me step by step.'
   },
   {
     mode: 'keywords',
@@ -99,7 +99,7 @@ export async function loadBizChat(force = false) {
     }
     st.loaded = true
   } catch (e) {
-    toast(e.message || 'Could not load AI Chat', 'bad')
+    toast(e.message || 'Could not load AION', 'bad')
   } finally {
     st.loading = false
   }
@@ -141,7 +141,7 @@ function renderActionsHtml(threadId, msg) {
   const unapplied = list.filter(a => !a.applied)
   return `<div class="biz-chat-actions">
     <div class="biz-chat-actions-head">
-      <span class="small"><b>Suggested Agent Hub Actions</b> (${list.length})</span>
+      <span class="small"><b>Suggested AION Actions</b> (${list.length})</span>
       ${unapplied.length > 1 ? `<button class="btn sm primary" data-act="bizChatApply" data-tid="${esc(threadId)}" data-mid="${esc(msg.id)}" data-aid="all">${icon('check')}Apply All (${unapplied.length})</button>` : ''}
     </div>
     <div class="biz-chat-actions-list">${list.map(a => {
@@ -185,8 +185,8 @@ function renderMessagesHtml(thread, st) {
       <div class="biz-chat-hero">
         <div class="tbadge" style="--c:#a855f7">${icon('sparkles')}</div>
         <div class="col" style="flex:1;min-width:0">
-          <b>Business AI Co-Pilot</b>
-          <span class="small muted">Always synced with your live Agent Hub data & Business Memory. Set up your workspace, research keywords, analyze competitors, and grow your scope.</span>
+          <b>AION</b>
+          <span class="small muted">Always synced with your live AION data & Business Memory. Set up your workspace, research keywords, analyze competitors, and grow your scope.</span>
         </div>
       </div>
       <div class="card biz-chat-setup-card">
@@ -359,7 +359,7 @@ async function sendCurrentMessage(overrideText = '', overrideMode = '') {
     if (res.setup) st.setup = res.setup
   } catch (e) {
     st.draft = text
-    toast(e.message || 'AI Chat failed', 'bad')
+    toast(e.message || 'AION failed', 'bad')
   } finally {
     st.busy = false
     st.pendingText = ''
@@ -384,8 +384,8 @@ function openMemoryModal() {
   const scopeLines = (mem.scopeIdeas || []).join('\n')
   const noteLines = (mem.notes || []).join('\n')
 
-  const m = modal('Business AI Memory', `
-    <div class="small muted" style="margin-bottom:10px">Everything here is shared with AI Chat on every turn and automatically grows as you chat.</div>
+  const m = modal('AION Memory', `
+    <div class="small muted" style="margin-bottom:10px">Everything here is shared with AION on every turn and automatically grows as you chat.</div>
     <form class="biz-form" id="bizmemf">
       <div class="biz-field"><label>Industry / Niche</label><input name="industry" value="${esc(mem.industry || '')}" placeholder="e.g. Electronics, Fashion, SaaS"></div>
       <div class="biz-field"><label>Business Model</label><input name="businessModel" value="${esc(mem.businessModel || '')}" placeholder="e.g. D2C e-commerce, B2B wholesale"></div>
@@ -441,7 +441,7 @@ on('bizChatNew', async () => {
 on('bizChatDel', async el => {
   const id = el.dataset.id
   if (!id) return
-  if (!await confirmBox('Delete chat?', 'Remove this Business AI Chat conversation?')) return
+  if (!await confirmBox('Delete chat?', 'Remove this AION conversation?')) return
   await run(api(`/api/business/chat/threads/${encodeURIComponent(id)}`, { method: 'DELETE' }), 'Chat deleted')
   const st = chatState()
   st.threads = st.threads.filter(t => t.id !== id)

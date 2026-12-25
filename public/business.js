@@ -26,7 +26,7 @@ const QUICK_TABS = [
   ['m:invoices', 'receipt', 'Invoices'],
   ['m:marketing', 'megaphone', 'Marketing'],
   ['m:support', 'headphones', 'Support'],
-  ['m:aichat', 'sparkles', 'AI Chat'],
+  ['m:aichat', 'sparkles', 'AION'],
   ['m:settings', 'settings', 'Settings']
 ]
 
@@ -44,7 +44,7 @@ const MODULES = [
   { id: 'm:invoices', group: 'g:commerce', tab: 'invoices', name: 'Invoices', icon: 'receipt', color: '#f59e0b', searchable: true },
   { id: 'm:marketing', group: 'g:growth', tab: 'marketing', name: 'Marketing', icon: 'megaphone', color: '#ec4899', searchable: true },
   { id: 'm:support', group: 'g:growth', tab: 'support', name: 'Support', icon: 'headphones', color: '#ef4444', searchable: true },
-  { id: 'm:aichat', group: 'g:growth', tab: 'aichat', name: 'AI Chat', icon: 'sparkles', color: '#a855f7', searchable: false },
+  { id: 'm:aichat', group: 'g:growth', tab: 'aichat', name: 'AION', icon: 'sparkles', color: '#a855f7', searchable: false },
   { id: 'm:settings', group: 'g:growth', tab: 'settings', name: 'Settings & AI', icon: 'settings', color: '#64748b', searchable: false },
   { id: 'm:purchases', group: 'g:finance', tab: 'purchases', name: 'Purchases', icon: 'truck', color: '#f97316', searchable: true },
   { id: 'm:kpis', group: 'g:finance', tab: 'kpis', name: 'KPIs & Targets', icon: 'target', color: '#06b6d4', searchable: false }
@@ -349,7 +349,7 @@ function moduleNodeHtml(m) {
   } else if (m.id === 'm:kpis') {
     sub = `ROAS ${s.roas.toFixed(2)}x · Margin ${Math.round(s.margin * 100)}%`
     chips = `<span class="chip">${icon('target')}${d.kpis.length} goals</span><span class="chip ${s.netProfit >= 0 ? 'ok' : 'bad'}">${money(s.netProfit, true)}</span>`
-    actions = `<button class="btn sm" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button><button class="btn sm icon" data-act="bizAiChat" data-mode="brief" title="AI Chat">${icon('sparkles')}</button>`
+    actions = `<button class="btn sm" data-act="bizKpiEdit">${icon('plus')}<span>KPI</span></button><button class="btn sm icon" data-act="bizAiChat" data-mode="brief" title="AION">${icon('sparkles')}</button>`
     live = d.kpis.length > 0
     searchBlob += ' targets goals profit margin roas ai chat'
   } else if (m.id === 'm:marketing') {
@@ -458,7 +458,7 @@ function renderTicker() {
     <button class="min-chip ${s.netProfit >= 0 ? '' : 'glow bad'}" data-act="bizNodeOpen" data-id="m:kpis" title="Profit & KPIs">${icon('dollar')}<span class="small"><b>${money(s.netProfit, true)}</b> net</span></button>
     ${s.pendingShipCount ? `<button class="min-chip glow ask" data-act="bizNodeOpen" data-id="m:sales">${icon('cart')}<span class="small"><b>${s.pendingShipCount}</b> to ship</span></button>` : ''}
     ${s.openTicketsCount ? `<button class="min-chip glow bad" data-act="bizNodeOpen" data-id="m:support">${icon('headphones')}<span class="small"><b>${s.openTicketsCount}</b> open</span></button>` : ''}
-    <button class="min-chip" data-act="bizAiChat" title="Open Business AI Chat">${icon('sparkles')}<span class="small">AI Chat</span></button>`
+    <button class="min-chip" data-act="bizAiChat" title="Open AION">${icon('sparkles')}<span class="small">AION</span></button>`
 }
 
 function renderCanvas() {
@@ -483,7 +483,7 @@ function nodeMeta(id) {
       color: 'var(--accent)',
       searchable: false,
       tab: 'dashboard',
-      actionHtml: `<button class="btn sm primary" data-act="bizAiChat" title="Open Business AI Chat">${icon('sparkles')}<span>AI Chat</span></button>`
+      actionHtml: `<button class="btn sm primary" data-act="bizAiChat" title="Open AION">${icon('sparkles')}<span>AION</span></button>`
     }
   }
   if (id.startsWith('ch:')) {
@@ -784,7 +784,7 @@ function openBizMenu(e) {
       ctxItem('store', 'Local Shop POS', 'bizGoPos'),
       ctxItem('send', 'Publish to Socials', 'bizMultiPost'),
       ctxItem('truck', 'Log Expense', 'bizPurEdit'),
-      ctxItem('sparkles', 'AI Business Chat', 'bizAiChat'),
+      ctxItem('sparkles', 'AION', 'bizAiChat'),
       CTX_SEP,
       ctxItem('target', 'Fit to screen', 'bizFit'),
       ctxItem('grid', 'Reset layout', 'bizResetLayout')

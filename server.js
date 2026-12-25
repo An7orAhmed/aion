@@ -142,7 +142,7 @@ route('POST', '/api/projects/followup', ({ body }) => toggleDocFollowup(body.pro
 route('POST', '/api/projects/task', ({ body }) => toggleTask(body.project, body.line, body.done, body.file))
 route('GET', '/api/settings', () => getSettings())
 route('PUT', '/api/settings', ({ body }) => setSettings(body))
-const SERVICE_LABEL = 'local.agent-hub'
+const SERVICE_LABEL = 'local.aion'
 const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL
 route('GET', '/api/service', () => ({ managed: managed(), pid: process.pid, startedAt: Date.now() - process.uptime() * 1000, node: process.version, port: PORT }))
 route('POST', '/api/service/restart', () => {
@@ -517,7 +517,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET') {
       const origin = req.headers.origin
       if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) throw httpError(403, 'Bad origin')
-      if (req.headers['x-agent-hub'] !== '1') throw httpError(403, 'Missing header')
+      if (req.headers['x-aion'] !== '1') throw httpError(403, 'Missing header')
     }
     if (!url.pathname.startsWith('/api/')) return await serveStatic(req, res, url.pathname)
     const q = url.searchParams
@@ -579,7 +579,7 @@ setInterval(async () => {
   broadcast({ type: 'external', list: await external(list) })
 }, 10000).unref()
 server.listen(PORT, HOST, () => {
-  console.log(`Agent Hub on http://localhost:${PORT}`)
+  console.log(`AION on http://localhost:${PORT}`)
   ensureScan().catch(e => console.error(e))
   knownProjects().catch(() => {})
   startWatchers()

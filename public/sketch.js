@@ -612,7 +612,7 @@ function createSketch(el, { onDone, target, folder }) {
     },
     save: async () => {
       const query = new URLSearchParams({ project: folder.project, path: folder.dir, name: fileName() })
-      const response = await fetch(`/api/media/upload?${query}`, { method: 'POST', headers: { 'x-agent-hub': '1' }, body: await exportBlob() })
+      const response = await fetch(`/api/media/upload?${query}`, { method: 'POST', headers: { 'x-aion': '1' }, body: await exportBlob() })
       const out = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(out.error || 'Save failed')
       toast(`Saved ${out.name}`)

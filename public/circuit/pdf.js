@@ -106,7 +106,7 @@ export async function renderPdf({ forms }, layout, title, { print = false } = {}
   set(tree, `<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] >>`)
   set(catalog, `<< /Type /Catalog /Pages ${tree} 0 R${layout.actual ? ' /ViewerPreferences << /PrintScaling /None >>' : ''}${print ? ' /OpenAction << /S /Named /N /Print >>' : ''} >>`)
   const utf16 = [0xfeff, ...Array.from({ length: title.length }, (_, index) => title.charCodeAt(index))].map(code => code.toString(16).padStart(4, '0')).join('')
-  set(info, `<< /Title <${utf16}> /Producer (Agent Hub) >>`)
+  set(info, `<< /Title <${utf16}> /Producer (AION) >>`)
 
   const chunks = [encoder.encode('%PDF-1.4\n'), new Uint8Array([37, 226, 227, 207, 211, 10])]
   let size = chunks.reduce((sum, chunk) => sum + chunk.length, 0)

@@ -1,5 +1,5 @@
 #!/bin/zsh
-LABEL="local.agent-hub"
+LABEL="local.aion"
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null
 rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
-echo "Agent Hub service removed"
+echo "AION service removed"

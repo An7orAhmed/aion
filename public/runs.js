@@ -160,7 +160,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'answer') return `<div class="msg tool">${icon(e.allow ? 'check' : 'x')} <b>${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}</b> ${esc(e.text || e.name || '')}</div>`
   if (e.kind === 'text') {
     const mid = trackMsg(e.text, e.t)
-    return `<div class="msg assistant md" data-mid="${mid}"><div class="who">${icon('bot')}${esc(agentName(e.agent || agent))}<span class="msg-acts"><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div>${md(e.text)}</div>`
+    return `<div class="msg assistant md" data-mid="${mid}"><div class="who">${icon('aion')}AION<span class="who-engine">${esc(agentName(e.agent || agent))}</span><span class="msg-acts"><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div>${md(e.text)}</div>`
   }
   if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
   if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`

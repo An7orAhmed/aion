@@ -1179,7 +1179,7 @@ function popupFeatures(box) {
 
 let channel = null
 try {
-  channel = new BroadcastChannel('agent-hub-dock')
+  channel = new BroadcastChannel('aion-dock')
 } catch {}
 
 let onDockBackCb = null
@@ -1277,7 +1277,7 @@ function popoutLiveDrawer(box, handlers) {
   const root = document.documentElement
   const d = win.document
   d.open()
-  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · Agent Hub</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${location.origin}/app.css"></head><body class="popout-mode popout-live"></body></html>`)
+  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · AION</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${location.origin}/app.css"></head><body class="popout-mode popout-live"></body></html>`)
   d.close()
 
   for (const attr of root.attributes) {

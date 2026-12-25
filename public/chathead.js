@@ -40,8 +40,8 @@ function setStatus(html) {
 }
 
 function panelHtml() {
-  return `<div class="ch-panel" role="dialog" aria-label="AI chat">
-    <div class="ch-head">${icon('sparkles')}<b>AI chat</b><select class="ch-target" title="Where to work">${targetOptions()}</select><button class="btn sm icon" data-ch="close" title="Close">${icon('x')}</button></div>
+  return `<div class="ch-panel" role="dialog" aria-label="AION">
+    <div class="ch-head">${icon('aion')}<b>AION</b><select class="ch-target" title="Where to work">${targetOptions()}</select><button class="btn sm icon" data-ch="close" title="Close">${icon('x')}</button></div>
     <div class="ch-recent">${recentHtml()}</div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
@@ -69,7 +69,7 @@ async function start(project, prompt) {
   const prefs = projectPrefs(project)
   const agent = { agent: prefs.agent, providerId: prefs.providerId || '', model: prefs.model || '', effort: prefs.effort || '', permission: prefs.permission || 'auto' }
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Starting in <b>${esc(nameOf(project))}</b></div>`)
-  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, agents: [agent], source: { kind: 'chathead', label: 'AI chat' } } }).catch(e => {
+  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, agents: [agent], source: { kind: 'chathead', label: 'AION' } } }).catch(e => {
     toast(e.message, 'bad')
     return null
   })
@@ -112,7 +112,7 @@ export function mountChatHead(host, projects) {
   getProjects = projects
   root = document.createElement('div')
   root.className = 'chathead'
-  root.innerHTML = `${panelHtml()}<button class="ch-fab" data-ch="fab" title="AI chat">${icon('sparkles')}</button>`
+  root.innerHTML = `${panelHtml()}<button class="ch-fab" data-ch="fab" title="AION">${icon('aion')}</button>`
   host.append(root)
   const ta = $('textarea', root)
   ta.addEventListener('input', () => (draft = ta.value))

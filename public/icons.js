@@ -194,7 +194,8 @@ const PATHS = {
   lock: '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   heart: '<path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6z"/>',
   cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
-  syncPcb: '<rect x="3" y="5" width="10" height="14" rx="1.5"/><path d="M6 9h4M6 13h4M15 12h6M18 9l3 3-3 3"/>'
+  syncPcb: '<rect x="3" y="5" width="10" height="14" rx="1.5"/><path d="M6 9h4M6 13h4M15 12h6M18 9l3 3-3 3"/>',
+  aion: '<path d="M5.5 20 12 3.5 18.5 20"/><circle cx="12" cy="14" r="2" fill="currentColor" stroke="none"/><path d="M8.6 12.3C4.7 13 2 14.2 2 15.6c0 2 4.5 3.4 10 3.4s10-1.4 10-3.4c0-1.4-2.7-2.6-6.6-3.3"/>'
 }
 
 export const icon = (name, cls = '') => `<svg class="i ${BRANDS[name] ? 'glyph-logo' : ''} ${cls}" viewBox="0 0 24 24" aria-hidden="true">${BRANDS[name] || PATHS[name] || ''}</svg>`

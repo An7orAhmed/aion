@@ -1,4 +1,4 @@
-# Agent Hub plan
+# AION plan
 
 One local control panel for every AI coding agent on this Mac.
 Runs at `http://localhost:9999` as a launchd user service.
@@ -6,13 +6,14 @@ Runs at `http://localhost:9999` as a launchd user service.
 ## Stack
 - Node 26, no npm packages
 - Vanilla JS single page app in `public/`
-- Data lives in `~/.agent-hub` (cache, backups, logs)
+- Data lives in `~/.aion` (cache, backups, logs)
 
 ## Layout
 | Path | Role |
 |---|---|
 | `server.js` | HTTP server, routing, security checks |
 | `lib/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
+| `lib/identity.js` | AION name and persona, given to every AI chat |
 | `lib/files.js` | Safe read, atomic write, backups, secret file blocklist |
 | `lib/toml.js` | Small TOML reader for Codex MCP |
 | `lib/mcp.js` | List, add, remove, copy MCP servers across agents |
@@ -20,16 +21,16 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/plugins.js` | Claude plugins and marketplaces, other agents' extensions |
 | `lib/sessions.js` | Claude and Codex history, transcripts, token usage with cache |
 | `lib/savers.js` | rtk and caveman status |
-| `lib/models.js` | Daily Claude model scan from the Models API (OAuth token or `ANTHROPIC_API_KEY`), newest per family in `~/.agent-hub/models.json`, toast on new models |
-| `lib/pricing.js` | Model prices ($/1M tokens), user overrides in `~/.agent-hub/prices.json` |
+| `lib/models.js` | Daily Claude model scan from the Models API (OAuth token or `ANTHROPIC_API_KEY`), newest per family in `~/.aion/models.json`, toast on new models |
+| `lib/pricing.js` | Model prices ($/1M tokens), user overrides in `~/.aion/prices.json` |
 | `lib/insights.js` | Cost, streaks, heatmap, tools, budgets, live sessions |
 | `lib/tracker.js` | Projects (TASKS.md, branch), conversation logs and follow-ups from `~/.agents/conversations` |
 | `lib/manager.js` | Detect installs, install, uninstall, reset or clear config, leftovers, job runner |
 | `public/backups.js` | Backups and Trash tabs: card grid, search, pages |
 | `public/settingspage.js` | Settings: General, Appearance, AI, Runs (with cache engine), Notifications (with toasts) |
-| `lib/trash.js` | Restorable trash in `~/.agent-hub/trash` with a manifest per entry |
-| `lib/settings.js` | Budgets and live window in `~/.agent-hub/settings.json` |
-| `lib/layouts.js` | Named Home canvas layouts in `~/.agent-hub/layouts.json` |
+| `lib/trash.js` | Restorable trash in `~/.aion/trash` with a manifest per entry |
+| `lib/settings.js` | Budgets and live window in `~/.aion/settings.json` |
+| `lib/layouts.js` | Named Home canvas layouts in `~/.aion/layouts.json` |
 | `lib/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |
 | `lib/serial.js` `public/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
 | `lib/adb.js` `public/devices.js` `public/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
@@ -52,7 +53,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `lib/askai.js` | One shot AI call using the global AI setting (Claude or Codex, provider, model, think level) |
 | `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
 | `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
-| `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.agent-hub/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
+| `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.aion/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
 | `public/sketch.js` `public/sketch/` | Sketch window: tools, history, export, attach. `model.js` shapes, hit test and SVG, `symbols.js` symbol sets |
 | `public/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu |
 | `public/shared.js` | Shared UI state, helpers, page registry |
@@ -67,14 +68,14 @@ Home (canvas), Overview (with usage, token savers, agents), AI (tabs: Agents, Ex
 - Never serves auth or token files
 - Every write makes a backup first
 - Removals go to the restorable trash, never straight to delete
-- Never touch `~/.agents`, `~/.agent-hub` or other shared roots from the manager
+- Never touch `~/.agents`, `~/.aion` or other shared roots from the manager
 
 ## Phase 2: run agents from the web
 Start, watch and continue Claude Code and Codex runs from the browser, several at once.
 
 - `lib/ws.js`: small WebSocket server (no packages), Host and Origin checked, heartbeat
-- `lib/runs.js`: run queue with max parallel, spawns `claude -p --output-format stream-json` or `codex exec --json`, normalizes events, resumes by session id for replies, stop kills the process group. Runs saved in `~/.agent-hub/runs/<id>.json` plus `<id>.jsonl` events
-- `lib/providers.js`: providers per agent (Anthropic login, OpenAI login, Ollama, LM Studio, custom base URL). Keys in `~/.agent-hub/credentials.json` (600, never sent to the UI)
+- `lib/runs.js`: run queue with max parallel, spawns `claude -p --output-format stream-json` or `codex exec --json`, normalizes events, resumes by session id for replies, stop kills the process group. Runs saved in `~/.aion/runs/<id>.json` plus `<id>.jsonl` events
+- `lib/providers.js`: providers per agent (Anthropic login, OpenAI login, Ollama, LM Studio, custom base URL). Keys in `~/.aion/credentials.json` (600, never sent to the UI)
 - `lib/watch.js`: fs.watch on session and log folders, pushes `changed` events so pages refresh live
 - `public/live.js`: WebSocket client with reconnect and topic subscribe
 - `public/runs.js`: Runs page (list, live stream, reply, stop, split view), New run modal (project, agents rows with provider, model, permission, worktree, resume)
@@ -118,14 +119,14 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 
 ## Phase 8: full screen editor and local cache engine
 - Full screen file editor: project file tree on the left, Wrap, Ask AI, Save and Minimize sit in the panel header before Close, no Back button (crumbs navigate)
-- `lib/cacheengine.js`: local cache engine. Keeps idle Claude chats warm past the API's 1h TTL limit by sending a forked, non persisted `claude -p --resume` ping just before the cache expires (every 4 min on 5 min TTL, 55 min on 1h TTL). Settings: on/off, TTL, keep warm 1/4/12/24h, daily cap, stop at break even. Stats in `~/.agent-hub/cache-engine.json`
+- `lib/cacheengine.js`: local cache engine. Keeps idle Claude chats warm past the API's 1h TTL limit by sending a forked, non persisted `claude -p --resume` ping just before the cache expires (every 4 min on 5 min TTL, 55 min on 1h TTL). Settings: on/off, TTL, keep warm 1/4/12/24h, daily cap, stop at break even. Stats in `~/.aion/cache-engine.json`
 - `GET /api/cache-engine`: config, today's spend, per chat cost per ping, per hour, rest of window, break even hours, cold restore cost
 
 ## Phase 11: Kaggle
 
 | Area | How |
 |---|---|
-| 🔧 CLI | Official `kaggle` in `~/.agent-hub/tools/kaggle` venv |
+| 🔧 CLI | Official `kaggle` in `~/.aion/tools/kaggle` venv |
 | 🔑 Auth | `kaggle auth login` or token in `~/.kaggle/access_token` (600) |
 | 🔌 MCP | Project `.mcp.json` → `https://www.kaggle.com/mcp`, no secret stored |
 | 📁 Layout | `notebook.ipynb`, `kernel-metadata.json`, `input/<slug>`, `output/` |
@@ -138,7 +139,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | Area | How |
 |---|---|
 | 📄 Files | `*.ahsch` `*.ahpcb` JSON, mm units, used parts embedded in `defs` |
-| 🧩 Parts | `basic:` in repo, `kicad:` installed app or cloned once, `custom:` in `~/.agent-hub/libraries` |
+| 🧩 Parts | `basic:` in repo, `kicad:` installed app or cloned once, `custom:` in `~/.aion/libraries` |
 | 🔁 Sync | File is the truth, save carries a stamp, canvas polls for agent edits |
 | 🤖 Agent | `node bin/design.js`, project `AGENTS.md` |
 | 🖍️ Guide | `highlights` in the file, selection goes into the AI prompt |
@@ -192,7 +193,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 |---|---|
 | 🖥️ Layout | `.cv-bar` on top, `.cv-rail` left and right in `public/design.js`. `PANES`, `splitPanes()`, `paneTag()` drive the split view |
 | 📏 Profiles | `public/circuit/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
-| 📤 Export | `lib/circuit/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `agenthub.kicad_wks` |
+| 📤 Export | `lib/circuit/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `aion.kicad_wks` |
 | 🧪 Test project | `~/MyWork/Embedded/555-timer` |
 | ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `clearanceRules` in `export.js` |
 | 🗑️ Versions | `removeVersion()` in `lib/circuit/versions.js`, `askDelete()` in `public/versions.js` |
@@ -207,7 +208,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🔍 Compare | `diffSheets()` in `public/circuit/diffsheet.js`, `compareAll()` covers both split panes |
 | 🔌 Labels to wires | `wireLabels()` in `public/circuit/wire.js`, the netlist must stay the same |
 | 📐 Net classes | `public/classeditor.js` in the rules dialog, `lengths.js` for `match` |
-| 📥 Imports | `lib/circuit/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.agent-hub/libraries/models`, `part.model` picks one |
+| 📥 Imports | `lib/circuit/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.aion/libraries/models`, `part.model` picks one |
 | 🔤 Silkscreen | `public/circuit/strokefont.js` draws refs and notes in Gerber |
 | 🌊 Pour | `computePour` in `pour.js` refills the changed box only, exports always fill fully |
 

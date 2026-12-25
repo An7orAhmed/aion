@@ -88,7 +88,7 @@ async function loadGeneral() {
   const fact = (ic, value, label) => `<div class="st-tile">${icon(ic)}<b>${value}</b><span>${label}</span></div>`
   el.innerHTML = `${head('pulse', 'Service', `<span class="chip ${s.managed ? 'ok' : 'warn'}">${icon(s.managed ? 'check' : 'alert')}${s.managed ? 'Background' : 'Manual'}</span>`)}
     <div class="st-tiles set-facts">${fact('clock', ago2(Date.now() - s.startedAt), 'Uptime')}${fact('globe', s.port, 'Port')}${fact('cpu', s.pid, 'Process')}${fact('code', esc(s.node.replace(/^v/, '')), 'Node')}</div>
-    ${row('refresh', 'Restart Agent Hub', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the background service"'}>${icon('power')}Restart</button>`)}`
+    ${row('refresh', 'Restart AION', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the background service"'}>${icon('power')}Restart</button>`)}`
   $('#pageset').innerHTML = `${head('grid', 'Pages')}
     ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
 }
@@ -105,7 +105,7 @@ on('bizPageToggle', async () => {
 on('svcRestart', async el => {
   const procs = allProcs().filter(p => p.status === 'running').length
   const runs = allRuns().filter(r => ACTIVE.has(r.status)).length
-  const ok = await confirmBox('Restart Agent Hub?', procs || runs ? `Stops ${procs} running command${procs === 1 ? '' : 's'} and ${runs} AI run${runs === 1 ? '' : 's'}.` : 'Takes a few seconds.', 'Restart')
+  const ok = await confirmBox('Restart AION?', procs || runs ? `Stops ${procs} running command${procs === 1 ? '' : 's'} and ${runs} AI run${runs === 1 ? '' : 's'}.` : 'Takes a few seconds.', 'Restart')
   if (!ok) return
   const before = await api('/api/service/restart', { method: 'POST' }).catch(e => (toast(e.message, 'bad'), null))
   if (!before) return

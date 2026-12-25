@@ -1,11 +1,20 @@
 #!/bin/zsh
 set -euo pipefail
 
-LABEL="local.agent-hub"
+LABEL="local.aion"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NODE="$(command -v node)"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG_DIR="$HOME/.agent-hub/logs"
+DATA_DIR="$HOME/.aion"
+LOG_DIR="$DATA_DIR/logs"
+OLD_LABEL="local.agent-hub"
+OLD_DATA="$HOME/.agent-hub"
+
+launchctl bootout "gui/$(id -u)/$OLD_LABEL" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$OLD_LABEL.plist"
+if [[ -d "$OLD_DATA" && ! -e "$DATA_DIR" ]]; then
+  mv "$OLD_DATA" "$DATA_DIR"
+fi
 
 mkdir -p "$LOG_DIR" "$HOME/Library/LaunchAgents"
 
@@ -40,4 +49,4 @@ EOF
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 launchctl enable "gui/$(id -u)/$LABEL"
-echo "Agent Hub running at http://localhost:9999"
+echo "AION running at http://localhost:9999"

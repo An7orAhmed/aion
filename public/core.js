@@ -11,7 +11,7 @@ export const safeHref = u => /^https?:\/\//i.test(String(u || '').trim()) ? Stri
 export async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, {
     method,
-    headers: method === 'GET' ? {} : { 'content-type': 'application/json', 'x-agent-hub': '1' },
+    headers: method === 'GET' ? {} : { 'content-type': 'application/json', 'x-aion': '1' },
     body: body ? JSON.stringify(body) : undefined
   })
   const data = await res.json().catch(() => ({}))

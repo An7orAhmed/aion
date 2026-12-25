@@ -1,8 +1,10 @@
-# Agent Hub
+# AION
+
+**Autonomous Intelligence Operating Network**
 
 One local control panel for every AI coding agent on your Mac. It runs at `http://localhost:9999`.
 
-![Home canvas with the AI side panel](docs/home.png)
+![Home canvas with the AION chat](docs/home.png)
 
 ## What it does
 
@@ -34,10 +36,10 @@ Then open `http://localhost:9999`.
 ```sh
 ./service/install.sh     # install and start, runs at login
 ./service/uninstall.sh   # remove
-launchctl kickstart -k gui/$(id -u)/local.agent-hub   # restart after code changes
+launchctl kickstart -k gui/$(id -u)/local.aion   # restart after code changes
 ```
 
-Data lives in `~/.agent-hub`: logs, backups, trash, layouts and settings.
+Data lives in `~/.aion`: logs, backups, trash, layouts and settings.
 
 ## Project docs
 

@@ -120,7 +120,7 @@ function cmdRow(p, c) {
 function extRow(x, withProject = false) {
   return `<div class="pp-cmd running">
     <div class="col" style="flex:1;min-width:0">
-      <div class="row" style="gap:6px"><b class="ellipsis">${esc(x.self ? 'Agent Hub' : x.command)}${withProject ? ` · ${esc(x.project.split('/').pop())}` : ''}</b><span class="chip ok"><span class="live-dot"></span>running</span>${x.self ? '<span class="chip">this app</span>' : ''}</div>
+      <div class="row" style="gap:6px"><b class="ellipsis">${esc(x.self ? 'AION' : x.command)}${withProject ? ` · ${esc(x.project.split('/').pop())}` : ''}</b><span class="chip ok"><span class="live-dot"></span>running</span>${x.self ? '<span class="chip">this app</span>' : ''}</div>
       <span class="small muted mono">pid ${x.pid}</span>
       <div class="chips" style="margin-top:4px">${x.urls.map(u => `<a class="chip on" href="${esc(u)}" target="_blank" rel="noopener">${icon('globe')}${esc(u.replace(/^https?:\/\//, ''))}</a>`).join('')}</div>
     </div>
@@ -133,7 +133,7 @@ function runTab(p) {
   const groups = GROUPS.map(([id, label]) => [label, p.commands.filter(c => c.group === id)]).filter(([, list]) => list.length)
   const ext = allExternal().filter(x => x.project === p.path)
   return `
-    ${ext.length ? `<div class="pp-section"><div class="pp-title">Running outside Agent Hub</div>${ext.map(x => extRow(x)).join('')}</div>` : ''}
+    ${ext.length ? `<div class="pp-section"><div class="pp-title">Running outside AION</div>${ext.map(x => extRow(x)).join('')}</div>` : ''}
     ${groups.length ? groups.map(([label, list]) => `<div class="pp-section"><div class="pp-title">${label}</div>${list.map(c => cmdRow(p, c)).join('')}</div>`).join('') : empty('play', 'No run commands found')}
     <div class="pp-section"><div class="pp-title">Custom</div>
       <form class="pp-addcmd" id="ppaddcmd">
@@ -1013,7 +1013,7 @@ on('ppAutoScan', () => autoScan(scanDialog('Projects on this PC', 'autoscan')))
 on('ppFreeScan', () => freeSpace(scanDialog('Free up space', 'freespace')))
 
 on('ppStopExt', async el => {
-  if (!await confirmBox('Stop process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside Agent Hub.`, 'Stop')) return
+  if (!await confirmBox('Stop process', `Stop ${el.dataset.name} (pid ${el.dataset.pid})? It was started outside AION.`, 'Stop')) return
   await run(api('/api/listeners/stop', { method: 'POST', body: { pid: Number(el.dataset.pid) } }), 'Stopped')
 })
 
