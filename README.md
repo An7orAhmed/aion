@@ -1,37 +1,46 @@
-# AION
+<p align="center"><img src="public/favicon.svg" width="96" alt="AION"></p>
 
-**Autonomous Intelligence Operating Network**
+<h1 align="center">AION</h1>
 
-One local control panel for every AI coding agent on your Mac. It runs at `http://localhost:9999`.
+<p align="center"><b>Autonomous Intelligence Operating Network</b><br>One local control panel for every AI coding agent on your computer.</p>
 
 ![Home canvas with the AION chat](docs/home.png)
 
 ## What it does
 
-- **Home canvas**: your laptop in the middle, projects around it. Pan, zoom, drag cards, and save named layouts.
+- **AION chat**: ask or give a task, AION picks the project and starts working. Claude Code, Codex or Antigravity runs behind it, and you can switch in the middle of a chat.
+- **Home canvas**: your computer in the middle, projects around it. Pan, zoom, drag cards, and save named layouts.
 - **Project panel**: run dev commands, browse and edit files, Git, logs, AI runs, tasks and disk cleanup.
 - **Circuit and enclosure**: draw the board, then build a 3D printable case around it. Guide the AI or edit by hand, export 3MF and STL.
-- **AI runs**: start Claude Code or Codex in any project, many at once. Reply, stop, attach files and images.
+- **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
+- **AI runs**: many at once in any project. Reply, stop, attach files and images.
+- **Business**: orders, products, channels and goals, with AION as the advisor.
 - **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift, and Android.
 - **Agents and extensions**: install or remove agents, MCP servers, plugins and skills across tools.
 - **Insights**: cost, tokens, streaks, budgets and a token burn check.
 - **Safe by default**: binds to `127.0.0.1` only, backs up every write, sends removals to a restorable trash.
 
+## One identity
+
+Every chat answers as AION, whichever agent runs it. The name and persona live in `lib/identity.js`. Ask which model is behind it and it tells you what it knows.
+
 ## Requirements
 
 - macOS (Linux and Windows partly supported)
 - Node 26 or newer, no npm packages needed
-- Any of Claude Code, Codex, Gemini CLI and others you want to manage
+- Any of Claude Code, Codex or Antigravity for AI chats
 
 ## Run
 
 ```sh
+git clone https://github.com/An7orAhmed/aion.git
+cd aion
 node server.js
 ```
 
 Then open `http://localhost:9999`.
 
-## Run as a service
+## Run as a service (macOS)
 
 ```sh
 ./service/install.sh     # install and start, runs at login
@@ -39,7 +48,9 @@ Then open `http://localhost:9999`.
 launchctl kickstart -k gui/$(id -u)/local.aion   # restart after code changes
 ```
 
-Data lives in `~/.aion`: logs, backups, trash, layouts and settings.
+Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
+
+Coming from Agent Hub, the old name? Run `./service/install.sh` once. It replaces the old service and moves `~/.agent-hub` to `~/.aion`.
 
 ## Project docs
 
