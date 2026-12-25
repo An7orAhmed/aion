@@ -50,7 +50,7 @@ function header(p) {
     ${typeBadge(p.types[0], 'lg')}
     <div class="col" style="flex:1;min-width:0"><b class="ellipsis" style="font-size:15px">${esc(p.name)}</b><span class="row pp-path"><span class="small muted ellipsis mono">${esc(p.path)}</span><button class="pp-copy" data-act="ppCopyPath" title="Copy path">${icon('copy')}</button></span></div>
     <span class="pp-headacts" id="ppheadacts"></span>
-    ${p.types.includes('circuit') ? `<button class="btn icon" data-act="ppDesign" data-path="${esc(p.path)}" title="Design canvas">${icon('layers')}</button>` : ''}
+    ${p.types.some(type => type === 'circuit' || type === 'enclosure') ? `<button class="btn icon" data-act="ppDesign" data-path="${esc(p.path)}" title="Design canvas">${icon('layers')}</button>` : ''}
     ${p.types.includes('media') ? `<button class="btn icon" data-act="mdPage" data-path="${esc(p.path)}" data-tip="Open in page" aria-label="Open in page">${icon('expand')}</button>` : ''}
     ${dockWinBtns({ closeAct: 'homeClose' })}
   </div>
@@ -151,7 +151,7 @@ async function filesTab(p, body) {
   const rel = map[p.path] || ''
   const open = state.ui.fileOpen?.[p.path]
   const crumbs = ['', ...rel.split('/').filter(Boolean)]
-  const newBtns = open ? '' : `<span class="sp"></span><button class="btn sm icon" data-act="pfCreate" data-op="mkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="btn sm icon" data-act="pfCreate" data-op="mkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button>`
+  const newBtns = open ? '' : `<span class="sp"></span><button class="btn sm icon" data-act="pfCreate" data-op="mkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="btn sm icon" data-act="pfCreate" data-op="mkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button><button class="btn sm icon" data-act="pfSketch" data-tip="New sketch" aria-label="New sketch">${icon('brush')}</button>`
   const crumbHtml = `<div class="crumbs">${crumbs.map((c, i) => `<button class="crumb" data-act="ppDir" data-path="${esc(crumbs.slice(1, i + 1).join('/'))}">${i === 0 ? icon('folder') + esc(p.name) : esc(c)}</button>`).join('<span class="muted">/</span>')}${open ? `<span class="muted">/</span><b class="crumb">${esc(open.split('/').pop())}</b>` : ''}${newBtns}</div>`
   if (open) return fileView(p, open, body, crumbHtml)
   const q = state.ui.filesQ?.[p.path] || ''

@@ -40,6 +40,11 @@ const LIGHTING = `
 
 const HEAD = '#version 300 es\nprecision highp float;\n'
 
+const CLIP = `
+  uniform vec4 uClip;
+  void clip(vec3 at) { if (dot(at, uClip.xyz) > uClip.w) discard; }
+`
+
 const SOLID_VS = `${HEAD}
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNormal;
@@ -47,21 +52,22 @@ const SOLID_VS = `${HEAD}
   layout(location=3) in vec2 aSurface;
   layout(location=4) in float aId;
   uniform mat4 uVp;
+  uniform vec3 uOffset;
   out vec3 vPos;
   out vec3 vNormal;
   out vec3 vColor;
   out vec2 vSurface;
   flat out float vId;
   void main() {
-    vPos = aPos;
+    vPos = aPos + uOffset;
     vNormal = aNormal;
     vColor = aColor;
     vSurface = aSurface;
     vId = aId;
-    gl_Position = uVp * vec4(aPos, 1.0);
+    gl_Position = uVp * vec4(aPos + uOffset, 1.0);
   }`
 
-const SOLID_FS = `${HEAD}${LIGHTING}
+const SOLID_FS = `${HEAD}${LIGHTING}${CLIP}
   in vec3 vPos;
   in vec3 vNormal;
   in vec3 vColor;
@@ -70,11 +76,18 @@ const SOLID_FS = `${HEAD}${LIGHTING}
   uniform float uHover;
   uniform float uPicked;
   uniform vec3 uAccent;
+  uniform vec4 uCap;
+  uniform float uAlpha;
   out vec4 color;
   void main() {
+    clip(vPos);
+    if (uCap.a > 0.5 && !gl_FrontFacing) {
+      color = vec4(uCap.rgb, 1.0);
+      return;
+    }
     vec3 shaded = shade(vColor, vSurface.x, vSurface.y, vNormal, vPos);
     float tint = vId < 0.0 ? 0.0 : abs(vId - uPicked) < 0.5 ? 0.5 : abs(vId - uHover) < 0.5 ? 0.24 : 0.0;
-    color = vec4(mix(shaded, uAccent, tint), 1.0);
+    color = vec4(mix(shaded, uAccent, tint), 1.0) * uAlpha;
   }`
 
 const FACE_VS = `${HEAD}
@@ -82,17 +95,18 @@ const FACE_VS = `${HEAD}
   layout(location=1) in float aSide;
   layout(location=2) in vec2 aUv;
   uniform mat4 uVp;
+  uniform vec3 uOffset;
   out vec3 vPos;
   out vec2 vUv;
   flat out float vSide;
   void main() {
-    vPos = aPos;
+    vPos = aPos + uOffset;
     vUv = aUv;
     vSide = aSide;
-    gl_Position = uVp * vec4(aPos, 1.0);
+    gl_Position = uVp * vec4(aPos + uOffset, 1.0);
   }`
 
-const FACE_FS = `${HEAD}${LIGHTING}
+const FACE_FS = `${HEAD}${LIGHTING}${CLIP}
   in vec3 vPos;
   in vec2 vUv;
   flat in float vSide;
@@ -101,6 +115,7 @@ const FACE_FS = `${HEAD}${LIGHTING}
   uniform vec2 uTexel;
   out vec4 color;
   void main() {
+    clip(vPos);
     vec3 surface = texture(uSurface, vUv).rgb;
     if (surface.b > 0.5) discard;
     float dx = texture(uSurface, vUv + vec2(uTexel.x, 0.0)).g - texture(uSurface, vUv - vec2(uTexel.x, 0.0)).g;
@@ -113,17 +128,22 @@ const LABEL_VS = `${HEAD}
   layout(location=0) in vec3 aPos;
   layout(location=1) in vec2 aUv;
   uniform mat4 uVp;
+  uniform vec3 uOffset;
   out vec2 vUv;
+  out vec3 vPos;
   void main() {
+    vPos = aPos + uOffset;
     vUv = aUv;
-    gl_Position = uVp * vec4(aPos, 1.0);
+    gl_Position = uVp * vec4(aPos + uOffset, 1.0);
   }`
 
-const LABEL_FS = `${HEAD}
+const LABEL_FS = `${HEAD}${CLIP}
+  in vec3 vPos;
   in vec2 vUv;
   uniform sampler2D uAtlas;
   out vec4 color;
   void main() {
+    clip(vPos);
     vec4 ink = texture(uAtlas, vUv);
     color = vec4(ink.rgb, ink.a) * 0.88;
   }`
@@ -131,10 +151,16 @@ const LABEL_FS = `${HEAD}
 const DEPTH_VS = `${HEAD}
   layout(location=0) in vec3 aPos;
   uniform mat4 uVp;
-  void main() { gl_Position = uVp * vec4(aPos, 1.0); }`
+  uniform vec3 uOffset;
+  out vec3 vPos;
+  void main() {
+    vPos = aPos + uOffset;
+    gl_Position = uVp * vec4(vPos, 1.0);
+  }`
 
-const DEPTH_FS = `${HEAD}
-  void main() {}`
+const DEPTH_FS = `${HEAD}${CLIP}
+  in vec3 vPos;
+  void main() { clip(vPos); }`
 
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -247,7 +273,7 @@ export function createRenderer(gl) {
     gl.uniform1i(location, unitIndex)
   }
 
-  const render = ({ camera, radius, showParts, hover, picked, accent }) => {
+  const render = ({ camera, radius, showParts, hover, picked, accent, bodies = [], showBoard = true, boardOffset = [0, 0, 0], clip = [0, 0, 0, 1], cap = [0, 0, 0] }) => {
     const { right, up, back, eye, distance, tangent, aspect } = camera
     const light = unit([0, 1, 2].map(k => right[k] * -0.5 + up[k] * 0.62 + back[k] * 0.72))
     const lightRight = unit(cross(up, light))
@@ -256,6 +282,9 @@ export function createRenderer(gl) {
     const nearest = Math.hypot(...eye) - radius
     const view = viewMatrix(camera)
     const vp = multiply(perspective(tangent, aspect, Math.max(distance * 0.03, nearest, 0.2), Math.hypot(...eye) + radius * 1.1), view)
+
+    const solid = bodies.filter(body => body.alpha === 1)
+    const clear = bodies.filter(body => body.alpha < 1)
 
     gl.enable(gl.DEPTH_TEST)
     gl.disable(gl.BLEND)
@@ -266,9 +295,17 @@ export function createRenderer(gl) {
     gl.polygonOffset(1.5, 2)
     gl.useProgram(programs.depth.id)
     gl.uniformMatrix4fv(programs.depth.at('uVp'), false, lightVp)
-    drawMesh('faces')
-    drawMesh('walls')
-    if (showParts) drawMesh('parts')
+    gl.uniform4fv(programs.depth.at('uClip'), clip)
+    gl.uniform3fv(programs.depth.at('uOffset'), boardOffset)
+    if (showBoard) {
+      drawMesh('faces')
+      drawMesh('walls')
+      if (showParts) drawMesh('parts')
+    }
+    for (const body of solid) {
+      gl.uniform3fv(programs.depth.at('uOffset'), body.offset)
+      drawMesh(body.name)
+    }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
@@ -283,13 +320,15 @@ export function createRenderer(gl) {
       gl.uniform3fv(shader.at('uLight'), light)
       gl.uniformMatrix3fv(shader.at('uView'), false, [right[0], up[0], back[0], right[1], up[1], back[1], right[2], up[2], back[2]])
       gl.uniformMatrix4fv(shader.at('uLightVp'), false, lightVp)
+      gl.uniform4fv(shader.at('uClip'), clip)
+      gl.uniform3fv(shader.at('uOffset'), boardOffset)
       bind(0, shadowMap, shader.at('uShadow'))
     }
 
     use(programs.face)
     const half = (meshes.faces?.count || 0) / 2
     for (const [index, side] of ['F', 'B'].entries()) {
-      if (!textures[`color${side}`]) continue
+      if (!showBoard || !textures[`color${side}`]) continue
       bind(1, textures[`color${side}`], programs.face.at('uColor'))
       bind(2, textures[`surface${side}`], programs.face.at('uSurface'))
       gl.uniform2fv(programs.face.at('uTexel'), texels[`surface${side}`])
@@ -300,24 +339,58 @@ export function createRenderer(gl) {
     gl.uniform1f(programs.solid.at('uHover'), hover)
     gl.uniform1f(programs.solid.at('uPicked'), picked)
     gl.uniform3fv(programs.solid.at('uAccent'), accent)
-    drawMesh('walls')
-    if (!showParts) return
-    drawMesh('parts')
+    gl.uniform1f(programs.solid.at('uAlpha'), 1)
+    gl.uniform4fv(programs.solid.at('uCap'), [0, 0, 0, 0])
+    if (showBoard) {
+      drawMesh('walls')
+      if (showParts) {
+        drawMesh('parts')
+        drawLabels(vp, clip, boardOffset)
+      }
+    }
+    if (!bodies.length) return
+    gl.useProgram(programs.solid.id)
+    const isClipped = clip.slice(0, 3).some(Boolean)
+    const paint = body => {
+      gl.uniform3fv(programs.solid.at('uOffset'), body.offset)
+      gl.uniform1f(programs.solid.at('uAlpha'), body.alpha)
+      gl.uniform1f(programs.solid.at('uHover'), body.plain ? -1 : hover)
+      gl.uniform1f(programs.solid.at('uPicked'), body.plain ? -1 : picked)
+      drawMesh(body.name)
+    }
+    gl.uniform4fv(programs.solid.at('uCap'), [...cap, isClipped ? 1 : 0])
+    solid.forEach(paint)
+    if (!clear.length) return
+    gl.uniform4fv(programs.solid.at('uCap'), [0, 0, 0, 0])
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    gl.enable(gl.CULL_FACE)
+    gl.depthMask(false)
+    clear.forEach(paint)
+    gl.depthMask(true)
+    gl.disable(gl.CULL_FACE)
+  }
+
+  const drawLabels = (vp, clip, offset) => {
     if (!textures.atlas) return
     gl.enable(gl.BLEND)
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
     gl.depthMask(false)
     gl.useProgram(programs.label.id)
     gl.uniformMatrix4fv(programs.label.at('uVp'), false, vp)
+    gl.uniform4fv(programs.label.at('uClip'), clip)
+    gl.uniform3fv(programs.label.at('uOffset'), offset)
     bind(1, textures.atlas, programs.label.at('uAtlas'))
     drawMesh('labels')
     gl.depthMask(true)
+    gl.disable(gl.BLEND)
   }
 
   return {
     maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
     setFaces: data => setMesh('faces', data, [3, 1, 2]),
     setWalls: data => setMesh('walls', data, [3, 3, 3, 2, 1]),
+    setBody: (name, data) => setMesh(name, data, [3, 3, 3, 2, 1]),
     setParts: data => setMesh('parts', data, [3, 3, 3, 2, 1]),
     setLabels: (data, atlas) => {
       setMesh('labels', data, [3, 2])

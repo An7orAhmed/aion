@@ -8,6 +8,7 @@ const SHELL = [0.68, 0.69, 0.7, 0.9, 0.34]
 const cache = new Map()
 
 export const modelOf = name => cache.get(name)
+export const primeModel = (name, mesh) => cache.set(name, mesh)
 
 export const modelFor = (def, footprint = '', own = '') => {
   if (own) return { name: own }

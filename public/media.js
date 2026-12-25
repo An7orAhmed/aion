@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox, empty, loading } from './core.js'
 import { pages, on, state } from './shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
+import { isDrawable, openSketch, openSketchFile } from './sketch.js'
 import './clone.js'
 
 const enc = encodeURIComponent
@@ -184,6 +185,7 @@ function tileMenu(rel) {
   const item = n === 1 && M.items.find(i => pathOf(i) === rel)
   return [
     item ? menuItem(item.dir ? 'folder' : 'eye', 'Open', 'mdOpen', `data-rel="${esc(rel)}"`) : '',
+    item && !item.dir && isDrawable(rel) ? menuItem('brush', 'Edit in Sketch', 'mdSketch', `data-rel="${esc(rel)}"`) : '',
     item && !item.dir ? `<a class="ctx-item" href="${rawUrl(M.project, rel, true)}">${icon('download')}<span>Download</span></a>` : '',
     item ? MENU_SEP : '',
     menuItem('copy', n > 1 ? `Copy ${n}` : 'Copy', 'mdClip', 'data-mode="copy"'),
@@ -198,6 +200,7 @@ function tileMenu(rel) {
 const areaMenu = () => [
   menuItem('filePlus', 'New file', 'mdMkfile'),
   menuItem('folderPlus', 'New folder', 'mdMkdir'),
+  menuItem('brush', 'New sketch', 'mdSketch'),
   menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(M.project, M.path))}"`),
   menuItem('upload', 'Upload', 'mdUpload'),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'mdPaste') : '',
@@ -742,3 +745,11 @@ pages.media = async main => {
 }
 
 export const mediaPathFor = project => state.ui.mediaPath?.[project] || ''
+
+on('mdSketch', el => {
+  const { project, path: dir } = M
+  const folder = { project, dir, reload: () => M.project === project && load() }
+  const { rel } = el.dataset
+  if (rel) openSketchFile({ project, path: rel, folder })
+  else openSketch({ folder })
+})

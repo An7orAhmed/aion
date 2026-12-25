@@ -182,6 +182,7 @@ function inferMeta(el) {
       isPanel: false
     }
   }
+  if (el.classList.contains('sketch-drawer')) return { kind: 'sketch', key: 'sketch', title: 'Sketch', sub: '', iconName: 'brush', isPanel: false }
   if (el.dataset.filePath) {
     const fp = el.dataset.filePath
     const title = el.dataset.fileTitle || $('.drawer-head .t', el)?.textContent?.trim() || fp.split('/').pop()
@@ -230,7 +231,7 @@ function defaultRect(el, kind) {
   if (saved) return cascadeRect(saved, el.dataset.winId)
   const cur = el.getBoundingClientRect()
   const prefW = kind === 'file' ? 760 : kind === 'run' ? 600 : 680
-  const w = Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
+  const w = kind === 'sketch' ? Math.min(960, wa.w) : Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
   const h = Math.min(680, Math.max(440, Math.round(wa.h * 0.82)), wa.h)
   const base = {
     x: Math.round(wa.left + (wa.w - w) / 2),

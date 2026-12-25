@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { $, $$, esc, api, toast, run, modal, closeLayer, confirmBox } from './core.js'
 import { on } from './shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
+import { isDrawable, openSketch, openSketchFile } from './sketch.js'
 import './clone.js'
 
 let F = null
@@ -182,6 +183,7 @@ function rowMenu(rel) {
   const dir = Boolean(row?.dir)
   return [
     row ? menuItem(dir ? 'folder' : 'file', 'Open', 'pfOpen') : '',
+    row && !dir && isDrawable(rel) ? menuItem('brush', 'Edit in Sketch', 'pfSketch', `data-path="${esc(rel)}"`) : '',
     row ? SEP : '',
     menuItem('copy', plural(n, 'Copy'), 'pfClip', 'data-mode="copy"'),
     menuItem('scissors', plural(n, 'Cut'), 'pfClip', 'data-mode="cut"'),
@@ -200,6 +202,7 @@ function rowMenu(rel) {
 const areaMenu = () => [
   menuItem('filePlus', 'New file', 'pfCreate', 'data-op="mkfile"'),
   menuItem('folderPlus', 'New folder', 'pfCreate', 'data-op="mkdir"'),
+  menuItem('brush', 'New sketch', 'pfSketch'),
   menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(F.project, F.dir))}"`),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
   SEP,
@@ -334,3 +337,10 @@ on('pfAll', () => {
   paintSel()
 })
 on('pfReload', () => F.reload())
+on('pfSketch', el => {
+  const { project, dir, reload } = F
+  const folder = { project, dir, reload }
+  const { path } = el.dataset
+  if (path) openSketchFile({ project, path, folder })
+  else openSketch({ folder })
+})

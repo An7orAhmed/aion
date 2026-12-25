@@ -2,6 +2,23 @@ import { icon } from './icons.js'
 import { esc, api, toast } from './core.js'
 
 let seq = 0
+const targets = new Set()
+
+const liveTargets = () => {
+  for (const target of targets) if (!target.isLive()) targets.delete(target)
+  return [...targets]
+}
+
+const touchTarget = target => {
+  targets.delete(target)
+  targets.add(target)
+}
+
+export const latestAttachTarget = () => liveTargets().findLast(target => target.field.offsetParent && !target.field.disabled) || null
+export const attachTargetFor = el => {
+  const box = el.closest('.run-panel, .modal, form')
+  return box ? liveTargets().find(target => box.contains(target.field)) || null : null
+}
 
 const readBase64 = file => new Promise((resolve, reject) => {
   const r = new FileReader()
@@ -10,7 +27,7 @@ const readBase64 = file => new Promise((resolve, reject) => {
   r.readAsDataURL(file)
 })
 
-export const attachButton = () => `<button type="button" class="btn sm icon attach-btn" title="Attach files or paste an image">${icon('clip')}</button>`
+export const attachButton = () => `<button type="button" class="btn sm icon attach-btn" title="Attach files or paste an image">${icon('clip')}</button><button type="button" class="btn sm icon sketch-btn" data-act="sketchOpen" title="Sketch" aria-label="Sketch">${icon('brush')}</button>`
 export const attachList = () => '<div class="attach-list" hidden></div>'
 
 export function bindAttach({ button, list, field, items = [] }) {
@@ -25,7 +42,12 @@ export function bindAttach({ button, list, field, items = [] }) {
 
   async function upload(item, file) {
     try {
-      const out = await api('/api/attachments', { method: 'POST', body: { name: item.name, type: file.type, data: await readBase64(file) } })
+      const data = await readBase64(file)
+      if (file.type.startsWith('image/')) {
+        item.url = `data:${file.type};base64,${data}`
+        render()
+      }
+      const out = await api('/api/attachments', { method: 'POST', body: { name: item.name, type: file.type, data } })
       item.path = out.path
     } catch (e) {
       toast(e.message, 'bad')
@@ -37,9 +59,8 @@ export function bindAttach({ button, list, field, items = [] }) {
 
   function add(files) {
     for (const file of files) {
-      const image = file.type.startsWith('image/')
       const ext = (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg')
-      const item = { id: ++seq, name: file.name || `pasted.${ext}`, url: image ? URL.createObjectURL(file) : null, busy: true }
+      const item = { id: ++seq, name: file.name || `pasted.${ext}`, url: null, busy: true }
       items.push(item)
       upload(item, file)
     }
@@ -71,24 +92,25 @@ export function bindAttach({ button, list, field, items = [] }) {
     if (!id) return
     const i = items.findIndex(x => x.id === id)
     if (i < 0) return
-    if (items[i].url) URL.revokeObjectURL(items[i].url)
     items.splice(i, 1)
     render()
   })
   render()
+  const target = { field, add, isLive: () => field.isConnected }
+  touchTarget(target)
+  field.addEventListener('focus', () => touchTarget(target))
 
   return {
     paths: () => items.filter(i => i.path).map(i => i.path),
     busy: () => items.some(i => i.busy),
     count: () => items.length,
     clear: () => {
-      for (const i of items) if (i.url) URL.revokeObjectURL(i.url)
       items.length = 0
       render()
     }
   }
 }
 
-export const filesHtml = files => files?.length ? `<div class="att-row">${files.map(f => f.image
+export const filesHtml = files => files?.length ? `<div class="att-row">${files.map(f => f.image || /\.svg$/i.test(f.name)
   ? `<a href="/api/attachments/raw?path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" class="att-img" title="${esc(f.name)}"><img src="/api/attachments/raw?path=${encodeURIComponent(f.path)}" alt="${esc(f.name)}" loading="lazy"></a>`
   : `<span class="att">${icon('file')}<span class="ellipsis">${esc(f.name)}</span></span>`).join('')}</div>` : ''

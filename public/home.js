@@ -684,7 +684,7 @@ pages.home = async main => {
       const again = lastTap.id === id && now - lastTap.at < 400
       lastTap = { id, at: now }
       const target = again && id.startsWith('p:') && data?.projects.find(x => x.path === id.slice(2))
-      if (target?.types?.includes('circuit')) return (location.hash = `#/design/${encodeURIComponent(target.path)}/sch`)
+      if (target?.types?.some(type => type === 'circuit' || type === 'enclosure')) return (location.hash = `#/design/${encodeURIComponent(target.path)}/sch`)
       if (id === 'center') return openPanel(null)
       if (id.startsWith('g:')) return toggleGroup(id)
       if (id.startsWith('p:')) return openPanel(id.slice(2))
@@ -782,6 +782,7 @@ function projectMenu(p) {
     ...tabs.map(([ic, label, tab]) => item(ic, label, 'homeOpen', `${at} data-tab="${tab}"`)),
     item('sparkles', 'Ask AI', 'homeOpen', `${at} data-tab="ai"`),
     item('terminal', 'Logs', 'homeOpen', `${at} data-tab="logs"`),
+    item('brush', 'Sketch', 'sketchOpen', `data-project="${esc(p.path)}"`),
     SEP,
     item('code', 'VS Code', 'ppOpenApp', `${at} data-app="vscode"`),
     item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
@@ -810,7 +811,9 @@ const canvasMenu = () => [
   SEP,
   item('target', 'Fit', 'homeFit'),
   item('layers', 'Saved layouts', 'homeLayouts'),
-  item('grid', 'Reset layout', 'homeLayout')
+  item('grid', 'Reset layout', 'homeLayout'),
+  SEP,
+  item('brush', 'New sketch', 'sketchOpen')
 ].join('')
 
 function closeMenu() {

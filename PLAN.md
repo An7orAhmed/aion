@@ -53,6 +53,8 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `public/icons.js` `public/brands.js` `public/types.js` | UI icons from Lucide (ISC), logos from Simple Icons (CC0) and LobeHub Icons and Devicon (MIT), stored locally. `types.js` maps project types and file names to icons |
 | `lib/media.js` `public/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
 | `lib/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.agent-hub/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
+| `public/sketch.js` `public/sketch/` | Sketch window: tools, history, export, attach. `model.js` shapes, hit test and SVG, `symbols.js` symbol sets |
+| `public/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu |
 | `public/shared.js` | Shared UI state, helpers, page registry |
 | `public/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
 | `service/` | launchd install and uninstall scripts |
@@ -146,6 +148,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 📏 Rules | `lib/circuit/rules.js`, printed by `design rules`. Net classes in `classes` of the design file |
 | 🧭 Router | `router.js` on exact gaps from `obstacles.js`, rip up and retry |
 | ✨ Copper quality | `quality.js` finds odd angles, width steps, jogs, off center ends. `align.js` lines parts up, `polish.js` redraws bad runs chain by chain. `trackGap` on the board and class `isolation` are kept by router, check and clean |
+| 🪭 Fanout | `fanout.js` holds the box around fine pitch parts, `design.fanout` has reach, width and gap. Check, router, quality and KiCad export relax there, isolation never |
 | 〰️ Track style | `trackstyle.js` sets `trackStyle` (curved, straight, mixed), `netStyles` and `trackRadius` on the board, then fits each corner with clearance and joints kept. `netStyle` and `cornerRadius` in `netclass.js` are read by router, clean, polish and drawing |
 | 📐 Units | `units.js`: files stay in mm, the canvas shows mm or th. Width and grid lists per unit, `parseLength` reads typed sizes |
 | ↔️ Track drag | `slide.js` slides one segment parallel: neighbours keep their angle, pads and vias hold, joined tracks follow, it stops at other nets and where a connection would break. Moved parts and vias pull their tracks with `rebend`, which picks the shortest clear 45 degree path |
@@ -191,7 +194,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 📏 Profiles | `public/circuit/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
 | 📤 Export | `lib/circuit/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `agenthub.kicad_wks` |
 | 🧪 Test project | `~/MyWork/Embedded/555-timer` |
-| ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `isolationRules` in `export.js` |
+| ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `clearanceRules` in `export.js` |
 | 🗑️ Versions | `removeVersion()` in `lib/circuit/versions.js`, `askDelete()` in `public/versions.js` |
 
 ## Phase 17: open tasks closed
@@ -207,3 +210,24 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 📥 Imports | `lib/circuit/oldkicad.js`, `easyeda.js`, `wrl.js`. Models live in `~/.agent-hub/libraries/models`, `part.model` picks one |
 | 🔤 Silkscreen | `public/circuit/strokefont.js` draws refs and notes in Gerber |
 | 🌊 Pour | `computePour` in `pour.js` refills the changed box only, exports always fill fully |
+
+## Phase 18: Sketch
+
+| Area | How |
+|---|---|
+| 🖌️ Open | `openSketch()` in `public/sketch.js`, or any button with `data-act="sketchOpen"`. One window, drawing kept in `localStorage` until attached |
+| 📎 Attach | `latestAttachTarget()` in `public/attach.js`: the chat it was opened from, else the last used chat, else a new run |
+| 🖼️ Export | PNG at 2x, or SVG with the shapes in `<metadata>` so it opens again as an editable sketch |
+| 📁 Files | Files and Media menus open a picture or start a new sketch. Save never overwrites |
+
+## Phase 19: Enclosure
+
+| Area | How |
+|---|---|
+| 📄 File | `*.ahcase`, JSON. Schema in `public/enclosure/model.js`, units mm, origin is the board center |
+| 🧊 Engine | Manifold 4.0.0 in `public/vendor/manifold`. `build.js` runs in `worker.js` for the browser and in Node for the CLI |
+| 🔌 Board | `board.js` reads the PCB and its 3D parts. An item with `ref: J1` follows that part |
+| ✋ Edit | Case pane in `public/design.js`, `view.js` for handles, undo and saves, `panel.js` for fields |
+| 🤖 Agents | `bin/case.js`: `rules`, `show`, `board`, `shell`, `add`, `set`, `render`, `check`, `export`. Rules in `lib/enclosure/rules.js` |
+| 🔍 Checks | `checks.js`: hits, closed connectors, loose pieces, bed size, overhang, thin walls |
+| 🖨️ Print | 3MF with colors and STL, `lib/enclosure/export.js`. Lid is flipped for the bed |

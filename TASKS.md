@@ -425,3 +425,24 @@
 
 ## Status bar
 - [x] X, Y position sits first, before the schematic and board status
+
+## Sketch
+- [x] Popup window with select, pencil, brush, highlighter, eraser, line, arrow, shapes, text and symbols
+- [x] Colors, thickness, fill, paper, grid, snap, zoom, undo and redo
+- [x] Open from the taskbar, chat, Files, Media, Home and the right click menu
+- [x] Attach as PNG or SVG, copy, download, save to the folder
+- [x] Edit a picture or an old sketch SVG
+
+## Fine pitch fanout
+- [x] `fanout` command, check, router and quality use it
+- [x] KiCad export with a fanout area and rule
+
+## Enclosure
+- [x] Case from the board: walls, screws, standoffs, connector openings
+- [x] Case without a board, own parts, STL import
+- [x] Drag, resize, text, vents, logo path, undo and redo
+- [x] `bin/case.js` for agents with PNG renders and checks
+- [x] 3MF and STL export, versions keep the case
+- [ ] Open the 3MF in a slicer and print a real case
+- [ ] STEP export
+- [ ] Own fonts for text

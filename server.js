@@ -45,6 +45,7 @@ import { listTemplates, createFromTemplate } from './lib/templates.js'
 import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
 import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
 import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, openExport, versionList, duplicateVersion, switchVersion, deleteVersion, editVersion, openVersion } from './lib/circuit/project.js'
+import { createCase, exportCase, openCase, readMesh, saveCase, saveMesh } from './lib/enclosure/project.js'
 import { listModels, readModel } from './lib/circuit/models.js'
 import { searchParts, libraryStatus } from './lib/circuit/library.js'
 import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
@@ -63,13 +64,13 @@ const PORT = Number(process.env.PORT || 9999)
 const HOST = '127.0.0.1'
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')
 const ALLOWED_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`])
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png' }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm' }
 
 const gzip = promisify(zlib.gzip)
-const COMPRESSIBLE = /^(text\/|application\/json|image\/svg\+xml)/
+const COMPRESSIBLE = /^(text\/|application\/(json|wasm)|image\/svg\+xml)/
 const STATIC_CACHE_MAX = 64
 const staticCache = new Map()
-const APP_CSP = `default-src 'self'; base-uri 'none'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
+const APP_CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
 const SVG_CSP = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
 
 setAllowedRoots(allowedRoots())
@@ -236,6 +237,12 @@ route('GET', '/api/circuit/model', ({ query }) => readModel(query.get('name')))
 route('POST', '/api/circuit/import', ({ body }) => importPartsFile(body))
 route('POST', '/api/circuit/export', ({ body }) => exportProject(body))
 route('POST', '/api/circuit/export/open', ({ body }) => openExport(body))
+route('GET', '/api/case', ({ query }) => openCase(query.get('project'), query.get('file'), query.get('stamp')))
+route('PUT', '/api/case', ({ body }) => saveCase(body))
+route('POST', '/api/case', ({ body }) => createCase(body))
+route('GET', '/api/case/mesh', ({ query }) => readMesh(query.get('project'), query.get('file')))
+route('POST', '/api/case/mesh', ({ body }) => saveMesh(body))
+route('POST', '/api/case/export', ({ body }) => exportCase(body))
 route('GET', '/api/circuit/lcsc/search', ({ query }) => searchLcsc(query.get('q')))
 route('GET', '/api/circuit/lcsc/best', ({ query }) => bestLcsc(Object.fromEntries(query)))
 route('GET', '/api/circuit/lcsc/offers', ({ query }) => lcscOffers(query.get('codes')))
@@ -421,7 +428,7 @@ function match(parts, u) {
   return params
 }
 
-const BIG_BODIES = ['/api/attachments', '/api/circuit/import']
+const BIG_BODIES = ['/api/attachments', '/api/circuit/import', '/api/case/mesh']
 
 async function readBody(req, limit = 4 * 1024 * 1024) {
   const chunks = []

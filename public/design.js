@@ -15,6 +15,7 @@ import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineDistance, line
 import { canSlide, dragKeys } from './circuit/slide.js'
 import { startTask } from './circuit/background.js'
 import { createPcb3DView } from './circuit/view3d.js'
+import { createCaseView } from './enclosure/view.js'
 import { setPartDetails } from './circuit/bom.js'
 import { openBom } from './bom.js'
 import { openPdfExport } from './pdfexport.js'
@@ -52,7 +53,7 @@ const splitDir = () => {
   if (saved === 'rows' || saved === 'cols') return saved
   return innerWidth <= 1100 ? 'rows' : 'cols'
 }
-const PANES = { sch: ['schMode', 'SCH'], pcb: ['pcbMode', 'PCB'], '3d': ['box', '3D'] }
+const PANES = { sch: ['schMode', 'SCH'], pcb: ['pcbMode', 'PCB'], '3d': ['box', '3D'], case: ['box3d', 'Case'] }
 let availablePanes = []
 const splitPanes = () => {
   const saved = [...new Set((localStorage.getItem(PANES_KEY) || '').split(','))].filter(pane => availablePanes.includes(pane))
@@ -64,8 +65,8 @@ const paneTag = pane => {
 }
 const STYLE_LABELS = { curved: ['trackCurved', 'Curved'], straight: ['trackStraight', '45°'], mixed: ['trackMixed', 'Mixed'] }
 const TOOLS = {
-  sch: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
-  pcb: [['select', 'cursor', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['zone', 'pcbZone', 'Copper zone (Z)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
+  sch: [['select', 'pointer', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
+  pcb: [['select', 'pointer', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['zone', 'pcbZone', 'Copper zone (Z)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
 }
 const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', z: 'zone', n: 'text', d: 'measure' }
 
@@ -75,6 +76,8 @@ let shared = []
 let activeNet = ''
 let poll = null
 let viewer3d = null
+let caseView = null
+let caseCli = ''
 let currentFiles = []
 let uidSeq = 0
 let clip = null
@@ -2351,14 +2354,24 @@ function showVersion(name) {
 const designHash = (project, mode) => `#/design/${encodeURIComponent(project)}/${mode}`
 
 addEventListener('keydown', event => {
-  if (!active || !location.hash.startsWith('#/design/') || event.target.closest('input, textarea, select, .modal, .drawer')) return
-  if (active.key(event) !== false) event.preventDefault()
+  const target = active || caseView
+  if (!target || !location.hash.startsWith('#/design/') || event.target.closest('input, textarea, select, .modal, .drawer')) return
+  if (target.key(event) !== false) event.preventDefault()
 })
 
 addEventListener('keyup', event => active?.keyUp?.(event))
 
+function closeCase() {
+  caseView?.destroy()
+  caseView = null
+}
+
+const flushAll = () => Promise.all([...views, ...(caseView ? [caseView] : [])].map(view => view.flush()))
+
 addEventListener('hashchange', () => {
-  if (!location.hash.startsWith('#/design/')) setTaskbarStatus([])
+  if (location.hash.startsWith('#/design/')) return
+  setTaskbarStatus([])
+  closeCase()
 })
 
 pages.design = async main => {
@@ -2366,6 +2379,7 @@ pages.design = async main => {
   views.forEach(view => view.stopJob())
   setTaskbarStatus([])
   if (viewer3d) { viewer3d.destroy(); viewer3d = null }
+  closeCase()
   const [, , encoded, wanted] = location.hash.split('/')
   const project = decodeURIComponent(encoded || '')
   const name = project.split('/').pop()
@@ -2373,11 +2387,13 @@ pages.design = async main => {
   const info = await api(`/api/circuit/files?project=${encodeURIComponent(project)}`).catch(error => ({ error: error.message }))
   const sch = info.files?.find(file => file.endsWith('.ahsch'))
   const pcb = info.files?.find(file => file.endsWith('.ahpcb'))
-  currentFiles = [sch, pcb].filter(Boolean)
+  const { enclosure } = info
+  caseCli = info.caseCli || ''
+  currentFiles = [sch, pcb, enclosure].filter(Boolean)
   versionName = info.version || ''
   if (compareProject !== project || compareWith === versionName) compareWith = ''
-  if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
-  availablePanes = [sch && 'sch', pcb && 'pcb', pcb && '3d'].filter(Boolean)
+  if (!currentFiles.length) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
+  availablePanes = [sch && 'sch', pcb && 'pcb', pcb && '3d', (pcb || enclosure) && 'case'].filter(Boolean)
   const modes = [...availablePanes, ...(availablePanes.length > 1 ? ['split'] : [])]
   const mode = modes.includes(wanted) ? wanted : modes[0]
   const split = mode === 'split'
@@ -2396,7 +2412,11 @@ pages.design = async main => {
   shared = []
   views = panes.flatMap((pane, index) => files[pane] ? [createView(hosts[index], project, files[pane])] : [])
   activate(views[0] || null)
-  if (location.hash.startsWith('#/design/')) setTaskbarStatus(views.map(view => view.statusEl))
+  const caseHost = hosts[panes.indexOf('case')]
+  if (caseHost && enclosure && location.hash.startsWith('#/design/')) caseView = createCaseView(caseHost, { project, file: enclosure, lead: paneTag('case'), onSelect: picks => (shared = picks) })
+  else if (caseHost) caseHost.innerHTML = `<div class="cv-pane"><div class="cv-bar">${paneTag('case')}</div><div class="cs-start">${icon('box3d')}<div class="row"><button class="btn primary" data-act="caseCreate" data-board="${esc(pcb)}">${icon('plus')}Case for ${esc(pcb.replace(/\.ahpcb$/, ''))}</button></div></div></div>`
+  const shownCase = caseView
+  if (location.hash.startsWith('#/design/')) setTaskbarStatus([...views, ...(caseView ? [caseView] : [])].map(view => view.statusEl))
   const current = views
   const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d') }) : null
   viewer3d = board3d
@@ -2410,7 +2430,7 @@ pages.design = async main => {
     stamp = data.stamp
     board3d.update(data.design)
   }
-  const loadAll = () => Promise.all([...current.map(view => view.load()), ...(board3d ? [load3d()] : [])])
+  const loadAll = () => Promise.all([...current.map(view => view.load()), ...(board3d ? [load3d()] : []), ...(shownCase ? [shownCase.load()] : [])])
   await loadAll()
   if (!isOpen()) return
   if (compareWith) compareAll(compareWith)
@@ -2423,7 +2443,7 @@ pages.design = async main => {
 
 export function addCircuitTab(modalEl) {
   const body = $('#addbody', modalEl)
-  const kinds = [['sch', 'schMode', 'Schematic'], ['pcb', 'pcbMode', 'PCB'], ['both', 'swap', 'Both']]
+  const kinds = [['sch', 'schMode', 'Schematic'], ['pcb', 'pcbMode', 'PCB'], ['both', 'swap', 'Both'], ['case', 'box3d', 'Enclosure']]
   body.innerHTML = `
     <div class="chips" style="margin-bottom:12px">${kinds.map(([id, ic, label]) => `<button type="button" class="chip ${id === 'both' ? 'on' : ''}" data-kind="${id}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     <div class="field"><label>Name</label><input class="input mono" id="cname" placeholder="my-board" autocomplete="off"></div>
@@ -2447,8 +2467,16 @@ export function addCircuitTab(modalEl) {
 
 on('ppDesign', el => (location.hash = designHash(el.dataset.path, 'sch')))
 
+on('caseCreate', async el => {
+  const project = decodeURIComponent(location.hash.split('/')[2] || '')
+  el.disabled = true
+  el.innerHTML = '<span class="spin sm"></span>Building'
+  await run(api('/api/case', { method: 'POST', body: { project, board: el.dataset.board } })).catch(() => null)
+  if (location.hash.startsWith(designHash(project, ''))) pages.design($('#main'))
+})
+
 async function showPane(project, mode) {
-  await Promise.all(views.map(view => view.flush()))
+  await flushAll()
   const target = designHash(project, mode)
   if (location.hash === target) return pages.design($('#main'))
   location.hash = target
@@ -2488,7 +2516,7 @@ on('designLayout', el => {
 async function useVersion(project, name) {
   const working = allRuns().some(item => item.project === project && ACTIVE.has(item.status))
   if (working && !await confirmBox('Agent is working', `It would carry on in ${name}.`, 'Switch')) return
-  await Promise.all(views.map(view => view.flush()))
+  await flushAll()
   const saved = await run(switchVersion(project, name), `Now on ${name}`).catch(() => null)
   if (saved && location.hash.startsWith(designHash(project, ''))) pages.design($('#main'))
 }
@@ -2516,7 +2544,7 @@ on('designVersion', async el => {
     '-',
     { icon: 'copy', label: 'Duplicate to new version', fn: () => askDuplicate({
       project, versions,
-      beforeSave: () => Promise.all(views.map(view => view.flush())),
+      beforeSave: flushAll,
       onDone: ({ current, list }) => {
         showName(current)
         for (const view of views) {
@@ -2551,10 +2579,23 @@ on('designVersion', async el => {
   $('.cv-ctx .ctx-item')?.focus()
 })
 
+const casePrompt = () => ({
+  preset: [`Work on the enclosure ${caseView.file}. CLI: node "${caseCli}"`, shared.length ? `Selected: ${shared.join(' ')}` : ''].filter(Boolean).join('\n'),
+  postset: [
+    'Enclosure requirements:',
+    '- Run the CLI `rules` command first and follow it: look, build, print, finish and all fields.',
+    '- Read `show` and `board` before a change. Keep what I made by hand unless I ask.',
+    '- `render` after every step, open the image and compare it with my request.',
+    '- Finish with `check` at 0 errors. Report outer size, screws and supports.'
+  ].join('\n')
+})
+
 on('designAi', () => {
   const project = decodeURIComponent(location.hash.split('/')[2] || '')
-  const last = allRuns().find(item => item.project === project)
+  const isCase = caseView && !views.length
+  const last = allRuns().find(item => item.project === project && (!isCase || item.source?.kind === 'enclosure'))
   if (last) return openRunDrawer(last.id)
+  if (isCase) return openNewRun({ project, prompt: '', ...casePrompt(), source: { kind: 'enclosure', label: caseView.file }, placeholder: 'How should it look? Shape, size, colors, ports, logo, how it mounts. Add a photo or sketch.' })
   const marks = views.flatMap(view => view.design?.highlights || []).map(mark => `- ${mark.targets.join(' ')}: ${mark.note}`).join('\n')
   const files = (views.length ? views.map(view => view.file) : currentFiles).join(' and ')
   const preset = [
