@@ -1,4 +1,5 @@
 import { pointToPadDistance, segmentDistance } from './core.js'
+import { fanoutZones, inFanout } from './fanout.js'
 
 const LATERAL = 0.03
 const OFF_CENTER = 0.1
@@ -101,11 +102,11 @@ const LABELS = {
   poke: 'pokes out past a thinner track'
 }
 
-export function copperQuality(pcb, pads) {
+export function copperQuality(pcb, pads, zones = fanoutZones(pcb, pads)) {
   const tracks = (pcb.tracks || []).filter(track => track.points?.length > 1)
   const all = [...tracks.flatMap(track => trackProblems(track, pads).map(item => ({ ...item, ids: [track.id] }))), ...jointProblems(tracks, pads)]
   const netOf = new Map(tracks.map(track => [track.id, track.net]))
-  return all.map(item => ({ ...item, net: netOf.get(item.ids[0]) || '', text: `Track ${item.ids.join(' and ')} ${LABELS[item.kind]}${item.pad ? ` of ${item.pad}` : ''} at ${spot(item.at)}` }))
+  return all.filter(({ kind, at }) => !['step', 'poke'].includes(kind) || !inFanout(zones, at)).map(item => ({ ...item, net: netOf.get(item.ids[0]) || '', text: `Track ${item.ids.join(' and ')} ${LABELS[item.kind]}${item.pad ? ` of ${item.pad}` : ''} at ${spot(item.at)}` }))
 }
 
 export function qualityTotals(found) {

@@ -54,6 +54,7 @@ const HELP = `design <command>
   sync <sch> <pcb>
   class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--match mm] [--priority n] [--off]
   gap <pcb> [mm]
+  fanout <pcb> [reach mm] [--width mm] [--gap mm] [--off]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
   polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry]
@@ -352,6 +353,18 @@ const commands = {
     if (value) design.trackGap = value
     else delete design.trackGap
     return `track gap ${value || 'removed'}`
+  }),
+  fanout: () => edit(args[0], design => {
+    if (design.kind !== 'pcb') throw new Error('Only a board has a fanout')
+    if (flags.off !== undefined) delete design.fanout
+    else if (args[1] !== undefined) {
+      const next = { reach: Number(args[1]), width: Number(flags.width ?? design.fanout?.width ?? fabRules(design).minTrackWidth), gap: Number(flags.gap ?? design.fanout?.gap ?? fabRules(design).minClearance) }
+      const bad = Object.entries(next).find(([, value]) => !(value > 0))
+      if (bad) throw new Error(`Bad ${bad[0]} ${bad[1]}`)
+      design.fanout = next
+    }
+    const { reach, width, gap } = design.fanout || {}
+    return reach ? `fanout ${reach}mm around fine pitch parts, track ${width}mm, gap ${gap}mm` : 'fanout not set'
   }),
   async style() {
     const [file, style] = args

@@ -2,6 +2,7 @@ import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
 import { computeAllPours } from './pour.js'
 import { createIsolation, netClearance } from './netclass.js'
 import { copperQuality } from './quality.js'
+import { fanoutZones, inFanout, outsideFanout } from './fanout.js'
 
 const EPS = 0.01
 
@@ -66,6 +67,8 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     : Math.min(...spotsOf(pad).map(spot => pointToPadDistance(spot, other)))
   const padGap = (pad, other) => isRound(pad) ? reachTo(pad, other) : isRound(other) ? reachTo(other, pad) : Math.min(reachTo(pad, other), reachTo(other, pad))
   const trackGap = Number(design.trackGap) || 0
+  const zones = fanoutZones(design, pads)
+  const fanoutGap = Number(design.fanout?.gap) || JLCPCB.minClearance
   const tracks = design.tracks || []
   const vias = design.vias || []
   const t0 = Date.now()
@@ -141,7 +144,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
 
   for (const line of ratsnest) report('warn', `Unrouted ${line.net}: ${line.from.key} to ${line.to.key}`, [], 'connectivity')
 
-  for (const { text, ids } of copperQuality(design, pads)) report('warn', text, ids, 'quality')
+  for (const { text, ids } of copperQuality(design, pads, zones)) report('warn', text, ids, 'quality')
 
   // --- Algorithm 1: Union-Find + Exact Analytic Vector Geometry DRC ---
   let analyticHits = 0
@@ -210,11 +213,15 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (minDist === 0) break
       }
       const gap = minDist - ((t1.width || 0.25) + (t2.width || 0.25)) / 2
+      const outerGap = () => {
+        const [outer1, outer2] = [segs1, segs2].map(segs => segs.flatMap(({ a, b }) => outsideFanout(zones, [a, b])))
+        return Math.min(Infinity, ...outer1.flatMap(([a, b]) => outer2.map(([c, d]) => segSegDistance(a, b, c, d)))) - ((t1.width || 0.25) + (t2.width || 0.25)) / 2
+      }
       if (gap <= EPS) {
         analyticHits++
         if (n1 && n2 && n1 !== n2) recordShort(n1, n2, 'analytic', `${t1.id}×${t2.id} on ${t1.layer}`, [t1.id, t2.id])
         report('error', `Track overlap: ${t1.id}${n1 ? ` (${n1})` : ''} crosses ${t2.id}${n2 ? ` (${n2})` : ''} on ${t1.layer}`, [t1.id, t2.id], 'analytic')
-      } else if (gap < tol) {
+      } else if (gap < tol && !(zones.length && !isolationGap(n1, n2) && gap >= fanoutGap - 1e-4 && outerGap() >= tol)) {
         report('error', `Track clearance: ${t1.id} to ${t2.id} on ${t1.layer} (${round(gap)}mm < ${clearance}mm ${maker})`, [t1.id, t2.id], 'analytic')
       }
     }
@@ -245,7 +252,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         analyticHits++
         if (tn && pad.net && tn !== pad.net) recordShort(tn, pad.net, 'analytic', `${t.id}→${pad.key}`, [t.id, pad.ref])
         report('error', `Track ${t.id}${tn ? ` (${tn})` : ''} shorts pad ${pad.key}${pad.net ? ` (${pad.net})` : ''}`, [t.id, pad.ref], 'analytic')
-      } else if (gap < tol) {
+      } else if (gap < tol && !(gap >= fanoutGap - 1e-4 && !isolationGap(tn, pad.net) && inFanout(zones, [pad.x, pad.y]))) {
         report('error', `Track ${t.id} too close to ${pad.key} (${round(gap)}mm < ${clearance}mm ${maker})`, [t.id], 'analytic')
       }
     }

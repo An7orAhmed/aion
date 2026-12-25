@@ -1,6 +1,7 @@
 import { copperLayers, fabRules, pointToPadDistance, segmentDistance, segmentToPadDistance, segSegDistance } from './core.js'
 import { outlineProbe, tessellateTrack, trackCornerRadius } from './geometry.js'
 import { createIsolation, netClearance } from './netclass.js'
+import { fanoutZones, inFanout } from './fanout.js'
 
 const BUCKET = 2
 const TOLERANCE = 1e-4
@@ -27,6 +28,8 @@ export function createObstacles(pcb, pads, clearance) {
     return probed.get(key)
   }
   const trackGap = Number(pcb.trackGap) || 0
+  const zones = fanoutZones(pcb, pads)
+  const fanoutGap = Number(pcb.fanout?.gap) || rules.minClearance
   const isolationOf = createIsolation(pcb)
   let widest = Math.max(clearance, trackGap, ...Object.values(pcb.classes || {}).map(rule => Number(rule.isolation) || 0))
   const gapOf = net => {
@@ -116,7 +119,9 @@ export function createObstacles(pcb, pads, clearance) {
     let level = FREE
     scan(a, b, layer, half + widest + margin, item => {
       if ((net && item.net === net) || (skip && item.owner === skip)) return false
-      const gap = Math.max(own, item.gap, item.kind === 'pad' ? 0 : trackGap, isolationOf(net, item.net)) + margin
+      const isolation = isolationOf(net, item.net)
+      const isFanout = zones.length && !isolation && inFanout(zones, a) && inFanout(zones, b) && (item.kind !== 'pad' || inFanout(zones, [item.pad.x, item.pad.y]))
+      const gap = (isFanout ? fanoutGap : Math.max(own, item.gap, item.kind === 'pad' ? 0 : trackGap, isolation)) + margin
       const reach = gap + half + BOX_SLACK
       const { box } = item
       if (box[0] - right > reach || left - box[2] > reach || box[1] - bottom > reach || top - box[3] > reach) return false
