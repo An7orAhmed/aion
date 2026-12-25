@@ -1,5 +1,6 @@
 {
   "name": "System",
+  "does": "settings, backups, trash, disk cleanup",
   "order": 130,
   "server": "server/index.js",
   "ui": "ui/index.js",

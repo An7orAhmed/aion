@@ -1,0 +1,1 @@
+- Case: `node "{{root}}/bin/case.js"`, run `rules` first, then `new <name>.ahcase --board <name>.ahpcb` next to the board

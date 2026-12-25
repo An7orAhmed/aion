@@ -16,7 +16,7 @@ import { ATTACH_DIR, checkAttachments } from './attachments.js'
 import { sessionContext, restoreCost, claudeSpend } from './promptcache.js'
 import { startEngine, keepInfo } from './cacheengine.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
-import { RUN_PERSONA, withPersona } from './identity.js'
+import { personaKey, runPersona, withPersona } from './identity.js'
 import { CODEX_POLICY, appServerArgs, rpcClient, codexInput, changeText, makeWorktree } from './codexapp.js'
 
 const RUNS_DIR = path.join(DATA_DIR, 'runs')
@@ -192,7 +192,7 @@ async function buildCommand(run, prompt, files = []) {
   const runtime = await providerRuntime(run.providerId, run.agent)
   const resume = Boolean(run.sessionId)
   if (run.agent === 'claude') {
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', RUN_PERSONA, '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR]
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR]
     if (run.model) args.push('--model', run.model)
     if (run.effort) args.push('--effort', run.effort)
     if (resume) args.push('--resume', run.sessionId)
@@ -207,7 +207,10 @@ async function buildCommand(run, prompt, files = []) {
     if (model) args.push('--model', model)
     if (run.effort) args.push('--effort', run.effort)
     if (resume) args.push('--conversation', run.sessionId)
-    return { bin: 'agy', args, env: runtime.env, input: agyLine(resume ? withFiles(prompt, files) : withPersona(withFiles(prompt, files), RUN_PERSONA)) }
+    const identity = await runPersona()
+    const known = resume && run.personaKey === personaKey(identity)
+    run.personaKey = personaKey(identity)
+    return { bin: 'agy', args, env: runtime.env, input: agyLine(known ? withFiles(prompt, files) : withPersona(withFiles(prompt, files), identity)) }
   }
   if (run.worktree && !resume && !run.cwdActual) run.cwdActual = await makeWorktree(run.cwd, path.join(DATA_DIR, 'worktrees', run.id), `hub-${run.id}`).catch(e => {
     throw new Error(`Worktree failed: ${clip(e.stderr || e.message, 300)}`)
@@ -408,7 +411,7 @@ function codexLine(run, rpc, o) {
 async function startCodex(run, rpc, cmd) {
   await rpc.request('initialize', { clientInfo: { name: 'aion', version: '1.0.0' }, capabilities: { experimentalApi: true } })
   rpc.notify('initialized')
-  const opts = { cwd: run.cwdActual || run.cwd, ...CODEX_POLICY[run.permission], developerInstructions: RUN_PERSONA, ...(run.model ? { model: run.model } : {}) }
+  const opts = { cwd: run.cwdActual || run.cwd, ...CODEX_POLICY[run.permission], developerInstructions: await runPersona(), ...(run.model ? { model: run.model } : {}) }
   const t = run.sessionId ? await rpc.request('thread/resume', { threadId: run.sessionId, ...opts }) : await rpc.request('thread/start', opts)
   update(run, { sessionId: t.thread.id, liveModel: t.model })
   emit(run, { kind: 'init', model: t.model, cwd: tilde(t.cwd || run.cwdActual || run.cwd) })
@@ -539,7 +542,7 @@ const idleClaudeRuns = () => [...runs.values()].filter(r => r.agent === 'claude'
 
 async function pingRun(run) {
   const runtime = await providerRuntime(run.providerId, run.agent)
-  const args = ['-p', '--output-format', 'json', '--permission-mode', run.permission, '--append-system-prompt', RUN_PERSONA, '--resume', run.sessionId, '--fork-session', '--no-session-persistence', '--max-turns', '1']
+  const args = ['-p', '--output-format', 'json', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--resume', run.sessionId, '--fork-session', '--no-session-persistence', '--max-turns', '1']
   if (run.model) args.push('--model', run.model)
   const { stdout } = await new Promise((resolve, reject) => {
     const child = spawn('claude', args, {

@@ -1,5 +1,6 @@
 {
   "name": "AI agents",
+  "does": "chats and runs with Claude Code, Codex and Antigravity, skills, MCP servers, plugins",
   "order": 10,
   "server": "server/index.js",
   "ui": "ui/index.js",

@@ -34,6 +34,7 @@ for (const file of ['core', 'apps', 'bin'].flatMap(sources)) {
 }
 
 for (const [id, manifest] of Object.entries(manifests)) {
+  if (!manifest.does) problems.push(`${id}: add "does", AION tells every agent what the app can do from it`)
   const declared = new Set(manifest.uses || [])
   for (const app of used[id]) if (!declared.has(app)) problems.push(`${id}: add "${app}" to uses`)
   for (const app of declared) if (!used[id].has(app)) problems.push(`${id}: "${app}" in uses is not needed`)

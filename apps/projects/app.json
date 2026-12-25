@@ -1,5 +1,6 @@
 {
   "name": "Projects",
+  "does": "websites, mobile apps, APIs and scripts from templates, run dev commands",
   "order": 20,
   "server": "server/index.js",
   "ui": "ui/index.js",

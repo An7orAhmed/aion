@@ -1,5 +1,6 @@
 {
   "name": "Painter",
+  "does": "diagrams and sketches as SVG that stay editable",
   "order": 60,
   "ui": "ui/sketch.js",
   "styles": [

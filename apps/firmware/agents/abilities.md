@@ -1,0 +1,2 @@
+- Firmware: write a PlatformIO, ESP-IDF, Zephyr or Arduino project, AION finds the build and flash commands by itself
+- The tools are often not in PATH. Look in `~/.platformio/penv/bin/pio`, `~/esp/esp-idf` and the Arduino IDE app before calling one missing

@@ -1,0 +1,1 @@
+- Diagram (block, wiring, flow, architecture): `node "{{root}}/bin/sketch.js"`, run it without arguments for the shape format. The SVG opens in Painter for editing

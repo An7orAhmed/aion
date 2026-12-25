@@ -1,5 +1,6 @@
 {
   "name": "Devices",
+  "does": "Android devices: ADB pairing, phone screen mirror, screenshots",
   "order": 100,
   "server": "server/index.js",
   "styles": [

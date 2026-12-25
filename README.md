@@ -24,6 +24,8 @@
 
 Every chat answers as AION, whichever agent runs it. The persona lives in `apps/ai-agents/agents/persona.md`. Ask which model is behind it and it tells you what it knows.
 
+AION builds with its own apps first, then with tools you already have, and offers an install last. It reads the app list fresh for every message, so a new app is known right away.
+
 ## Requirements
 
 - macOS (Linux and Windows partly supported)
@@ -57,7 +59,7 @@ Coming from Agent Hub, the old name? Run `./service/install.sh` once. It replace
 ```
 core/            kernel: loader, http, files, jobs
 apps/<id>/       one folder per app, drop one in to add it
-  app.json       name, nav, entry files
+  app.json       name, what it does, nav, entry files
   server/ ui/ shared/ agents/ library/
 ~/.aion/         your data, never in git
   knowledge/ lessons/ agents/

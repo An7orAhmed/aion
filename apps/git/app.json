@@ -1,5 +1,6 @@
 {
   "name": "Git",
+  "does": "commit, branch, diff, merge, clone",
   "order": 30,
   "server": "server/index.js",
   "styles": [

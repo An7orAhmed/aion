@@ -1,5 +1,6 @@
 {
   "name": "Kaggle",
+  "does": "notebooks, datasets and remote GPU runs",
   "order": 110,
   "server": "server/index.js",
   "uses": [

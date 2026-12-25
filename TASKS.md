@@ -486,3 +486,8 @@
 - [x] User data, agent files and memory ignored by git
 - [ ] Split the large files: `design.js`, `business.js`, `dockwin.js`
 - [ ] Knowledge and lessons view in the AI page
+
+## AION knows its apps
+- [x] Built in apps first, then installed tools, then offer an install, for every agent
+- [x] App list for agents is read live from `app.json` and `abilities.md`
+- [x] `bin/sketch.js` so agents can draw diagrams for Painter

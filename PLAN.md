@@ -14,20 +14,20 @@ Runs at `http://localhost:9999` as a launchd user service.
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
 | `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, circuit, enclosure, firmware, devices, kaggle, business, system |
-| `bin/` | `design.js`, `case.js`, `check.js` |
+| `bin/` | `design.js`, `case.js`, `sketch.js`, `check.js` |
 
 Inside an app:
 
 | Path | Role |
 |---|---|
-| `app.json` | Name, order, server, ui, styles, nav, uses |
+| `app.json` | Name, `does` (one line, told to every agent), order, server, ui, styles, nav, uses |
 | `server/` | Node code. `index.js` exports `routes(route)` and, if needed, `init`, `start`, `stop`, `sockets`, `hello` |
 | `ui/` | Browser code and styles. Registers with `pages`, `on`, `pageOptions`, `openers` from `apps/shell/ui/shared.js` |
 | `shared/` | Runs in both |
-| `agents/` | Instructions for AI, Markdown |
+| `agents/` | Instructions for AI, Markdown. `abilities.md` says how an agent uses the app: command, API or files |
 | `library/` | Shipped `symbols`, `footprints`, `models` (circuit) |
 
-New app: add `apps/<id>/` with `app.json`, restart, done. An app that fails to load is skipped with a toast. The browser only gets `ui`, `shared`, `library` and `vendor`. After a change run `node bin/check.js`: imports, core rules, declared `uses`.
+New app: add `apps/<id>/` with `app.json` and `agents/abilities.md`, restart, done. Agents know it from the next message. An app that fails to load is skipped with a toast. The browser only gets `ui`, `shared`, `library` and `vendor`. After a change run `node bin/check.js`: imports, core rules, declared `uses`.
 
 Old paths `public/` and `lib/` are local links for scripts in other projects, ignored by git. New scripts import from `apps/`.
 
@@ -45,7 +45,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 |---|---|
 | `server.js` | HTTP server, routing, security checks |
 | `apps/ai-agents/server/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
-| `apps/ai-agents/server/identity.js` | AION name and persona, given to every AI chat |
+| `apps/ai-agents/server/identity.js` | AION name, persona and the live app list, built for every message from `app.json` and `abilities.md`. Tool order (built in, installed, offer install) is in `agents/projects.md` |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |
 | `apps/ai-agents/server/toml.js` | Small TOML reader for Codex MCP |
 | `apps/ai-agents/server/mcp.js` | List, add, remove, copy MCP servers across agents |

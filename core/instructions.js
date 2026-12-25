@@ -11,11 +11,16 @@ const read = file => {
   }
 }
 
-export function instructions(app, name) {
+export function findInstructions(app, name) {
   const shipped = read(new URL(`../apps/${app}/agents/${name}.md`, import.meta.url))
-  if (!shipped) throw new Error(`No instructions ${app}/${name}`)
   const own = read(path.join(INSTRUCTIONS_DIR, app, `${name}.md`))
-  return own ? `${shipped}\n\n${own}` : shipped
+  return [shipped, own].filter(Boolean).join('\n\n')
+}
+
+export function instructions(app, name) {
+  const text = findInstructions(app, name)
+  if (!text) throw new Error(`No instructions ${app}/${name}`)
+  return text
 }
 
 export const fill = (text, values) => text.replace(/\{\{(\w+)\}\}/g, (all, key) => values[key] ?? all)

@@ -1,5 +1,6 @@
 {
   "name": "Business",
+  "does": "orders, products, stock, customers, invoices, marketing, Daraz and Facebook channels",
   "order": 120,
   "server": "server/index.js",
   "ui": "ui/index.js",

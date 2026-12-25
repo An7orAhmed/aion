@@ -1,5 +1,6 @@
 {
   "name": "Terminal",
+  "does": "shell tabs",
   "order": 50,
   "server": "server/index.js",
   "ui": "ui/terminal.js",

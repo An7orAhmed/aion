@@ -1,0 +1,2 @@
+- Schematic and PCB: `node "{{root}}/bin/design.js"`, run `rules` first
+- New circuit folder: `POST /api/circuit/projects` with `{"name", "parent", "kind"}`, kind is `sch`, `pcb`, `both` or `case`. It writes the empty design files and an `AGENTS.md` with the steps

@@ -1,5 +1,6 @@
 {
   "name": "Circuit designer",
+  "does": "schematics, PCBs, parts, Gerber, BOM and KiCad export",
   "order": 70,
   "server": "server/index.js",
   "ui": "ui/index.js",

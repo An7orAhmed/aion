@@ -1,0 +1,1 @@
+- Notebook with a remote GPU: `POST /api/kaggle/projects`, state in `GET /api/kaggle/status`

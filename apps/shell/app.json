@@ -1,5 +1,6 @@
 {
   "name": "Shell",
+  "does": "the window, taskbar and notifications around every app",
   "order": 0,
   "styles": [
     "ui/shell.css"

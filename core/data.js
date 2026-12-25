@@ -1,7 +1,9 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { DATA_DIR } from './files.js'
 
+export const ROOT_DIR = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 export const KNOWLEDGE_DIR = path.join(DATA_DIR, 'knowledge')
 export const LESSONS_DIR = path.join(DATA_DIR, 'lessons')
 export const INSTRUCTIONS_DIR = path.join(DATA_DIR, 'agents')

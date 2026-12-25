@@ -15,13 +15,17 @@ async function readManifest(id) {
   return { styles: [], stylesLast: [], uses: [], order: 100, ...manifest, id }
 }
 
-export async function loadApps() {
+export async function readManifests() {
   const entries = await fsp.readdir(APPS_DIR, { withFileTypes: true })
   const found = await Promise.all(entries.filter(e => e.isDirectory() && ID.test(e.name)).map(e => readManifest(e.name).catch(error => {
     console.error(`App ${e.name}: ${error.message}`)
     return null
   })))
-  for (const manifest of found.filter(Boolean).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))) {
+  return found.filter(Boolean).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+}
+
+export async function loadApps() {
+  for (const manifest of await readManifests()) {
     const app = { manifest, server: {} }
     if (manifest.server) {
       try {
