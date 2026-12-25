@@ -70,7 +70,7 @@ function subHtml(p) {
     <button class="btn sm icon" data-act="ppOpenApp" data-app="vscode" title="VS Code">${icon('code')}</button>
     <button class="btn sm icon" data-act="ppOpenApp" data-app="finder" title="Finder">${icon('folder')}</button>
     <button class="btn sm icon" data-act="ppOpenApp" data-app="terminal" title="Terminal">${icon('terminal')}</button>
-    <button class="btn sm icon" data-act="ppHide" title="Hide from canvas">${icon('eye')}</button>
+    <button class="btn sm icon" data-act="homeHide" data-path="${esc(p.path)}" title="Hide from canvas">${icon('eye')}</button>
   </div></div>`
 }
 
@@ -1317,13 +1317,6 @@ on('ppMore', () => {
   openNewRun({ project: p.path, prompt: state.ui.ppDraft?.[p.path] || '', files: aiFiles.get(p.path) })
 })
 on('ppOpenApp', el => run(api('/api/workspace/open', { method: 'POST', body: { project: el.dataset.path || current, app: el.dataset.app } })))
-on('ppHide', async el => {
-  const target = el.dataset.path || current
-  if (!await confirmBox('Hide from canvas', 'Add it back any time with + Project.', 'Hide')) return
-  await run(api('/api/workspace/hide', { method: 'POST', body: { path: target, hidden: true } }), 'Hidden')
-  if (target === current) hooks.close()
-  refresh()
-})
 on('ppCmdDel', async el => {
   const label = el.dataset.label
   const out = await run(api('/api/workspace/command', { method: 'DELETE', body: { project: current, label } }), 'Removed').catch(() => null)

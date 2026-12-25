@@ -470,3 +470,6 @@
 - [x] New name, icon, data folder `~/.aion`, service `local.aion`
 - [x] Claude, Codex, Antigravity and business chat answer as AION
 - [x] `service/install.sh` moves the old service and data
+
+## Hide folders
+- [x] Hiding a folder or group also hides every project inside, adding it back restores them

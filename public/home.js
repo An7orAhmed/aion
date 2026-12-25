@@ -798,7 +798,8 @@ function groupMenu(id) {
     SEP,
     item('plus', 'New project here', 'homeAdd', `data-parent="${dir}"`),
     item('download', 'Clone here', 'gitClone', `data-parent="${dir}"`),
-    item('copy', 'Copy path', 'homeCopyPath', `data-path="${dir}"`)
+    item('copy', 'Copy path', 'homeCopyPath', `data-path="${dir}"`),
+    ...(dir === '~' ? [] : [SEP, item('eye', 'Hide', 'homeHide', `data-path="${dir}"`, 'danger')])
   ].join('')
 }
 
@@ -850,9 +851,15 @@ on('homeCopyPath', async el => {
 })
 on('homeHide', async el => {
   const path = el.dataset.path
-  if (!await confirmBox('Hide from canvas', 'Add it back any time with + Project.', 'Hide')) return
-  await run(api('/api/workspace/hide', { method: 'POST', body: { path, hidden: true } }), 'Hidden')
-  if (state.ui.homeSel === path) closePanel()
+  const inside = other => other.startsWith(`${path}/`)
+  const count = data?.projects.filter(p => inside(p.path)).length
+  const scope = count ? `${count} project${count > 1 ? 's' : ''} inside will hide too. ` : ''
+  if (!await confirmBox(`Hide ${path.split('/').pop()}`, `${scope}Add it back any time with + Project.`, 'Hide')) return
+  if (!await run(api('/api/workspace/hide', { method: 'POST', body: { path, hidden: true } }), 'Hidden').catch(() => null)) return
+  const popup = el.closest('#win-stage .ppanel.is-popup')
+  if (popup) closeFloatingWindow(popup)
+  const selected = state.ui.homeSel
+  if (selected && (selected === path || inside(selected))) closePanel()
   await load()
 })
 on('homeMedia', async el => {
