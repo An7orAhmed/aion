@@ -44,7 +44,7 @@ import { projectListeners, stopListener } from './lib/ports.js'
 import { listTemplates, createFromTemplate } from './lib/templates.js'
 import { overview as gitOverview, diff as gitDiff, action as gitAction, suggestMessage, history as gitHistory, compare as gitCompare, compareFile as gitCompareFile, conflict as gitConflict, mergeBase as gitMergeBase, resolveFile as gitResolve, mergeAction as gitMerge, cloneRepo } from './lib/git.js'
 import { kaggleStatus, installCli, loginBrowser, saveToken, search as kaggleSearch, quota as kaggleQuota, projectInfo as kaggleProject, createProject as kaggleCreate, addSource, removeSource, setOptions, download as kaggleDownload, runRemote, pullOutput } from './lib/kaggle.js'
-import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats, versionList, duplicateVersion, switchVersion, openVersion } from './lib/circuit/project.js'
+import { createCircuit, designList, openDesign, saveDesign, syncDesign, partDef, installKicad, importPartsFile, exportProject, exportFormats, versionList, duplicateVersion, switchVersion, deleteVersion, openVersion } from './lib/circuit/project.js'
 import { searchParts, libraryStatus } from './lib/circuit/library.js'
 import { searchLcsc, lcscOffers, bestLcsc } from './lib/circuit/lcsc.js'
 import { openTerminal, listTerminals, closeAllTerminals } from './lib/terminal.js'
@@ -221,6 +221,7 @@ route('PUT', '/api/circuit/design', ({ body }) => saveDesign(body))
 route('GET', '/api/circuit/versions', ({ query }) => versionList(query.get('project')))
 route('POST', '/api/circuit/versions', ({ body }) => duplicateVersion(body))
 route('POST', '/api/circuit/versions/use', ({ body }) => switchVersion(body))
+route('POST', '/api/circuit/versions/delete', ({ body }) => deleteVersion(body))
 route('GET', '/api/circuit/versions/design', ({ query }) => openVersion(query.get('project'), query.get('version'), query.get('file')))
 route('POST', '/api/circuit/projects', ({ body }) => createCircuit(body))
 route('POST', '/api/circuit/sync', ({ body }) => syncDesign(body))

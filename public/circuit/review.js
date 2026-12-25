@@ -2,6 +2,7 @@ import { boardPads, defOf, pinsOf, pointToPadDistance, schematicNets, segmentDis
 import { shapeBounds } from './edit.js'
 import { isGround, isPower, netWidth } from './netclass.js'
 import { normalizePours } from './pour.js'
+import { supplyHints } from './supply.js'
 import { localNets } from './wire.js'
 import { copperQuality, qualityTotals } from './quality.js'
 
@@ -100,9 +101,11 @@ function reviewSheet(sch) {
     if (pins.length === 1) found.push(`net ${name} has one pin: ${pins[0]}`)
     if (/(^|_)(sda|scl)\d*$/i.test(name) && !pins.some(pin => /^R\d/i.test(refOf(pin)))) found.push(`net ${name} has no pull up resistor`)
   }
-  found.push(...similarNames(nets))
-  const grounded = new Set(Object.entries(nets).filter(([name]) => isGround(name)).flatMap(([, pins]) => pins.map(refOf)))
+  found.push(...similarNames(nets), ...supplyHints(sch, nets))
+  const grounds = Object.entries(nets).filter(([name]) => isGround(name)).map(([, pins]) => new Set(pins.map(refOf)))
   for (const part of sch.parts.filter(isIc)) {
+    const own = grounds.filter(refs => refs.has(part.ref))
+    const grounded = new Set((own.length ? own : grounds).flatMap(refs => [...refs]))
     for (const [name, pins] of Object.entries(nets)) {
       if (!isPower(name) || isGround(name) || !pins.some(pin => refOf(pin) === part.ref)) continue
       if (!pins.some(pin => isCap(refOf(pin)) && grounded.has(refOf(pin)))) found.push(`${part.ref} has no capacitor from ${name} to ground`)
@@ -130,9 +133,10 @@ function reviewBoard(pcb) {
     if (covered) found.push(`name ${part.ref} prints on pad ${covered.key}`)
   })
 
-  const groundCaps = new Set(pads.filter(pad => isCap(pad.ref) && isGround(pad.net)).map(pad => pad.ref))
   for (const part of pcb.parts.filter(isIc)) {
     const own = padsByRef.get(part.ref)
+    const grounds = new Set(own.map(pad => pad.net).filter(isGround))
+    const groundCaps = new Set(pads.filter(pad => isCap(pad.ref) && (grounds.size ? grounds.has(pad.net) : isGround(pad.net))).map(pad => pad.ref))
     for (const net of new Set(own.map(pad => pad.net).filter(name => isPower(name) && !isGround(name)))) {
       const caps = pads.filter(pad => pad.net === net && groundCaps.has(pad.ref))
       const distance = Math.min(...own.filter(pad => pad.net === net).flatMap(pin => caps.map(cap => pointToPadDistance([pin.x, pin.y], cap))))

@@ -171,3 +171,22 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 |---|---|
 | 〰️ Wires | `wirePins()` in `public/circuit/wire.js`: grid search around parts, keeps the netlist or falls back to labels |
 | 🔎 Review | `localNets()` counts near pins joined only by labels |
+
+## Phase 15: speed
+
+| Area | How |
+|---|---|
+| 🧵 Browser | `public/circuit/background.js` starts `task-worker.js` for route and clean. The result is dropped if the board changed |
+| 🖥️ Server | `lib/circuit/checker.js` keeps one `check-worker.js` alive and caches issues by file stamp |
+| 📄 Files | Stay JSON. Parse is 1 to 2 ms, the time was in `check` |
+
+## Phase 16: layout, design rules, export
+
+| Area | How |
+|---|---|
+| 🖥️ Layout | `.cv-bar` on top, `.cv-rail` left and right in `public/design.js`. `PANES`, `splitPanes()`, `paneTag()` drive the split view |
+| 📏 Profiles | `public/circuit/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
+| 📤 Export | `lib/circuit/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `agenthub.kicad_wks` |
+| 🧪 Test project | `~/MyWork/Embedded/555-timer` |
+| ⚡ Isolated supplies | `public/circuit/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `isolationRules` in `export.js` |
+| 🗑️ Versions | `removeVersion()` in `lib/circuit/versions.js`, `askDelete()` in `public/versions.js` |

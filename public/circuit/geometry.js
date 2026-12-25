@@ -345,18 +345,28 @@ export function outlineProbe(outline = {}) {
 }
 
 export function ringProbe(ring) {
+  const count = ring.length
+  const [startX, startY, endY, deltaX, deltaY, lengths] = Array.from({ length: 6 }, () => new Float64Array(count))
+  ring.forEach(([bx, by], index) => {
+    const [ax, ay] = ring[(index + count - 1) % count]
+    startX[index] = ax
+    startY[index] = ay
+    endY[index] = by
+    deltaX[index] = bx - ax
+    deltaY[index] = by - ay
+    lengths[index] = deltaX[index] * deltaX[index] + deltaY[index] * deltaY[index]
+  })
   return (px, py) => {
     let inside = false
     let nearest = Infinity
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [ax, ay] = ring[j]
-      const [bx, by] = ring[i]
-      const [dx, dy] = [bx - ax, by - ay]
-      const length = dx * dx + dy * dy
-      const t = length ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / length)) : 0
-      const distance = (ax + t * dx - px) ** 2 + (ay + t * dy - py) ** 2
+    for (let i = 0; i < count; i++) {
+      const ax = startX[i], ay = startY[i], dx = deltaX[i], dy = deltaY[i], length = lengths[i]
+      const along = length ? ((px - ax) * dx + (py - ay) * dy) / length : 0
+      const t = along > 0 ? along < 1 ? along : 1 : 0
+      const awayX = ax + t * dx - px, awayY = ay + t * dy - py
+      const distance = awayX * awayX + awayY * awayY
       if (distance < nearest) nearest = distance
-      if ((ay > py) !== (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside
+      if ((ay > py) !== (endY[i] > py) && px < dx * (py - ay) / dy + ax) inside = !inside
     }
     return inside ? Math.sqrt(nearest) : -Math.sqrt(nearest)
   }

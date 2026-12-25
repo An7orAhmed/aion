@@ -4,36 +4,38 @@ import { pages, top, state, on } from './shared.js'
 import { browseFolder } from './clone.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { ACTIVE, allRuns } from './live.js'
-import { GRID, copperLayers, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
+import { LAYER_COUNTS, PROFILES, RULE_GROUPS, fabRules, isSingleSided, profileOf, setRules, trackLayers } from './circuit/profiles.js'
+import { GRID, round, snap, transform, addPart, pinsOf, defOf, newId, normalize, removeItems, boardState, schematicNets, segmentDistance } from './circuit/core.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, fitFont, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './circuit/labels.js'
 import { trackCornerRadius, trackSvgPath, ringsSvgPath, outlinePolygon } from './circuit/geometry.js'
 import { computeAllPours, normalizePours } from './circuit/pour.js'
 import { ZONE_DEFAULTS, addZone, cleanCorners, plainPours, setBoardPours, updateZone, zoneById, zoneProblem, zonesOf } from './circuit/zones.js'
 import { segKey, parseKey, baseIds, selectedSegs, nearestSeg, lineDistance, lineLength, padSize, holeSize, partBox, rectSelect, deleteKeys, copyKeys, pasteClip, moveKeys, rotateKeys, connectedLines, netLines, constrainSegDrag } from './circuit/edit.js'
 import { canSlide, dragKeys } from './circuit/slide.js'
-import { autoRoute } from './circuit/router.js'
+import { startTask } from './circuit/background.js'
 import { createPcb3DView } from './circuit/view3d.js'
 import { setPartDetails } from './circuit/bom.js'
 import { openBom } from './bom.js'
 import { openPdfExport } from './pdfexport.js'
 import { ORIENTATIONS, PAPERS, addSheet, moveSheet, nearestSheet, removeSheet, sheetBox, sheetFrame, sheetSize, splitSheets, updateSheet } from './circuit/sheets.js'
-import { cleanDesign } from './circuit/clean.js'
 import { TRACK_STYLES, fitCorners, setTrackStyle } from './circuit/trackstyle.js'
 import { classOf, cornerRadius, netStyle } from './circuit/netclass.js'
 import { GRIDS, TRACK_WIDTHS, UNITS, boardWidths, formatLength, nearest, otherUnit, parseLength, stepValue } from './circuit/units.js'
 import { diffBoards } from './circuit/diff.js'
-import { askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
+import { askDelete, askDuplicate, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
 const layerClass = layer => layer === 'B.Cu' ? 'back' : layer?.startsWith('In') ? `inner ${layer.split('.')[0].toLowerCase()}` : ''
 const nextLayer = (design, layer) => {
-  const layers = copperLayers(design)
+  const layers = trackLayers(design)
   return layers[(layers.indexOf(layer) + 1) % layers.length]
 }
 const HISTORY = 100
 const SPLIT_KEY = 'design-split-dir'
+const PANES_KEY = 'design-split-panes'
 const UNIT_KEY = 'design-unit'
 const HOLD_MS = 450
+const ROUTE_LIMIT_MS = 60000
 const COARSE = { mm: 2, th: 0 }
 let unit = UNITS.includes(localStorage.getItem(UNIT_KEY)) ? localStorage.getItem(UNIT_KEY) : 'mm'
 const size = (mm, digits) => formatLength(mm, unit, digits)
@@ -41,6 +43,16 @@ const splitDir = () => {
   const saved = localStorage.getItem(SPLIT_KEY)
   if (saved === 'rows' || saved === 'cols') return saved
   return innerWidth <= 1100 ? 'rows' : 'cols'
+}
+const PANES = { sch: ['schMode', 'SCH'], pcb: ['pcbMode', 'PCB'], '3d': ['box', '3D'] }
+let availablePanes = []
+const splitPanes = () => {
+  const saved = [...new Set((localStorage.getItem(PANES_KEY) || '').split(','))].filter(pane => availablePanes.includes(pane))
+  return saved.length === 2 ? saved : availablePanes.slice(0, 2)
+}
+const paneTag = pane => {
+  const [ic, label] = PANES[pane]
+  return `<button type="button" class="chip on cv-tag" data-act="designPane" data-pane="${pane}" title="Change view" aria-haspopup="menu">${icon(ic)}${label}${icon('chevronDown')}</button>`
 }
 const STYLE_LABELS = { curved: ['trackCurved', 'Curved'], straight: ['trackStraight', '45°'], mixed: ['trackMixed', 'Mixed'] }
 const TOOLS = {
@@ -321,29 +333,42 @@ function createView(host, project, file) {
   }
 
   host.innerHTML = `<div class="cv-pane">
-    <div class="cv-bar">
-      <span class="chip on">${icon(kind === 'sch' ? 'schMode' : 'pcbMode')}${kind === 'sch' ? 'SCH' : 'PCB'}</span>
-      ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
-      ${kind === 'pcb' ? `<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><button class="btn sm" data-do="trackStyle"></button><button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button><button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route JLCPCB-compliant tracks (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button><button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
-      <span class="cv-sep"></span>
-      <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
-      <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
-      <button class="btn sm icon" data-do="mark" title="Highlight for AI (H)">${icon('flame')}</button>
-      <button class="btn sm icon" data-do="delete" title="Delete (Del)">${icon('trash')}</button>
+    <div class="cv-bar" role="toolbar" aria-label="Edit">
+      ${paneTag(kind)}
       <button class="btn sm icon" data-do="undo" title="Undo (⌘Z)">${icon('undo')}</button>
       <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)">${icon('redo')}</button>
+      <span class="cv-sep"></span>
       <button class="btn sm icon" data-do="fit" title="Fit view (0)">${icon('expand')}</button>
-      <button class="btn sm mono" data-do="grid" title="Grid snap size, hold to type"></button><button class="btn sm mono" data-do="unit" title="Unit: mm or thou (Q)"></button>
+      <button class="btn sm icon" data-do="rotate" title="Rotate 90° (R)">${icon('rotateCw')}</button>
+      ${kind === 'pcb' ? `<button class="btn sm icon" data-do="flip" title="Flip footprint side (B)">${icon('flipSide')}</button>` : `<button class="btn sm icon" data-do="mirror" title="Mirror part (X)">${icon('flipSide')}</button>`}
+      <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
+      <button class="btn sm icon" data-do="delete" title="Delete (Del)">${icon('trash')}</button>
+      <span class="cv-sep"></span>
+      ${kind === 'pcb' ? '<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><button class="btn sm" data-do="trackStyle"></button>' : ''}
+      <button class="btn sm mono" data-do="grid" title="Grid snap size, hold to type"></button>
+      <span class="cv-sep"></span>
+      ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
       <button class="btn sm icon" data-do="clean" title="Clean up ${kind === 'sch' ? 'wires and labels' : 'tracks and vias'}">${icon('broom')}</button>
-      <button class="btn sm" data-do="nets" title="Inspect & highlight nets">${icon('nets')}<span class="cv-blbl">Nets</span></button>
-      <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
       <span class="cv-grow"></span>
-      ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">PCB</span></button>` : ''}
+      ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">Update PCB</span></button>` : `<button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>`}
+      <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
       <button class="btn sm icon" data-do="export" title="Export PDF / KiCad / Gerber / BOM">${icon('upload')}</button>
-      <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
     </div>
     ${kind === 'pcb' ? '<div class="cv-diff" hidden><div class="cv-diff-head"></div><div class="cv-diff-list"></div></div>' : ''}
-    <svg class="cv-svg ${kind}" tabindex="0"></svg>
+    <div class="cv-body">
+      <div class="cv-rail left" role="toolbar" aria-label="View" aria-orientation="vertical">
+        <button class="btn sm mono" data-do="unit" title="Unit: mm or thou (Q)"></button>
+        <button class="btn sm icon" data-do="nets" title="Inspect & highlight nets">${icon('nets')}</button>
+        ${kind === 'pcb' ? `<button class="btn sm icon" data-do="rats" title="Toggle ratsnest airwires">${icon('pcbRats')}</button><button class="btn sm icon" data-do="outline" title="Board outline size">${icon('pcbOutline')}</button><button class="btn sm icon" data-do="rules" title="Design rules">${icon('sliders')}</button>` : ''}
+        <button class="btn sm icon" data-do="mark" title="Highlight for AI (H)">${icon('flame')}</button>
+        <span class="cv-grow"></span>
+        <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
+      </div>
+      <svg class="cv-svg ${kind}" tabindex="0"></svg>
+      <div class="cv-rail right" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+        ${TOOLS[kind].map(([id, ic, title]) => `<button class="btn sm icon" data-tool="${id}" title="${title}">${icon(ic)}</button>`).join('')}
+      </div>
+    </div>
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
     <div class="cv-foot"><div class="chips" data-status></div><span style="flex:1"></span><span class="mono small muted cv-coords" data-coords></span></div>
   </div>`
@@ -378,7 +403,48 @@ function createView(host, project, file) {
   let cachedSnets = null
   let cachedSnetsDesign = null
   let cachedDiff = null
-  const invalidateState = () => { cachedBstate = null; cachedSnets = null; cachedDiff = null }
+  let job = null
+  const showJob = () => {
+    for (const [action, task] of [['autoroute', 'route'], ['clean', 'clean']]) {
+      const button = $(`[data-do="${action}"]`, host)
+      const busy = job?.task === task
+      if (!button || busy === button.classList.contains('busy')) continue
+      button.classList.toggle('busy', busy)
+      button.setAttribute('aria-busy', String(busy))
+      const mark = $('svg.i, .spin', button)
+      if (busy) mark.outerHTML = '<span class="spin"></span>'
+      else mark.outerHTML = icon(action === 'clean' ? 'broom' : 'pcbAutoRoute')
+      const label = $('.cv-blbl', button)
+      if (label) label.textContent = busy ? 'Stop' : 'Route'
+    }
+  }
+  const stopJob = note => {
+    if (!job) return
+    job.cancel()
+    if (note) toast(note, 'warn')
+  }
+  const inBackground = async (task, options) => {
+    if (job) {
+      stopJob(job.task === task ? 'Stopped' : 'Stopped, click again')
+      return null
+    }
+    const before = JSON.stringify(view.design)
+    job = startTask(task, view.design, options)
+    showJob()
+    const out = await job.done.catch(error => toast(error.message, 'bad'))
+    job = null
+    showJob()
+    if (!out || !host.isConnected) return null
+    if (!drag && !view.float && JSON.stringify(view.design) === before) return out
+    toast('Board changed, run again', 'warn')
+    return null
+  }
+  const invalidateState = () => {
+    stopJob('Board changed, stopped')
+    cachedBstate = null
+    cachedSnets = null
+    cachedDiff = null
+  }
   const getDiff = d => {
     const live = drag?.moved || view.float
     if (!live && cachedDiff?.design === d && cachedDiff.base === view.base) return cachedDiff.rows
@@ -627,7 +693,7 @@ function createView(host, project, file) {
 
   function render() {
     const d = view.design
-    if (kind === 'pcb' && !copperLayers(d).includes(view.layer)) view.layer = 'F.Cu'
+    if (kind === 'pcb' && !trackLayers(d).includes(view.layer)) view.layer = trackLayers(d)[0]
     if (!d) return
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
@@ -896,6 +962,7 @@ function createView(host, project, file) {
     view.stamp = data.stamp
     view.issues = data.issues
     invalidateState()
+    if (kind === 'pcb') fitTools()
     if (first) fit()
     render()
   }
@@ -908,6 +975,16 @@ function createView(host, project, file) {
       other.render()
     }
     render()
+  }
+
+  const viaShape = design => {
+    const { viaSize, viaDrill } = fabRules(design)
+    return { size: Math.max(0.8, viaSize), drill: Math.max(0.4, viaDrill) }
+  }
+  const fitTools = () => {
+    const { minTrackWidth, recommendedTrackWidth } = fabRules(view.design)
+    if (view.trackWidth < minTrackWidth) view.trackWidth = recommendedTrackWidth
+    if (!trackLayers(view.design).includes(view.layer)) view.layer = 'B.Cu'
   }
 
   const netAt = (design, [x, y], layer) => {
@@ -928,7 +1005,7 @@ function createView(host, project, file) {
         const track = { id: newId(design, 't'), net, layer, width: view.trackWidth, points }
         design.tracks.push(track)
         fitCorners(design, [track])
-        if (via) design.vias.push({ id: newId(design, 'v'), net, x: points.at(-1)[0], y: points.at(-1)[1], size: 0.8, drill: 0.4 })
+        if (via) design.vias.push({ id: newId(design, 'v'), net, x: points.at(-1)[0], y: points.at(-1)[1], ...viaShape(design) })
       }
     })
   }
@@ -941,7 +1018,7 @@ function createView(host, project, file) {
     const m = modal('Copper zone', `
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label for="cvzn">Net</label><select class="input" id="cvzn">${nets.map(net => `<option ${net === now.net ? 'selected' : ''}>${esc(net)}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${copperLayers(view.design).map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${trackLayers(view.design).map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
         <div class="field" style="flex:1"><label for="cvzt">Pads</label><select class="input" id="cvzt"><option value="thermal">Thermal</option><option value="solid" ${now.thermalRelief ? '' : 'selected'}>Solid</option></select></div>
       </div>
       <div class="row" style="gap:8px">${number('cvzc', 'Clearance (mm)', now.clearance)}${number('cvzw', 'Min width (mm)', now.minWidth)}</div>`, `<button class="btn primary" id="ok" aria-label="Save zone">${icon('check')}</button>`)
@@ -1450,7 +1527,7 @@ function createView(host, project, file) {
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS[unit].map(w => `<option value="${w}">`).join('')}</datalist></div>
         <div class="field" style="flex:1"><label>Corner radius (mm)</label><input class="input mono" id="cvtr" type="number" step="0.1" min="0" max="5" value="${trackCornerRadius(line)}" data-nodraft></div>
-        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${copperLayers(view.design).map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${trackLayers(view.design).map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>Net</label><input class="input mono" id="cvtn" value="${esc(line.net || '')}" list="cvtns" data-nodraft><datalist id="cvtns">${Object.keys(d.nets || {}).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="small muted">Length ${tracks.reduce((s, t) => s + lineLength(t.points), 0).toFixed(2)} mm</div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
@@ -1538,15 +1615,17 @@ function createView(host, project, file) {
         const isInner = pour => pour.layer.startsWith('In')
         const inner = plainPours(design).filter(isInner)
         const cur = plainPours(design).filter(pour => !isInner(pour))
-        const layers = !cur.length ? ['B.Cu'] : cur.length > 1 ? [] : cur[0].layer === 'B.Cu' ? ['F.Cu'] : ['F.Cu', 'B.Cu']
+        const layers = !cur.length ? ['B.Cu'] : cur.length > 1 || isSingleSided(design) ? [] : cur[0].layer === 'B.Cu' ? ['F.Cu'] : ['F.Cu', 'B.Cu']
         setBoardPours(design, layers, { net: 'GND', clearance: 0.3, cornerRadius: 0.9 })
         if (inner.length) design.pours = [...inner, ...(design.pours || [])]
       })
     },
-    autoroute: event => {
+    autoroute: async event => {
       const reroute = Boolean(event?.shiftKey) || !getBoardState(view.design).ratsnest.length
-      let res = { routed: 0, failed: [], verification: null }
-      change(design => { res = autoRoute(design, { reroute, verifyPasses: 2, timeMs: 20000 }) })
+      const out = await inBackground('route', { reroute, verifyPasses: 2, timeMs: ROUTE_LIMIT_MS })
+      if (!out) return
+      const { result: res, design: { tracks, vias } } = out
+      change(design => Object.assign(design, { tracks, vias }))
       const v = res.verification
       const vNote = v ? ` · ${v.shorts} shorts (${v.passes}× verified)` : ''
       toast(res.failed.length ? `Routed ${res.routed}, ${res.failed.length} failed${vNote}` : `Routed ${res.routed} tracks${vNote}`, res.failed.length || v?.errors ? 'warn' : 'ok')
@@ -1564,9 +1643,10 @@ function createView(host, project, file) {
         closeLayer()
       })
     },
-    clean: () => {
-      const copy = structuredClone(view.design)
-      const { steps } = cleanDesign(copy)
+    clean: async () => {
+      const out = await inBackground('clean')
+      if (!out) return
+      const { result: { steps }, design: copy } = out
       const count = steps.reduce((sum, item) => sum + item.count, 0)
       if (!count) return toast('Already clean')
       change(design => Object.assign(design, copy))
@@ -1588,6 +1668,61 @@ function createView(host, project, file) {
     grid: () => {
       view.grid = stepValue(GRIDS[kind][unit], view.grid, 1)
       render()
+    },
+    rules: () => {
+      const d = view.design
+      let profile = profileOf(d)
+      const number = ([key, label]) => `<div class="field"><label for="cvr-${key}">${label}</label><input class="input mono" id="cvr-${key}" data-rule="${key}" type="number" min="0" step="0.01" data-nodraft></div>`
+      const m = modal('Design rules', `
+        <div class="chips cv-rule-sets" role="group" aria-label="Profile">${Object.entries(PROFILES).map(([id, { label }]) => `<button type="button" class="chip" data-profile="${id}">${label}</button>`).join('')}<span class="chip warn" data-custom hidden>${icon('pencil')}Custom</span></div>
+        <div class="cv-rules">
+          ${RULE_GROUPS.map(([title, fields], index) => `<div role="group" aria-label="${title}"><h3>${title}</h3>${index === 2 ? '<div class="field"><label for="cvr-layers">Copper layers</label><select class="input" id="cvr-layers"></select></div>' : ''}${fields.map(number).join('')}</div>`).join('')}
+        </div>
+        <div class="row small" style="gap:8px"><span class="muted">mm</span><span class="bad" role="alert" data-problem></span></div>`, `<button class="btn primary" id="ok" aria-label="Apply rules">${icon('check')}</button>`)
+      m.classList.add('cv-rules-modal')
+      const inputs = $$('[data-rule]', m)
+      const layerPick = $('#cvr-layers', m)
+      const read = () => Object.fromEntries(inputs.map(input => [input.dataset.rule, Number(input.value)]))
+      const mark = () => {
+        const values = read()
+        $$('[data-profile]', m).forEach(chip => {
+          chip.classList.toggle('on', chip.dataset.profile === profile)
+          chip.setAttribute('aria-pressed', String(chip.dataset.profile === profile))
+        })
+        const { rules } = PROFILES[profile]
+        $('[data-custom]', m).hidden = !inputs.some(({ dataset: { rule } }) => rule in rules && values[rule] !== rules[rule])
+        $('[data-problem]', m).textContent = ''
+      }
+      const fill = (rules, layers) => {
+        const allowed = PROFILES[profile].layers
+        layerPick.innerHTML = LAYER_COUNTS.filter(count => allowed.includes(count)).map(count => `<option ${count === layers ? 'selected' : ''}>${count}</option>`).join('')
+        for (const input of inputs) if (input.dataset.rule in rules) input.value = rules[input.dataset.rule]
+        mark()
+      }
+      fill({ ...fabRules(d), trackGap: d.trackGap || 0 }, Number(d.layers) || 2)
+      m.addEventListener('input', mark)
+      $('.cv-rule-sets', m).addEventListener('click', event => {
+        const chip = event.target.closest('[data-profile]')
+        if (!chip) return
+        profile = chip.dataset.profile
+        fill(PROFILES[profile].rules, Number(d.layers) || 2)
+      })
+      $('#ok', m).addEventListener('click', () => {
+        const { trackGap, ...values } = read()
+        const next = { profile, layers: Number(layerPick.value), values, trackGap }
+        try {
+          setRules(structuredClone(d), next)
+        } catch (error) {
+          $('[data-problem]', m).textContent = error.message
+          return
+        }
+        change(design => {
+          setRules(design, next)
+          fitTools()
+        })
+        closeLayer()
+        toast(`${PROFILES[profile].label} rules on`)
+      })
     },
     outline: () => {
       const m = modal('Board size (mm)', `<div class="row" style="gap:8px"><input class="input mono" id="cvw" type="number" value="${view.design.outline.w}" data-nodraft><input class="input mono" id="cvh" type="number" value="${view.design.outline.h}" data-nodraft></div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
@@ -1630,7 +1765,9 @@ function createView(host, project, file) {
     sync: async () => {
       const result = await run(api('/api/circuit/sync', { method: 'POST', body: { project, sch: file } })).catch(() => null)
       if (result) toast(result.missing.length ? `No footprint: ${result.missing.join(' ')}` : `PCB updated, ${result.added} added`)
-      if (result && !views.some(other => other.kind === 'pcb')) location.hash = designHash(project, 'split')
+      if (!result || views.some(other => other.kind === 'pcb')) return
+      localStorage.setItem(PANES_KEY, 'sch,pcb')
+      showPane(project, 'split')
     }
   }
 
@@ -1727,8 +1864,8 @@ function createView(host, project, file) {
     if (view.tool === 'via') {
       const [x, y] = snapped(point)
       return change(design => {
-        const net = netAt(design, [x, y], view.layer) || copperLayers(design).map(layer => netAt(design, [x, y], layer)).find(Boolean)
-        design.vias.push({ id: newId(design, 'v'), net, x, y, size: 0.8, drill: 0.4 })
+        const net = netAt(design, [x, y], view.layer) || trackLayers(design).map(layer => netAt(design, [x, y], layer)).find(Boolean)
+        design.vias.push({ id: newId(design, 'v'), net, x, y, ...viaShape(design) })
       })
     }
     if (view.tool === 'zone') return drawZone(point)
@@ -2078,6 +2215,7 @@ function createView(host, project, file) {
     while (view.saving || view.dirty) await (view.saving ? new Promise(resolve => setTimeout(resolve, 30)) : saveNow())
   }
   view.render = render
+  view.stopJob = stopJob
   return view
 }
 
@@ -2104,6 +2242,7 @@ addEventListener('keyup', event => active?.keyUp?.(event))
 
 pages.design = async main => {
   clearInterval(poll)
+  views.forEach(view => view.stopJob())
   if (viewer3d) { viewer3d.destroy(); viewer3d = null }
   const [, , encoded, wanted] = location.hash.split('/')
   const project = decodeURIComponent(encoded || '')
@@ -2116,45 +2255,46 @@ pages.design = async main => {
   versionName = info.version || ''
   if (compareProject !== project || compareWith === versionName) compareWith = ''
   if (!sch && !pcb) return (main.innerHTML = top(name, { back: '#/' }) + empty('alert', info.error || 'No design files'))
-  const modes = [sch && ['sch', 'schMode', 'SCH'], pcb && ['pcb', 'pcbMode', 'PCB'], sch && pcb && ['split', 'columns', 'Split'], pcb && ['3d', 'box', '3D']].filter(Boolean)
-  const mode = modes.some(([id]) => id === wanted) ? wanted : modes[0][0]
-  const modeTabs = `<div class="tabs">${modes.map(([id, ic, label]) => `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>`
-  if (mode === '3d') {
-    main.innerHTML = top(name, { back: '#/', lead: versionButton(versionName), actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${modeTabs}` }) + `<div class="cv-wrap"><div class="cv-host"></div></div>`
-    views = []
-    active = null
-    shared = []
-    const host = $('.cv-host', main)
-    const v3d = createPcb3DView(host)
-    viewer3d = v3d
-    let stamp = ''
-    const load3d = async () => {
-      if (viewer3d !== v3d || !location.hash.startsWith('#/design/')) return clearInterval(poll)
-      const data = await api(query(project, pcb, stamp ? `&stamp=${stamp}` : '')).catch(() => null)
-      if (viewer3d === v3d) showVersion(data?.version)
-      if (!data?.design || viewer3d !== v3d) return
-      stamp = data.stamp
-      v3d.update(data.design)
-    }
-    await load3d()
-    poll = setInterval(load3d, POLL_MS)
-    return
-  }
-  const shown = [mode !== 'pcb' && sch, mode !== 'sch' && pcb].filter(Boolean)
-  const dir = shown.length > 1 ? splitDir() : 'cols'
-  const layoutToggle = shown.length > 1
+  availablePanes = [sch && 'sch', pcb && 'pcb', pcb && '3d'].filter(Boolean)
+  const modes = [...availablePanes, ...(availablePanes.length > 1 ? ['split'] : [])]
+  const mode = modes.includes(wanted) ? wanted : modes[0]
+  const split = mode === 'split'
+  const panes = split ? splitPanes() : [mode]
+  const dir = splitDir()
+  const modeTabs = `<div class="tabs">${modes.map(id => {
+    const [ic, label] = PANES[id] || ['columns', 'Split']
+    return `<a class="tab ${id === mode ? 'on' : ''}" href="${designHash(project, id)}">${icon(ic)}<span>${label}</span></a>`
+  }).join('')}</div>`
+  const layoutToggle = split
     ? `<div class="tabs cv-layout" role="group" aria-label="Split layout"><button type="button" class="tab ${dir === 'cols' ? 'on' : ''}" data-act="designLayout" data-dir="cols" title="2 columns" aria-pressed="${dir === 'cols'}">${icon('columns')}</button><button type="button" class="tab ${dir === 'rows' ? 'on' : ''}" data-act="designLayout" data-dir="rows" title="2 rows" aria-pressed="${dir === 'rows'}">${icon('rows')}</button></div>`
     : ''
-  main.innerHTML = top(name, { back: '#/', lead: versionButton(versionName), actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}${modeTabs}` }) + `<div class="cv-wrap ${shown.length > 1 ? `split ${dir}` : ''}">${shown.map(() => '<div class="cv-host"></div>').join('')}</div>`
+  main.innerHTML = top(name, { back: '#/', lead: versionButton(versionName), actions: `<button class="btn primary" data-act="designAi">${icon('sparkles')}AI</button>${layoutToggle}${modeTabs}` }) + `<div class="cv-wrap ${split ? `split ${dir}` : ''}">${panes.map(() => '<div class="cv-host"></div>').join('')}</div>`
+  const hosts = $$('.cv-host', main)
+  const files = { sch, pcb }
   shared = []
-  views = $$('.cv-host', main).map((host, index) => createView(host, project, shown[index]))
-  active = views[0]
+  views = panes.flatMap((pane, index) => files[pane] ? [createView(hosts[index], project, files[pane])] : [])
+  active = views[0] || null
   const current = views
-  await Promise.all(views.map(view => view.load()))
-  if (current === views && compareWith) views.find(view => view.kind === 'pcb')?.setCompare(compareWith)
+  const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d') }) : null
+  viewer3d = board3d
+  const isOpen = () => current === views && location.hash.startsWith('#/design/')
+  let stamp = ''
+  const load3d = async () => {
+    const data = await api(query(project, pcb, stamp ? `&stamp=${stamp}` : '')).catch(() => null)
+    if (!isOpen()) return
+    showVersion(data?.version)
+    if (!data?.design) return
+    stamp = data.stamp
+    board3d.update(data.design)
+  }
+  const loadAll = () => Promise.all([...current.map(view => view.load()), ...(board3d ? [load3d()] : [])])
+  await loadAll()
+  if (!isOpen()) return
+  if (compareWith) views.find(view => view.kind === 'pcb')?.setCompare(compareWith)
   poll = setInterval(() => {
-    if (current !== views || !current.length || !location.hash.startsWith('#/design/')) return clearInterval(poll)
-    for (const view of current) view.load()
+    if (isOpen()) return loadAll()
+    current.forEach(view => view.stopJob())
+    clearInterval(poll)
   }, POLL_MS)
 }
 
@@ -2178,11 +2318,34 @@ export function addCircuitTab(modalEl) {
     const out = await run(api('/api/circuit/projects', { method: 'POST', body: { kind, name: $('#cname', form).value.trim(), parent: $('#cparent', form).value.trim() } }), 'Created').catch(() => null)
     if (!out) return
     closeLayer()
-    location.hash = designHash(out.path, kind === 'both' ? 'split' : kind)
+    location.hash = designHash(out.path, kind === 'both' ? 'sch' : kind)
   }
 }
 
-on('ppDesign', el => (location.hash = designHash(el.dataset.path, 'split')))
+on('ppDesign', el => (location.hash = designHash(el.dataset.path, 'sch')))
+
+async function showPane(project, mode) {
+  await Promise.all(views.map(view => view.flush()))
+  const target = designHash(project, mode)
+  if (location.hash === target) return pages.design($('#main'))
+  location.hash = target
+}
+
+on('designPane', el => {
+  const project = decodeURIComponent(location.hash.split('/')[2] || '')
+  const { pane } = el.dataset
+  const isSplit = Boolean(el.closest('.cv-wrap.split'))
+  const choose = next => {
+    if (next === pane) return
+    if (!isSplit) return showPane(project, next)
+    const swapped = splitPanes().map(id => id === pane ? next : id === next ? pane : id)
+    localStorage.setItem(PANES_KEY, swapped.join())
+    showPane(project, 'split')
+  }
+  const { left, bottom } = el.getBoundingClientRect()
+  showCtx(left, bottom + 4, availablePanes.map(id => ({ icon: PANES[id][0], label: PANES[id][1], on: id === pane, fn: () => choose(id) })))
+  $('.cv-ctx .ctx-item')?.focus()
+})
 
 on('designLayout', el => {
   const dir = el.dataset.dir === 'rows' ? 'rows' : 'cols'
@@ -2242,7 +2405,19 @@ on('designVersion', async el => {
         }
       }
     }) },
-    ...(base && currentFiles.some(file => file.endsWith('.ahpcb')) ? [{ icon: 'compare', label: 'Compare PCB', fn: () => comparePcb(project, base) }] : [])
+    ...(base && currentFiles.some(file => file.endsWith('.ahpcb')) ? [{ icon: 'compare', label: 'Compare PCB', fn: () => comparePcb(project, base) }] : []),
+    ...(versions.list.length > 1 ? [{ icon: 'trash', label: 'Delete a version', fn: () => askDelete({
+      project, versions,
+      onDone: ({ list }, removed) => {
+        for (const view of views) {
+          view.versions = list
+          view.render()
+        }
+        if (compareWith !== removed) return
+        compareWith = ''
+        views.find(view => view.kind === 'pcb')?.setCompare('')
+      }
+    }) }] : [])
   ])
   $('.cv-ctx .ctx-item')?.focus()
 })

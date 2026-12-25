@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { $, $$, esc, api, run, modal, closeLayer } from './core.js'
+import { $, $$, esc, api, run, modal, closeLayer, confirmBox } from './core.js'
 
 const BUMPS = [['Patch', 2], ['Minor', 1], ['Major', 0]]
 const DIFF_TYPES = [['added', 'plus', 'Added'], ['removed', 'x', 'Removed'], ['changed', 'pencil', 'Changed']]
@@ -55,6 +55,17 @@ export function askDuplicate({ project, versions, beforeSave, onDone }) {
   $('#ok', m).addEventListener('click', create)
   $('#cvvnote', m).addEventListener('keydown', event => event.key === 'Enter' && create())
   $('#cvvnote', m).focus()
+}
+
+export function askDelete({ project, versions, onDone }) {
+  const rows = versions.list.filter(item => item.name !== versions.current).reverse()
+  const m = modal('Delete a version', `<div class="cv-versions">${rows.map(({ name, note }) => `<button type="button" class="btn cv-version-row" data-remove="${esc(name)}" title="Delete ${esc(name)}"><b class="mono">${esc(name)}</b><span class="small muted ellipsis">${esc(note || '')}</span>${icon('trash')}</button>`).join('')}</div>`, '')
+  $$('[data-remove]', m).forEach(row => row.addEventListener('click', async () => {
+    const name = row.dataset.remove
+    if (!await confirmBox(`Delete ${name}?`, 'Its files move to the trash.')) return
+    const saved = await run(api(`${base}/delete`, { method: 'POST', body: { project, name } }), `${name} deleted`).catch(() => null)
+    if (saved) onDone(saved, name)
+  }))
 }
 
 export function diffHead({ versions, baseName, current, rows, hidden, open }) {

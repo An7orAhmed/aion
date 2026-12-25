@@ -374,7 +374,7 @@
 - [x] Canvas layer switch and colors, checked in a browser
 - [x] Pour button keeps the inner planes, router stays off poured inner layers when it can
 - [x] Router clearance matches `check` to 0.1 um, pour hole gap 0.35mm above 2 layers
-- [ ] Set the layer count from the canvas, now only `layers <pcb> 4`
+- [x] Set the layer count from the canvas, in the design rules dialog
 - [ ] PDF print of inner layers
 - [ ] Blind vias, length matching
 
@@ -383,3 +383,33 @@
 - [x] `review` flags sheets made of labels without wires
 - [x] Rules and AI prompt ask for wired blocks in signal order
 - [ ] Turn an old label only sheet into a wired one
+
+## Speed
+- [x] Auto route and clean up run in a web worker, click again to stop, an edit stops them
+- [x] Board check runs in a server worker, other requests keep working
+- [x] Faster net class lookup, outline distance and router obstacle search, same results as before
+- [ ] Refill only the changed part of the copper pour
+
+## Design page layout and rules
+- [x] KiCad like layout: bar on top, rails left and right, full screen canvas, opens on SCH
+- [x] Split view: pick each pane from its header tag, choice is saved
+- [x] Design rules dialog with profiles: JLCPCB, JLCPCB multilayer, standard, single layer, hand made, plus own values
+- [x] Single layer boards: route, check, pour and Gerber on B.Cu only
+- [x] Pour edge gap follows the board edge rule
+
+## KiCad export
+- [x] Board centered on the page, own drawing sheet so the title block covers nothing
+- [x] Parts without pins (mounting holes) no longer break the schematic file
+- [x] 555 timer test project from empty to PDF, KiCad, Gerber, BOM: KiCad DRC 0, parity 0, same nets
+- [x] Export adds PWR_FLAG to every supply fed by a connector, diode, transformer or chip output. A supply with no source gets none, so KiCad and `review` still report it
+- [x] Zone spokes are never thinner than the zone min width
+- [x] KiCad removed from this Mac, the hub uses `~/.agent-hub/libraries/kicad`
+
+## Isolated supplies
+- [x] `side` on a class: sides keep their gap from each other (`class --isolation 3 --side iso1`)
+- [x] Pour, via and pad checks keep the isolation gap, KiCad export writes it to `.kicad_dru`
+- [x] `review` lists supplies without a source and grounds without a gap
+- [ ] Isolation and side in the design rules dialog, now only the `class` command
+
+## Versions
+- [x] Delete a version from the version menu, files go to the trash, the open version is protected

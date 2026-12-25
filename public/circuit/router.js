@@ -1,4 +1,4 @@
-import { copperLayers, fabRules, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
+import { copperLayers, trackLayers, fabRules, round, boardState, verifyBoard, pointToPadDistance, segmentDistance } from './core.js'
 import { createObstacles, FREE, SOFT, HARD } from './obstacles.js'
 import { cornerRadius, netWidth, routeRank } from './netclass.js'
 import { normalizePours } from './pour.js'
@@ -96,6 +96,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
   const plane = cols * rows
   const layerNames = copperLayers(pcb)
   const depth = layerNames.length
+  const usable = new Set(trackLayers(pcb))
   const layerOf = index => (index / plane) | 0
   const pouredNames = new Set(normalizePours(pcb).map(pour => pour.layer))
   const layerCost = layerNames.map(name => name.startsWith('In') && pouredNames.has(name) ? PLANE_COST : 1)
@@ -124,7 +125,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
       const index = layer * plane + cell
       if (!access.has(index) || access.get(index).length > length) access.set(index, { stub, length })
     }
-    for (const name of layers) {
+    for (const name of layers) if (usable.has(name)) {
       const layer = layerNames.indexOf(name)
       for (const cell of near(center, Math.max(hx, hy))) {
         const point = pointAt(cell)
@@ -215,7 +216,7 @@ export function createRouter(pcb, pads, { step, clearance, viaSize, viaDrill, vi
         if (level === SOFT) cost += ripCost
         visit(next, score[current] + cost, current, nx, ny)
       }
-      if (!allowSwitch) continue
+      if (!allowSwitch || usable.size < 2) continue
       const via = viaAt(cell)
       if (via === HARD) continue
       for (let target = 0; target < depth; target++) {
@@ -464,7 +465,7 @@ export function autoRoute(pcb, options = {}) {
   const start = boardState(pcb, { pours: true })
   const stitchFor = (pad, state) => {
     const layers = pouredLayers.get(pad.net)
-    if (!layers || pad.drill || !layers.some(layer => !pad.layers.includes(layer))) return []
+    if (!layers || pad.drill || trackLayers(pcb).length < 2 || !layers.some(layer => !pad.layers.includes(layer))) return []
     if (kept.vias.some(via => via.net === pad.net && Math.hypot(via.x - pad.x, via.y - pad.y) < 1.3)) return []
     return [{ net: pad.net, from: pad, to: null, stitch: true, distance: 0, rips: 0, rank: -10, group: item => state.groups.find(`pad:${item.key}`) }]
   }

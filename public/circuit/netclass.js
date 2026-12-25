@@ -1,6 +1,6 @@
-const POWER = /^(vcc|vdd|3v3|3\.3v|5v|12v|24v|48v|vbus|vin|vout|vbat|gnd|pgnd|agnd|dgnd|pwr|avdd|dvdd|\+\d|-\d)/i
+const POWER = /^(iso[_-]?)?(vcc|vdd|3v3|3\.3v|5v|12v|24v|48v|vbus|vin|vout|vbat|gnd|pgnd|agnd|dgnd|pwr|avdd|dvdd|\+\d|-\d)/i
 const HIGH_CURRENT = /^(ac_|mains|line|neutral|hot|load|out_|triac|relay|motor|heater|hv|220v|230v|110v|120v)/i
-const GROUND = /^([apd]?gnd|vss|0v)/i
+const GROUND = /^([a-z]?gnd|vss|0v)|[_-]([a-z]?gnd|vss|0v)$/i
 const SENSITIVE = /^(usb|d[_+-]?[pn]$|.*_(p|n)$|clk|sck|scl|mclk|xtal|osc|ant|rf|vref|sense|fb$)/i
 
 const CURVE_WIDTH = 0.5
@@ -8,8 +8,18 @@ const CURVE_WIDTH = 0.5
 export const isGround = net => GROUND.test(net || '')
 export const isPower = net => POWER.test(net || '') || HIGH_CURRENT.test(net || '') || GROUND.test(net || '')
 
+const wildcards = new Map()
+const wildcardOf = pattern => {
+  let wildcard = wildcards.get(pattern)
+  if (!wildcard) {
+    wildcard = new RegExp(`^${pattern.split('*').map(piece => piece.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i')
+    wildcards.set(pattern, wildcard)
+  }
+  return wildcard
+}
+
 export const matchesNet = (pattern, net) => pattern.includes('*')
-  ? new RegExp(`^${pattern.split('*').map(piece => piece.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(net)
+  ? wildcardOf(pattern).test(net)
   : pattern.toLowerCase() === net.toLowerCase()
 
 export function classOf(design, net) {
@@ -20,11 +30,20 @@ export function classOf(design, net) {
 
 export const netClearance = (design, net, base) => Math.max(base, Number(classOf(design, net)?.clearance) || 0)
 
-export function isolationGap(design, one, other) {
-  if (!one || !other || one === other) return 0
-  const [mine, theirs] = [classOf(design, one), classOf(design, other)]
-  const [gap, otherGap] = [Number(mine?.isolation) || 0, Number(theirs?.isolation) || 0]
-  return gap && otherGap ? 0 : Math.max(gap, otherGap)
+export function createIsolation(design) {
+  const known = new Map()
+  const isolationOf = net => {
+    if (!known.has(net)) {
+      const rule = classOf(design, net)
+      known.set(net, { gap: Number(rule?.isolation) || 0, side: rule?.side || '' })
+    }
+    return known.get(net)
+  }
+  return (one, other) => {
+    if (!one || !other || one === other) return 0
+    const [near, far] = [isolationOf(one), isolationOf(other)]
+    return near.gap && far.gap && near.side === far.side ? 0 : Math.max(near.gap, far.gap)
+  }
 }
 
 export const netWidth = (design, net) => Number(classOf(design, net)?.width) || (HIGH_CURRENT.test(net || '') ? 1 : POWER.test(net || '') || GROUND.test(net || '') ? 0.5 : 0.25)

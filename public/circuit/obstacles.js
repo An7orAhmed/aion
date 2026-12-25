@@ -1,10 +1,11 @@
 import { copperLayers, fabRules, pointToPadDistance, segmentDistance, segmentToPadDistance, segSegDistance } from './core.js'
 import { outlineProbe, tessellateTrack, trackCornerRadius } from './geometry.js'
-import { isolationGap, netClearance } from './netclass.js'
+import { createIsolation, netClearance } from './netclass.js'
 
 const BUCKET = 2
 const TOLERANCE = 1e-4
 const EDGE_SAMPLE = 0.2
+const BOX_SLACK = 1e-6
 export const [FREE, SOFT, HARD] = [0, 1, 2]
 
 export function createObstacles(pcb, pads, clearance) {
@@ -26,12 +27,7 @@ export function createObstacles(pcb, pads, clearance) {
     return probed.get(key)
   }
   const trackGap = Number(pcb.trackGap) || 0
-  const isolations = new Map()
-  const isolationOf = (one, other) => {
-    const key = `${one}|${other}`
-    if (!isolations.has(key)) isolations.set(key, isolationGap(pcb, one, other))
-    return isolations.get(key)
-  }
+  const isolationOf = createIsolation(pcb)
   let widest = Math.max(clearance, trackGap, ...Object.values(pcb.classes || {}).map(rule => Number(rule.isolation) || 0))
   const gapOf = net => {
     if (!clearances.has(net)) clearances.set(net, netClearance(pcb, net, clearance))
@@ -116,10 +112,15 @@ export function createObstacles(pcb, pads, clearance) {
 
   const copperLevel = (a, b, layer, half, net, { canRip, hits, margin = 0, skip } = {}) => {
     const own = gapOf(net)
+    const left = Math.min(a[0], b[0]), top = Math.min(a[1], b[1]), right = Math.max(a[0], b[0]), bottom = Math.max(a[1], b[1])
     let level = FREE
     scan(a, b, layer, half + widest + margin, item => {
       if ((net && item.net === net) || (skip && item.owner === skip)) return false
-      if (distanceTo(item, a, b) - half >= Math.max(own, item.gap, item.kind === 'pad' ? 0 : trackGap, isolationOf(net, item.net)) + margin - TOLERANCE) return false
+      const gap = Math.max(own, item.gap, item.kind === 'pad' ? 0 : trackGap, isolationOf(net, item.net)) + margin
+      const reach = gap + half + BOX_SLACK
+      const { box } = item
+      if (box[0] - right > reach || left - box[2] > reach || box[1] - bottom > reach || top - box[3] > reach) return false
+      if (distanceTo(item, a, b) - half >= gap - TOLERANCE) return false
       if (item.owner === undefined || !canRip?.(item.owner)) {
         level = HARD
         return true

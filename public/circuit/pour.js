@@ -1,5 +1,5 @@
 import { trackCornerRadius, tessellateTrack, outlineProbe, ringProbe } from './geometry.js'
-import { netClearance } from './netclass.js'
+import { createIsolation, netClearance } from './netclass.js'
 import { fabRules } from './core.js'
 
 const pourCache = new Map()
@@ -8,30 +8,31 @@ const r3 = v => Math.round(v * 1000) / 1000
 
 export function normalizePours(pcb) {
   const list = []
+  const { minEdgeClearance } = fabRules(pcb)
   if (Array.isArray(pcb.pours) && pcb.pours.length) {
     for (let i = 0; i < pcb.pours.length; i++) {
       const p = pcb.pours[i]
       if (!p?.layer) continue
-      list.push(withDefaults(p, i))
+      list.push(withDefaults(p, i, minEdgeClearance))
     }
   } else if (pcb.pour) {
     const layers = Array.isArray(pcb.pour.layers) && pcb.pour.layers.length
       ? pcb.pour.layers
       : (pcb.pour.layer ? [pcb.pour.layer] : [])
     for (let i = 0; i < layers.length; i++) {
-      list.push(withDefaults({ ...pcb.pour, layer: layers[i] }, i))
+      list.push(withDefaults({ ...pcb.pour, layer: layers[i] }, i, minEdgeClearance))
     }
   }
   return list
 }
 
-function withDefaults(p, idx) {
+function withDefaults(p, idx, minEdgeClearance) {
   return {
     id: p.id || `pour_${p.layer}_${idx}`,
     layer: p.layer,
     net: p.net || 'GND',
     clearance: Math.max(0.2, Number(p.clearance) || 0.3),
-    edgeClearance: Math.max(0.3, Number(p.edgeClearance) || 0.4),
+    edgeClearance: Math.max(minEdgeClearance, Number(p.edgeClearance) || 0.4),
     cornerRadius: Math.max(0, Number(p.cornerRadius ?? 0.9)),
     thermalRelief: p.thermalRelief !== false,
     spokeWidth: Math.max(0.2, Number(p.spokeWidth) || 0.35),
@@ -288,7 +289,7 @@ function pourSignature(pcb, pourDef, step) {
     (pcb.parts || []).map(p => [p.id, p.x, p.y, p.rot, p.side, p.footprint]),
     (pcb.tracks || []).filter(t => t.layer === pourDef.layer).map(t => [t.id, t.net, t.width, t.radius, t.points]),
     (pcb.vias || []).map(v => [v.id, v.net, v.x, v.y, v.size, v.drill]),
-    pcb.nets, pcb.classes, fabRules(pcb).holeToPour, zonesAbove(pcb, pourDef)
+    pcb.nets, pcb.classes, fabRules(pcb).holeToPour, fabRules(pcb).minEdgeClearance, zonesAbove(pcb, pourDef)
   ])
 }
 
@@ -380,7 +381,8 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true, e
   }
 
   const ownClearance = netClearance(pcb, pourDef.net, pourDef.clearance)
-  const clearanceTo = net => netClearance(pcb, net, ownClearance)
+  const isolationGap = createIsolation(pcb)
+  const clearanceTo = net => Math.max(netClearance(pcb, net, ownClearance), isolationGap(pourDef.net, net))
   const padMargin = effStep * 1.5
   const { holeToPour, minEdgeClearance } = fabRules(pcb)
   for (const { net, points, clearance } of zonesAbove(pcb, pourDef)) {

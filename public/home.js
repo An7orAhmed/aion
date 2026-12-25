@@ -684,7 +684,7 @@ pages.home = async main => {
       const again = lastTap.id === id && now - lastTap.at < 400
       lastTap = { id, at: now }
       const target = again && id.startsWith('p:') && data?.projects.find(x => x.path === id.slice(2))
-      if (target?.types?.includes('circuit')) return (location.hash = `#/design/${encodeURIComponent(target.path)}/split`)
+      if (target?.types?.includes('circuit')) return (location.hash = `#/design/${encodeURIComponent(target.path)}/sch`)
       if (id === 'center') return openPanel(null)
       if (id.startsWith('g:')) return toggleGroup(id)
       if (id.startsWith('p:')) return openPanel(id.slice(2))

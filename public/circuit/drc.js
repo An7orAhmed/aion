@@ -1,6 +1,6 @@
 import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
 import { computeAllPours } from './pour.js'
-import { isolationGap, netClearance } from './netclass.js'
+import { createIsolation, netClearance } from './netclass.js'
 import { copperQuality } from './quality.js'
 
 const EPS = 0.01
@@ -44,7 +44,7 @@ function segDistSq(px, py, ax, ay, bx, by) {
 export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   const {
     pads, ratsnest, groups, layers,
-    JLCPCB, round,
+    JLCPCB, maker, singleSided, round,
     segmentDistance, segSegDistance, pointToPadDistance, segmentToPadDistance
   } = ctx
 
@@ -55,6 +55,16 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     if (!classGaps.has(net)) classGaps.set(net, netClearance(design, net, clearance))
     return classGaps.get(net)
   }
+  const isolationGap = createIsolation(design)
+  const spotsOf = pad => {
+    const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
+    return [[hx, hy], [hx, -hy], [-hx, hy], [-hx, -hy], [hx, 0], [-hx, 0], [0, hy], [0, -hy]].map(([dx, dy]) => [pad.x + dx, pad.y + dy])
+  }
+  const isRound = pad => pad.shape !== 'rect' && pad.w === pad.h
+  const reachTo = (pad, other) => isRound(pad)
+    ? pointToPadDistance([pad.x, pad.y], other) - pad.w / 2
+    : Math.min(...spotsOf(pad).map(spot => pointToPadDistance(spot, other)))
+  const padGap = (pad, other) => isRound(pad) ? reachTo(pad, other) : isRound(other) ? reachTo(other, pad) : Math.min(reachTo(pad, other), reachTo(other, pad))
   const trackGap = Number(design.trackGap) || 0
   const tracks = design.tracks || []
   const vias = design.vias || []
@@ -147,6 +157,12 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     }
   }
 
+  if (singleSided) {
+    for (const track of tracks) if (track.layer !== 'B.Cu') report('error', `Track ${track.id} on ${track.layer}, board has one copper layer`, [track.id], 'analytic')
+    for (const via of vias) report('error', `Via ${via.id}, board has one copper layer`, [via.id], 'analytic')
+    for (const ref of new Set(pads.filter(pad => !pad.layers.includes('B.Cu')).map(pad => pad.ref))) report('error', `${ref} has pads on F.Cu, board has one copper layer`, [ref], 'analytic')
+  }
+
   const ox0 = design.outline?.x ?? 0
   const oy0 = design.outline?.y ?? 0
   const ox1 = ox0 + (design.outline?.w ?? 0)
@@ -156,7 +172,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i]
     if ((t.width || 0) < JLCPCB.minTrackWidth - 1e-4) {
-      report('error', `Track ${t.id} width ${t.width}mm < ${JLCPCB.minTrackWidth}mm JLCPCB min`, [t.id], 'analytic')
+      report('error', `Track ${t.id} width ${t.width}mm < ${JLCPCB.minTrackWidth}mm ${maker} min`, [t.id], 'analytic')
     }
     if (design.outline?.w > 0 && design.outline?.h > 0) {
       const half = (t.width || 0) / 2
@@ -165,7 +181,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         minEdge = Math.min(minEdge, edgeDistance(x, y) - half)
       }
       if (minEdge < -EPS) report('error', `Track ${t.id} extends outside board outline`, [t.id], 'analytic')
-      else if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Track ${t.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [t.id], 'analytic')
+      else if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Track ${t.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm ${maker}`, [t.id], 'analytic')
     }
   }
 
@@ -176,7 +192,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       if (t1.layer !== t2.layer) continue
       const n2 = trackNet[j]
       if (n1 && n2 && n1 === n2) continue
-      const clearance = Math.max(classGap(n1), classGap(n2), trackGap, isolationGap(design, n1, n2))
+      const clearance = Math.max(classGap(n1), classGap(n2), trackGap, isolationGap(n1, n2))
       const tol = clearance - 1e-4
       if (!boxOverlap(b1, trackBoxes[j], clearance + EPS)) continue
       const segs2 = trackSegs[j]
@@ -199,7 +215,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (n1 && n2 && n1 !== n2) recordShort(n1, n2, 'analytic', `${t1.id}×${t2.id} on ${t1.layer}`, [t1.id, t2.id])
         report('error', `Track overlap: ${t1.id}${n1 ? ` (${n1})` : ''} crosses ${t2.id}${n2 ? ` (${n2})` : ''} on ${t1.layer}`, [t1.id, t2.id], 'analytic')
       } else if (gap < tol) {
-        report('error', `Track clearance: ${t1.id} to ${t2.id} on ${t1.layer} (${round(gap)}mm < ${clearance}mm JLCPCB)`, [t1.id, t2.id], 'analytic')
+        report('error', `Track clearance: ${t1.id} to ${t2.id} on ${t1.layer} (${round(gap)}mm < ${clearance}mm ${maker})`, [t1.id, t2.id], 'analytic')
       }
     }
   }
@@ -210,7 +226,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
       const pad = pads[p]
       if (!pad.layers.includes(t.layer)) continue
       if (tn && pad.net && tn === pad.net) continue
-      const clearance = Math.max(classGap(tn), classGap(pad.net), isolationGap(design, tn, pad.net))
+      const clearance = Math.max(classGap(tn), classGap(pad.net), isolationGap(tn, pad.net))
       const tol = clearance - 1e-4
       const pb = padBoxes[p]
       if (!boxOverlap(tb, pb, clearance + EPS)) continue
@@ -230,7 +246,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (tn && pad.net && tn !== pad.net) recordShort(tn, pad.net, 'analytic', `${t.id}→${pad.key}`, [t.id, pad.ref])
         report('error', `Track ${t.id}${tn ? ` (${tn})` : ''} shorts pad ${pad.key}${pad.net ? ` (${pad.net})` : ''}`, [t.id, pad.ref], 'analytic')
       } else if (gap < tol) {
-        report('error', `Track ${t.id} too close to ${pad.key} (${round(gap)}mm < ${clearance}mm JLCPCB)`, [t.id], 'analytic')
+        report('error', `Track ${t.id} too close to ${pad.key} (${round(gap)}mm < ${clearance}mm ${maker})`, [t.id], 'analytic')
       }
     }
   }
@@ -240,7 +256,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     for (let j = 0; j < vias.length; j++) {
       const v = vias[j], vn = viaNet[j], vr = (v.size || 0.7) / 2
       if (tn && vn && tn === vn) continue
-      const clearance = Math.max(classGap(tn), classGap(vn), trackGap, isolationGap(design, tn, vn))
+      const clearance = Math.max(classGap(tn), classGap(vn), trackGap, isolationGap(tn, vn))
       const tol = clearance - 1e-4
       if (!boxOverlap(tb, [v.x - vr, v.y - vr, v.x + vr, v.y + vr], clearance + EPS)) continue
       const limit = (t.width || 0.25) / 2 + vr + clearance + EPS
@@ -258,7 +274,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (tn && vn && tn !== vn) recordShort(tn, vn, 'analytic', `${t.id}→${v.id}`, [t.id, v.id])
       }
       if (gap < tol) {
-        report('error', `Track ${t.id} too close to via ${v.id} (${round(Math.max(0, gap))}mm < ${clearance}mm JLCPCB)`, [t.id, v.id], 'analytic')
+        report('error', `Track ${t.id} too close to via ${v.id} (${round(Math.max(0, gap))}mm < ${clearance}mm ${maker})`, [t.id, v.id], 'analytic')
       }
     }
   }
@@ -266,23 +282,24 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   for (let i = 0; i < vias.length; i++) {
     const v = vias[i], vn = viaNet[i]
     const ring = (v.size - v.drill) / 2
-    if (v.drill < JLCPCB.minViaDrill - 1e-4) report('warn', `Via ${v.id} drill ${v.drill}mm < ${JLCPCB.minViaDrill}mm JLCPCB standard`, [v.id], 'analytic')
-    if (ring < JLCPCB.minAnnularRing - 1e-4) report('error', `Via ${v.id} annular ring ${round(ring)}mm < ${JLCPCB.minAnnularRing}mm JLCPCB`, [v.id], 'analytic')
+    if (v.drill < JLCPCB.minViaDrill - 1e-4) report('warn', `Via ${v.id} drill ${v.drill}mm < ${JLCPCB.minViaDrill}mm ${maker} standard`, [v.id], 'analytic')
+    if (v.size < JLCPCB.minViaSize - 1e-4) report('warn', `Via ${v.id} size ${v.size}mm < ${JLCPCB.minViaSize}mm ${maker}`, [v.id], 'analytic')
+    if (ring < JLCPCB.minAnnularRing - 1e-4) report('error', `Via ${v.id} annular ring ${round(ring)}mm < ${JLCPCB.minAnnularRing}mm ${maker}`, [v.id], 'analytic')
     if (design.outline?.w > 0 && design.outline?.h > 0) {
       const half = v.size / 2
       const minEdge = edgeDistance(v.x, v.y) - half
-      if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Via ${v.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [v.id], 'analytic')
+      if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('warn', `Via ${v.id} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm ${maker}`, [v.id], 'analytic')
     }
     for (let j = i + 1; j < vias.length; j++) {
       const v2 = vias[j], vn2 = viaNet[j]
       const sameNet = Boolean(vn && vn2 && vn === vn2)
-      const clearance = Math.max(classGap(vn), classGap(vn2))
+      const clearance = Math.max(classGap(vn), classGap(vn2), isolationGap(vn, vn2))
       const tol = clearance - 1e-4
       const center = Math.hypot(v.x - v2.x, v.y - v2.y)
       const copperGap = center - (v.size + v2.size) / 2
       const holeGap = center - (v.drill + v2.drill) / 2
       if (sameNet) {
-        if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm JLCPCB)`, [v.id, v2.id], 'analytic')
+        if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm ${maker})`, [v.id, v2.id], 'analytic')
         else if (copperGap < -EPS) report('error', `Via ${v.id} overlaps via ${v2.id}`, [v.id, v2.id], 'analytic')
         continue
       }
@@ -290,12 +307,12 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         analyticHits++
         recordShort(vn, vn2, 'analytic', `${v.id}×${v2.id}`, [v.id, v2.id])
       }
-      if (copperGap < tol) report('error', `Via ${v.id} too close to via ${v2.id} (${round(Math.max(0, copperGap))}mm < ${clearance}mm JLCPCB)`, [v.id, v2.id], 'analytic')
-      else if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm JLCPCB)`, [v.id, v2.id], 'analytic')
+      if (copperGap < tol) report('error', `Via ${v.id} too close to via ${v2.id} (${round(Math.max(0, copperGap))}mm < ${clearance}mm ${maker})`, [v.id, v2.id], 'analytic')
+      else if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${v2.id} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm ${maker})`, [v.id, v2.id], 'analytic')
     }
     for (const pad of pads) {
       const sameNet = Boolean(vn && pad.net && vn === pad.net)
-      const clearance = Math.max(classGap(vn), classGap(pad.net))
+      const clearance = Math.max(classGap(vn), classGap(pad.net), isolationGap(vn, pad.net))
       const tol = clearance - 1e-4
       const copperGap = pointToPadDistance([v.x, v.y], pad) - v.size / 2
       if (sameNet) {
@@ -314,21 +331,40 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         analyticHits++
         recordShort(vn, pad.net, 'analytic', `${v.id}→${pad.key}`, [v.id, pad.ref])
       }
-      if (copperGap < tol) report('error', `Via ${v.id} too close to ${pad.key} (${round(Math.max(0, copperGap))}mm < ${clearance}mm JLCPCB)`, [v.id, pad.ref], 'analytic')
+      if (copperGap < tol) report('error', `Via ${v.id} too close to ${pad.key} (${round(Math.max(0, copperGap))}mm < ${clearance}mm ${maker})`, [v.id, pad.ref], 'analytic')
       else if (pad.drill) {
         const holeGap = Math.hypot(v.x - pad.x, v.y - pad.y) - (v.drill + pad.drill) / 2
-        if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${pad.key} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm JLCPCB)`, [v.id, pad.ref], 'analytic')
+        if (holeGap < JLCPCB.minHoleClearance - 1e-4) report('error', `Via ${v.id} hole too close to ${pad.key} (${round(Math.max(0, holeGap))}mm < ${JLCPCB.minHoleClearance}mm ${maker})`, [v.id, pad.ref], 'analytic')
       }
     }
   }
 
-  if (design.outline?.notches?.length || design.outline?.radius > 0.8) for (const pad of pads) {
+  if (Object.values(design.classes || {}).some(rule => Number(rule.isolation) > 0)) pads.forEach((pad, index) => {
+    for (const other of pads.slice(index + 1)) {
+      const gap = isolationGap(pad.net, other.net)
+      if (!gap || pad.ref === other.ref || !pad.layers.some(layer => other.layers.includes(layer))) continue
+      if (Math.hypot(pad.x - other.x, pad.y - other.y) > gap + (Math.hypot(pad.w, pad.h) + Math.hypot(other.w, other.h)) / 2) continue
+      const distance = Math.max(0, padGap(pad, other))
+      if (distance < gap - 1e-4) report('error', `${pad.key} too close to ${other.key} (${round(distance)}mm < ${gap}mm isolation)`, [pad.ref, other.ref], 'analytic')
+    }
+  })
+
+  const thinRings = new Map()
+  for (const pad of pads) if (pad.drill) {
+    const [holeW, holeH] = pad.slot || [pad.drill, pad.drill]
+    const ring = Math.min(pad.w - holeW, pad.h - holeH) / 2
+    if (ring > 1e-3 && ring < JLCPCB.minAnnularRing - 1e-4) thinRings.set(pad.ref, Math.min(ring, thinRings.get(pad.ref) ?? ring))
+  }
+  for (const [ref, ring] of thinRings) report('error', `${ref} pad ring ${round(ring)}mm < ${JLCPCB.minAnnularRing}mm ${maker}`, [ref], 'analytic')
+
+  const shapedEdge = design.outline?.notches?.length || design.outline?.radius > 0.8
+  if (design.outline?.w > 0 && design.outline?.h > 0) for (const pad of pads) {
     const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
     const spots = pad.shape === 'rect'
       ? [[hx, hy], [hx, -hy], [-hx, hy], [-hx, -hy]].map(([dx, dy]) => edgeDistance(pad.x + dx, pad.y + dy))
       : [-1, 0, 1].map(end => edgeDistance(pad.x + end * Math.max(0, hx - hy), pad.y + end * Math.max(0, hy - hx)) - Math.min(hx, hy))
     const minEdge = Math.min(...spots)
-    if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report('error', `Pad ${pad.key} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm JLCPCB`, [pad.ref], 'analytic')
+    if (minEdge < JLCPCB.minEdgeClearance - 1e-4) report(shapedEdge ? 'error' : 'warn', `Pad ${pad.key} edge clearance ${round(minEdge)}mm < ${JLCPCB.minEdgeClearance}mm ${maker}`, [pad.ref], 'analytic')
   }
 
   for (let i = 0; i < pads.length; i++) {
@@ -348,7 +384,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
         if (p1.net && p2.net) recordShort(p1.net, p2.net, 'analytic', `${p1.key}×${p2.key}`, [p1.ref, p2.ref])
         report('error', `Pad overlap: ${p1.key} touches ${p2.key}`, [p1.ref, p2.ref], 'analytic')
       } else if (gap < tol) {
-        report('error', `Pad clearance: ${p1.key} to ${p2.key} (${round(gap)}mm < ${clearance}mm JLCPCB)`, [p1.ref, p2.ref], 'analytic')
+        report('error', `Pad clearance: ${p1.key} to ${p2.key} (${round(gap)}mm < ${clearance}mm ${maker})`, [p1.ref, p2.ref], 'analytic')
       }
     }
   }

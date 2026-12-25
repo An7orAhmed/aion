@@ -6,11 +6,11 @@ export const ORIENTATIONS = ['landscape', 'portrait']
 
 const STEP = 2.54
 const SHEET_GAP = 25.4
-const FRAME_INSET = 5
+export const FRAME_INSET = 5
 const CONTENT_MARGIN = 10
-const TITLE_CELLS = [50, 40, 16, 14]
-const TITLE_HEIGHT = 8
-const TITLE_TEXT = 2.2
+export const TITLE_CELLS = [50, 40, 16, 14]
+export const TITLE_HEIGHT = 8
+export const TITLE_TEXT = 2.2
 const CHAR_WIDTH = 0.6
 const EDGE = 0.01
 const ITEM_KEYS = ['parts', 'wires', 'labels', 'texts']

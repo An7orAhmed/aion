@@ -7,7 +7,8 @@ import { wirePins } from '../public/circuit/wire.js'
 import { importParts } from '../lib/circuit/import.js'
 import { exportDesigns } from '../lib/circuit/export.js'
 import path from 'node:path'
-import { copperLayers, fabRules, LAYER_COUNTS, check, verifyBoard, pinsOf, schematicNets, boardState, snap, findPin, GRID } from '../public/circuit/core.js'
+import { PROFILES, profileOf, setLayers, setRules } from '../public/circuit/profiles.js'
+import { copperLayers, trackLayers, fabRules, check, verifyBoard, pinsOf, schematicNets, boardState, snap, findPin, GRID } from '../public/circuit/core.js'
 import { routeConnection, autoRoute, suggestTrackWidth } from '../public/circuit/router.js'
 import { computeAllPours } from '../public/circuit/pour.js'
 import { plainPours, addZone, setBoardPours, updateZone, zoneById, zonesOf } from '../public/circuit/zones.js'
@@ -38,8 +39,8 @@ const HELP = `design <command>
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
   autoroute <pcb> [--reroute] [--clearance 0.2] [--width mm] [--passes 2] [--time seconds]
-  layers <pcb> [2|4|6|8]
-  fab <pcb> [--clearance mm] [--track mm] [--via size/drill] [--hole mm]
+  layers <pcb> [1|2|4|6|8]
+  fab <pcb> [--profile ${Object.keys(PROFILES).join('|')}] [--clearance mm] [--track mm] [--via size/drill] [--hole mm]
   pour <pcb> [--layer F.Cu|In1.Cu|B.Cu|both|all] [--net GND] [--clearance 0.3] [--radius 0.9] [--off]
   zone <pcb>
   zone <pcb> add "x,y x,y x,y ..." [--net GND] [--layer B.Cu] [--clearance 0.5] [--min-width 0.5] [--solid] [--gap 0.25] [--spoke 0.35] [--priority n]
@@ -49,7 +50,7 @@ const HELP = `design <command>
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
-  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--priority n] [--off]
+  class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--priority n] [--off]
   gap <pcb> [mm]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
@@ -61,6 +62,7 @@ const HELP = `design <command>
 const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    profile: { type: 'string' },
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
     radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
@@ -194,7 +196,7 @@ const commands = {
   route: () => edit(args[0], design => {
     const [from, to] = [findPin(design, args[1]), findPin(design, args[2])]
     const layer = flags.layer || null
-    if (layer && !copperLayers(design).includes(layer)) throw new Error(`Layer is one of ${copperLayers(design).join(', ')}`)
+    if (layer && !trackLayers(design).includes(layer)) throw new Error(`Layer is one of ${trackLayers(design).join(', ')}`)
     const net = Object.keys(design.nets).find(name => design.nets[name].includes(args[1])) || ''
     const state = boardState(design)
     const fromPad = state.pads.find(p => p.key === from.key) || { ...from, layers: copperLayers(design) }
@@ -203,7 +205,7 @@ const commands = {
     const clearance = Number(flags.clearance) || fabRules(design).clearance
     if (flags.direct || flags.via?.length) {
       const id = newId(design, 't')
-      const track = { id, net, layer: layer || 'F.Cu', width, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] }
+      const track = { id, net, layer: layer || trackLayers(design)[0], width, points: [[from.x, from.y], ...(flags.via || []).map(point), [to.x, to.y]] }
       design.tracks.push(track)
       if (flags.radius !== undefined) track.radius = Math.max(0, Number(flags.radius) || 0)
       else fitCorners(design, [track], { clearance })
@@ -211,7 +213,7 @@ const commands = {
       return [`track ${id} (${width}mm)`, ...issues.map(issue => issue.text)].join('\n')
     }
     const res = routeConnection(design, fromPad, toPad, { net, layer, width, clearance, radius: flags.radius !== undefined ? Number(flags.radius) : undefined, pads: state.pads })
-    if (!res) throw new Error(`No collision-free JLCPCB route found between ${args[1]} and ${args[2]} (width ${width}mm, clearance ${clearance}mm)`)
+    if (!res) throw new Error(`No collision-free route found between ${args[1]} and ${args[2]} (width ${width}mm, clearance ${clearance}mm)`)
     const ids = []
     for (const t of res.tracks) {
       const id = newId(design, 't')
@@ -243,22 +245,18 @@ const commands = {
   }),
   layers: () => edit(args[0], design => {
     if (design.kind !== 'pcb') throw new Error('Only a board has layers')
-    if (!args[1]) return copperLayers(design).join(' ')
-    const count = Number(args[1])
-    if (!LAYER_COUNTS.includes(count)) throw new Error(`Layers are ${LAYER_COUNTS.join(', ')}`)
-    const kept = copperLayers({ layers: count })
-    const lost = [...design.tracks, ...plainPours(design), ...zonesOf(design)].filter(item => !kept.includes(item.layer))
-    if (lost.length) throw new Error(`Remove copper first on ${[...new Set(lost.map(item => item.layer))].join(', ')}`)
-    design.layers = count
-    return `${kept.join(' ')} | ${JSON.stringify(fabRules(design))}`
+    if (!args[1]) return trackLayers(design).join(' ')
+    setLayers(design, Number(args[1]))
+    return `${trackLayers(design).join(' ')} | ${JSON.stringify(fabRules(design))}`
   }),
   fab: () => edit(args[0], design => {
     if (design.kind !== 'pcb') throw new Error('Only a board has fab rules')
+    if (flags.profile) setRules(design, { profile: flags.profile })
     const [size, drill] = String(flags.via || '').split('/').map(Number)
     const values = { clearance: Number(flags.clearance), minClearance: Number(flags.clearance), minTrackWidth: Number(flags.track), recommendedTrackWidth: Number(flags.track), viaSize: size, minViaSize: size, viaDrill: drill, minViaDrill: drill, minHoleClearance: Number(flags.hole) }
     const set = Object.entries(values).filter(([, value]) => value > 0)
     if (set.length) design.fab = { ...design.fab, ...Object.fromEntries(set) }
-    return JSON.stringify(fabRules(design))
+    return `${profileOf(design)} | ${trackLayers(design).join(' ')} | ${JSON.stringify(fabRules(design))}`
   }),
   pour: () => edit(args[0], design => {
     if (flags.off) {
@@ -266,8 +264,8 @@ const commands = {
       return 'pours removed, zones stay'
     }
     const layerArg = flags.layer || 'both'
-    const layers = layerArg === 'both' ? ['F.Cu', 'B.Cu'] : layerArg === 'all' ? copperLayers(design) : layerArg.split(',')
-    for (const l of layers) if (!copperLayers(design).includes(l)) throw new Error(`Layer is ${copperLayers(design).join(', ')}, both or all`)
+    const layers = layerArg === 'both' ? ['F.Cu', 'B.Cu'] : layerArg === 'all' ? trackLayers(design) : layerArg.split(',')
+    for (const l of layers) if (!trackLayers(design).includes(l)) throw new Error(`Layer is ${trackLayers(design).join(', ')}, both or all`)
     const net = flags.net || 'GND'
     const clearance = Math.max(0.2, Number(flags.clearance) || (copperLayers(design).length > 2 ? 0.2 : 0.3))
     const cornerRadius = Math.max(0, Number(flags.radius ?? 0.9))
@@ -287,7 +285,7 @@ const commands = {
     const connection = flags.solid ? false : flags.thermal ? true : undefined
     const settings = { net: flags.net, layer: flags.layer, clearance: flags.clearance, minWidth: flags['min-width'], thermalGap: flags.gap, spokeWidth: flags.spoke, thermalRelief: connection, ...(flags.priority !== undefined && { priority: Number(flags.priority) }) }
     return edit(file, design => {
-      if (flags.layer && !copperLayers(design).includes(flags.layer)) throw new Error(`Layer is one of ${copperLayers(design).join(', ')}`)
+      if (flags.layer && !trackLayers(design).includes(flags.layer)) throw new Error(`Layer is one of ${trackLayers(design).join(', ')}`)
       if (design.kind !== 'pcb') throw new Error('Only a board has zones')
       if (action === 'add') addZone(design, corners(rest.join(' ')), { ...settings, layer: flags.layer || 'B.Cu' })
       else if (action === 'set') updateZone(design, rest[0], { ...settings, ...(rest[1] && { points: corners(rest.slice(1).join(' ')) }) })
@@ -327,6 +325,10 @@ const commands = {
       const value = Number(flags[key])
       if (!Number.isFinite(value) || (key !== 'priority' && value <= 0)) throw new Error(`Bad ${key} ${flags[key]}`)
       rule[key] = value
+    }
+    if (flags.side !== undefined) {
+      if (flags.side) rule.side = flags.side
+      else delete rule.side
     }
     if (!rule.nets?.length) throw new Error('Give the nets, like --nets 5V,3V3')
     design.classes[name] = rule

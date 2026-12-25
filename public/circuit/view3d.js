@@ -40,7 +40,7 @@ function rayBox(origin, direction, { min, max }) {
   return enter <= leave ? enter : Infinity
 }
 
-export function createPcb3DView(host) {
+export function createPcb3DView(host, { lead = '' } = {}) {
   const saved = localStorage.getItem('pcb-3d-mask')
   const state = { design: null, maskKey: MASKS[saved] ? saved : 'green', showParts: true, spinning: false, hover: -1, picked: -1, preset: 'iso' }
   const pose = { yaw: PRESETS.iso.yaw, pitch: PRESETS.iso.pitch, distance: 95, target: [0, 0, 0] }
@@ -48,6 +48,7 @@ export function createPcb3DView(host) {
 
   host.innerHTML = `<div class="cv-pane cv-3d-pane">
     <div class="cv-bar">
+      ${lead}
       ${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm" data-cam="${key}" title="${label} (${index + 1})">${label}</button>`).join('')}
       <button class="btn sm icon" data-tool="fit" title="Fit (F)" aria-label="Fit">${icon('expand')}</button>
       <span class="cv-sep"></span>
@@ -398,7 +399,7 @@ export function createPcb3DView(host) {
   })
 
   host.querySelector('.cv-bar').addEventListener('click', event => {
-    const button = event.target.closest('button')
+    const button = event.target.closest('[data-cam], [data-tool], [data-mask]')
     if (!button) return
     if (button.dataset.cam) return showPreset(button.dataset.cam)
     if (button.dataset.tool) return tools[button.dataset.tool]()
