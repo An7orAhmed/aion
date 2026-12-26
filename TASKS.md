@@ -597,6 +597,12 @@
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
 - [ ] YouTube: first real private upload with the user's own Google client
 
+## Living AION bubble
+- [x] Face with moods, eyes follow the mouse, sleeps when nobody is there
+- [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours
+- [x] Small talk answered in the page, switch for updates
+- [ ] News from Schedule and AI limits
+
 ## Next: small models
 - [ ] Step runner, model scores, model pick by task
 

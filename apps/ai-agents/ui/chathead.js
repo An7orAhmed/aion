@@ -5,6 +5,7 @@ import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
 import { openRunDrawer } from './runs.js'
 import { projectPrefs } from './aiprefs.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
+import { answerSmallTalk, companionClick, companionHtml, faceHtml, mountCompanion, openTalk, quietButton } from './companion.js'
 
 const PC = '~'
 const AUTO = ''
@@ -44,7 +45,9 @@ function setStatus(html) {
 
 function panelHtml() {
   return `<div class="ch-panel" role="dialog" aria-label="AION">
-    <div class="ch-head">${icon('aion')}<b>AION</b><select class="ch-target" title="Where to work">${targetOptions()}</select><button class="btn sm icon" data-ch="close" title="Close">${icon('x')}</button></div>
+    <div class="ch-head">${icon('aion')}<b>AION</b><select class="ch-target" title="Where to work">${targetOptions()}</select>${quietButton()}<button class="btn sm icon" data-ch="close" title="Close">${icon('x')}</button></div>
+    <div class="ch-talk" aria-live="polite"></div>
+    <div class="chips"><button class="chip ch-pick" data-ch="news">${icon('pulse')}What's going on?</button></div>
     <div class="ch-recent">${recentHtml()}</div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
@@ -63,6 +66,7 @@ function toggle(open = !root.classList.contains('open')) {
   const sel = $('.ch-target', root)
   sel.innerHTML = targetOptions()
   paintRecent()
+  openTalk()
   setTimeout(() => $('textarea', root)?.focus(), 30)
 }
 
@@ -102,6 +106,11 @@ async function send() {
   if (files.busy()) return toast('Still uploading', 'bad')
   const prompt = $('textarea', root).value.trim() || (attached.length ? `Look at the attached files: ${attached.map(item => item.name).join(', ')}` : '')
   if (!prompt) return
+  if (!attached.length && answerSmallTalk(prompt)) {
+    draft = ''
+    $('textarea', root).value = ''
+    return setStatus('')
+  }
   busy = true
   if (target) return start(target, prompt)
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Picking project</div>`)
@@ -120,7 +129,7 @@ export function mountChatHead(host, projects) {
   getProjects = projects
   root = document.createElement('div')
   root.className = 'chathead'
-  root.innerHTML = `${panelHtml()}<button class="ch-fab" data-ch="fab" title="AION">${icon('aion')}</button>`
+  root.innerHTML = `${panelHtml()}${companionHtml()}<button class="ch-fab" data-ch="fab" title="AION" aria-label="AION">${faceHtml()}<span class="ch-count" hidden></span></button>`
   host.append(root)
   const ta = $('textarea', root)
   files = bindAttach({ button: $('.attach-btn', root), list: $('.attach-list', root), field: ta, items: attached })
@@ -138,6 +147,7 @@ export function mountChatHead(host, projects) {
   })
   $('.ch-target', root).addEventListener('change', e => (target = e.target.value))
   root.addEventListener('click', e => {
+    if (companionClick(e.target)) return
     const ch = e.target.closest('[data-ch]')?.dataset.ch
     if (ch === 'fab') return toggle()
     if (ch === 'close') return toggle(false)
@@ -151,6 +161,7 @@ export function mountChatHead(host, projects) {
     const runBtn = e.target.closest('[data-chrun]')
     if (runBtn) openRunDrawer(runBtn.dataset.chrun)
   })
+  mountCompanion(root, projects)
   if (state.ui.chatHeadOpen) toggle(true)
 }
 

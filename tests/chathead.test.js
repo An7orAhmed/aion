@@ -20,8 +20,52 @@ test('AION bubble in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missi
     target.dispatchEvent(new Event('change', { bubbles: true }))
     document.querySelector('.ch-form textarea').value = 'Say hi'
     document.querySelector('.ch-form').requestSubmit()`)
+  let visit = 0
+  const reload = () => page.go(`${aion.url}/?visit=${++visit}#/home`)
+  const text = selector => page.run(`return document.querySelector('${selector}')?.textContent || ''`)
+  const bubble = () => page.run('const bubble = document.querySelector(".ch-bubble"); return bubble.hidden ? "" : bubble.textContent')
+  const keep = change => page.run(`localStorage.setItem('aion.companion', JSON.stringify({ ...JSON.parse(localStorage.getItem('aion.companion')), ...${JSON.stringify(change)} }))`)
+  const ask = words => page.run(`
+    document.querySelector('.ch-form textarea').value = ${JSON.stringify(words)}
+    document.querySelector('.ch-form').requestSubmit()`)
+
+  await t.test('greets once, not on every reload', async () => {
+    assert.match(await until(bubble, 'the greeting'), /I am AION/)
+    assert.equal(await page.run('const box = document.querySelector(".ch-say").getBoundingClientRect(); return Boolean(document.elementFromPoint(box.x + 9, box.y + 9).closest(".ch-say"))'), true)
+    await reload()
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    assert.equal(await bubble(), '')
+  })
+  await t.test('greets again after a long break', async () => {
+    await keep({ lastSeen: Date.now() - 3 * 60 * 60 * 1000 })
+    await reload()
+    assert.ok(await until(bubble, 'the second greeting'))
+    await page.run('document.querySelector("[data-ch=hush]").click()')
+    assert.equal(await bubble(), '')
+  })
+  await t.test('the eyes follow the mouse', async () => {
+    await page.run('document.dispatchEvent(new PointerEvent("pointermove", { clientX: 10, clientY: 10 }))')
+    await until(() => page.run('return parseFloat(document.querySelector(".ch-fab").style.getPropertyValue("--look-x")) < -1'), 'the look')
+  })
   await page.run('document.querySelector(".ch-fab").click()')
   assert.equal(await isOpen(), true)
+  await t.test('answers small talk itself, without an AI run', async () => {
+    await ask("what's going on?")
+    assert.ok(await text('.ch-talk'))
+    await ask('thanks')
+    assert.equal(await text('.ch-talk'), 'Any time!')
+    assert.deepEqual(await (await fetch(`${aion.url}/api/runs`)).json(), [])
+    assert.equal(await isOpen(), true)
+  })
+  await t.test('stays quiet when updates are off, also after a reload', async () => {
+    await page.run('document.querySelector(".ch-quiet").click()')
+    await keep({ lastSeen: 1 })
+    await reload()
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    assert.equal(await bubble(), '')
+    await page.run('document.querySelector(".ch-quiet").click()')
+  })
+  if (!await isOpen()) await page.run('document.querySelector(".ch-fab").click()')
 
   await t.test('stays open with the text when the start fails', async () => {
     await page.run(`
@@ -36,5 +80,11 @@ test('AION bubble in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missi
     await send()
     await until(() => page.run('return Boolean(document.querySelector("[data-run]"))'), 'the chat')
     assert.equal(await isOpen(), false)
+  })
+  await t.test('tells when the chat ends and opens it', async () => {
+    const said = await until(bubble, 'the news')
+    assert.match(said, /Say hi/)
+    await page.run('document.querySelector(".ch-say").click()')
+    assert.equal(await bubble(), '')
   })
 })

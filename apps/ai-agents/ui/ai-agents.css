@@ -109,8 +109,49 @@
 .chathead { position: absolute; right: 18px; bottom: 18px; z-index: 8; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; transition: right .2s ease; }
 .ch-fab { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: #fff; background: linear-gradient(135deg, var(--series-1), var(--series-3)); box-shadow: 0 8px 24px rgba(0, 0, 0, .28); transition: transform .15s ease; }
 .ch-fab:hover { transform: scale(1.06); }
-.ch-fab svg.i { width: 22px; height: 22px; }
-.chathead.open .ch-fab { transform: rotate(-12deg) scale(.92); }
+.chathead.open .ch-fab { transform: scale(.92); }
+.ch-fab { position: relative; padding: 0; animation: ch-float 5s ease-in-out infinite; }
+.face { width: 52px; height: 52px; overflow: visible; }
+.face-ring { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 18 82; opacity: 0; transform-origin: 24px 24px; transition: opacity .3s ease; }
+.face-look { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform .12s ease-out; }
+.face-eyes { fill: #fff; transform-origin: 24px 21px; animation: ch-blink 5.2s infinite; }
+.face-mouth { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-mood="happy"] .face-mouth { fill: #fff; }
+[data-mood="happy"] .ch-fab { animation: ch-hop .5s ease-out 2; }
+[data-mood="busy"] .face-ring { opacity: .9; animation: spin 1.6s linear infinite; }
+[data-mood="asking"] .ch-fab { animation: ch-ask 1.6s ease-in-out infinite; }
+[data-mood="worried"] .ch-fab { background: linear-gradient(135deg, var(--warn), var(--bad)); }
+[data-mood="sleepy"] .face-eyes { animation: none; transform: scaleY(.18); }
+[data-mood="sleepy"] .face-look { transform: none; }
+[data-mood="sleepy"] .ch-fab { animation-duration: 8s; }
+[data-mood="offline"] .ch-fab { filter: grayscale(1); animation: none; }
+@keyframes ch-float { 50% { translate: 0 -4px; } }
+@keyframes ch-hop { 40% { translate: 0 -10px; } }
+@keyframes ch-ask { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--warn) 35%, transparent); } }
+@keyframes ch-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes ch-pop { from { opacity: 0; transform: scale(.7) translateY(10px); } }
+.ch-count { position: absolute; top: -3px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; background: var(--good); color: #fff; border: 2px solid var(--bg); font-size: 11px; font-weight: 700; }
+.ch-count[hidden], .ch-bubble[hidden], .chathead.open .ch-bubble { display: none; }
+.ch-bubble { pointer-events: auto; display: flex; align-items: center; gap: 4px; max-width: min(300px, calc(100vw - 36px)); padding: 4px 6px 4px 4px; border: 1px solid var(--line); border-radius: 16px 16px 4px 16px; background: var(--panel); box-shadow: var(--shadow); transform-origin: 100% 100%; animation: ch-pop .28s cubic-bezier(.3, 1.5, .5, 1); }
+.ch-say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.ch-say:hover { background: var(--hover); }
+.ch-say svg.i { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.ch-hush { flex: none; display: grid; place-items: center; padding: 4px; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.ch-hush:hover { background: var(--hover); color: var(--text); }
+.ch-hush svg.i { width: 13px; height: 13px; }
+.ch-quiet.off { opacity: .45; }
+.ch-talk { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
+.ch-talk > b { padding: 2px 2px 4px; font-weight: 600; }
+.ch-news { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ch-news:hover:enabled { background: var(--hover); }
+.ch-news:disabled { cursor: default; }
+.ch-news svg.i { flex: none; width: 15px; height: 15px; color: var(--accent); }
+.ch-news.worried svg.i { color: var(--bad); }
+.ch-news.asking svg.i { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) {
+  .chathead .ch-fab, .chathead .face-eyes, .chathead .face-ring, .ch-bubble { animation: none; }
+  .face-look { transform: none; }
+}
 .ch-panel { pointer-events: auto; width: min(380px, calc(100vw - 36px)); display: none; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); animation: fade .12s; }
 .chathead.open .ch-panel { display: flex; }
 .ch-head { display: flex; align-items: center; gap: 8px; }
