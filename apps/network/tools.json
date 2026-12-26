@@ -1,0 +1,81 @@
+{
+  "site": {
+    "kind": "sense",
+    "does": "is a site up, how fast, where it redirects, when the certificate ends",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "Address",
+        "need": true
+      }
+    },
+    "example": {
+      "url": "example.com"
+    },
+    "words": "uptime website ssl https status"
+  },
+  "sites": {
+    "kind": "sense",
+    "does": "checks many sites at once",
+    "input": {
+      "urls": {
+        "type": "list",
+        "does": "Addresses, up to 20",
+        "need": true
+      }
+    },
+    "example": {
+      "urls": [
+        "example.com",
+        "example.org"
+      ]
+    },
+    "words": "uptime monitor websites"
+  },
+  "lookup": {
+    "kind": "sense",
+    "does": "DNS records of a domain",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Domain",
+        "need": true
+      }
+    },
+    "example": {
+      "host": "example.com"
+    },
+    "words": "dns domain mx nameserver"
+  },
+  "port": {
+    "kind": "sense",
+    "does": "is one port open",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Name or address",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "Port",
+        "need": true
+      },
+      "wait": {
+        "type": "number",
+        "does": "Seconds to wait",
+        "default": 3
+      }
+    },
+    "example": {
+      "host": "localhost",
+      "port": 9999
+    },
+    "words": "tcp connect mqtt modbus"
+  },
+  "addresses": {
+    "kind": "sense",
+    "does": "addresses of this computer in the local network",
+    "words": "ip lan wifi"
+  }
+}

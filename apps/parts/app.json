@@ -1,0 +1,11 @@
+{
+  "name": "Parts",
+  "does": "electronic parts stock: count, place, price, low stock, and what a BOM still needs",
+  "order": 74,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "circuit",
+    "data"
+  ]
+}

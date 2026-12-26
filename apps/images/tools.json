@@ -1,0 +1,93 @@
+{
+  "info": {
+    "kind": "sense",
+    "does": "size, format and weight of an image",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "Image",
+        "need": true
+      }
+    },
+    "example": {
+      "file": "~/Pictures/logo.png"
+    },
+    "words": "picture photo dimensions"
+  },
+  "change": {
+    "kind": "act",
+    "does": "resizes, crops, rotates or converts into a new file",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "Image",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New file, the ending sets the format: png, jpg, heic, tiff, gif",
+        "need": true
+      },
+      "width": {
+        "type": "number",
+        "does": "Pixels"
+      },
+      "height": {
+        "type": "number",
+        "does": "Pixels"
+      },
+      "fit": {
+        "type": "choice",
+        "does": "inside keeps all, fill crops the middle, stretch bends it",
+        "options": [
+          "inside",
+          "fill",
+          "stretch"
+        ],
+        "default": "inside"
+      },
+      "rotate": {
+        "type": "number",
+        "does": "0, 90, 180 or 270 to the right",
+        "default": 0
+      },
+      "quality": {
+        "type": "number",
+        "does": "1 to 100 for jpg and heic",
+        "default": 85
+      }
+    },
+    "example": {
+      "file": "~/Pictures/logo.png",
+      "out": "~/Pictures/logo.jpg",
+      "width": 800
+    },
+    "words": "resize convert crop rotate compress picture"
+  },
+  "qr": {
+    "kind": "act",
+    "does": "QR code as PNG or SVG",
+    "input": {
+      "text": {
+        "type": "text",
+        "does": "Text or link",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .png or .svg file",
+        "need": true
+      },
+      "size": {
+        "type": "number",
+        "does": "Pixels per dot",
+        "default": 8
+      }
+    },
+    "example": {
+      "text": "https://example.com",
+      "out": "~/Pictures/qr.svg"
+    },
+    "words": "qrcode label barcode"
+  }
+}

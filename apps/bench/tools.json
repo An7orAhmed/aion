@@ -1,0 +1,83 @@
+{
+  "plan": {
+    "kind": "act",
+    "does": "saves the test steps of a product, replaces the old plan",
+    "input": {
+      "product": {
+        "type": "text",
+        "does": "Product name",
+        "need": true
+      },
+      "steps": {
+        "type": "object",
+        "does": "List of steps: name, find (pattern in the log, the first group is the value), low, high, equals, unit",
+        "need": true
+      }
+    },
+    "example": {
+      "product": "Sensor v2",
+      "steps": [
+        {
+          "name": "3V3",
+          "find": "VOUT=([0-9.]+)",
+          "low": 3.2,
+          "high": 3.4,
+          "unit": "V"
+        }
+      ]
+    },
+    "words": "test limits production"
+  },
+  "test": {
+    "kind": "act",
+    "does": "pass or fail for one unit, the result is saved",
+    "input": {
+      "product": {
+        "type": "text",
+        "does": "Product name",
+        "need": true
+      },
+      "serial": {
+        "type": "text",
+        "does": "Serial number of the unit",
+        "need": true
+      },
+      "log": {
+        "type": "text",
+        "does": "Log text, like from firmware.log"
+      },
+      "file": {
+        "type": "path",
+        "does": "Log file"
+      },
+      "values": {
+        "type": "object",
+        "does": "Measured by hand, step name and value"
+      }
+    },
+    "example": {
+      "product": "Sensor v2",
+      "serial": "A001",
+      "log": "VOUT=3.31"
+    },
+    "words": "pass fail production quality serial check"
+  },
+  "results": {
+    "kind": "sense",
+    "does": "yield, failing steps and last tests",
+    "input": {
+      "product": {
+        "type": "text",
+        "does": "Product name"
+      },
+      "serial": {
+        "type": "text",
+        "does": "Serial number"
+      }
+    },
+    "example": {
+      "product": "Sensor v2"
+    },
+    "words": "yield report production history"
+  }
+}

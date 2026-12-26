@@ -1,0 +1,7 @@
+{
+  "name": "Network",
+  "does": "checks websites, certificates, DNS, ports and this computer's addresses",
+  "order": 124,
+  "host": "process",
+  "server": "server/index.js"
+}

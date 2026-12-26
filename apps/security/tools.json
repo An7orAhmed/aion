@@ -1,0 +1,66 @@
+{
+  "secrets": {
+    "kind": "sense",
+    "does": "finds passwords, keys and private files in a folder, values stay hidden. Run it before a push",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Folder",
+        "need": true
+      }
+    },
+    "example": {
+      "folder": "~/MyWork/Web/aion"
+    },
+    "words": "leak password token key scan"
+  },
+  "packages": {
+    "kind": "sense",
+    "does": "known holes in the packages of a project, from package-lock.json, requirements.txt or pubspec.lock. Sends public package names and versions to osv.dev",
+    "input": {
+      "project": {
+        "type": "path",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/my-site"
+    },
+    "words": "vulnerability audit npm pip flutter cve dependencies"
+  },
+  "headers": {
+    "kind": "sense",
+    "does": "missing security headers of a website",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "Address",
+        "need": true
+      }
+    },
+    "example": {
+      "url": "example.com"
+    },
+    "words": "website hardening csp hsts cookies"
+  },
+  "hash": {
+    "kind": "sense",
+    "does": "hash of a file, and if it matches",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "File",
+        "need": true
+      },
+      "expected": {
+        "type": "text",
+        "does": "MD5, SHA1, SHA256 or SHA512 to compare"
+      }
+    },
+    "example": {
+      "file": "~/Downloads/firmware.bin"
+    },
+    "words": "checksum sha256 md5 verify"
+  }
+}

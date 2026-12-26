@@ -1,0 +1,7 @@
+{
+  "name": "Security",
+  "does": "finds leaked secrets and packages with known holes, checks website headers and file hashes",
+  "order": 126,
+  "host": "process",
+  "server": "server/index.js"
+}

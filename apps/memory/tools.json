@@ -1,0 +1,72 @@
+{
+  "search": {
+    "kind": "sense",
+    "does": "finds text in notes, knowledge, lessons and one more folder",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Words to find",
+        "need": true
+      },
+      "folder": {
+        "type": "path",
+        "does": "Also search this folder, like a project"
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many results",
+        "default": 5
+      }
+    },
+    "example": {
+      "q": "usb c footprint",
+      "limit": 3
+    },
+    "words": "remember recall notes past learned before"
+  },
+  "brief": {
+    "kind": "sense",
+    "does": "short project summary: folders, commands, plan, open tasks, last commits. Read it before opening files",
+    "input": {
+      "project": {
+        "type": "path",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    },
+    "words": "overview context start summary"
+  },
+  "learn": {
+    "kind": "act",
+    "does": "saves one lesson or fact for next time",
+    "input": {
+      "about": {
+        "type": "choice",
+        "does": "lesson is a mistake and its fix, fact is about the work or parts",
+        "options": [
+          "lesson",
+          "fact"
+        ],
+        "default": "lesson"
+      },
+      "topic": {
+        "type": "text",
+        "does": "App or topic, one lower case word",
+        "need": true
+      },
+      "text": {
+        "type": "text",
+        "does": "One short line, no secrets or personal details",
+        "need": true
+      }
+    },
+    "example": {
+      "topic": "circuit",
+      "text": "Run the DRC before the Gerber export"
+    },
+    "words": "remember save lesson"
+  }
+}

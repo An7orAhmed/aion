@@ -1,0 +1,10 @@
+{
+  "name": "Memory",
+  "does": "searches notes, knowledge and lessons, gives a short project brief, saves what was learned",
+  "order": 60,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "security"
+  ]
+}

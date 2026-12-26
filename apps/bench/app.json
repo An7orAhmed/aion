@@ -1,0 +1,7 @@
+{
+  "name": "Test bench",
+  "does": "tests a product against limits from a serial log or measured values, keeps results and yield",
+  "order": 76,
+  "host": "process",
+  "server": "server/index.js"
+}

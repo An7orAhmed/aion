@@ -1,0 +1,168 @@
+{
+  "find": {
+    "kind": "sense",
+    "does": "parts in stock",
+    "input": {
+      "text": {
+        "type": "text",
+        "does": "Name, package, place or code",
+        "default": ""
+      },
+      "low": {
+        "type": "yes",
+        "does": "Only parts to buy",
+        "default": false
+      }
+    },
+    "example": {
+      "text": "10k"
+    },
+    "words": "stock component inventory"
+  },
+  "check": {
+    "kind": "sense",
+    "does": "is the stock enough to build a BOM, and what is missing",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "BOM as CSV or Excel with a quantity and a value or part column",
+        "need": true
+      },
+      "build": {
+        "type": "number",
+        "does": "How many boards",
+        "default": 1
+      }
+    },
+    "example": {
+      "file": "~/MyWork/board/bom.csv",
+      "build": 10
+    },
+    "words": "bom build missing shortage buy"
+  },
+  "history": {
+    "kind": "sense",
+    "does": "every change of one part",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Part name or value",
+        "need": true
+      },
+      "package": {
+        "type": "text",
+        "does": "Package, like 0603"
+      }
+    },
+    "example": {
+      "name": "10k",
+      "package": "0603"
+    },
+    "words": "log used"
+  },
+  "add": {
+    "kind": "act",
+    "does": "adds pieces to a part, makes the part when it is new",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Part name or value",
+        "need": true
+      },
+      "count": {
+        "type": "number",
+        "does": "Pieces to add",
+        "need": true
+      },
+      "package": {
+        "type": "text",
+        "does": "Package, like 0603"
+      },
+      "place": {
+        "type": "text",
+        "does": "Where it is"
+      },
+      "code": {
+        "type": "text",
+        "does": "Order code, like LCSC C25804"
+      },
+      "price": {
+        "type": "number",
+        "does": "Price of one"
+      },
+      "low": {
+        "type": "number",
+        "does": "Buy again at this count"
+      },
+      "why": {
+        "type": "text",
+        "does": "Reason"
+      }
+    },
+    "example": {
+      "name": "10k",
+      "package": "0603",
+      "count": 100,
+      "place": "Box A3",
+      "low": 20
+    },
+    "words": "stock receive component"
+  },
+  "take": {
+    "kind": "act",
+    "does": "takes pieces out of the stock",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Part name or value",
+        "need": true
+      },
+      "count": {
+        "type": "number",
+        "does": "Pieces",
+        "need": true
+      },
+      "package": {
+        "type": "text",
+        "does": "Package, like 0603"
+      },
+      "why": {
+        "type": "text",
+        "does": "Reason"
+      }
+    },
+    "example": {
+      "name": "10k",
+      "package": "0603",
+      "count": 5,
+      "why": "Prototype"
+    },
+    "words": "use consume remove"
+  },
+  "count": {
+    "kind": "act",
+    "does": "sets the real count after counting by hand",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Part name or value",
+        "need": true
+      },
+      "count": {
+        "type": "number",
+        "does": "Pieces now",
+        "need": true
+      },
+      "package": {
+        "type": "text",
+        "does": "Package, like 0603"
+      }
+    },
+    "example": {
+      "name": "10k",
+      "package": "0603",
+      "count": 82
+    },
+    "words": "stocktake correct"
+  }
+}
