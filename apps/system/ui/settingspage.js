@@ -6,6 +6,7 @@ import { prefs, setPref } from '../../shell/ui/prefs.js'
 import { tung, askPermission } from '../../shell/ui/notify.js'
 import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
 import { setGlobalAi } from '../../ai-agents/ui/aiprefs.js'
+import { loadPhone } from '../../phone/ui/index.js'
 import { allProcs, allRuns, ACTIVE } from '../../shell/ui/live.js'
 
 const toggle = (isOn, label, attributes) => `<button type="button" class="switch ${isOn ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="${label}" ${attributes}></button>`
@@ -260,12 +261,13 @@ function bindSection(main) {
   if (section === 'ai') loadAi()
   if (section === 'general') {
     loadGeneral()
+    loadPhone($('#phoneset'))
     loadStudio()
   }
 }
 
 const BODIES = {
-  general: () => waiting('genset', 'pulse', 'Service') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
+  general: () => waiting('genset', 'pulse', 'Service') + waiting('phoneset', 'phone', 'Phone') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
   appearance: appearanceHtml,
   ai: () => waiting('aiset', 'sparkles', 'Default AI') + waiting('bizaiset', 'store', 'Business AI'),
   runs: () => waiting('runsset', 'bot', 'Runs') + waiting('engine', 'zap', 'Cache engine'),

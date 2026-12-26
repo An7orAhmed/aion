@@ -23,6 +23,7 @@
   ],
   "uses": [
     "ai-agents",
+    "phone",
     "projects",
     "shell"
   ]

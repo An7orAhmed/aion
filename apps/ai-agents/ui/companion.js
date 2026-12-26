@@ -3,6 +3,7 @@ import { $, esc } from '../../shell/ui/core.js'
 import { handlers } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getSystem, ACTIVE } from '../../shell/ui/live.js'
 import { awayNews, eventNews, greeting, isFresh, moodOf, newsOf, nextNews, smallTalk } from '../shared/companion.js'
+import { MOUTHS } from '../shared/face.js'
 import { openRunDrawer } from './runs.js'
 
 const KEY = 'aion.companion'
@@ -16,15 +17,6 @@ const ASK_SHOW_MS = 30000
 const REACT_MS = 6000
 const KEEP_SAID_MS = 24 * 60 * 60 * 1000
 const LOOK_PX = 3
-const MOUTHS = {
-  calm: 'M19 30q5 4 10 0',
-  happy: 'M17 28q7 9 14 0z',
-  busy: 'M20 31h8',
-  asking: 'M22 30a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0',
-  worried: 'M19 32q5-4 10 0',
-  sleepy: 'M21 31q3 1.6 6 0',
-  offline: 'M20 31h8'
-}
 const MOOD_LINES = { calm: 'All good here', busy: 'Busy and happy', asking: 'Waiting for you', sleepy: 'A bit sleepy', offline: 'Lost the connection' }
 
 const read = () => {
@@ -63,11 +55,6 @@ const endSentence = text => /[?!]$/.test(text) ? text : `${text}.`
 const turn = () => Math.floor(Date.now() / 60000)
 const world = (since = memory.sessionStart) => ({ now: Date.now(), runs: allRuns(), projects: getProjects(), system: getSystem(), since, sessionStart: memory.sessionStart })
 const mood = () => moodOf({ online, runs: allRuns(), isIdle: Date.now() - lastMove > IDLE_MS })
-
-export const faceHtml = () => `<svg class="face" viewBox="0 0 48 48" aria-hidden="true">
-  <ellipse class="face-ring" cx="24" cy="24" rx="21" ry="21" pathLength="100"/>
-  <g class="face-look"><g class="face-eyes"><rect x="15" y="17" width="5" height="8" rx="2.5"/><rect x="28" y="17" width="5" height="8" rx="2.5"/></g><path class="face-mouth" d="${MOUTHS.calm}"/></g>
-</svg>`
 
 export const companionHtml = () => `<div class="ch-bubble" role="status" aria-live="polite" hidden></div>`
 export const quietButton = () => `<button class="btn sm icon ch-quiet" data-ch="quiet">${icon('bell')}</button>`

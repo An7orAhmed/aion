@@ -77,7 +77,8 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/devices/server/mirror.js` `apps/devices/ui/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
 | `apps/terminal/server/terminal.js` `apps/terminal/ui/terminal.js` `apps/terminal/ui/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
 | `apps/ai-agents/ui/runtray.js` | Chats in the taskbar: every running one stays, a finished one leaves when it is closed |
-| `apps/ai-agents/ui/chathead.js` `companion.js` `apps/ai-agents/shared/companion.js` | AION bubble on Home. `shared/companion.js` holds the words, news order, moods and small talk without DOM, `ui/companion.js` the face, bubble and timing. All from live page data, no AI call. Memory in the browser under `aion.companion` |
+| `apps/ai-agents/ui/chathead.js` `companion.js` `apps/ai-agents/shared/companion.js` | AION bubble on Home. `shared/companion.js` holds the words, news order, moods and small talk without DOM, `shared/face.js` the face, `ui/companion.js` the face, bubble and timing. All from live page data, no AI call. Memory in the browser under `aion.companion` |
+| `apps/phone/` | Phone access, off by default. `server/lan.js` is a second server on port 80 (else 9998) with its own short route list, it tells `aion.local` with `dns-sd` or avahi. `server/access.js` pairing code and device tokens (hash in `~/.aion/phone.json`), `server/chats.js` what a phone may do, `ui/mobile/` the page with Chat and Projects, `ui/index.js` the card in Settings |
 | `apps/shell/ui/notices.js` | Notification center in the taskbar, newest 50 in the browser, fed by `notify.js`, catches what ended while the page was closed |
 | `apps/system/server/quickclean.js` `apps/system/ui/quickclean.js` | Quick cleanup on the My PC card: safe caches, leftover dev processes without a parent (never launchd jobs or apps), memory purge when `sudo` needs no password |
 | `apps/firmware/server/vendorfw.js` | Vendor IDE firmware projects, pk2cmd and STM32CubeProgrammer flash, shared scan markers |
@@ -108,6 +109,7 @@ Home (canvas), Overview (with usage, token savers, agents), AI (tabs: Agents, Ex
 
 ## Rules
 - Binds to 127.0.0.1 only, checks Host and Origin headers
+- Only `apps/phone` listens on the local network, when the user turns it on: paired phones, private addresses, listed routes. Never open the main server to the network
 - Never serves auth or token files
 - Every write makes a backup first
 - Removals go to the restorable trash, never straight to delete

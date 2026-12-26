@@ -86,5 +86,6 @@ export async function startBrowser() {
     child.kill()
   })
   const shot = async () => Buffer.from((await send('Page.captureScreenshot')).data, 'base64')
-  return { run, go, type, drag, shot, dialogs, stop }
+  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
+  return { run, go, type, drag, shot, resize, dialogs, stop }
 }

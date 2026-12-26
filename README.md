@@ -27,7 +27,7 @@
 - **Agents and extensions**: install or remove agents, MCP servers, plugins and skills across tools.
 - **Insights**: cost, tokens, streaks, budgets and a token burn check.
 - **Checked work**: tests and design rules run by themselves after an AI run that changed files.
-- **Safe by default**: binds to `127.0.0.1` only, backs up every write, sends removals to a restorable trash.
+- **Safe by default**: binds to `127.0.0.1` only (phone access is a separate small server you turn on, for paired phones), backs up every write, sends removals to a restorable trash.
 
 ## One identity
 
