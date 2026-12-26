@@ -147,6 +147,11 @@ export async function budgets() {
   })
 }
 
+export async function overBudget(read = budgets) {
+  if (!(await getSettings()).budgetStop) return null
+  return (await read()).find(({ pct }) => pct >= 1)?.period || null
+}
+
 export async function live() {
   const [sessions, settings] = await Promise.all([listSessions(), getSettings()])
   const since = Date.now() - settings.liveMinutes * 60000

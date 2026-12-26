@@ -6,6 +6,7 @@ import { listSkills, createSkill, copySkill, deleteSkill } from './skills.js'
 import { listSessions, transcript, prompts, usage, ensureScan } from './sessions.js'
 import { saversStatus, setCavemanMode } from './savers.js'
 import { listRuns, runOptions, createRun, getRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, initRuns } from './runs.js'
+import { searchRuns } from './runsearch.js'
 import { summary, agent, allowedRoots } from './registry.js'
 import { getQuotas } from './quotas.js'
 import { saveProvider, deleteProvider } from './providers.js'
@@ -24,6 +25,7 @@ import { engineStatus } from './cacheengine.js'
 import { burn } from './burn.js'
 import { makeFolder, saveInFolder, saveAttachment, rawAttachment, pruneAttachments } from './attachments.js'
 import { askAI } from './askai.js'
+import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 
 export function routes(route) {
   route('GET', '/api/agents', async () => Promise.all(summary().map(async a => {
@@ -92,6 +94,7 @@ export function routes(route) {
   route('POST', '/api/manage/:id/clear', ({ params }) => clearConfig(params.id))
   route('POST', '/api/manage/:id/leftovers', ({ params, body }) => removeLeftovers(params.id, body.paths))
   route('GET', '/api/runs', () => listRuns())
+  route('GET', '/api/runs/search', ({ query }) => searchRuns(Object.fromEntries(query)))
   route('GET', '/api/runs/options', () => runOptions())
   route('POST', '/api/chat/route', ({ body }) => routeChat(body || {}))
   route('GET', '/api/runs/commands', ({ query }) => listCommands({ agent: query.get('agent') || 'claude', project: query.get('project') || '' }))
@@ -116,7 +119,7 @@ export function routes(route) {
 export const hello = () => ({ runs: listRuns() })
 
 export async function init() {
-  setAllowedRoots(allowedRoots())
+  setAllowedRoots([...allowedRoots(), KNOWLEDGE_DIR, LESSONS_DIR])
   await initRuns()
   pruneAttachments().catch(() => {})
 }

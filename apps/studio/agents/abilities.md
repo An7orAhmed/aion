@@ -6,6 +6,7 @@
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
 - New video: put `[scene]` into the script where the picture changes, make the voice, then `studio.video` with one object per scene. Look at it with `video.pictures` before you say it is done
 - As many `points` as spoken lines in a scene: each point shows with its line
+- `words=yes` lights up the captions word by word. The times are worked out from the word length, not measured
 - Own animation: `html` for a scene. CSS animations run in time, and in a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
 - It cannot make realistic film from words or move lips. Say so and offer pictures, clips of the user or animation
 - An error about a missing or broken part: `studio.health deep=yes`, then `studio.repair` for the bad part, then the same call again

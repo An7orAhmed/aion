@@ -6,6 +6,7 @@ import { once } from 'node:events'
 import { openBrowser } from '../../../core/browser.js'
 import { DATA_DIR, exists, expand, isSecret, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
+import { wordAt } from './captions.js'
 import { sceneHtml } from './scene.js'
 
 const PARTS_DIR = path.join(DATA_DIR, 'cache', 'video')
@@ -64,7 +65,7 @@ async function dataOf(file) {
   return `data:${TYPES[typeOf(file)]};base64,${(await fsp.readFile(file)).toString('base64')}`
 }
 
-async function planScenes({ scenes, plan, look, captions, width, height }) {
+async function planScenes({ scenes, plan, look, captions, words, width, height }) {
   const firsts = scenes.map((_, i) => plan.lines.find(({ scene }) => scene === i))
   const last = Math.ceil((plan.seconds + TAIL) * FPS)
   const starts = [...firsts.map(({ start }, i) => i ? Math.round(start * FPS) : 0), last]
@@ -72,11 +73,11 @@ async function planScenes({ scenes, plan, look, captions, width, height }) {
     const from = starts[i] / FPS
     const frames = starts[i + 1] - starts[i]
     const lines = plan.lines.filter(line => line.scene === i).map(({ text, start, end }) => ({ text, start: start - from, end: end - from }))
-    const html = sceneHtml({ scene, look, height, seconds: frames / FPS, cues: lines.map(({ start }) => Math.max(0, start)), captions, picture: scene.picture && await dataOf(scene.picture) })
+    const html = sceneHtml({ scene, look, height, seconds: frames / FPS, cues: lines.map(({ start }) => Math.max(0, start)), captions, words, picture: scene.picture && await dataOf(scene.picture) })
     const clip = scene.clip && await fsp.stat(scene.clip).catch(() => null)
     if (scene.clip && !clip?.isFile()) throw new Error(`No file ${tilde(scene.clip)}`)
     const key = crypto.createHash('sha256').update(JSON.stringify([html, frames, width, height, lines, scene.clip, clip?.size, clip?.mtimeMs])).digest('hex').slice(0, 32)
-    return { number: i + 1, from, html, frames, lines, clip: scene.clip, part: path.join(PARTS_DIR, `${key}.mp4`) }
+    return { number: i + 1, words, from, html, frames, lines, clip: scene.clip, part: path.join(PARTS_DIR, `${key}.mp4`) }
   }))
 }
 
@@ -105,17 +106,21 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
     await page.run('document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))')
     let picture
     let shown
+    let lit
     for (let i = 0; i < scene.frames; i++) {
       if (isLate()) throw new Error('This takes too long for one call. Run the same call again, it goes on where it stopped')
       const time = i / FPS
-      const caption = scene.lines.find(({ start, end }) => time >= start - 0.02 && time < end + 0.15)?.text || ''
-      const isMoving = !picture || caption !== shown || film && !film.done || await page.run(`aion.moving(${Math.max(0, time - 1 / FPS)})`)
+      const line = scene.lines.find(({ start, end }) => time >= start - 0.02 && time < end + 0.15)
+      const caption = line?.text || ''
+      const word = line && scene.words ? wordAt(line, time) : -1
+      const isMoving = !picture || caption !== shown || word !== lit || film && !film.done || await page.run(`aion.moving(${Math.max(0, time - 1 / FPS)})`)
       if (isMoving) {
         const frame = film && await film(i)
         if (frame?.isLast) film.done = true
-        await page.run(`aion.show(${JSON.stringify({ time, caption, frame: frame?.data })})`)
+        await page.run(`aion.show(${JSON.stringify({ time, caption, word, frame: frame?.data })})`)
         picture = await page.shot()
         shown = caption
+        lit = word
       }
       if (child.exitCode !== null) break
       if (!child.stdin.write(picture)) await Promise.race([once(child.stdin, 'drain'), ended])
@@ -176,7 +181,7 @@ function mixSounds({ music, sounds, seconds }) {
 
 const withFullPaths = scene => scene && typeof scene === 'object' ? { ...scene, ...Object.fromEntries(FILES.filter(key => typeof scene[key] === 'string').map(key => [key, expand(scene[key])])) } : scene
 
-export async function makeFilm({ voice, scenes: given, size, look, captions, music }, { ready, dir, ffmpeg }) {
+export async function makeFilm({ voice, scenes: given, size, look, captions, words = false, music }, { ready, dir, ffmpeg }) {
   const [width, height] = size.split('x').map(Number)
   const scenes = given.map(withFullPaths)
   scenes.forEach(checkScene)
@@ -187,7 +192,7 @@ export async function makeFilm({ voice, scenes: given, size, look, captions, mus
   const wanted = plan.lines.at(-1).scene + 1
   if (scenes.length !== wanted) throw new Error(`The voice has ${wanted} scenes, "scenes" has ${scenes.length}. Put [scene] into the voice script where the picture changes`)
   await fsp.mkdir(PARTS_DIR, { recursive: true })
-  const planned = await planScenes({ scenes, plan, look, captions, width, height })
+  const planned = await planScenes({ scenes, plan, look, captions, words: captions && words, width, height })
   await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg') })
   const list = path.join(dir, 'parts.txt')
   await fsp.writeFile(list, planned.map(({ part }) => `file '${part.replaceAll("'", "'\\''")}'\n`).join(''))

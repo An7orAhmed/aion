@@ -66,3 +66,22 @@ test('music goes quiet under the voice and a sound plays with its scene', { skip
   assert.ok(level(1000, 3.8, 4.8) - level(1000, 1, 2.8) > 4, 'music is not lower under the voice')
   assert.ok(level(4000, 5, 5.4) - level(4000, 4, 4.8) > 20, 'the sound does not start with scene 2')
 })
+
+test('the spoken word lights up only when wanted', { skip, timeout: 120000 }, async () => {
+  const talk = inHome('words.wav')
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=2', talk])
+  fs.writeFileSync(inHome('words.json'), JSON.stringify({ seconds: 2, lines: [line('First second', 0, 0, 2)] }))
+  const yellow = async words => {
+    const out = inHome(`words-${words}.mp4`)
+    await tools.video({ voice: talk, scenes: [{ html: '<style>body{background:#000}</style>' }], out, size: '640x360', captions: true, words, look: 'dark' })
+    return [0.4, 1.7].map(at => {
+      const pixels = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(at), '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 })
+      const places = []
+      for (let i = 0; i < pixels.length; i += 3) if (pixels[i] - pixels[i + 2] > 90) places.push(i / 3 % 640)
+      return places.length > 20 ? places.reduce((sum, x) => sum + x, 0) / places.length : null
+    })
+  }
+  const [lit, plain] = await Promise.all([yellow(true), yellow(false)])
+  assert.ok(lit[0] < 320 && lit[1] > 320, `lit at ${lit}`)
+  assert.deepEqual(plain, [null, null])
+})

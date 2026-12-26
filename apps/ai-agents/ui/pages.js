@@ -126,6 +126,11 @@ pages.ai = () => location.replace(`#/${lastAiTab()}`)
 
 pages.usage = (main, arg) => pages.overview(main, arg || 'usage')
 
+const fileCard = (title, glyph, files) => `
+  <div class="card"><h3>${icon(glyph)}<span class="ellipsis">${esc(title)}</span><span class="chip">${files.length}</span></h3>
+    <div class="list">${files.map(f => `<div class="item" data-act="openMem" data-path="${esc(f.path)}" data-title="${esc(f.label)}">${icon(glyph)}<span class="ellipsis" style="flex:1">${esc(f.label)}</span><span class="small muted">${ago(f.mtime)}</span><button class="btn sm icon danger play" data-act="memDelete" data-path="${esc(f.path)}" title="Delete">${icon('trash')}</button></div>`).join('')}</div>
+  </div>`
+
 pages.agents = async (main, id) => {
   if (!id) {
     main.innerHTML = top('Agents', { search: 'Search agents, files, memory' }) + loading()
@@ -140,6 +145,7 @@ pages.agents = async (main, id) => {
       const global = ctx.global.filter(f => match(q, f.label, f.path, agentName(f.agent)))
       const memory = ctx.memory.filter(f => match(q, f.label, f.group))
       const groups = Object.groupBy(memory, f => f.group)
+      const learned = (ctx.learned || []).filter(f => match(q, f.label, f.group))
       $('#agentsall').innerHTML = `
         <div class="grid g3">${shown.map(a => `
           <a class="card click row" href="#/agents/${a.id}" style="${isOn(a) ? '' : 'opacity:.55'}">
@@ -155,6 +161,8 @@ pages.agents = async (main, id) => {
             <div class="col" style="flex:1"><b>${esc(agentName(f.agent))} · ${esc(f.label)}</b><span class="small muted mono ellipsis">${esc(f.path)}</span></div>
             <span class="chip">${f.exists ? bytes(f.size) : 'Create'}</span>
           </div>`).join('') || empty('book', 'No instruction files')}</div>
+        <div class="section-title section" id="learned">${icon('sparkles')}Learned<span class="chip">${learned.length}</span></div>
+        ${learned.length ? `<div class="grid g2">${Object.entries(Object.groupBy(learned, f => f.group)).map(([g, files]) => fileCard(g, g === 'Lessons' ? 'check' : 'book', files)).join('')}</div>` : empty('sparkles', 'Nothing learned yet')}
         <div class="section-title section" id="memory">${icon('brain')}Memory<span class="chip">${memory.length}</span></div>
         ${Object.keys(groups).length ? Object.entries(groups).map(([g, files]) => `
           <div class="card" style="margin-bottom:12px"><h3>${icon('folder')}<span class="ellipsis">${esc(g)}</span><span class="chip">${files.length}</span></h3>

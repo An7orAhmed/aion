@@ -469,7 +469,7 @@
 - [x] Highlight has the exact track shape and width
 - [x] Double tap a track to start tracking with its width and layer, Follow box picks the width
 - [x] Folders known only from the conversation log open in Files, Git and Run
-- [ ] 3D shapes for box film capacitors and current transformers
+- [x] 3D shapes for box film capacitors and current transformers
 
 ## AION
 - [x] New name, icon, data folder `~/.aion`, service `local.aion`
@@ -490,7 +490,7 @@
 - [x] Symbols, footprints and 3D models in their own folders
 - [x] User data, agent files and memory ignored by git
 - [ ] Split the large files: `design.js`, `business.js`, `dockwin.js`
-- [ ] Knowledge and lessons view in the AI page
+- [x] Knowledge and lessons view in the AI page, on Agents
 
 ## AION knows its apps
 - [x] Built in apps first, then installed tools, then offer an install, for every agent
@@ -534,7 +534,7 @@
 - [x] Drop files, folders, links and Media tiles on a chat, a project or empty space
 - [x] Ask AION or Copy here on a project
 - [x] Attach files in the AION chat bubble
-- [ ] Drop on the whole chat in its own browser window
+- [x] Drop on the whole chat in its own browser window
 
 ## UI consistency
 - [x] One thin scrollbar style in every theme
@@ -575,9 +575,10 @@
 - [x] Search inside files, read and picture a web page, calculator and equation solver
 - [x] Better tool search, `npm test` and `npm run check`
 - [x] Save a point before every AI run, Undo button in the chat
-- [ ] Check after every AI run, without the agent
+- [x] Check after every AI run that changed files, without the agent, switch in Settings. Only for runs that may start commands by themselves
 - [ ] Try the check on real Flutter, Rust, Go, Python and PlatformIO projects
-- [ ] Chat limits with a short handoff, budget stop
+- [x] Budget stop: no new messages above the limit, switch in Budgets
+- [ ] Chat limits with a short handoff
 
 ## Voice with emotion and video maker
 - [x] `studio.voice`: tones, exact pauses, voices, Bangla and English lines, times of every line
@@ -591,7 +592,8 @@
 - [ ] Studio page: script box and tone buttons
 - [x] Sounds app: free music and effects with credit, own effects, music goes quiet under the voice
 - [x] Bad takes are noticed and spoken again
-- [ ] Word by word captions
+- [x] Word by word captions: `words` in `studio.video`, times worked out from the word length
+- [ ] Word times measured from the voice
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
 - [ ] YouTube: first real private upload with the user's own Google client
 
@@ -599,7 +601,7 @@
 - [ ] Step runner, model scores, model pick by task
 
 ## Next: memory and time
-- [ ] Search in run logs
+- [x] Search in run logs: `ai-agents.search`
 - [x] Schedule: reminders, tools at a time or repeated, watch a site with uptime
 - [x] Video: info, cut, shrink, convert, picture sheet
 - [x] PDF join and pages

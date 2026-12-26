@@ -4,6 +4,7 @@ import { AGENTS } from './registry.js'
 import { expand, tilde, exists, HOME, httpError, writeText } from '../../../core/files.js'
 import { moveToTrash } from '../../../core/trash.js'
 import { PACKAGES, detect } from './manager.js'
+import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 
 async function memoryFiles() {
   const root = expand('~/.claude/projects')
@@ -27,6 +28,18 @@ async function memoryFiles() {
   return out
 }
 
+async function learnedFiles() {
+  const lists = await Promise.all(Object.entries({ Knowledge: KNOWLEDGE_DIR, Lessons: LESSONS_DIR }).map(async ([group, dir]) => {
+    const names = (await fsp.readdir(dir).catch(() => [])).filter(name => name.endsWith('.md')).sort()
+    return Promise.all(names.map(async name => {
+      const file = path.join(dir, name)
+      const stat = await fsp.stat(file).catch(() => null)
+      return { group, label: name.replace(/\.md$/, ''), path: tilde(file), size: stat?.size || 0, mtime: stat?.mtimeMs }
+    }))
+  }))
+  return lists.flat()
+}
+
 export async function listContext() {
   const global = []
   for (const a of AGENTS) {
@@ -37,14 +50,16 @@ export async function listContext() {
       global.push({ agent: a.id, label: f.label, path: f.path, exists: Boolean(stat), size: stat?.size || 0, mtime: stat?.mtimeMs })
     }
   }
-  return { global, memory: await memoryFiles() }
+  return { global, memory: await memoryFiles(), learned: await learnedFiles() }
 }
 
 const MEMORY_FILE = new RegExp(`^${HOME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/\\.claude/projects/[^/]+/memory/[^/]+\\.md$`)
 
+const isLearned = file => [KNOWLEDGE_DIR, LESSONS_DIR].includes(path.dirname(file)) && file.endsWith('.md')
+
 export async function deleteMemory(p) {
   const full = path.resolve(expand(String(p || '')))
-  if (!MEMORY_FILE.test(full)) throw httpError(400, 'Not a memory file')
+  if (!MEMORY_FILE.test(full) && !isLearned(full)) throw httpError(400, 'Not a memory file')
   const name = path.basename(full)
   const out = await moveToTrash([full], `Memory ${name.replace(/\.md$/, '')}`)
   if (!out.items.length) throw httpError(404, 'Memory not found')

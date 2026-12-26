@@ -235,8 +235,10 @@ async function loadRuns() {
   if (!el?.isConnected || !s) return
   el.innerHTML = `${head('bot', 'Runs')}
     ${row('layers', 'Parallel runs', `<select id="setparallel">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${n === s.maxParallel ? 'selected' : ''}>${n}</option>`).join('')}</select>`)}
+    ${row('check', 'Check after AI runs', `<input type="checkbox" id="setcheck" ${s.checkRuns !== false ? 'checked' : ''}>`)}
     ${row('pulse', 'Live window', `<select id="setlive">${[...new Set([5, 10, 15, 30, 60, s.liveMinutes])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === s.liveMinutes ? 'selected' : ''}>${n} min</option>`).join('')}</select>`)}`
   $('#setparallel', el).addEventListener('change', e => run(api('/api/settings', { method: 'PUT', body: { maxParallel: Number(e.target.value) } }), `Up to ${e.target.value} at once`))
+  $('#setcheck', el).addEventListener('change', e => run(api('/api/settings', { method: 'PUT', body: { checkRuns: e.target.checked } }), 'Saved'))
   $('#setlive', el).addEventListener('change', e => run(api('/api/settings', { method: 'PUT', body: { liveMinutes: Number(e.target.value) } }), 'Saved'))
 }
 

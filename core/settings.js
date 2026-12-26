@@ -12,6 +12,8 @@ export const DEFAULT_SETTINGS = {
   budgets: { daily: null, weekly: null, monthly: null },
   liveMinutes: 10,
   maxParallel: 3,
+  checkRuns: true,
+  budgetStop: false,
   cacheEngine: { enabled: false, ttl: 5, hours: 12, cap: null, breakEven: false },
   ai: { agent: 'claude', providerId: '', model: '', effort: '', commitModel: '' },
   businessAi: { agent: '', providerId: '', model: '', effort: '' },
@@ -74,7 +76,9 @@ export async function setSettings(body) {
   const ai = aiSettings(body?.ai, current.ai)
   const businessAi = businessAiSettings(body?.businessAi, current.businessAi)
   const businessEnabled = body?.businessEnabled !== undefined ? Boolean(body.businessEnabled) : current.businessEnabled
-  const next = { ...current, budgets, liveMinutes, maxParallel, cacheEngine, ai, businessAi, businessEnabled }
+  const checkRuns = Boolean(body?.checkRuns ?? current.checkRuns)
+  const budgetStop = Boolean(body?.budgetStop ?? current.budgetStop)
+  const next = { ...current, budgets, liveMinutes, maxParallel, checkRuns, budgetStop, cacheEngine, ai, businessAi, businessEnabled }
   return save(next)
 }
 

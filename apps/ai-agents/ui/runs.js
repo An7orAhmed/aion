@@ -151,6 +151,15 @@ const elapsed = r => {
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
 }
 
+const CHECKED = { passed: ['check', 'Checks passed'], failed: ['alert', 'Checks failed'], 'not proven': ['clock', 'Not proven'] }
+const CHECK_ICONS = { passed: 'check', failed: 'alert' }
+
+function checkHtml({ state, why, checks }) {
+  const [glyph, label] = CHECKED[state] || CHECKED['not proven']
+  const rows = checks.map(({ name, state: is, detail }) => `<div class="msg tool">${icon(CHECK_ICONS[is] || 'clock')} <b>${esc(name)}</b> ${esc(is)}</div>${detail ? `<div class="msg result ${is === 'failed' ? 'err' : ''}">${esc(detail)}</div>` : ''}`).join('')
+  return `<details class="run-check"${state === 'failed' ? ' open' : ''}><summary class="run-meta ${state === 'failed' ? 'bad' : ''}" title="${esc(why)}">${icon(glyph)}${label}<span class="chip">${checks.length}</span></summary>${rows}</details>`
+}
+
 function eventHtml(e, agent) {
   if (e.kind === 'user') {
     const mid = trackMsg(e.text, e.t)
@@ -170,6 +179,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'done') return `<div class="run-meta">${icon('check')}Turn done${e.cost ? ` · ${usd(e.cost)}` : ''}${e.ms ? ` · ${(e.ms / 1000).toFixed(1)}s` : ''}</div>`
   if (e.kind === 'compact') return `<div class="run-meta">${icon('layers')}Compacted ${fmt(e.before)} → ${fmt(e.after)}</div>`
   if (e.kind === 'point') return `<div class="run-meta">${icon('history')}Point saved<button type="button" class="btn sm icon undo-btn" data-act="runUndo" data-point="${esc(e.point)}" data-project="${esc(e.project)}" title="Undo: bring the files back to before this message" aria-label="Undo">${icon('undo')}</button></div>`
+  if (e.kind === 'check') return checkHtml(e)
   if (e.kind === 'status') return `<div class="run-meta">${icon('stop')}${esc(e.text)}</div>`
   if (e.kind === 'log') return `<div class="msg meta">${esc(e.text)}</div>`
   return ''

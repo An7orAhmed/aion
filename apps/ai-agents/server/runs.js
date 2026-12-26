@@ -18,6 +18,8 @@ import { startEngine, keepInfo } from './cacheengine.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 import { personaKey, runPersona, withPersona } from './identity.js'
 import { pointBefore } from './runpoint.js'
+import { checkAfter } from './runcheck.js'
+import { overBudget } from './insights.js'
 import { CODEX_POLICY, appServerArgs, rpcClient, codexInput, changeText, makeWorktree } from './codexapp.js'
 
 const RUNS_DIR = path.join(DATA_DIR, 'runs')
@@ -446,6 +448,18 @@ function codexLive(run, rpc) {
   }
 }
 
+async function checkBudget() {
+  const period = await overBudget()
+  if (period) throw httpError(409, `The ${period} budget is used up. Raise it in Insights, Budgets`)
+}
+
+async function checkWork(run) {
+  const { turns } = run
+  const isCurrent = () => runs.has(run.id) && run.turns === turns && !ACTIVE.has(run.status)
+  const checked = await checkAfter(run, { isCurrent })
+  if (checked) emit(run, { kind: 'check', ...checked })
+}
+
 async function start(run) {
   const point = await pointBefore(run)
   if (run.status !== 'queued') return
@@ -533,6 +547,7 @@ async function start(run) {
       queue.push(run.id)
     } else if (ok) {
       update(run, { status: 'done', endedAt: Date.now() })
+      checkWork(run)
     } else {
       const error = run.failure || tail || `Exited with code ${code}`
       emit(run, { kind: 'error', text: clip(error, 2000) })
@@ -607,6 +622,7 @@ export async function createRun(body) {
   const resume = body.resume ? String(body.resume) : null
   if (resume && !/^[\w-]{6,80}$/.test(resume)) throw httpError(400, 'Bad session id')
   const cwd = await validDir(body.project)
+  await checkBudget()
   const { providers } = await listProviders()
   const provider = providers.find(p => p.id === body.providerId && p.agent === agent) || providers.find(p => p.agent === agent && p.builtin && !p.local)
   const run = {
@@ -729,6 +745,7 @@ export async function reply(id, text, attachments) {
     if (handled) return handled
   }
   if (!busy && !run.sessionId && !run.cleared) throw httpError(409, 'No session to continue')
+  if (!busy) await checkBudget()
   if (busy) {
     const live = sendLive(run, prompt, files)
     if (!live) run.inbox = [...(run.inbox || []), { text: prompt, files }]
@@ -860,6 +877,7 @@ export async function editAndResend(id, { t, text }) {
   const prompt = String(text || '').trim()
   if (!prompt) throw httpError(400, 'Write a message')
   if (prompt.length > 100000) throw httpError(400, 'Message is too long')
+  await checkBudget()
   const raw = await fsp.readFile(eventsFile(id), 'utf8').catch(() => '')
   const all = raw.split('\n').filter(Boolean).map(l => {
     try {

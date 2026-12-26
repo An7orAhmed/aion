@@ -323,13 +323,19 @@ function disc(b, info) {
   legs(frame, info.pads.slice(0, 2).map((pad, i) => ({ ...pad, x: (i ? 1 : -1) * span / 2, y: 0 })), 1.8)
 }
 
+const SAFETY = /(^|[^a-z0-9])[xy][12]([^a-z0-9]|$)/
+const isFilm = info => two(info) && !/disc/.test(info.name) && (/c_rect|film|mk[pt]|box/.test(info.name) || info.through && info.ref.startsWith('C') && SAFETY.test(`${info.name} ${info.text}`))
+
 function film(b, info, label) {
   const { frame, span } = alongPads(b, info)
-  const length = number(info.name, /_l(\d+(?:\.\d+)?)mm/) || span * 1.35
-  const width = number(info.name, /_w(\d+(?:\.\d+)?)mm/) || span * 0.5
+  const drawn = info.area === info.padBox ? [] : [Math.max(info.area.w, info.area.h), Math.min(info.area.w, info.area.h)]
+  const length = number(info.name, /_l(\d+(?:\.\d+)?)mm/) || (drawn[0] > span ? drawn[0] : span * 1.35)
+  const width = number(info.name, /_w(\d+(?:\.\d+)?)mm/) || (drawn[0] > span ? drawn[1] : span * 0.5)
   const tall = Math.max(6, width * 1.7)
-  frame.block(0, 0, 0.3, length, width, tall, [0.66, 0.17, 0.12, 0, 0.35], 0.25)
-  label(frame, info.value, 0, 0, tall + 0.312, length * 0.8, width * 0.7, '#f2dcd8')
+  const isSafety = SAFETY.test(`${info.library} ${info.text}`)
+  frame.block(0, 0, 0.3, length, width, tall, isSafety ? [0.88, 0.7, 0.16, 0, 0.4] : [0.66, 0.17, 0.12, 0, 0.35], 0.25)
+  label(frame, info.value, 0, 0, tall + 0.312, length * 0.8, width * 0.7, isSafety ? '#4a3a10' : '#f2dcd8')
+  legs(frame, info.pads.slice(0, 2).map((pad, i) => ({ ...pad, x: (i ? 1 : -1) * span / 2, y: 0 })), 0.4)
 }
 
 function axial(b, info) {
@@ -505,6 +511,22 @@ function crystal(b, info, label) {
   label(b, info.value, cx, cy, tall + 0.012, w * 0.66, h * 0.45, '#50545a')
 }
 
+const isCurrentTransformer = info => /zmct|current_?transformer|(^|[_:-])ct[_-]?\d/.test(info.library) || /^CT\d/.test(info.ref) || /zmct|current transformer/.test(info.text)
+
+function currentTransformer(b, info, label) {
+  const { cx, cy, w, h } = info.area
+  const [long, deep] = [Math.max(w, h), Math.min(w, h)]
+  const frame = b.turn(cx, cy, w >= h ? 0 : Math.PI / 2)
+  const r = long * 0.48
+  const thick = clamp(deep * 0.6, 3, 12)
+  const [body, hole] = [[0.1, 0.2, 0.5, 0, 0.4], r * 0.42]
+  const middle = r + 1
+  frame.block(0, 0, 0.05, long * 0.9, thick, r * 0.6, body, 0.2)
+  frame.revolve([0, -thick / 2, middle], [0, 1, 0], [[hole, 0], [r, 0], [r, thick], [hole, thick], [hole, 0]], body, { segs: 40 })
+  label(frame, info.value || info.ref, 0, 0, middle + r + 0.012, long * 0.3, thick * 0.6)
+  legs(b, info.pads, 0.4)
+}
+
 function fuse(b, info) {
   const { frame, span } = alongPads(b, info)
   const width = clamp(Math.min(info.area.w, info.area.h), 3, 10)
@@ -580,6 +602,7 @@ const RECIPES = [
   [info => /^HS\d/.test(info.ref) || /heat_?sink/.test(info.name) && !/to-?\d/.test(info.name) && !/^[UQD]\d/.test(info.ref), heatsink],
   [info => !info.pads.length || /^pad:|mounting_?hole|test_?point|fiducial|jumper|logo|symbol/.test(info.library), null],
   [info => /esp-?\d|esp32|esp8266|wroom|wrover|devkit|pill|rf_module|module|rfm\d|nrf24/.test(`${info.library} ${info.text}`) && info.pads.length >= 8, radio],
+  [isCurrentTransformer, currentTransformer],
   [info => /battery|cr20\d\d|coin/.test(info.library), coin],
   [info => /buzzer|speaker/.test(info.library), buzzer],
   [info => /relay/.test(info.library), boxed([0.1, 0.3, 0.62, 0, 0.36], 1, [10, 16], '#dce6f5')],
@@ -597,7 +620,7 @@ const RECIPES = [
   [info => /^(cp_eia|cp_tantalum)|tantalum/.test(info.name) && two(info), tantalum],
   [info => two(info) && (/cp_|elec|radial/.test(info.name) || (info.ref.startsWith('C') && info.through && info.round)), electrolytic],
   [info => two(info) && /c_disc/.test(info.name), disc],
-  [info => two(info) && /c_rect|film/.test(info.name), film],
+  [isFilm, film],
   [info => two(info) && info.through && (/axial|do-?\d|_din/.test(info.library) || /^[RD]/.test(info.ref)), axial],
   [info => two(info) && info.through && info.ref.startsWith('C'), disc],
   [info => two(info) && !info.through && (/^d_|sod|sma|smb|smc|melf/.test(info.name) || info.ref.startsWith('D')) && !/led/.test(info.library + info.text), diode],

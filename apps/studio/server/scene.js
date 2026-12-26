@@ -6,7 +6,7 @@ const escape = text => String(text).replace(/[&<>"']/g, char => `&#${char.charCo
 
 const RUNTIME = `
 const aion = { seconds: 0, watchers: [], on: work => aion.watchers.push(work) }
-aion.show = async ({ time, caption, frame }) => {
+aion.show = async ({ time, caption, word, frame }) => {
   const film = document.getElementById('aion-film')
   if (frame && film) {
     film.src = frame
@@ -14,9 +14,10 @@ aion.show = async ({ time, caption, frame }) => {
   }
   const label = document.getElementById('aion-caption')
   if (label && label.firstChild.textContent !== caption) {
-    label.firstChild.textContent = caption
+    label.firstChild.replaceChildren(...caption.trim().split(/(\\s+)/).map((text, i) => i % 2 ? text : Object.assign(document.createElement('i'), { textContent: text })))
     label.hidden = !caption
   }
+  if (label) [...label.firstChild.children].forEach((item, i) => item.classList.toggle('lit', i === word))
   for (const item of document.getAnimations()) {
     item.pause()
     item.currentTime = time * 1000
@@ -26,7 +27,7 @@ aion.show = async ({ time, caption, frame }) => {
 aion.moving = time => aion.watchers.length > 0 || document.getAnimations().some(item => item.effect.getComputedTiming().endTime > time * 1000)
 `
 
-export function sceneHtml({ scene, look, height, seconds, cues, captions, picture }) {
+export function sceneHtml({ scene, look, height, seconds, cues, captions, words: isLit, picture }) {
   const color = LOOKS[look]
   const points = scene.points || []
   const delays = points.map((_, i) => cues.length === points.length ? cues[i] : i * seconds * 0.8 / points.length)
@@ -54,6 +55,8 @@ figure img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1rem;
 #aion-film{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #aion-caption{position:fixed;left:0;right:0;bottom:2.6rem;text-align:center;z-index:2147483647}
 #aion-caption span{display:inline-block;max-width:80%;padding:.5rem 1.2rem;border-radius:.7rem;background:rgba(0,0,0,.74);color:#fff;font:600 1.8rem/1.4 "Avenir Next","Kohinoor Bangla","Noto Sans Bengali",system-ui,sans-serif}
+#aion-caption i{font-style:normal}
+${isLit ? '#aion-caption .lit{color:#ffd54a}' : ''}
 @keyframes rise{from{opacity:0;transform:translateY(2rem)}}
 </style><script>${RUNTIME}aion.seconds=${Number(seconds)}</script></head><body>${scene.clip ? '<img id="aion-film">' : ''}${body}${captions ? '<div id="aion-caption" hidden><span></span></div>' : ''}</body></html>`
 }

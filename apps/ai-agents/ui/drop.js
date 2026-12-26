@@ -50,7 +50,7 @@ function zoneAt(event) {
   if (!el || !hasFiles && !types.includes('text/uri-list') && !types.includes('text/plain')) return null
   const typing = el.closest(TYPING)
   if (typing && !hasFiles) return null
-  const chat = attachTargetFor(el, CHATS)
+  const chat = attachTargetFor(el, CHATS) || (POPOUT?.kind === 'run' ? latestAttachTarget() : null)
   if (chat) {
     const head = chat.field.closest('.chathead')
     const box = head ? $(head.classList.contains('open') ? '.ch-panel' : '.ch-fab', head) : chat.field.closest('.run-panel, .modal') || chat.field.closest('form')

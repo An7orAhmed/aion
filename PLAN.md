@@ -405,7 +405,6 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 
 | Phase | What |
 |---|---|
-| 25 Safe work, part two | A check after every AI run without asking the agent, chat limits with a short handoff, budget stop |
+| 25 Safe work, part two | Chat limits with a short handoff. Done: `runcheck.js` checks after a run that changed files, one at a time, `overBudget` stops new messages |
 | 32 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 33 Memory | Search in run logs |
 | 34 More apps | Schedule page, deploy, Keychain vault |

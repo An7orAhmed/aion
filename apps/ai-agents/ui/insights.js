@@ -154,10 +154,11 @@ on('settings', async () => {
     </div></div>`
   }
   const m = modal('Budgets', `${row('daily', 'Daily')}${row('weekly', 'Weekly')}${row('monthly', 'Monthly')}
-    <div class="field"><label>Live session window · minutes</label><input class="input" type="number" min="1" max="120" id="live" value="${s.liveMinutes}"></div>`, `<button class="btn primary" id="ok">${icon('save')}Save</button>`)
+    <div class="field"><label>Live session window · minutes</label><input class="input" type="number" min="1" max="120" id="live" value="${s.liveMinutes}"></div>
+    <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="budgetstop" ${s.budgetStop ? 'checked' : ''}>Stop new messages at the limit</label>`, `<button class="btn primary" id="ok">${icon('save')}Save</button>`)
   $('#ok', m).onclick = async () => {
     const budgets = Object.fromEntries(Object.keys(PERIODS).map(p => [p, { limit: Number($(`#b-${p}`, m).value), unit: $(`#u-${p}`, m).value }]))
-    const out = await run(api('/api/settings', { method: 'PUT', body: { budgets, liveMinutes: Number($('#live', m).value) } }), 'Saved').catch(() => null)
+    const out = await run(api('/api/settings', { method: 'PUT', body: { budgets, budgetStop: $('#budgetstop', m).checked, liveMinutes: Number($('#live', m).value) } }), 'Saved').catch(() => null)
     if (!out) return
     closeLayer()
     nav.route()

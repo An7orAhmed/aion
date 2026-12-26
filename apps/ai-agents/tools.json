@@ -44,6 +44,32 @@
     ],
     "words": "history memory last session"
   },
+  "search": {
+    "kind": "sense",
+    "does": "finds old AI chats by the words in them",
+    "api": "GET /api/runs/search",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Words to find",
+        "need": true
+      },
+      "project": {
+        "type": "project",
+        "does": "Only chats of this project"
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many results",
+        "default": 5
+      }
+    },
+    "example": {
+      "q": "relay diode",
+      "limit": 3
+    },
+    "words": "history past messages said chat log find"
+  },
   "start": {
     "kind": "act",
     "does": "starts another AI agent on a task",

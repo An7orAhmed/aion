@@ -72,6 +72,11 @@
         "type": "yes",
         "does": "Show the spoken words",
         "default": true
+      },
+      "words": {
+        "type": "yes",
+        "does": "Captions light up word by word, the time of a word is worked out from its length",
+        "default": false
       }
     },
     "example": {
