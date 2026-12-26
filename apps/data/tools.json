@@ -1,0 +1,150 @@
+{
+  "tables": {
+    "kind": "sense",
+    "does": "columns, types and sample rows of a data file",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, TSV, JSON, XLSX or SQLite file",
+        "need": true
+      }
+    },
+    "example": {
+      "file": "~/sales.csv"
+    },
+    "words": "csv excel schema columns profile"
+  },
+  "query": {
+    "kind": "sense",
+    "does": "reads a data file with SQL. CSV and JSON files are the table t",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, TSV, JSON, XLSX or SQLite file",
+        "need": true
+      },
+      "sql": {
+        "type": "text",
+        "does": "A SELECT",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "Most rows",
+        "default": 100
+      }
+    },
+    "example": {
+      "file": "~/sales.csv",
+      "sql": "select city, sum(total) as total from t group by city"
+    },
+    "words": "sql csv excel database filter group sum"
+  },
+  "stats": {
+    "kind": "sense",
+    "does": "mean, spread, quartiles and outliers of numbers",
+    "input": {
+      "values": {
+        "type": "numbers",
+        "does": "The numbers",
+        "need": true
+      }
+    },
+    "example": {
+      "values": "4,8,15,16,23,42"
+    },
+    "words": "average mean median deviation statistics"
+  },
+  "compare": {
+    "kind": "sense",
+    "does": "tests if two groups differ (Welch t test)",
+    "input": {
+      "a": {
+        "type": "numbers",
+        "does": "First group",
+        "need": true
+      },
+      "b": {
+        "type": "numbers",
+        "does": "Second group",
+        "need": true
+      }
+    },
+    "example": {
+      "a": "5.1,4.9,5.3,5.0",
+      "b": "5.8,6.1,5.9,6.0"
+    },
+    "words": "t test significance experiment p value statistics"
+  },
+  "fit": {
+    "kind": "sense",
+    "does": "straight line through points and how well it fits",
+    "input": {
+      "x": {
+        "type": "numbers",
+        "does": "x values",
+        "need": true
+      },
+      "y": {
+        "type": "numbers",
+        "does": "y values",
+        "need": true
+      }
+    },
+    "example": {
+      "x": "1,2,3,4",
+      "y": "2.1,3.9,6.2,7.8"
+    },
+    "words": "regression correlation trend forecast statistics"
+  },
+  "chart": {
+    "kind": "act",
+    "does": "saves a line, bar or scatter chart as SVG",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "Chart type",
+        "options": [
+          "line",
+          "bar",
+          "scatter"
+        ],
+        "default": "line"
+      },
+      "title": {
+        "type": "text",
+        "does": "Title",
+        "need": true
+      },
+      "labels": {
+        "type": "list",
+        "does": "Label or x value of each point",
+        "need": true
+      },
+      "series": {
+        "type": "object",
+        "does": "Name and its list of numbers",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "SVG file to write",
+        "need": true
+      }
+    },
+    "example": {
+      "kind": "bar",
+      "title": "Sales",
+      "labels": "Jan,Feb,Mar",
+      "series": {
+        "2026": [
+          4,
+          7,
+          5
+        ]
+      },
+      "out": "~/sales.svg"
+    },
+    "words": "graph plot svg"
+  }
+}

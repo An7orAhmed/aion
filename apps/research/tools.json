@@ -1,0 +1,122 @@
+{
+  "papers": {
+    "kind": "sense",
+    "does": "finds papers in all fields with citation counts",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "from": {
+        "type": "number",
+        "does": "First year"
+      },
+      "limit": {
+        "type": "number",
+        "does": "Lists up to this many",
+        "default": 8
+      },
+      "sort": {
+        "type": "choice",
+        "does": "Order",
+        "options": [
+          "relevance",
+          "cited",
+          "newest"
+        ],
+        "default": "relevance"
+      }
+    },
+    "example": {
+      "q": "buck converter efficiency",
+      "from": 2020
+    },
+    "words": "search article journal literature study openalex"
+  },
+  "preprints": {
+    "kind": "sense",
+    "does": "finds preprints on arXiv",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "Lists up to this many",
+        "default": 8
+      }
+    },
+    "example": {
+      "q": "small language model tool use"
+    },
+    "words": "arxiv paper search"
+  },
+  "paper": {
+    "kind": "sense",
+    "does": "title, authors, journal and abstract from a DOI",
+    "input": {
+      "doi": {
+        "type": "text",
+        "does": "DOI",
+        "need": true
+      }
+    },
+    "example": {
+      "doi": "10.1038/nature14539"
+    },
+    "words": "abstract article details"
+  },
+  "cite": {
+    "kind": "sense",
+    "does": "citation text of a DOI",
+    "input": {
+      "doi": {
+        "type": "text",
+        "does": "DOI",
+        "need": true
+      },
+      "style": {
+        "type": "choice",
+        "does": "Format",
+        "options": [
+          "bibtex",
+          "apa",
+          "ieee",
+          "vancouver",
+          "harvard-cite-them-right",
+          "chicago-author-date"
+        ],
+        "default": "apa"
+      }
+    },
+    "example": {
+      "doi": "10.1038/nature14539",
+      "style": "ieee"
+    },
+    "words": "citation reference bibliography bibtex"
+  },
+  "keep": {
+    "kind": "act",
+    "does": "adds a paper to a BibTeX file, no doubles",
+    "input": {
+      "doi": {
+        "type": "text",
+        "does": "DOI",
+        "need": true
+      },
+      "file": {
+        "type": "path",
+        "does": "File ending in .bib",
+        "need": true
+      }
+    },
+    "example": {
+      "doi": "10.1038/nature14539",
+      "file": "~/refs.bib"
+    },
+    "words": "save reference bibliography library"
+  }
+}

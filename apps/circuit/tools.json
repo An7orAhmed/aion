@@ -1,0 +1,101 @@
+{
+  "designs": {
+    "kind": "sense",
+    "does": "schematics and boards in a project",
+    "api": "GET /api/circuit/files",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Embedded/psu"
+    }
+  },
+  "parts": {
+    "kind": "sense",
+    "does": "finds symbols or footprints",
+    "api": "GET /api/circuit/parts",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Part name",
+        "need": true
+      },
+      "kind": {
+        "type": "choice",
+        "does": "What to find",
+        "options": [
+          "symbol",
+          "footprint"
+        ],
+        "default": "symbol"
+      }
+    },
+    "example": {
+      "q": "ne555"
+    },
+    "words": "component symbol footprint"
+  },
+  "shop": {
+    "kind": "sense",
+    "does": "price, stock and datasheet from LCSC",
+    "api": "GET /api/circuit/lcsc/search",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Part number or value",
+        "need": true
+      }
+    },
+    "example": {
+      "q": "ne555"
+    },
+    "words": "buy price stock datasheet component bom",
+    "keep": [
+      "code",
+      "model",
+      "brand",
+      "package",
+      "stock",
+      "min",
+      "prices",
+      "datasheet"
+    ]
+  },
+  "create": {
+    "kind": "act",
+    "does": "creates a circuit project folder",
+    "api": "POST /api/circuit/projects",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Folder name",
+        "need": true
+      },
+      "parent": {
+        "type": "path",
+        "does": "Parent folder",
+        "need": true
+      },
+      "kind": {
+        "type": "choice",
+        "does": "What it has",
+        "options": [
+          "sch",
+          "pcb",
+          "both",
+          "case"
+        ],
+        "default": "both"
+      }
+    },
+    "example": {
+      "name": "psu",
+      "parent": "~/MyWork/Embedded"
+    },
+    "words": "new schematic pcb"
+  }
+}

@@ -13,8 +13,9 @@ Runs at `http://localhost:9999` as a launchd user service.
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system |
-| `bin/` | `design.js`, `case.js`, `sketch.js`, `check.js` |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, parts, bench, images |
+| `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
+| `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
 Inside an app:
 
@@ -301,3 +302,26 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🧭 Axes | `ui/gizmo.js`: colored arrows and rings, kinds `axis0..2` and `ring0..2` in `startItemDrag()`. `ui/triad.js` is the axis ball |
 | 📏 Dimensions | `ui/dims.js`: case, item and part sizes, distance to the edges. Click writes through `editDim()`. Measure hover shows wall thickness |
 | 🖐️ Size | Handles on the case walls and top, `resizeShell()`. Panel labels scrub the number |
+
+## Phase 23: apps on demand, senses and hands
+
+| Area | How |
+|---|---|
+| 💤 Load on use | `"load": "demand"` in `app.json`. Server code loads on the first call under `api` or `sockets`, browser code on the first of `pages`, `acts` or `opens`. For large apps with routes and pages |
+| 🧱 Own process | `"host": "process"`. `core/host.js` starts `host-worker.js` on the first call, stops it after 2 idle minutes, at 512 MB or when a call hangs. The default for new apps. A code change is live on the next start, no service restart |
+| 🧰 Tools | `apps/<id>/tools.json`: `kind` (`sense` reads, `act` changes), `does`, `input`, `example`, `ask`, `words` for search. Current apps point to a route with `api`, `take`, `keep` and `find` shorten the answer. Own process apps export `tools` from `server/index.js` |
+| 🎛️ Gateway | `core/tools.js` checks the input, runs the tool, writes `~/.aion/logs/tools.jsonl`. Agents use `bin/aion.js`. Internal, no page: `apps/gateway` only has the routes and the approval popup |
+| 🔐 Approval | `"ask": true` waits for the user. It stops mistakes, it is not a wall: a program on this computer can still call the API directly |
+| 🗃️ Store | `createStore()` in `core/store.js` for app data in one JSON file: writes in turn, a broken file is never overwritten |
+| 🌐 Web | `core/web.js` for public sources, no key and no personal data in the request |
+
+New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, then `node bin/check.js`.
+
+## Next phases
+
+| Phase | What |
+|---|---|
+| 24 Safe work | Checkpoint and undo per AI run, check gate after a run, chat limits with a short handoff, budget stop |
+| 25 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 26 Memory and time | Search in run logs, scheduler for tools and AI runs |
+| 27 More apps | Deploy, uptime over time, Keychain vault |

@@ -1,6 +1,10 @@
 {
   "name": "Enclosure designer",
   "does": "3D printable cases around a board or on their own, 3MF and STL",
+  "load": "demand",
+  "api": [
+    "/api/case"
+  ],
   "order": 80,
   "server": "server/index.js",
   "styles": [

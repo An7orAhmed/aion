@@ -1,0 +1,163 @@
+{
+  "status": {
+    "kind": "sense",
+    "does": "branch, changed files and remotes",
+    "api": "GET /api/git",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    }
+  },
+  "diff": {
+    "kind": "sense",
+    "does": "changes in one file",
+    "api": "GET /api/git/diff",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "path": {
+        "type": "text",
+        "does": "File inside the project",
+        "need": true
+      },
+      "staged": {
+        "type": "yes",
+        "does": "Show the staged part"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "path": "README.md"
+    }
+  },
+  "log": {
+    "kind": "sense",
+    "does": "latest commits",
+    "api": "GET /api/git/log",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 20
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    },
+    "words": "history commits"
+  },
+  "commit": {
+    "kind": "act",
+    "does": "commits staged files, or everything with all=yes",
+    "api": "POST /api/git/commit",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "message": {
+        "type": "text",
+        "does": "Commit message",
+        "need": true
+      },
+      "all": {
+        "type": "yes",
+        "does": "Stage everything first"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "message": "fix: login",
+      "all": "yes"
+    }
+  },
+  "branch": {
+    "kind": "act",
+    "does": "creates a branch and switches to it",
+    "api": "POST /api/git/branch",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "name": {
+        "type": "text",
+        "does": "Branch name",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "name": "dev"
+    }
+  },
+  "switch": {
+    "kind": "act",
+    "does": "switches to an existing branch",
+    "api": "POST /api/git/checkout",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "branch": {
+        "type": "text",
+        "does": "Branch name",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "branch": "dev"
+    },
+    "words": "checkout"
+  },
+  "pull": {
+    "kind": "act",
+    "does": "gets new commits, fast forward only",
+    "api": "POST /api/git/pull",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    }
+  },
+  "push": {
+    "kind": "act",
+    "does": "sends commits to the remote",
+    "api": "POST /api/git/push",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    },
+    "ask": true
+  }
+}

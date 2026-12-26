@@ -1,0 +1,14 @@
+{
+  "name": "Gateway",
+  "does": "runs the tools of every app and asks the user before risky ones",
+  "internal": true,
+  "order": 15,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/gateway.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

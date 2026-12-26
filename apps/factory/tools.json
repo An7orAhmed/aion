@@ -1,0 +1,325 @@
+{
+  "oee": {
+    "kind": "sense",
+    "does": "machine effectiveness from time and counts",
+    "input": {
+      "planned": {
+        "type": "number",
+        "does": "Planned minutes",
+        "need": true
+      },
+      "stopped": {
+        "type": "number",
+        "does": "Minutes lost",
+        "default": 0
+      },
+      "cycle": {
+        "type": "number",
+        "does": "Ideal seconds per piece",
+        "need": true
+      },
+      "made": {
+        "type": "number",
+        "does": "Pieces made",
+        "need": true
+      },
+      "bad": {
+        "type": "number",
+        "does": "Bad pieces",
+        "default": 0
+      }
+    },
+    "example": {
+      "planned": 480,
+      "stopped": 45,
+      "cycle": 30,
+      "made": 800,
+      "bad": 12
+    },
+    "words": "machine production effectiveness"
+  },
+  "reorder": {
+    "kind": "sense",
+    "does": "when to buy and how many",
+    "input": {
+      "yearly": {
+        "type": "number",
+        "does": "Units used per year",
+        "need": true
+      },
+      "order": {
+        "type": "number",
+        "does": "Cost of one order",
+        "need": true
+      },
+      "holding": {
+        "type": "number",
+        "does": "Cost to keep one unit for a year",
+        "need": true
+      },
+      "lead": {
+        "type": "number",
+        "does": "Delivery days",
+        "need": true
+      },
+      "deviation": {
+        "type": "number",
+        "does": "Standard deviation of daily use",
+        "default": 0
+      },
+      "service": {
+        "type": "choice",
+        "does": "Wanted service level in percent",
+        "options": [
+          "90",
+          "95",
+          "98",
+          "99"
+        ],
+        "default": "95"
+      }
+    },
+    "example": {
+      "yearly": 5000,
+      "order": 500,
+      "holding": 4,
+      "lead": 14,
+      "deviation": 5
+    },
+    "words": "stock inventory purchase eoq supply"
+  },
+  "capability": {
+    "kind": "sense",
+    "does": "Cp and Cpk of measured values",
+    "input": {
+      "values": {
+        "type": "numbers",
+        "does": "Measurements in time order",
+        "need": true
+      },
+      "low": {
+        "type": "number",
+        "does": "Lower limit"
+      },
+      "high": {
+        "type": "number",
+        "does": "Upper limit"
+      }
+    },
+    "example": {
+      "values": "9.98,10.01,10.02,9.99,10.00,10.03",
+      "low": 9.9,
+      "high": 10.1
+    },
+    "words": "quality process cpk spc"
+  },
+  "control": {
+    "kind": "sense",
+    "does": "control limits and points that are out",
+    "input": {
+      "values": {
+        "type": "numbers",
+        "does": "Measurements in time order",
+        "need": true
+      }
+    },
+    "example": {
+      "values": "10,10.2,9.9,10.1,12,10"
+    },
+    "words": "spc quality chart limits"
+  },
+  "pareto": {
+    "kind": "sense",
+    "does": "which few causes make most of the problems",
+    "input": {
+      "counts": {
+        "type": "object",
+        "does": "Cause and count",
+        "need": true
+      }
+    },
+    "example": {
+      "counts": {
+        "solder": 42,
+        "scratch": 11,
+        "missing part": 7
+      }
+    },
+    "words": "defect causes quality"
+  },
+  "line": {
+    "kind": "sense",
+    "does": "takt time and how many stations a line needs",
+    "input": {
+      "minutes": {
+        "type": "number",
+        "does": "Working minutes per day",
+        "need": true
+      },
+      "demand": {
+        "type": "number",
+        "does": "Pieces per day",
+        "need": true
+      },
+      "steps": {
+        "type": "object",
+        "does": "Step and its seconds, in order",
+        "need": true
+      }
+    },
+    "example": {
+      "minutes": 480,
+      "demand": 400,
+      "steps": {
+        "solder": 60,
+        "test": 45,
+        "pack": 20
+      }
+    },
+    "words": "takt balance station production"
+  },
+  "bom": {
+    "kind": "sense",
+    "does": "cost of a build from a parts list file",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV with quantity and price columns",
+        "need": true
+      },
+      "build": {
+        "type": "number",
+        "does": "How many products",
+        "default": 1
+      },
+      "spare": {
+        "type": "number",
+        "does": "Extra percent",
+        "default": 0
+      }
+    },
+    "example": {
+      "file": "~/bom.csv",
+      "build": 100
+    },
+    "words": "cost bill of materials price"
+  },
+  "add": {
+    "kind": "act",
+    "does": "writes a record: work order, defect, test, maintenance or action",
+    "input": {
+      "type": {
+        "type": "choice",
+        "does": "What it is",
+        "need": true,
+        "options": [
+          "order",
+          "defect",
+          "test",
+          "maintenance",
+          "action"
+        ]
+      },
+      "title": {
+        "type": "text",
+        "does": "Short title",
+        "need": true
+      },
+      "product": {
+        "type": "text",
+        "does": "Product or machine"
+      },
+      "quantity": {
+        "type": "number",
+        "does": "How many"
+      },
+      "serial": {
+        "type": "text",
+        "does": "Serial or batch number"
+      },
+      "owner": {
+        "type": "text",
+        "does": "Who does it"
+      },
+      "due": {
+        "type": "text",
+        "does": "Date like 2027-01-31"
+      },
+      "note": {
+        "type": "text",
+        "does": "Cause, result or details"
+      }
+    },
+    "example": {
+      "type": "defect",
+      "title": "Cold joint on U3",
+      "product": "PSU",
+      "quantity": 3
+    },
+    "words": "work order defect test maintenance record quality"
+  },
+  "records": {
+    "kind": "sense",
+    "does": "finds records and counts them",
+    "input": {
+      "type": {
+        "type": "choice",
+        "does": "Only this kind",
+        "options": [
+          "order",
+          "defect",
+          "test",
+          "maintenance",
+          "action"
+        ]
+      },
+      "state": {
+        "type": "choice",
+        "does": "Only this state",
+        "options": [
+          "open",
+          "working",
+          "done"
+        ]
+      },
+      "text": {
+        "type": "text",
+        "does": "Words in the record"
+      }
+    },
+    "example": {
+      "type": "defect",
+      "state": "open"
+    },
+    "words": "work order defect test maintenance quality list"
+  },
+  "update": {
+    "kind": "act",
+    "does": "changes the state or note of a record",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Record id",
+        "need": true
+      },
+      "state": {
+        "type": "choice",
+        "does": "New state",
+        "options": [
+          "open",
+          "working",
+          "done"
+        ]
+      },
+      "note": {
+        "type": "text",
+        "does": "Text to add"
+      }
+    },
+    "example": {
+      "id": "D-1",
+      "state": "done"
+    },
+    "words": "work order defect close finish"
+  }
+}

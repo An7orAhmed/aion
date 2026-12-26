@@ -14,6 +14,8 @@
 - **Project panel**: run dev commands, browse and edit files, Git, logs, AI runs, tasks and disk cleanup.
 - **Circuit and enclosure**: draw the board, then build a 3D printable case around it. Guide the AI or edit by hand, export 3MF and STL.
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
+- **Built in skills**: Engineering, Factory, Data, Documents, Research, Medical, Teaching, Memory, Network, Security, Parts, Test bench and Images. All work inside AION, just ask. They start when used and sleep when idle.
+- **Senses and hands**: agents read and change things through one command, `node bin/aion.js`. Risky steps ask you first.
 - **AI runs**: many at once in any project. Reply, stop, attach files and images.
 - **Business**: orders, products, channels and goals, with AION as the advisor.
 - **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift, and Android.

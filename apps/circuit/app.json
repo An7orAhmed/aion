@@ -1,6 +1,16 @@
 {
   "name": "Circuit designer",
   "does": "schematics, PCBs, parts, Gerber, BOM and KiCad export",
+  "load": "demand",
+  "api": [
+    "/api/circuit"
+  ],
+  "pages": [
+    "design"
+  ],
+  "acts": [
+    "ppDesign"
+  ],
   "order": 70,
   "server": "server/index.js",
   "ui": "ui/index.js",

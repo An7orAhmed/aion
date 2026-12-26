@@ -1,0 +1,70 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "finds notes by words",
+    "api": "GET /api/notes",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Words in the note"
+      }
+    },
+    "example": {
+      "q": "motor"
+    },
+    "take": "notes",
+    "words": "search find"
+  },
+  "read": {
+    "kind": "sense",
+    "does": "reads one note",
+    "api": "GET /api/notes/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Note file name",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "ideas.md"
+    }
+  },
+  "write": {
+    "kind": "act",
+    "does": "creates or replaces a note in Markdown",
+    "api": "PUT /api/notes/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "File name ending in .md",
+        "need": true
+      },
+      "content": {
+        "type": "text",
+        "does": "Markdown, first line is the title",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "ideas.md",
+      "content": "# Ideas"
+    },
+    "words": "save create"
+  },
+  "delete": {
+    "kind": "act",
+    "does": "moves a note to the trash",
+    "api": "DELETE /api/notes/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Note file name",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "ideas.md"
+    }
+  }
+}

@@ -293,6 +293,22 @@ export function bindPicker(root) {
 
 export const pages = {}
 
+const loads = new Map()
+
+export function loadApp({ id, ui }) {
+  if (!ui) return Promise.resolve()
+  if (!loads.has(id)) loads.set(id, import(`/apps/${id}/${ui}`).catch(error => {
+    loads.delete(id)
+    throw error
+  }))
+  return loads.get(id)
+}
+
+export async function loadOwner(kind, name) {
+  const app = state.apps.find(item => item.load === 'demand' && item[kind]?.includes(name))
+  if (app) await loadApp(app)
+}
+
 export const nav = { route: () => {} }
 
 document.addEventListener('click', e => {

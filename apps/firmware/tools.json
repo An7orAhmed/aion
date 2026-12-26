@@ -1,0 +1,109 @@
+{
+  "ports": {
+    "kind": "sense",
+    "does": "serial ports with a board connected",
+    "api": "GET /api/serial/ports",
+    "words": "usb uart"
+  },
+  "open": {
+    "kind": "act",
+    "does": "opens a serial port and starts to record it",
+    "api": "POST /api/serial",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "port": {
+        "type": "text",
+        "does": "Port id from firmware.ports",
+        "need": true
+      },
+      "baud": {
+        "type": "number",
+        "does": "Speed",
+        "default": 115200
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Embedded/blink",
+      "port": "/dev/cu.usbserial-10"
+    },
+    "words": "uart monitor"
+  },
+  "sessions": {
+    "kind": "sense",
+    "does": "open serial ports",
+    "api": "GET /api/serial"
+  },
+  "log": {
+    "kind": "sense",
+    "does": "what the board sent",
+    "api": "GET /api/serial/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Session id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "s1"
+    },
+    "words": "serial read uart monitor",
+    "text": "chunks"
+  },
+  "send": {
+    "kind": "act",
+    "does": "sends text to the board",
+    "api": "POST /api/serial/:id/write",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Session id",
+        "need": true
+      },
+      "text": {
+        "type": "text",
+        "does": "Text to send",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "s1",
+      "text": "status"
+    },
+    "words": "serial write uart"
+  },
+  "reset": {
+    "kind": "act",
+    "does": "resets the board",
+    "api": "POST /api/serial/:id/reset",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Session id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "s1"
+    }
+  },
+  "close": {
+    "kind": "act",
+    "does": "closes the port",
+    "api": "POST /api/serial/:id/close",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Session id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "s1"
+    }
+  }
+}

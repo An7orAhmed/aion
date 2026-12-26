@@ -516,3 +516,31 @@
 - [x] Write, split and read views, format bar, list continue, clickable checklists
 - [x] Markdown: nested lists, table alignment, code colors, local images, bare links, escapes
 - [x] New note and Open in Notepad in the canvas, Files and Media menus, taskbar button
+
+## Apps on demand, senses and hands
+- [x] Business, Circuit, Enclosure, Kaggle, Devices, Firmware and Notepad load on first use
+- [x] New apps run in their own process and stop when idle
+- [x] Tool gateway with `sense` and `act` tools, input checks, search, activity log
+- [x] Approval before push, publish, Kaggle runs and new AI runs
+- [x] Tools stay internal: no Apps page, only the approval popup
+- [x] New apps: Engineering, Factory, Data, Documents, Research, Medical, Teaching
+- [x] Memory: search, project brief, save a lesson
+- [x] Network, Security, Parts stock with BOM check, Test bench with yield, Images
+- [x] First test suite, `bin/check.js` checks tools and wake paths
+- [ ] Try the serial, phone, Daraz and Kaggle tools with real hardware and accounts
+- [ ] Remove idle Circuit, Business and Kaggle code from memory, they stay until a restart
+
+## Next: safe work
+- [ ] Checkpoint and undo per AI run
+- [ ] Check gate: build, test, ERC or DRC before "done"
+- [ ] Chat limits with a short handoff, budget stop
+
+## Next: small models
+- [ ] Step runner, model scores, model pick by task
+
+## Next: memory and time
+- [ ] Search in run logs
+- [ ] Scheduler for tools and AI runs
+
+## Next: more apps
+- [ ] Deploy, uptime over time, Keychain vault

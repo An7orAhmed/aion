@@ -1,0 +1,246 @@
+import crypto from 'node:crypto'
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { readManifests } from './apps.js'
+import { DATA_DIR, atomicWrite, expand, httpError, isSecret, tilde } from './files.js'
+import { callHost } from './host.js'
+import { callRoute } from './http.js'
+import { broadcast } from './ws.js'
+
+const APPS = new URL('../apps/', import.meta.url)
+const LOG_FILE = path.join(DATA_DIR, 'logs', 'tools.jsonl')
+const OUT_DIR = path.join(DATA_DIR, 'tmp', 'tools')
+const LOG_MAX = 2 * 1024 * 1024
+const APPROVAL_MS = 30 * 60 * 1000
+const KEEP_MS = 10 * 60 * 1000
+const CLIP = 300
+const YES = new Set(['true', 'yes', '1', 'on'])
+const NO = new Set(['false', 'no', '0', 'off'])
+const HIDDEN = /token|password|secret|key$/i
+const approvals = new Map()
+
+async function toolsOf(app) {
+  const text = await fsp.readFile(new URL(`${app.id}/tools.json`, APPS), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return '{}'
+    throw error
+  })
+  return Object.entries(JSON.parse(text)).map(([name, spec]) => ({ input: {}, ...spec, id: `${app.id}.${name}`, name, app }))
+}
+
+export const allTools = async () => (await Promise.all((await readManifests()).map(toolsOf))).flat()
+
+const words = text => String(text || '').toLowerCase().match(/[a-z0-9]+/g) || []
+
+function score(tool, wanted) {
+  const strong = words(`${tool.id} ${tool.words || ''}`)
+  const weak = words(`${tool.does} ${tool.app.name} ${tool.app.group || ''} ${Object.keys(tool.input).join(' ')}`)
+  const near = (list, word) => list.some(item => item === word || word.length > 3 && item.length > 3 && (item.startsWith(word) || word.startsWith(item)))
+  return wanted.reduce((sum, word) => sum + (near(strong, word) ? 3 : near(weak, word) ? 1 : 0), 0)
+}
+
+const brief = ({ id, kind, does, ask }) => ({ id, kind, does, ...(ask ? { ask: true } : {}) })
+
+export async function findTools(query) {
+  const tools = await allTools()
+  const wanted = words(query)
+  if (!wanted.length) return tools.map(brief)
+  return tools.map(tool => ({ tool, points: score(tool, wanted) })).filter(({ points }) => points).sort((a, b) => b.points - a.points).slice(0, 8).map(({ tool }) => brief(tool))
+}
+
+const quote = value => {
+  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  return /^[\w./~:@%+,-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`
+}
+const usage = tool => [tool.id, ...Object.entries(tool.example || {}).map(([key, value]) => `${key}=${quote(value)}`)].join(' ')
+
+export async function toolInfo(id) {
+  const tools = await allTools()
+  const tool = tools.find(item => item.id === id)
+  if (tool) return { ...brief(tool), input: tool.input, example: usage(tool) }
+  const near = (await findTools(id)).map(item => item.id)
+  throw httpError(404, `No tool ${id}.${near.length ? ` Did you mean: ${near.join(', ')}` : ''}`)
+}
+
+const parse = (value, wanted) => {
+  if (typeof value !== 'string') return value
+  try {
+    return JSON.parse(value)
+  } catch {
+    if (wanted === 'list') return value.split(',').map(item => item.trim()).filter(Boolean)
+    throw new Error('must be JSON')
+  }
+}
+
+const READERS = {
+  text: value => typeof value === 'object' ? JSON.stringify(value) : String(value),
+  number: value => {
+    if (value === '' || !Number.isFinite(Number(value))) throw new Error('must be a number')
+    return Number(value)
+  },
+  yes: value => {
+    const word = String(value).toLowerCase()
+    if (!YES.has(word) && !NO.has(word)) throw new Error('must be yes or no')
+    return YES.has(word)
+  },
+  path: value => {
+    const full = expand(String(value))
+    if (!path.isAbsolute(full)) throw new Error('must be a full path or start with ~')
+    if (isSecret(full)) throw new Error('is a protected file')
+    return path.resolve(full)
+  },
+  project: value => tilde(READERS.path(value)),
+  list: value => {
+    const list = parse(value, 'list')
+    return Array.isArray(list) ? list : [list]
+  },
+  numbers: value => {
+    const list = (Array.isArray(value) ? value : String(value).replace(/[[\]]/g, '').split(/[\s,;]+/).filter(Boolean)).map(Number)
+    if (!list.length || list.some(item => !Number.isFinite(item))) throw new Error('must be a list of numbers')
+    return list
+  },
+  object: value => parse(value)
+}
+
+export const INPUT_TYPES = new Set([...Object.keys(READERS), 'choice'])
+
+function readInput(tool, input = {}) {
+  const problems = []
+  const out = {}
+  for (const key of Object.keys(input)) if (!Object.hasOwn(tool.input, key)) problems.push(`"${key}" is not an input`)
+  for (const [key, spec] of Object.entries(tool.input)) {
+    const value = input[key]
+    if (value === undefined || value === null || value === '') {
+      if (spec.default !== undefined) out[key] = spec.default
+      else if (spec.need) problems.push(`"${key}" is missing: ${spec.does}`)
+      continue
+    }
+    try {
+      out[key] = spec.type === 'choice' ? String(value) : READERS[spec.type](value)
+      if (spec.type === 'choice' && !spec.options.includes(out[key])) throw new Error(`must be one of ${spec.options.join(', ')}`)
+    } catch (error) {
+      problems.push(`"${key}" ${error.message}`)
+    }
+  }
+  if (problems.length) throw httpError(400, `${problems.join('. ')}. Inputs: ${Object.keys(tool.input).join(', ') || 'none'}. Example: ${usage(tool)}`)
+  return out
+}
+
+const dig = (value, place) => place.split('.').reduce((at, key) => at?.[key], value)
+
+function trim(value, { take, keep, find }, input) {
+  const list = take ? dig(value, take) : value
+  const found = find ? list.find(item => item[find.key] === input[find.input]) : list
+  if (find && !found) throw httpError(404, `Nothing found for ${input[find.input]}`)
+  if (!keep) return found
+  const pick = item => item && typeof item === 'object' ? Object.fromEntries(keep.map(place => [place.split('.').pop(), dig(item, place)]).filter(([, part]) => part !== undefined)) : item
+  return Array.isArray(found) ? found.map(pick) : pick(found)
+}
+
+async function saveRaw({ data, type }, tool) {
+  if (!Buffer.isBuffer(data)) return String(data)
+  const file = path.join(OUT_DIR, `${tool.id}-${Date.now()}.${type.split('/')[1].split(/[;+]/)[0]}`)
+  await atomicWrite(file, data)
+  return { file }
+}
+
+async function runRoute(tool, input) {
+  const [method, pattern] = tool.api.split(' ')
+  const rest = { ...tool.fixed, ...input }
+  if (tool.find) delete rest[tool.find.input]
+  const pathname = pattern.replace(/:(\w+)/g, (all, key) => {
+    const value = rest[key]
+    delete rest[key]
+    return encodeURIComponent(value)
+  })
+  const query = Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, value === true ? '1' : value === false ? '' : String(value)]))
+  const out = await callRoute(method, pathname, method === 'GET' ? { query } : { body: rest })
+  if (out?.__raw) return saveRaw(out.__raw, tool)
+  return tool.text ? Buffer.concat(out[tool.text].map(({ d }) => Buffer.from(d, 'base64'))).toString('utf8') : out
+}
+
+const clip = value => {
+  const text = typeof value === 'string' ? value : JSON.stringify(value) ?? ''
+  return text.length > CLIP ? `${text.slice(0, CLIP)}…` : text
+}
+const safe = input => Object.fromEntries(Object.entries(input || {}).map(([key, value]) => [key, HIDDEN.test(key) ? 'hidden' : clip(value)]))
+
+async function log(entry) {
+  await fsp.mkdir(path.dirname(LOG_FILE), { recursive: true })
+  const stat = await fsp.stat(LOG_FILE).catch(() => null)
+  if (stat?.size > LOG_MAX) await fsp.rename(LOG_FILE, `${LOG_FILE}.1`)
+  await fsp.appendFile(LOG_FILE, `${JSON.stringify(entry)}\n`, { mode: 0o600 })
+}
+
+async function perform(tool, input, by) {
+  const at = Date.now()
+  const done = (ok, error) => log({ at, tool: tool.id, kind: tool.kind, by, ok, ms: Date.now() - at, input: safe(input), ...(error ? { error: clip(error) } : {}) }).catch(console.error)
+  try {
+    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined }) : await runRoute(tool, input)
+    done(true)
+    return trim(raw, tool, input)
+  } catch (error) {
+    done(false, error.message)
+    throw error
+  }
+}
+
+const publicApproval = ({ id, tool, does, input, by, at, status, result, error }) => ({ id, tool, does, input, by, at, status, result, error })
+const announce = item => broadcast({ type: 'approval', approval: { ...publicApproval(item), input: safe(item.input), result: undefined } })
+
+function askUser(tool, input, by) {
+  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: tool.does, input, by, at: Date.now(), status: 'waiting' }
+  item.finished = new Promise(resolve => {
+    item.finish = async allow => {
+      clearTimeout(item.timer)
+      item.status = allow ? 'running' : 'declined'
+      announce(item)
+      if (allow) {
+        try {
+          item.result = await perform(tool, input, by)
+          item.status = 'done'
+        } catch (error) {
+          item.error = error.message
+          item.status = 'failed'
+        }
+        announce(item)
+      } else log({ at: Date.now(), tool: tool.id, kind: tool.kind, by, ok: false, ms: 0, input: safe(input), error: 'Declined' }).catch(console.error)
+      setTimeout(() => approvals.delete(item.id), KEEP_MS).unref()
+      resolve()
+    }
+  })
+  item.timer = setTimeout(() => item.finish(false), APPROVAL_MS).unref()
+  approvals.set(item.id, item)
+  announce(item)
+  return item
+}
+
+const approvalOf = id => {
+  const item = approvals.get(id)
+  if (!item) throw httpError(404, 'This approval is gone')
+  return item
+}
+
+export const listApprovals = () => [...approvals.values()].filter(({ status }) => status === 'waiting').map(item => ({ ...publicApproval(item), input: safe(item.input) }))
+
+export async function waitApproval(id, seconds = 0) {
+  const item = approvalOf(id)
+  let timer
+  if (seconds > 0) await Promise.race([item.finished, new Promise(resolve => (timer = setTimeout(resolve, Math.min(seconds, 50) * 1000)))])
+  clearTimeout(timer)
+  return publicApproval(item)
+}
+
+export function decide(id, allow) {
+  const item = approvalOf(id)
+  if (item.status !== 'waiting') throw httpError(409, `Already ${item.status}`)
+  item.finish(Boolean(allow))
+  return { ok: true }
+}
+
+export async function runTool(id, input, { by = 'agent' } = {}) {
+  await toolInfo(id)
+  const tool = (await allTools()).find(item => item.id === id)
+  const ready = readInput(tool, input)
+  if (tool.ask) return { approval: askUser(tool, ready, by).id }
+  return { result: await perform(tool, ready, by) }
+}

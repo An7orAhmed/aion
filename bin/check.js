@@ -43,5 +43,42 @@ for (const [id, manifest] of Object.entries(manifests)) {
   }
 }
 
+const ROUTE = /route\('(\w+)', '([^']+)'/g
+const routesOf = id => {
+  const file = path.join(ROOT, 'apps', id, 'server', 'index.js')
+  return fs.existsSync(file) ? [...fs.readFileSync(file, 'utf8').matchAll(ROUTE)].map(([, method, route]) => `${method} ${route}`) : []
+}
+const shapeOf = route => route.replace(/:\w+/g, ':')
+const allRoutes = new Set(Object.keys(manifests).flatMap(routesOf).map(shapeOf))
+const fits = route => allRoutes.has(shapeOf(route)) || [...allRoutes].some(known => known.endsWith('/:') && route.startsWith(known.slice(0, -1)))
+const TYPES = new Set(['text', 'number', 'yes', 'path', 'project', 'list', 'numbers', 'object', 'choice'])
+
+for (const [id, manifest] of Object.entries(manifests)) {
+  if (manifest.load === 'demand') {
+    for (const route of routesOf(id)) if (!(manifest.api || []).some(prefix => `${route.split(' ')[1]}/`.startsWith(`${prefix}/`))) problems.push(`${id}: ${route} is not under "api", it never wakes the app`)
+  }
+  const file = path.join(ROOT, 'apps', id, 'tools.json')
+  if (!fs.existsSync(file)) {
+    if (manifest.host === 'process') problems.push(`${id}: add tools.json`)
+    continue
+  }
+  const tools = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const code = manifest.host === 'process' ? (await import(path.join(ROOT, 'apps', id, manifest.server))).tools : null
+  for (const [name, { kind, does, api, input = {}, example = {} }] of Object.entries(tools)) {
+    const say = text => problems.push(`${id}.${name}: ${text}`)
+    if (!['sense', 'act'].includes(kind)) say('kind must be sense or act')
+    if (!does) say('add "does"')
+    if (code ? !code[name] : !api || !fits(api)) say(code ? 'no code' : `no route ${api}`)
+    for (const [key, spec] of Object.entries(input)) {
+      if (!TYPES.has(spec.type)) say(`${key} has a bad type`)
+      if (!spec.does) say(`${key} needs "does"`)
+      if (spec.type === 'choice' && !spec.options?.length) say(`${key} needs options`)
+      if (spec.need && example[key] === undefined) say(`the example needs ${key}`)
+    }
+    for (const key of Object.keys(example)) if (!input[key]) say(`the example has ${key}, it is not an input`)
+  }
+  for (const name of Object.keys(code || {})) if (!tools[name]) problems.push(`${id}.${name}: code without an entry in tools.json`)
+}
+
 console.log(problems.join('\n') || `${Object.keys(manifests).length} apps, all fine`)
 process.exitCode = problems.length ? 1 : 0

@@ -1,0 +1,122 @@
+{
+  "read": {
+    "kind": "sense",
+    "does": "text of a PDF, Word, Excel, PowerPoint, image or text file",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "The file",
+        "need": true
+      },
+      "from": {
+        "type": "number",
+        "does": "First character, for long files",
+        "default": 0
+      },
+      "size": {
+        "type": "number",
+        "does": "How many characters",
+        "default": 8000
+      },
+      "language": {
+        "type": "text",
+        "does": "Scan language, like eng or ben",
+        "default": "eng"
+      }
+    },
+    "example": {
+      "file": "~/datasheet.pdf"
+    },
+    "words": "pdf docx word excel pptx ocr scan image text",
+    "seconds": 170
+  },
+  "find": {
+    "kind": "sense",
+    "does": "lines with certain words in a document, with page",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "The file",
+        "need": true
+      },
+      "words": {
+        "type": "text",
+        "does": "Words to find",
+        "need": true
+      },
+      "language": {
+        "type": "text",
+        "does": "Scan language",
+        "default": "eng"
+      }
+    },
+    "example": {
+      "file": "~/datasheet.pdf",
+      "words": "absolute maximum"
+    },
+    "words": "search pdf datasheet",
+    "seconds": 170
+  },
+  "write": {
+    "kind": "act",
+    "does": "makes a PDF or web page from Markdown",
+    "input": {
+      "markdown": {
+        "type": "text",
+        "does": "The content",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "File ending in .pdf or .html",
+        "need": true
+      },
+      "title": {
+        "type": "text",
+        "does": "Title",
+        "default": "Document"
+      }
+    },
+    "example": {
+      "markdown": "# Report",
+      "out": "~/report.pdf"
+    },
+    "words": "pdf report create export print letter",
+    "seconds": 60
+  },
+  "sheet": {
+    "kind": "act",
+    "does": "makes an Excel file from rows",
+    "input": {
+      "rows": {
+        "type": "list",
+        "does": "List of rows, the first is the header",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "File ending in .xlsx",
+        "need": true
+      },
+      "name": {
+        "type": "text",
+        "does": "Sheet name",
+        "default": "Sheet1"
+      }
+    },
+    "example": {
+      "rows": [
+        [
+          "Part",
+          "Qty"
+        ],
+        [
+          "NE555",
+          10
+        ]
+      ],
+      "out": "~/parts.xlsx"
+    },
+    "words": "excel xlsx spreadsheet table export"
+  }
+}

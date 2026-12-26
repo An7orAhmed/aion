@@ -1,0 +1,10 @@
+{
+  "name": "Data",
+  "does": "SQL on CSV, JSON, Excel and SQLite files, statistics and charts",
+  "order": 112,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "documents"
+  ]
+}

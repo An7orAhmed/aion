@@ -1,0 +1,167 @@
+{
+  "summary": {
+    "kind": "sense",
+    "does": "revenue, profit, orders and stock warnings",
+    "api": "GET /api/business",
+    "input": {
+      "days": {
+        "type": "number",
+        "does": "How many days back",
+        "default": 30
+      }
+    },
+    "example": {
+      "days": 30
+    },
+    "take": "summary",
+    "words": "sales money report"
+  },
+  "products": {
+    "kind": "sense",
+    "does": "products with price and stock",
+    "api": "GET /api/business",
+    "take": "products",
+    "words": "stock inventory"
+  },
+  "orders": {
+    "kind": "sense",
+    "does": "sales in AION",
+    "api": "GET /api/business",
+    "input": {
+      "days": {
+        "type": "number",
+        "does": "How many days back",
+        "default": 30
+      }
+    },
+    "example": {
+      "days": 30
+    },
+    "take": "sales",
+    "words": "sales"
+  },
+  "customers": {
+    "kind": "sense",
+    "does": "customer list",
+    "api": "GET /api/business",
+    "take": "customers"
+  },
+  "tasks": {
+    "kind": "sense",
+    "does": "business tasks",
+    "api": "GET /api/business",
+    "take": "tasks"
+  },
+  "stock": {
+    "kind": "act",
+    "does": "adds to or takes from the stock of a product",
+    "api": "POST /api/business/products/:id/stock",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Product id",
+        "need": true
+      },
+      "delta": {
+        "type": "number",
+        "does": "Change, like 10 or -2",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "abc",
+      "delta": -2
+    },
+    "words": "inventory"
+  },
+  "task": {
+    "kind": "act",
+    "does": "adds a business task",
+    "api": "POST /api/business/tasks",
+    "input": {
+      "text": {
+        "type": "text",
+        "does": "The task",
+        "need": true
+      },
+      "due": {
+        "type": "text",
+        "does": "Date like 2027-01-31"
+      }
+    },
+    "example": {
+      "text": "Call supplier"
+    },
+    "words": "todo"
+  },
+  "daraz-orders": {
+    "kind": "sense",
+    "does": "orders from Daraz",
+    "api": "GET /api/business/daraz/orders",
+    "input": {
+      "days": {
+        "type": "number",
+        "does": "How many days back",
+        "default": 30
+      },
+      "status": {
+        "type": "text",
+        "does": "Order status"
+      }
+    },
+    "example": {
+      "days": 7
+    }
+  },
+  "daraz-products": {
+    "kind": "sense",
+    "does": "listings on Daraz",
+    "api": "GET /api/business/daraz/products",
+    "input": {
+      "search": {
+        "type": "text",
+        "does": "Words"
+      }
+    },
+    "example": {
+      "search": "module"
+    }
+  },
+  "daraz-reviews": {
+    "kind": "sense",
+    "does": "customer reviews on Daraz",
+    "api": "GET /api/business/daraz/reviews",
+    "input": {
+      "days": {
+        "type": "number",
+        "does": "How many days back",
+        "default": 90
+      }
+    },
+    "example": {
+      "days": 90
+    }
+  },
+  "daraz-reply": {
+    "kind": "act",
+    "does": "sends a chat message to a Daraz customer",
+    "api": "POST /api/business/daraz/im/send",
+    "input": {
+      "sessionId": {
+        "type": "text",
+        "does": "Chat session id",
+        "need": true
+      },
+      "text": {
+        "type": "text",
+        "does": "Message",
+        "need": true
+      }
+    },
+    "example": {
+      "sessionId": "123",
+      "text": "Shipped today"
+    },
+    "ask": true
+  }
+}

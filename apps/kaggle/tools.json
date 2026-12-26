@@ -1,0 +1,80 @@
+{
+  "status": {
+    "kind": "sense",
+    "does": "account and command line state",
+    "api": "GET /api/kaggle/status"
+  },
+  "search": {
+    "kind": "sense",
+    "does": "finds datasets, models or competitions",
+    "api": "GET /api/kaggle/search",
+    "input": {
+      "type": {
+        "type": "choice",
+        "does": "What to find",
+        "options": [
+          "datasets",
+          "models",
+          "competitions"
+        ],
+        "default": "datasets"
+      },
+      "q": {
+        "type": "text",
+        "does": "Words",
+        "need": true
+      }
+    },
+    "example": {
+      "q": "battery"
+    },
+    "words": "dataset"
+  },
+  "project": {
+    "kind": "sense",
+    "does": "notebook settings, sources and last run",
+    "api": "GET /api/kaggle/project",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/ML/battery"
+    }
+  },
+  "run": {
+    "kind": "act",
+    "does": "runs the notebook on Kaggle",
+    "api": "POST /api/kaggle/run",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/ML/battery"
+    },
+    "ask": true,
+    "words": "gpu train"
+  },
+  "output": {
+    "kind": "act",
+    "does": "downloads the result of the last run",
+    "api": "POST /api/kaggle/output",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/ML/battery"
+    }
+  }
+}

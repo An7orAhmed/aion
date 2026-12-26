@@ -1,0 +1,7 @@
+{
+  "name": "Documents",
+  "does": "reads PDF, Word, Excel, PowerPoint and scans, writes PDF, web pages and Excel files",
+  "order": 66,
+  "host": "process",
+  "server": "server/index.js"
+}

@@ -1,0 +1,49 @@
+{
+  "disk": {
+    "kind": "sense",
+    "does": "what can be cleaned and how big it is",
+    "api": "GET /api/cleaner",
+    "words": "space cleanup storage",
+    "keep": [
+      "disk",
+      "targets"
+    ]
+  },
+  "job": {
+    "kind": "sense",
+    "does": "state and log of a background job",
+    "api": "GET /api/jobs/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Job id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "1"
+    },
+    "words": "install progress"
+  },
+  "trash": {
+    "kind": "sense",
+    "does": "deleted items that can come back",
+    "api": "GET /api/trash"
+  },
+  "restore": {
+    "kind": "act",
+    "does": "brings an item back from the trash",
+    "api": "POST /api/trash/restore",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Trash id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "2026-12-26T10-00-00-000Z"
+    },
+    "words": "undo undelete"
+  }
+}

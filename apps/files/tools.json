@@ -1,0 +1,94 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "files in a project folder",
+    "api": "GET /api/fs/list",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "path": {
+        "type": "text",
+        "does": "Folder inside the project"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "path": "docs"
+    }
+  },
+  "find": {
+    "kind": "sense",
+    "does": "finds files by name",
+    "api": "GET /api/fs/search",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "q": {
+        "type": "text",
+        "does": "Part of the name",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "q": "readme"
+    },
+    "take": "results",
+    "words": "search"
+  },
+  "read": {
+    "kind": "sense",
+    "does": "reads a text file in a project",
+    "api": "GET /api/fs/read",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "path": {
+        "type": "text",
+        "does": "File inside the project",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "path": "README.md"
+    }
+  },
+  "write": {
+    "kind": "act",
+    "does": "writes a text file, the old one is backed up",
+    "api": "PUT /api/fs/write",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "path": {
+        "type": "text",
+        "does": "File inside the project",
+        "need": true
+      },
+      "content": {
+        "type": "text",
+        "does": "Full new content",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "path": "docs/todo.md",
+      "content": "# To do"
+    },
+    "words": "save"
+  }
+}

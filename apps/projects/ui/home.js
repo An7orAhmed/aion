@@ -10,8 +10,6 @@ import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.j
 import { mountChatHead } from '../../ai-agents/ui/chathead.js'
 import { nextModeTheme, setTheme } from '../../system/ui/appearance.js'
 import '../../git/ui/clone.js'
-import { addKaggleTab } from '../../kaggle/ui/kaggle.js'
-import { addCircuitTab } from '../../circuit/ui/design.js'
 import { resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow, setTaskbarRunProvider, renderTaskbar } from '../../shell/ui/dockwin.js'
 
 const LAYOUT_KEY = 'hub.layout.v2'
@@ -1085,8 +1083,13 @@ on('homeAdd', async el => {
     $$('[data-mode]', m).forEach(t => t.classList.toggle('on', t.dataset.mode === which))
     if (which === 'folder') addFolderTab(m, list, here && `${here}/`)
     else if (which === 'template') addTemplateTab(m, templates, parent)
-    else if (which === 'circuit') createBoard = addCircuitTab(m, parent)
-    else createKaggle = await addKaggleTab(m, { parent, onCreated: openProject })
+    else if (which === 'circuit') {
+      const { addCircuitTab } = await import('../../circuit/ui/design.js')
+      if (mode === which) createBoard = addCircuitTab(m, parent)
+    } else {
+      const { addKaggleTab } = await import('../../kaggle/ui/kaggle.js')
+      if (mode === which) createKaggle = await addKaggleTab(m, { parent, onCreated: openProject })
+    }
   }
   $$('[data-mode]', m).forEach(t => t.addEventListener('click', () => show(t.dataset.mode)))
   show(mode)

@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { httpError } from './files.js'
+import { onFirstUse, route } from './http.js'
 
 const APPS_DIR = fileURLToPath(new URL('../apps/', import.meta.url))
 const PUBLIC_DIRS = new Set(['ui', 'shared', 'library', 'vendor'])
@@ -24,23 +25,61 @@ export async function readManifests() {
   return found.filter(Boolean).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 }
 
+async function start(app) {
+  const { id, server } = app.manifest
+  const module = await import(new URL(`../apps/${id}/${server}`, import.meta.url))
+  app.server = module
+  await module.routes?.(route)
+  await module.init?.()
+}
+
+export function wakeApp(app) {
+  app.waking ??= start(app).catch(error => {
+    app.waking = null
+    console.error(`App ${app.manifest.id} did not load`, error)
+    throw httpError(500, `${app.manifest.name} did not load: ${error.message}`)
+  })
+  return app.waking
+}
+
+const onDemand = manifest => manifest.load === 'demand'
+const ownProcess = manifest => manifest.host === 'process'
+
 export async function loadApps() {
   for (const manifest of await readManifests()) {
     const app = { manifest, server: {} }
-    if (manifest.server) {
-      try {
-        app.server = await import(new URL(`../apps/${manifest.id}/${manifest.server}`, import.meta.url))
-      } catch (error) {
-        console.error(`App ${manifest.id} did not load`, error)
-        app.error = error.message
-      }
-    }
     apps.push(app)
+    if (!manifest.server || ownProcess(manifest)) continue
+    if (onDemand(manifest)) {
+      onFirstUse(manifest.api || [], () => wakeApp(app))
+      continue
+    }
+    await wakeApp(app).catch(error => (app.error = error.message))
   }
   return apps
 }
 
-const publicList = () => apps.map(({ manifest: { id, name, nav, ui }, error }) => ({ id, name, nav, ui, ...(error ? { error } : {}) }))
+export const eachServer = async (step, ...args) => {
+  for (const { manifest, server } of apps) {
+    try {
+      await server[step]?.(...args)
+    } catch (error) {
+      console.error(`App ${manifest.id} failed in ${step}`, error)
+    }
+  }
+}
+
+export async function openSocket(pathname, ...args) {
+  const app = apps.find(({ manifest, server }) => manifest.sockets?.includes(pathname) || server.sockets?.[pathname])
+  if (!app) return false
+  if (onDemand(app.manifest)) await wakeApp(app)
+  app.server.sockets[pathname](...args)
+  return true
+}
+
+export const helloAll = () => Object.assign({ type: 'hello' }, ...apps.map(app => app.server.hello?.()))
+
+const publicList = () => apps.map(({ manifest: { id, name, nav, ui, load, pages, acts, opens }, error }) => ({ id, name, nav, ui, load, pages, acts, opens, ...(error ? { error } : {}) }))
 
 async function indexPage() {
   const html = await fsp.readFile(path.join(APPS_DIR, SHELL, 'ui', 'index.html'), 'utf8')

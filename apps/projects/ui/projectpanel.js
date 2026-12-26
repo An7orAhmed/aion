@@ -15,7 +15,6 @@ import { openDiffView, openResolver } from '../../git/ui/diffview.js'
 import { mountMedia, mediaPathFor } from '../../files/ui/media.js'
 import { fileList } from '../../files/ui/fileops.js'
 import { askGitCredentials } from '../../git/ui/gitauth.js'
-import { kaggleTab } from '../../kaggle/ui/kaggle.js'
 import { dockWinBtns, ensurePopupHandles } from '../../shell/ui/dockwin.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
@@ -567,7 +566,7 @@ function renderBody(p, panel = activePanel) {
   else leaveDevices()
   if (tab === 'uart') uartTab(p, body)
   else leaveUart()
-  if (tab === 'kaggle') kaggleTab(p, body)
+  if (tab === 'kaggle') import('../../kaggle/ui/kaggle.js').then(({ kaggleTab }) => body.isConnected && state.ui.panelTab === 'kaggle' && kaggleTab(p, body))
   if (tab === 'media') mountMedia(body, { project: p.path, path: mediaPathFor(p.path) })
   if (tab === 'files') filesTab(p, body)
   if (tab === 'logs') logsTab(p, body)

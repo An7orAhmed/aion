@@ -1,0 +1,7 @@
+{
+  "name": "Medical",
+  "does": "medical literature, drug labels, clinical trials and standard clinical formulas, for reference only",
+  "order": 116,
+  "host": "process",
+  "server": "server/index.js"
+}

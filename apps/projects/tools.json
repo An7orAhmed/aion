@@ -1,0 +1,170 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "all projects with type, git state and open tasks",
+    "api": "GET /api/workspace",
+    "take": "projects",
+    "keep": [
+      "name",
+      "path",
+      "types",
+      "git.branch",
+      "git.changes",
+      "open"
+    ]
+  },
+  "commands": {
+    "kind": "sense",
+    "does": "run, build, flash and test commands of one project",
+    "api": "GET /api/workspace",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion"
+    },
+    "take": "projects",
+    "find": {
+      "key": "path",
+      "input": "project"
+    },
+    "keep": [
+      "commands"
+    ]
+  },
+  "run": {
+    "kind": "act",
+    "does": "starts a project command: dev server, build, flash or test",
+    "api": "POST /api/procs",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "commandId": {
+        "type": "text",
+        "does": "Command id from projects.commands",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "Port for a dev server"
+      },
+      "serial": {
+        "type": "text",
+        "does": "Serial port for flashing"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "commandId": "dev"
+    },
+    "words": "build flash upload test start",
+    "keep": [
+      "id",
+      "label",
+      "cmd",
+      "status",
+      "urls"
+    ]
+  },
+  "processes": {
+    "kind": "sense",
+    "does": "commands started from AION and their state",
+    "api": "GET /api/procs",
+    "keep": [
+      "id",
+      "name",
+      "label",
+      "status",
+      "code",
+      "urls"
+    ]
+  },
+  "output": {
+    "kind": "sense",
+    "does": "state and output of one process",
+    "api": "GET /api/procs/:id",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Process id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "p1abcd"
+    },
+    "words": "log build result",
+    "keep": [
+      "status",
+      "code",
+      "urls",
+      "log"
+    ]
+  },
+  "stop": {
+    "kind": "act",
+    "does": "stops one process",
+    "api": "POST /api/procs/:id/stop",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Process id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "p1abcd"
+    }
+  },
+  "templates": {
+    "kind": "sense",
+    "does": "starters for websites, apps, APIs and scripts",
+    "api": "GET /api/templates",
+    "keep": [
+      "id",
+      "label",
+      "note",
+      "available"
+    ]
+  },
+  "create": {
+    "kind": "act",
+    "does": "creates a project from a template",
+    "api": "POST /api/templates",
+    "input": {
+      "template": {
+        "type": "text",
+        "does": "Id from projects.templates",
+        "need": true
+      },
+      "name": {
+        "type": "text",
+        "does": "Folder name",
+        "need": true
+      },
+      "parent": {
+        "type": "path",
+        "does": "Parent folder",
+        "need": true
+      }
+    },
+    "example": {
+      "template": "next",
+      "name": "shop",
+      "parent": "~/MyWork/Web"
+    },
+    "words": "new"
+  },
+  "computer": {
+    "kind": "sense",
+    "does": "CPU, memory, disk and battery of this computer",
+    "api": "GET /api/system"
+  }
+}

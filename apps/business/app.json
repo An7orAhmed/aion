@@ -1,6 +1,16 @@
 {
   "name": "Business",
   "does": "orders, products, stock, customers, invoices, marketing, Daraz and Facebook channels",
+  "load": "demand",
+  "api": [
+    "/api/business"
+  ],
+  "pages": [
+    "business"
+  ],
+  "opens": [
+    "business"
+  ],
   "order": 120,
   "server": "server/index.js",
   "ui": "ui/index.js",

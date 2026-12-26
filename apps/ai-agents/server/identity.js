@@ -3,27 +3,31 @@ import { readManifests } from '../../../core/apps.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR, ROOT_DIR } from '../../../core/data.js'
 import { tilde } from '../../../core/files.js'
 import { PORT } from '../../../core/http.js'
+import { allTools } from '../../../core/tools.js'
 import { fill, findInstructions, instructions } from '../../../core/instructions.js'
 
 const appLine = ({ name, does }) => `- ${name}${does ? `: ${does}` : ''}`
 
-function appGuide(app) {
+function appGuide(app, tools) {
   const abilities = findInstructions(app.id, 'abilities')
-  return abilities ? `${appLine(app)}\n${abilities.replace(/^/gm, '  ')}` : appLine(app)
+  const names = tools.filter(tool => tool.app.id === app.id).map(({ id }) => id)
+  return [appLine(app), abilities.replace(/^(?=.)/gm, '  '), names.length ? `  - Tools: ${names.join(' ')}` : ''].filter(Boolean).join('\n')
 }
 
-const builtInApps = async () => (await readManifests()).filter(app => app.id !== 'shell')
+const builtInApps = async () => (await readManifests()).filter(app => app.id !== 'shell' && !app.internal)
 
 export async function persona() {
   return `${instructions('ai-agents', 'persona')}\n\nBuilt in apps:\n${(await builtInApps()).map(appLine).join('\n')}`
 }
 
 export async function runPersona() {
+  const tools = await allTools()
   const text = [
     instructions('ai-agents', 'persona'),
     instructions('ai-agents', 'learning'),
+    instructions('ai-agents', 'tools'),
     instructions('ai-agents', 'projects'),
-    `Built in apps. API paths are on http://localhost:{{port}}, every call except GET needs the header \`x-aion: 1\` and a JSON body:\n${(await builtInApps()).map(appGuide).join('\n')}`
+    `Built in apps. API paths are on http://localhost:{{port}}, every call except GET needs the header \`x-aion: 1\` and a JSON body:\n${(await builtInApps()).map(app => appGuide(app, tools)).join('\n')}`
   ].join('\n\n')
   return fill(text, { knowledge: tilde(KNOWLEDGE_DIR), lessons: tilde(LESSONS_DIR), root: ROOT_DIR, port: PORT })
 }

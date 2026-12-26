@@ -1,0 +1,11 @@
+{
+  "name": "Teaching",
+  "does": "printable quizzes, grading, score statistics and memory cards",
+  "order": 118,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "data",
+    "documents"
+  ]
+}

@@ -1,0 +1,349 @@
+{
+  "simulate": {
+    "kind": "sense",
+    "does": "simulates a circuit of R, C, L, V, I and D parts",
+    "input": {
+      "netlist": {
+        "type": "text",
+        "does": "One part per line: name node node value. Node 0 is ground. Sources: 5, ac 1, sin(offset peak hertz), pulse(low high delay rise fall width period)",
+        "need": true
+      },
+      "analysis": {
+        "type": "choice",
+        "does": "dc is the resting point, ac a frequency sweep, tran over time",
+        "options": [
+          "dc",
+          "ac",
+          "tran"
+        ],
+        "default": "dc"
+      },
+      "from": {
+        "type": "text",
+        "does": "ac: first frequency",
+        "default": "10"
+      },
+      "to": {
+        "type": "text",
+        "does": "ac: last frequency",
+        "default": "1meg"
+      },
+      "points": {
+        "type": "number",
+        "does": "ac: how many",
+        "default": 25
+      },
+      "stop": {
+        "type": "text",
+        "does": "tran: how long",
+        "default": "10m"
+      },
+      "step": {
+        "type": "text",
+        "does": "tran: time step"
+      },
+      "watch": {
+        "type": "list",
+        "does": "Nodes to show, all if empty"
+      }
+    },
+    "example": {
+      "netlist": "V1 in 0 5; R1 in out 1k; R2 out 0 1k",
+      "analysis": "dc"
+    },
+    "words": "spice circuit ac dc transient voltage",
+    "seconds": 60
+  },
+  "convert": {
+    "kind": "sense",
+    "does": "changes a value to another unit",
+    "input": {
+      "value": {
+        "type": "number",
+        "does": "The number",
+        "need": true
+      },
+      "from": {
+        "type": "text",
+        "does": "Unit now, like mm, psi, F",
+        "need": true
+      },
+      "to": {
+        "type": "text",
+        "does": "Wanted unit",
+        "need": true
+      }
+    },
+    "example": {
+      "value": 25.4,
+      "from": "mm",
+      "to": "in"
+    },
+    "words": "unit"
+  },
+  "ohm": {
+    "kind": "sense",
+    "does": "volts, amps, ohms and watts from any two",
+    "input": {
+      "volts": {
+        "type": "text",
+        "does": "like 4.7k, 100n or 3.3"
+      },
+      "amps": {
+        "type": "text",
+        "does": "like 4.7k, 100n or 3.3"
+      },
+      "ohms": {
+        "type": "text",
+        "does": "like 4.7k, 100n or 3.3"
+      },
+      "watts": {
+        "type": "text",
+        "does": "like 4.7k, 100n or 3.3"
+      }
+    },
+    "example": {
+      "volts": "12",
+      "ohms": "4.7k"
+    },
+    "words": "law power current voltage resistance"
+  },
+  "divider": {
+    "kind": "sense",
+    "does": "best E24 resistor pairs for a voltage divider",
+    "input": {
+      "input": {
+        "type": "number",
+        "does": "Volts in",
+        "need": true
+      },
+      "output": {
+        "type": "number",
+        "does": "Volts out",
+        "need": true
+      },
+      "total": {
+        "type": "text",
+        "does": "About how many ohms in total",
+        "default": "20k"
+      }
+    },
+    "example": {
+      "input": 12,
+      "output": 3.3
+    },
+    "words": "voltage resistor"
+  },
+  "led": {
+    "kind": "sense",
+    "does": "series resistor for an LED",
+    "input": {
+      "supply": {
+        "type": "number",
+        "does": "Supply volts",
+        "need": true
+      },
+      "forward": {
+        "type": "number",
+        "does": "LED volts",
+        "default": 2
+      },
+      "current": {
+        "type": "text",
+        "does": "LED current",
+        "default": "10m"
+      }
+    },
+    "example": {
+      "supply": 5,
+      "forward": 2,
+      "current": "10m"
+    },
+    "words": "resistor"
+  },
+  "trace": {
+    "kind": "sense",
+    "does": "PCB track width for a current",
+    "input": {
+      "amps": {
+        "type": "number",
+        "does": "Current",
+        "need": true
+      },
+      "rise": {
+        "type": "number",
+        "does": "Allowed heating in °C",
+        "default": 10
+      },
+      "copper": {
+        "type": "number",
+        "does": "Copper weight in oz",
+        "default": 1
+      },
+      "inner": {
+        "type": "yes",
+        "does": "Inner layer",
+        "default": false
+      },
+      "length": {
+        "type": "number",
+        "does": "Length in mm",
+        "default": 50
+      }
+    },
+    "example": {
+      "amps": 3
+    },
+    "words": "pcb track width current"
+  },
+  "filter": {
+    "kind": "sense",
+    "does": "RC filter part for a cutoff frequency",
+    "input": {
+      "hertz": {
+        "type": "text",
+        "does": "Cutoff",
+        "need": true
+      },
+      "capacitor": {
+        "type": "text",
+        "does": "Capacitor you have"
+      },
+      "resistor": {
+        "type": "text",
+        "does": "Resistor you have"
+      }
+    },
+    "example": {
+      "hertz": "1k",
+      "capacitor": "100n"
+    },
+    "words": "rc low pass high pass"
+  },
+  "battery": {
+    "kind": "sense",
+    "does": "battery life with sleep",
+    "input": {
+      "capacity": {
+        "type": "text",
+        "does": "Amp hours, like 2000m",
+        "need": true
+      },
+      "active": {
+        "type": "text",
+        "does": "Amps when working",
+        "need": true
+      },
+      "sleep": {
+        "type": "text",
+        "does": "Amps when sleeping",
+        "default": "0"
+      },
+      "duty": {
+        "type": "number",
+        "does": "Percent of time working",
+        "default": 100
+      },
+      "usable": {
+        "type": "number",
+        "does": "Percent of capacity you can use",
+        "default": 85
+      }
+    },
+    "example": {
+      "capacity": "2000m",
+      "active": "80m",
+      "sleep": "10u",
+      "duty": 2
+    },
+    "words": "life runtime"
+  },
+  "heat": {
+    "kind": "sense",
+    "does": "heatsink size for a power part",
+    "input": {
+      "watts": {
+        "type": "number",
+        "does": "Heat",
+        "need": true
+      },
+      "ambient": {
+        "type": "number",
+        "does": "Air °C",
+        "default": 40
+      },
+      "max": {
+        "type": "number",
+        "does": "Highest junction °C",
+        "default": 125
+      },
+      "junction": {
+        "type": "number",
+        "does": "Junction to case °C/W",
+        "default": 1.5
+      },
+      "contact": {
+        "type": "number",
+        "does": "Case to sink °C/W",
+        "default": 0.5
+      }
+    },
+    "example": {
+      "watts": 10
+    },
+    "words": "heatsink thermal cooling temperature"
+  },
+  "beam": {
+    "kind": "sense",
+    "does": "bend and stress of a rectangular beam with one load",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "How it is held, load at the end for cantilever and in the middle for the others",
+        "options": [
+          "cantilever",
+          "simple",
+          "fixed"
+        ],
+        "default": "simple"
+      },
+      "load": {
+        "type": "number",
+        "does": "Newton",
+        "need": true
+      },
+      "length": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "width": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "height": {
+        "type": "number",
+        "does": "mm, along the load",
+        "need": true
+      },
+      "modulus": {
+        "type": "number",
+        "does": "GPa: steel 200, aluminium 69, PLA 3.5",
+        "default": 200
+      },
+      "strength": {
+        "type": "number",
+        "does": "Yield strength in MPa"
+      }
+    },
+    "example": {
+      "load": 100,
+      "length": 500,
+      "width": 20,
+      "height": 5,
+      "strength": 250
+    },
+    "words": "mechanical strength bracket stress deflection"
+  }
+}

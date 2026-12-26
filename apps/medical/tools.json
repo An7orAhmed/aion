@@ -1,0 +1,250 @@
+{
+  "papers": {
+    "kind": "sense",
+    "does": "finds medical papers on PubMed",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "Lists up to this many",
+        "default": 8
+      }
+    },
+    "example": {
+      "q": "metformin kidney disease"
+    },
+    "words": "pubmed study article search literature"
+  },
+  "abstract": {
+    "kind": "sense",
+    "does": "abstract of a PubMed paper",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "PubMed id",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "26017442"
+    },
+    "words": "pubmed paper summary"
+  },
+  "drug": {
+    "kind": "sense",
+    "does": "official US label: use, dose, warnings, interactions",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Generic or brand name",
+        "need": true
+      },
+      "part": {
+        "type": "choice",
+        "does": "Which part",
+        "options": [
+          "overview",
+          "dose",
+          "warnings",
+          "interactions",
+          "side effects",
+          "pregnancy"
+        ],
+        "default": "overview"
+      }
+    },
+    "example": {
+      "name": "metformin",
+      "part": "interactions"
+    },
+    "words": "medicine label fda dose interaction side effects"
+  },
+  "reactions": {
+    "kind": "sense",
+    "does": "most reported side effects of a drug, reports do not prove a cause",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Generic name",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "ibuprofen"
+    },
+    "words": "adverse events side effects fda safety"
+  },
+  "trials": {
+    "kind": "sense",
+    "does": "clinical trials by condition",
+    "input": {
+      "condition": {
+        "type": "text",
+        "does": "Disease or condition",
+        "need": true
+      },
+      "treatment": {
+        "type": "text",
+        "does": "Drug or method"
+      },
+      "open": {
+        "type": "yes",
+        "does": "Only recruiting",
+        "default": false
+      },
+      "limit": {
+        "type": "number",
+        "does": "Lists up to this many",
+        "default": 8
+      }
+    },
+    "example": {
+      "condition": "type 2 diabetes",
+      "open": "yes"
+    },
+    "words": "study clinical"
+  },
+  "body": {
+    "kind": "sense",
+    "does": "BMI, body surface and ideal weight",
+    "input": {
+      "kg": {
+        "type": "number",
+        "does": "Weight",
+        "need": true
+      },
+      "cm": {
+        "type": "number",
+        "does": "Height",
+        "need": true
+      },
+      "sex": {
+        "type": "choice",
+        "does": "Sex at birth",
+        "options": [
+          "female",
+          "male"
+        ]
+      }
+    },
+    "example": {
+      "kg": 70,
+      "cm": 175,
+      "sex": "male"
+    },
+    "words": "bmi bsa weight"
+  },
+  "kidney": {
+    "kind": "sense",
+    "does": "eGFR (CKD-EPI 2021) and creatinine clearance",
+    "input": {
+      "creatinine": {
+        "type": "number",
+        "does": "mg/dL",
+        "need": true
+      },
+      "age": {
+        "type": "number",
+        "does": "Years, 18 or more",
+        "need": true
+      },
+      "sex": {
+        "type": "choice",
+        "does": "Sex at birth",
+        "options": [
+          "female",
+          "male"
+        ],
+        "need": true
+      },
+      "kg": {
+        "type": "number",
+        "does": "Weight, for clearance"
+      }
+    },
+    "example": {
+      "creatinine": 1.1,
+      "age": 50,
+      "sex": "female",
+      "kg": 65
+    },
+    "words": "egfr gfr renal creatinine"
+  },
+  "heart": {
+    "kind": "sense",
+    "does": "corrected QT and mean arterial pressure",
+    "input": {
+      "qt": {
+        "type": "number",
+        "does": "QT in ms"
+      },
+      "rate": {
+        "type": "number",
+        "does": "Beats per minute"
+      },
+      "systolic": {
+        "type": "number",
+        "does": "mmHg"
+      },
+      "diastolic": {
+        "type": "number",
+        "does": "mmHg"
+      }
+    },
+    "example": {
+      "qt": 400,
+      "rate": 75,
+      "systolic": 120,
+      "diastolic": 80
+    },
+    "words": "qtc ecg blood pressure map"
+  },
+  "labs": {
+    "kind": "sense",
+    "does": "anion gap, corrected calcium and LDL",
+    "input": {
+      "sodium": {
+        "type": "number",
+        "does": "mmol/L"
+      },
+      "chloride": {
+        "type": "number",
+        "does": "mmol/L"
+      },
+      "bicarbonate": {
+        "type": "number",
+        "does": "mmol/L"
+      },
+      "calcium": {
+        "type": "number",
+        "does": "mg/dL"
+      },
+      "albumin": {
+        "type": "number",
+        "does": "g/dL"
+      },
+      "cholesterol": {
+        "type": "number",
+        "does": "Total, mg/dL"
+      },
+      "hdl": {
+        "type": "number",
+        "does": "mg/dL"
+      },
+      "triglycerides": {
+        "type": "number",
+        "does": "mg/dL"
+      }
+    },
+    "example": {
+      "sodium": 140,
+      "chloride": 104,
+      "bicarbonate": 24
+    },
+    "words": "anion gap calcium cholesterol ldl blood"
+  }
+}

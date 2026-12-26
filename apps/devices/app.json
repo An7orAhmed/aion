@@ -1,6 +1,13 @@
 {
   "name": "Devices",
   "does": "Android devices: ADB pairing, phone screen mirror, screenshots",
+  "load": "demand",
+  "api": [
+    "/api/adb"
+  ],
+  "sockets": [
+    "/ws/mirror"
+  ],
   "order": 100,
   "server": "server/index.js",
   "styles": [

@@ -1,6 +1,10 @@
 {
   "name": "Firmware",
   "does": "build and flash PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects, serial monitor",
+  "load": "demand",
+  "api": [
+    "/api/serial"
+  ],
   "order": 90,
   "server": "server/index.js",
   "styles": [

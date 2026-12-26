@@ -1,0 +1,104 @@
+{
+  "quota": {
+    "kind": "sense",
+    "does": "how much of each AI plan is left",
+    "api": "GET /api/quotas",
+    "words": "limit usage"
+  },
+  "usage": {
+    "kind": "sense",
+    "does": "tokens and cost in total",
+    "api": "GET /api/usage",
+    "take": "total",
+    "words": "cost tokens spend"
+  },
+  "runs": {
+    "kind": "sense",
+    "does": "AI chats and their state",
+    "api": "GET /api/runs",
+    "keep": [
+      "id",
+      "agent",
+      "model",
+      "project",
+      "title",
+      "status",
+      "turns",
+      "cost"
+    ],
+    "words": "chat agent"
+  },
+  "logs": {
+    "kind": "sense",
+    "does": "past work and next steps from the shared log",
+    "api": "GET /api/tracker",
+    "take": "logs",
+    "keep": [
+      "time",
+      "tool",
+      "status",
+      "title",
+      "project",
+      "next",
+      "file"
+    ],
+    "words": "history memory last session"
+  },
+  "start": {
+    "kind": "act",
+    "does": "starts another AI agent on a task",
+    "api": "POST /api/runs",
+    "input": {
+      "agent": {
+        "type": "choice",
+        "does": "Which one",
+        "options": [
+          "claude",
+          "codex",
+          "antigravity"
+        ],
+        "default": "claude"
+      },
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "prompt": {
+        "type": "text",
+        "does": "The full task",
+        "need": true
+      },
+      "model": {
+        "type": "text",
+        "does": "Model name"
+      },
+      "effort": {
+        "type": "choice",
+        "does": "How hard to think",
+        "options": [
+          "low",
+          "medium",
+          "high"
+        ]
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "prompt": "Fix the failing build",
+      "model": "claude-haiku-5-5"
+    },
+    "ask": true,
+    "words": "delegate chat run",
+    "keep": [
+      "id",
+      "status",
+      "title"
+    ]
+  },
+  "skills": {
+    "kind": "sense",
+    "does": "installed agent skills",
+    "api": "GET /api/skills"
+  }
+}

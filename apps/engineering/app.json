@@ -1,0 +1,7 @@
+{
+  "name": "Engineering",
+  "does": "unit conversion, circuit simulation, electronics, heat and strength calculations",
+  "order": 72,
+  "host": "process",
+  "server": "server/index.js"
+}

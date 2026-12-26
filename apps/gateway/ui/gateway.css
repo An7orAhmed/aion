@@ -1,0 +1,6 @@
+.gw-does { margin: 0; overflow-wrap: anywhere; }
+.gw-pairs { display: flex; flex-direction: column; min-width: 0; }
+.gw-pair { display: grid; grid-template-columns: minmax(90px, 200px) minmax(0, 1fr); gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.gw-pair:first-child { border-top: 0; }
+.gw-pair > span { color: var(--muted); }
+.gw-pair > * { overflow-wrap: anywhere; }

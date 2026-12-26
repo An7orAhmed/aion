@@ -1,7 +1,7 @@
 import './drafts.js'
 import './tips.js'
 import { $, api, toast, run, closeLayer, empty, debounce } from './core.js'
-import { state, on, top, pages, renderSide, openFile, nav, handlers, setFull, openers, pageOptions } from './shared.js'
+import { state, on, top, pages, renderSide, openFile, nav, handlers, setFull, openers, pageOptions, loadApp, loadOwner } from './shared.js'
 import './notify.js'
 import { connect, subscribe, activeCount } from './live.js'
 import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
@@ -31,14 +31,20 @@ on('refresh', async () => {
   toast('Refreshed')
 })
 
+const ownsAct = act => state.apps.some(app => app.load === 'demand' && app.acts?.includes(act))
+
+async function runAct(act, el, event) {
+  if (!handlers[act]) await loadOwner('acts', act)
+  return handlers[act]?.(el, event)
+}
+
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]')
   if (!el || el.disabled) return
   const act = el.dataset.act
-  const fn = handlers[act]
-  if (!fn) return
+  if (!handlers[act] && !ownsAct(act)) return
   e.preventDefault()
-  Promise.resolve(fn(el, e)).then(() => {
+  runAct(act, el, e).then(() => {
     if (!POPOUT) return
     if (act === 'close' && !$('#layer').innerHTML) window.close()
     if (act === 'homeClose' && $('#ppanel')?.hidden) window.close()
@@ -59,7 +65,10 @@ document.addEventListener('keydown', e => {
 let lastPage = null
 
 async function route() {
-  const [page = 'home', arg] = location.hash.replace(/^#\/?/, '').split('/')
+  const { hash } = location
+  const [page = 'home', arg] = hash.replace(/^#\/?/, '').split('/')
+  await loadOwner('pages', page).catch(error => toast(error.message, 'bad'))
+  if (location.hash !== hash) return
   const known = pages[page] ? page : 'home'
   if (page !== lastPage) {
     state.ui.q = ''
@@ -138,18 +147,24 @@ openers.file = {
 
 async function bootPopout() {
   document.body.classList.add('popout-mode')
+  await loadOwner('opens', POPOUT.kind)
   const opener = openers[POPOUT.kind]
   if (!opener) return route()
   document.title = `${await opener.boot(POPOUT)} · AION`
 }
 
-onDockBack(popout => popout && openers[popout.kind]?.dock(popout))
+onDockBack(async popout => {
+  if (!popout) return
+  await loadOwner('opens', popout.kind)
+  openers[popout.kind]?.dock(popout)
+})
 
-async function loadApp({ id, name, ui, error }) {
+async function bootApp(app) {
+  const { name, load, error } = app
   if (error) toast(`${name}: ${error}`, 'bad')
-  if (!ui) return
+  if (load === 'demand') return
   try {
-    await import(`/apps/${id}/${ui}`)
+    await loadApp(app)
   } catch (e) {
     console.error(e)
     toast(`${name} did not load: ${e.message}`, 'bad')
@@ -159,7 +174,7 @@ async function loadApp({ id, name, ui, error }) {
 connect()
 const [apps, agents, settings] = await Promise.all([api('/apps.json'), api('/api/agents'), api('/api/settings').catch(() => ({}))])
 Object.assign(state, { apps, agents, settings, businessEnabled: settings.businessEnabled !== false })
-for (const app of apps) await loadApp(app)
+for (const app of apps) await bootApp(app)
 
 if (POPOUT) bootPopout()
 else route()

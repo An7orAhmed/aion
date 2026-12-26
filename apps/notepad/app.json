@@ -1,6 +1,10 @@
 {
   "name": "Notepad",
   "does": "notes and Markdown files with live preview",
+  "load": "demand",
+  "api": [
+    "/api/notes"
+  ],
   "order": 65,
   "server": "server/index.js",
   "ui": "ui/notepad.js",

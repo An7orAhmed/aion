@@ -1,0 +1,153 @@
+{
+  "quiz": {
+    "kind": "act",
+    "does": "makes a printable quiz and an answer key",
+    "input": {
+      "title": {
+        "type": "text",
+        "does": "Title",
+        "need": true
+      },
+      "questions": {
+        "type": "list",
+        "does": "List of {question, options, answer, points}. Leave options out for a written answer",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "File ending in .html",
+        "need": true
+      },
+      "shuffle": {
+        "type": "yes",
+        "does": "Mix the options",
+        "default": false
+      }
+    },
+    "example": {
+      "title": "Ohm's law",
+      "questions": [
+        {
+          "question": "Unit of resistance?",
+          "options": [
+            "Volt",
+            "Ohm"
+          ],
+          "answer": "Ohm",
+          "points": 1
+        }
+      ],
+      "out": "~/quiz.html"
+    },
+    "words": "test exam worksheet questions"
+  },
+  "grade": {
+    "kind": "sense",
+    "does": "final grade from weighted parts",
+    "input": {
+      "parts": {
+        "type": "list",
+        "does": "List of {name, score, max, weight}",
+        "need": true
+      }
+    },
+    "example": {
+      "parts": [
+        {
+          "name": "Exam",
+          "score": 72,
+          "max": 100,
+          "weight": 60
+        },
+        {
+          "name": "Lab",
+          "score": 45,
+          "max": 50,
+          "weight": 40
+        }
+      ]
+    },
+    "words": "mark score weight student"
+  },
+  "scores": {
+    "kind": "sense",
+    "does": "class average, spread and letter grades, 40 percent is a pass",
+    "input": {
+      "scores": {
+        "type": "numbers",
+        "does": "Percent of each student",
+        "need": true
+      }
+    },
+    "example": {
+      "scores": "55,62,71,78,84,90"
+    },
+    "words": "class exam statistics average marks"
+  },
+  "cards": {
+    "kind": "act",
+    "does": "adds memory cards to a deck",
+    "input": {
+      "deck": {
+        "type": "text",
+        "does": "Deck name",
+        "need": true
+      },
+      "cards": {
+        "type": "list",
+        "does": "List of {front, back}",
+        "need": true
+      }
+    },
+    "example": {
+      "deck": "physics",
+      "cards": [
+        {
+          "front": "Unit of force",
+          "back": "Newton"
+        }
+      ]
+    },
+    "words": "flashcard learn study"
+  },
+  "due": {
+    "kind": "sense",
+    "does": "cards to review now",
+    "input": {
+      "deck": {
+        "type": "text",
+        "does": "Deck name"
+      },
+      "limit": {
+        "type": "number",
+        "does": "Most cards",
+        "default": 20
+      }
+    },
+    "example": {
+      "deck": "physics"
+    },
+    "words": "flashcard review study"
+  },
+  "review": {
+    "kind": "act",
+    "does": "saves how well a card was remembered",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Card id",
+        "need": true
+      },
+      "score": {
+        "type": "number",
+        "does": "0 forgot, 3 hard, 4 good, 5 easy",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "c1",
+      "score": 4
+    },
+    "words": "flashcard answer study"
+  }
+}

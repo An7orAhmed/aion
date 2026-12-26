@@ -1,0 +1,44 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "connected and nearby Android devices",
+    "api": "GET /api/adb",
+    "words": "phone android",
+    "keep": [
+      "found",
+      "devices",
+      "nearby"
+    ]
+  },
+  "screenshot": {
+    "kind": "sense",
+    "does": "saves the phone screen as an image file",
+    "api": "GET /api/adb/screenshot",
+    "input": {
+      "serial": {
+        "type": "text",
+        "does": "Device serial from devices.list",
+        "need": true
+      }
+    },
+    "example": {
+      "serial": "R58M123"
+    },
+    "words": "phone screen camera look"
+  },
+  "connect": {
+    "kind": "act",
+    "does": "connects a phone over Wi-Fi",
+    "api": "POST /api/adb/connect",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Address and port",
+        "need": true
+      }
+    },
+    "example": {
+      "host": "192.168.0.20:5555"
+    }
+  }
+}

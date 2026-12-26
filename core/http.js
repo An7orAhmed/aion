@@ -21,6 +21,7 @@ const gzip = promisify(zlib.gzip)
 const staticCache = new Map()
 const exactRoutes = new Map()
 const paramRoutes = []
+const sleeping = []
 
 export function route(method, pattern, handler, options = {}) {
   const entry = { method, pattern, parts: pattern.split('/'), handler, options }
@@ -40,7 +41,23 @@ function match(parts, u) {
   return params
 }
 
-function findRoute(method, pathname) {
+export const onFirstUse = (prefixes, load) => sleeping.push(...prefixes.map(prefix => ({ prefix, load })))
+
+const owns = (prefix, pathname) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+
+async function findRoute(method, pathname) {
+  const app = sleeping.find(({ prefix }) => owns(prefix, pathname))
+  if (app) await app.load()
+  return readyRoute(method, pathname)
+}
+
+export async function callRoute(method, pathname, { query = {}, body = {} } = {}) {
+  const { handler, options, params } = await findRoute(method, pathname)
+  if (options.stream || options.rawBody) throw httpError(400, 'This route streams, open it in the browser')
+  return handler({ params, query: new URLSearchParams(query), body, req: { headers: { host: `localhost:${PORT}` } } })
+}
+
+function readyRoute(method, pathname) {
   const exact = exactRoutes.get(`${method} ${pathname}`)
   if (exact) return { ...exact, params: {} }
   const u = pathname.split('/')
@@ -140,7 +157,7 @@ export function requestHandler(site) {
         const asset = await site(url.pathname)
         return asset.file ? await sendFile(req, res, asset.file) : await sendText(req, res, asset.text, asset.type)
       }
-      const { handler, options, params } = findRoute(req.method, url.pathname)
+      const { handler, options, params } = await findRoute(req.method, url.pathname)
       const query = url.searchParams
       if (options.stream) return await handler({ req, res, params, query })
       const body = req.method === 'GET' || options.rawBody ? {} : await readBody(req, options.maxBody)
