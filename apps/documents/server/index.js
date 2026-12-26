@@ -100,7 +100,7 @@ export async function pdfOf(html) {
   return inTemp(async dir => {
     const [source, target] = [path.join(dir, 'page.html'), path.join(dir, 'page.pdf')]
     await fsp.writeFile(source, html)
-    await run(bin, ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`, '--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href], { timeout: 45000 }).catch(async error => {
+    await run(bin, ['--headless=new', '--use-mock-keychain', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`, '--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href], { timeout: 45000 }).catch(async error => {
       if (!await fsp.stat(target).catch(() => null)) throw new Error(`The browser made no PDF: ${error.message.split('\n')[0]}`)
     })
     return fsp.readFile(target)
