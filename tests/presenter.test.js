@@ -42,6 +42,12 @@ test('store', async () => {
   assert.equal(told.at(-1).show.id, 'a')
   for (let i = 0; i < 31; i++) await shows.show({ title: 'n', html: 'n', id: `n${i}` })
   assert.equal((await make().list()).length, 30)
+  const reading = shows.read({ id: 'n30', wait: 5 })
+  assert.deepEqual(await shows.remove({ id: 'n30' }), { deleted: 'n30' })
+  await reading
+  assert.deepEqual(told.at(-1), { act: 'delete', id: 'n30' })
+  assert.equal((await make().list()).some(({ id }) => id === 'n30'), false)
+  await assert.rejects(shows.remove({ id: '../a' }), /No window/)
   await assert.rejects(shows.send({ id: 'a', data: {} }), /No window/)
   await assert.rejects(shows.show({ title: 'A', html: 'a', id: '../a' }), /"id"/)
   await assert.rejects(shows.show({ title: 'A', html: 'a', data: [1] }), /"data"/)
@@ -106,6 +112,25 @@ test('live in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', ti
     await until(async () => await page.run('return !document.querySelector(\'.show-frame[data-id="demo"]\')'), 'the close')
     await page.run('document.querySelector("[data-act=showList]").click()')
     await until(() => page.run('return document.querySelectorAll(".show-item").length === 5'), 'the list')
+    const press = async selector => {
+      const spot = await until(() => page.run(`
+        const el = document.querySelector(${JSON.stringify(selector)})
+        const { x, y, width, height } = el.getBoundingClientRect()
+        const middle = [x + width / 2, y + height / 2]
+        return el.contains(document.elementFromPoint(...middle)) && middle`), `${selector} on top`)
+      await page.drag(spot, spot)
+    }
+    const names = () => page.run('return [...document.querySelectorAll(".show-item")].map(el => el.dataset.id)')
+    await press('[data-act=showDelete][data-id=bad]')
+    await press('.modal [data-act=close]')
+    assert.ok((await names()).includes('bad'))
+    await press('[data-act=showDelete][data-id=bad]')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, await page.shot())
+    await press('.modal #ok')
+    await until(async () => (await names()).length === 4, 'the delete')
+    assert.equal((await names()).includes('bad'), false)
+    assert.equal(await page.run('return Boolean(document.querySelector(\'.show-frame[data-id="bad"]\'))'), false)
     const old = await call('show', { id: 'demo', title: 'Demo', html: '<h1>Hi</h1><script>aion.on(d => aion.reply(d.n || 0))</script>', data: { n: 3 } })
     assert.ok(old.works)
     await answer('demo')

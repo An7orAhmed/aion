@@ -49,6 +49,8 @@ let runProvider = null
 let popoutHandler = null
 let hiddenBeforeCanvas = null
 const taskbarStart = []
+const taskbarEnd = []
+let shownTaskbar = ''
 const taskbarStatus = document.createElement('div')
 taskbarStatus.className = 'tb-status'
 
@@ -57,6 +59,17 @@ const bottomInset = () => TASKBAR_H + (parseFloat(document.documentElement.style
 export function addTaskbarStart(fn) {
   taskbarStart.push(fn)
   renderTaskbar()
+}
+
+export function addTaskbarEnd(fn) {
+  taskbarEnd.push(fn)
+  renderTaskbar()
+}
+
+export function markTaskbarButton(act, isOn) {
+  const button = $(`#taskbar [data-act="${act}"]`)
+  button?.classList.toggle('on', isOn)
+  button?.setAttribute('aria-expanded', isOn)
 }
 
 export function setTaskbarStatus(nodes) {
@@ -183,6 +196,7 @@ function inferMeta(el) {
     }
   }
   if (el.classList.contains('sketch-drawer')) return { kind: 'sketch', key: 'sketch', title: 'Sketch', sub: '', iconName: 'brush', isPanel: false }
+  if (el.classList.contains('show-list')) return { kind: 'shows', key: 'shows', title: 'Presenter', sub: '', iconName: 'eye', isPanel: false }
   if (el.dataset.show) return { kind: 'show', key: `show:${el.dataset.show}`, title: $('.drawer-head .t', el)?.textContent?.trim() || 'Show', sub: '', iconName: 'eye', isPanel: false }
   if (el.classList.contains('note-drawer')) return { kind: 'note', key: 'notepad', title: el.dataset.noteTitle || 'Notepad', sub: el.dataset.notePath || '', iconName: 'notebook', isPanel: false }
   if (el.dataset.filePath) {
@@ -232,7 +246,7 @@ function defaultRect(el, kind) {
   const saved = getKindRect(kind)
   if (saved) return cascadeRect(saved, el.dataset.winId)
   const cur = el.getBoundingClientRect()
-  const prefW = kind === 'file' ? 760 : kind === 'run' ? 600 : 680
+  const prefW = kind === 'file' ? 760 : kind === 'run' ? 600 : kind === 'shows' ? 480 : 680
   const w = ['sketch', 'note'].includes(kind) ? Math.min(960, wa.w) : Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
   const h = Math.min(680, Math.max(440, Math.round(wa.h * 0.82)), wa.h)
   const base = {
@@ -1528,7 +1542,10 @@ export function renderTaskbar() {
   const c = formatClock()
   const clockHtml = `<div class="tb-clock" title="${esc(c.full)}"><span class="tb-time">${esc(c.time)}</span><span class="tb-date">${esc(c.date)}</span></div>`
 
-  bar.innerHTML = `<div class="tb-pill"><div class="tb-tools">${taskbarStart.map(fn => fn()).join('')}</div><span class="tb-sep"></span><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${clockHtml}</div></div>`
+  const html = `<div class="tb-pill"><div class="tb-tools">${taskbarStart.map(fn => fn()).join('')}</div><span class="tb-sep"></span><div class="tb-list">${winItemsHtml}${popItemsHtml}${runItemsHtml}</div><div class="tb-right">${toolsHtml}${taskbarEnd.map(fn => fn()).join('')}${clockHtml}</div></div>`
+  if (html === shownTaskbar) return
+  shownTaskbar = html
+  bar.innerHTML = html
   $('.tb-right', bar).before(taskbarStatus)
   ensureClockTimer()
 }

@@ -23,4 +23,5 @@ export function routes(route) {
   route('POST', '/api/presenter/send', ({ body }) => shows.send(body))
   route('POST', '/api/presenter/hear', ({ body }) => shows.hear(body))
   route('POST', '/api/presenter/close', ({ body }) => shows.close(body))
+  route('POST', '/api/presenter/delete', ({ body }) => shows.remove(body))
 }

@@ -1061,6 +1061,8 @@ html[data-side="closed"] .drawer.full, html[data-side="closed"] .ppanel.full { l
 .st-tile svg.i { grid-row: span 2; width: 18px; height: 18px; color: var(--muted); }
 .st-tile b { font-size: 17px; line-height: 1.1; }
 .st-tile span { font-size: 11.5px; color: var(--muted); }
+#layer .overlay:has(+ .modal) { z-index: 45; }
+#layer .modal { z-index: 46; }
 body:has(.dv, .cv-pdf-modal) #layer .overlay { z-index: 956; }
 body:has(.dv, .cv-pdf-modal) #layer .modal, body:has(.dv) #layer .drawer { z-index: 957; }
 .git-card-body > .pp-section:first-child { margin-top: 0; }

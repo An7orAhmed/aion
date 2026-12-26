@@ -1,7 +1,7 @@
 import { $, esc, ago } from './core.js'
 import { icon } from './icons.js'
 import { on, openers } from './shared.js'
-import { POPOUT, addTaskbarStart, renderTaskbar } from './dockwin.js'
+import { POPOUT, addTaskbarEnd, markTaskbarButton, renderTaskbar } from './dockwin.js'
 
 const KEY = 'hub.notices'
 const SEEN_KEY = 'hub.notices.seen'
@@ -76,11 +76,12 @@ function refresh() {
 function setOpen(open) {
   if (open === isOpen) return
   isOpen = open
-  refresh()
+  paint()
+  markTaskbarButton('notices', open)
 }
 
 if (!POPOUT) {
-  addTaskbarStart(() => {
+  addTaskbarEnd(() => {
     const count = unreadCount()
     return `<button class="tb-tool nt-bell ${isOpen ? 'on' : ''}" data-act="notices" title="Notifications" aria-label="Notifications${count ? `, ${count} unread` : ''}" aria-expanded="${isOpen}">${icon('bell')}${count ? `<span class="nt-badge">${count}</span>` : ''}</button>`
   })

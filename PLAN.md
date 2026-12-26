@@ -340,7 +340,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 
 | Area | How |
 |---|---|
-| ↩️ Run point | `apps/ai-agents/server/runpoint.js` calls `safety.save` in `start()`, waits 5 s at most, a failure never blocks the run. Not for plan, read only and worktree runs. Event kind `point` draws the Undo button, the undo still asks |
+| ↩️ Run point | `apps/ai-agents/server/runpoint.js` calls `safety.save` in `start()`, waits 5 s at most, a failure never blocks the run. Not for plan, read only and worktree runs. Event kind `point` draws a small undo icon button, the undo still asks |
 | ⏰ Schedule | `when.js` reads times and finds the next slot, `schedule.js` holds the items with injected clock, tools and notices, `index.js` ticks every 15 s. The next time is saved before the run, so a crash never repeats it. Missed slots run once. Tools with `ask` still ask |
 | 📈 Watch | `expect` compares values in the result, also `>14`. The user hears only a change from good to bad and back. 50 results per item |
 | 🎬 Video | `apps/video`: ffmpeg from this computer, file protocol only, known file types only, result goes to a new file |

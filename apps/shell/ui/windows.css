@@ -423,6 +423,7 @@ body.popout-mode { overflow: hidden; }
 body.popout-mode .side,
 body.popout-mode .taskbar,
 body.popout-mode .terminal,
+body.popout-mode .appcenter,
 body.popout-mode .notices,
 body.popout-mode .win-stage { display: none; }
 body.popout-mode .app { display: block; width: 100vw; height: 100vh; padding: 0; }
@@ -460,11 +461,72 @@ body.popout-mode .popout-live-box {
   .tb-item { max-width: 140px; }
 }
 
+.ac-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel-2);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+.ac-btn:is(:hover, .on) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ac-btn svg.i { width: 17px; height: 17px; }
+.appcenter {
+  position: fixed;
+  left: 8px;
+  bottom: calc(58px + var(--term-h));
+  z-index: 960;
+  display: grid;
+  grid-template-columns: repeat(3, 84px);
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .44);
+  animation: rise .16s ease-out;
+}
+.appcenter[hidden] { display: none; }
+.appcenter::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  background: var(--panel);
+  transform: rotate(45deg);
+}
+.ac-app {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  height: 78px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12px/1 var(--font);
+  cursor: pointer;
+}
+.ac-app:is(:hover, :focus-visible) { border-color: var(--line); background: var(--hover); }
+.ac-app.on { background: var(--accent-soft); color: var(--accent); }
+.ac-app svg.i { width: 24px; height: 24px; }
+
 .nt-bell { position: relative; }
 .nt-badge { position: absolute; top: 1px; right: 0; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 9.5px; line-height: 15px; text-align: center; }
 .notices {
   position: fixed;
-  left: 8px;
+  right: 8px;
   bottom: calc(52px + var(--term-h));
   z-index: 960;
   display: flex;
@@ -501,5 +563,6 @@ body.popout-mode .popout-live-box {
 .nt-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 0; color: var(--muted); font-size: 13px; }
 .nt-empty svg.i { width: 24px; height: 24px; }
 @media (max-width: 900px) {
+  .appcenter { bottom: calc(114px + var(--term-h)); }
   .notices { bottom: calc(108px + var(--term-h)); max-height: calc(100vh - 124px - var(--term-h)); }
 }

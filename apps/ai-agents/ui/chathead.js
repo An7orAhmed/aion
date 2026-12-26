@@ -84,6 +84,7 @@ async function start(project, prompt) {
   $('textarea', root).value = ''
   files.clear()
   setStatus('')
+  toggle(false)
   paintRecent()
   await waitRun(out[0].id)
   openRunDrawer(out[0].id)

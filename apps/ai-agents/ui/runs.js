@@ -169,7 +169,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'init') return `<div class="run-meta">${icon('zap')}${esc(e.model || 'default model')}${e.cwd ? ` · ${esc(e.cwd)}` : ''}</div>`
   if (e.kind === 'done') return `<div class="run-meta">${icon('check')}Turn done${e.cost ? ` · ${usd(e.cost)}` : ''}${e.ms ? ` · ${(e.ms / 1000).toFixed(1)}s` : ''}</div>`
   if (e.kind === 'compact') return `<div class="run-meta">${icon('layers')}Compacted ${fmt(e.before)} → ${fmt(e.after)}</div>`
-  if (e.kind === 'point') return `<div class="run-meta">${icon('history')}Point saved<button type="button" class="btn sm" data-act="runUndo" data-point="${esc(e.point)}" data-project="${esc(e.project)}" title="Bring the files back to before this message">Undo</button></div>`
+  if (e.kind === 'point') return `<div class="run-meta">${icon('history')}Point saved<button type="button" class="btn sm icon undo-btn" data-act="runUndo" data-point="${esc(e.point)}" data-project="${esc(e.project)}" title="Undo: bring the files back to before this message" aria-label="Undo">${icon('undo')}</button></div>`
   if (e.kind === 'status') return `<div class="run-meta">${icon('stop')}${esc(e.text)}</div>`
   if (e.kind === 'log') return `<div class="msg meta">${esc(e.text)}</div>`
   return ''

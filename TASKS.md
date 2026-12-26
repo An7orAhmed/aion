@@ -564,6 +564,10 @@
 ## Show it live
 - [x] Presenter: live window inside AION, new values, answers, errors, list
 - [x] Lock in test and window test in a real Chrome
+- [x] App center in the taskbar: `addApp` in `apps/shell/ui/appcenter.js`, bell at the right
+- [x] Presenter list opens as a window, each page can be deleted
+- [x] AION bubble closes when its chat starts
+- [x] Small undo icon button next to Point saved
 
 ## Next: safe work
 - [x] Safety app: save a point, see changes, undo with approval

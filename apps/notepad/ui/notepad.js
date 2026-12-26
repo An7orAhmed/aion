@@ -1,3 +1,4 @@
+import { addApp } from '../../shell/ui/appcenter.js'
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, ago, api, closeLayer, debounce, drawer, empty, esc, toast } from '../../shell/ui/core.js'
 import { on, openFile } from '../../shell/ui/shared.js'
@@ -5,7 +6,7 @@ import { createKeep } from '../../shell/ui/keep.js'
 import { createEditor } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
 import { pageMenu } from '../../shell/ui/popmenu.js'
-import { POPOUT, addTaskbarStart, closeFloatingWindow, focusWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
+import { POPOUT, closeFloatingWindow, focusWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
 import { continueList, cycleHeading, indentList, insertCode, insertLink, insertTable, toggleLines, toggleMark, toggleTask } from './format.js'
 
 const PREFS_KEY = 'hub.notepad'
@@ -697,4 +698,4 @@ addEventListener('beforeunload', event => {
 })
 
 pageMenu.push({ icon: 'notebook', label: 'New note', run: () => openNotepad({ isFresh: true }) })
-if (!POPOUT) addTaskbarStart(() => `<button class="tb-tool" data-act="noteOpen" title="Notepad" aria-label="Notepad">${icon('notebook')}</button>`)
+addApp({ act: 'noteOpen', icon: 'notebook', label: 'Notepad' })

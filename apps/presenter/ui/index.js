@@ -1,10 +1,12 @@
-import { $, api, ago, drawer, esc, toast } from '../../shell/ui/core.js'
-import { POPOUT, addTaskbarStart, closeFloatingWindow, findWindowByKey, focusWindowByKey, resizeWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
+import { addApp } from '../../shell/ui/appcenter.js'
+import { $, api, ago, confirmBox, drawer, esc, toast } from '../../shell/ui/core.js'
+import { POPOUT, closeFloatingWindow, findWindowByKey, focusWindowByKey, resizeWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
 import { icon } from '../../shell/ui/icons.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { on, openers } from '../../shell/ui/shared.js'
 
 const HEAD_HEIGHT = 50
+const LIST_KEY = 'shows'
 const FRESH_MS = 10 * 60 * 1000
 const own = new BroadcastChannel('aion.presenter')
 const outside = new Set()
@@ -49,10 +51,20 @@ function open(show) {
   resizeWindow(box, Math.min(show.width, innerWidth - 40), Math.min(show.height + HEAD_HEIGHT, innerHeight - 80))
 }
 
+const rowHtml = ({ id, title, at }) => `<div class="show-row"><button class="show-item" data-act="showOpen" data-id="${esc(id)}">${icon('eye')}<span class="ellipsis">${esc(title)}</span><span class="small muted">${ago(at)}</span></button><button class="btn icon sm" data-act="showDelete" data-id="${esc(id)}" data-title="${esc(title)}" title="Delete" aria-label="Delete ${esc(title)}">${icon('trash')}</button></div>`
+const listHtml = async () => (await api('/api/presenter')).map(rowHtml).join('') || `<div class="show-none">${icon('eye')}</div>`
+
+async function refreshList() {
+  if (!findWindowByKey(LIST_KEY)) return false
+  const html = await listHtml()
+  const old = findWindowByKey(LIST_KEY)
+  if (old) $('.drawer-body', old.el).innerHTML = html
+  return Boolean(old)
+}
+
 async function menu() {
-  const list = await api('/api/presenter')
-  const box = drawer('Shown', list.map(({ id, title, at }) => `<button class="show-item" data-act="showOpen" data-id="${esc(id)}">${icon('eye')}<span class="ellipsis">${esc(title)}</span><span class="small muted">${ago(at)}</span></button>`).join('') || `<div class="show-none">${icon('eye')}</div>`, { cls: 'show-list' })
-  return box
+  if (await refreshList()) return focusWindowByKey(LIST_KEY)
+  drawer('Presenter', await listHtml(), { cls: 'show-list', newWindow: true })
 }
 
 addEventListener('message', ({ source, data }) => {
@@ -65,14 +77,15 @@ addEventListener('message', ({ source, data }) => {
 subscribe('presenter', ({ act, show, id = show?.id, data }) => {
   if (POPOUT) {
     if (!isOwnWindow || POPOUT.id !== id) return
-    if (act === 'close') return window.close()
+    if (act === 'close' || act === 'delete') return window.close()
     if (act === 'show') {
       document.title = `${show.title} · AION`
       return load(frameOf(id), show)
     }
   } else if (act === 'show') return outside.has(id) || open(show)
   if (act === 'data') frameOf(id)?.contentWindow.postMessage({ aionData: data }, '*')
-  if (act === 'close') closeFloatingWindow(findWindowByKey(keyOf(id))?.id, { force: true })
+  if (act === 'close' || act === 'delete') closeFloatingWindow(findWindowByKey(keyOf(id))?.id, { force: true })
+  if (act === 'delete') refreshList().catch(problem => toast(problem.message, 'bad'))
 })
 
 own.addEventListener('message', ({ data: { here, gone, who } }) => {
@@ -106,6 +119,10 @@ on('showReload', el => {
   frame.src = frame.getAttribute('src')
 })
 on('showOpen', el => openById(el.dataset.id))
+on('showDelete', async ({ dataset: { id, title } }) => {
+  if (!await confirmBox('Delete page', title)) return
+  await api('/api/presenter/delete', { method: 'POST', body: { id } }).catch(problem => toast(problem.message, 'bad'))
+})
 on('showList', menu)
 
-if (!POPOUT) addTaskbarStart(() => `<button class="tb-tool" data-act="showList" title="Shown" aria-label="Shown">${icon('eye')}</button>`)
+addApp({ act: 'showList', icon: 'eye', label: 'Presenter' })

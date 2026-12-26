@@ -1,7 +1,8 @@
+import { addApp } from '../../shell/ui/appcenter.js'
 import { $, esc, api, toast } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { on } from '../../shell/ui/shared.js'
-import { POPOUT, addTaskbarStart, renderTaskbar } from '../../shell/ui/dockwin.js'
+import { POPOUT, renderTaskbar } from '../../shell/ui/dockwin.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { TerminalView } from './view.js'
 
@@ -206,7 +207,7 @@ function setOpen(open, { focus = true } = {}) {
 }
 
 if (!POPOUT) {
-  addTaskbarStart(() => `<button class="tb-tool ${isOpen ? 'on' : ''}" data-act="termToggle" title="Terminal (Ctrl + \`)" aria-label="Terminal" aria-expanded="${isOpen}">${icon('terminal')}</button>`)
+  addApp({ act: 'termToggle', icon: 'terminal', label: 'Terminal', hint: 'Terminal (Ctrl + `)', isOn: () => isOpen })
   on('termToggle', () => setOpen(!isOpen))
   on('termNew', () => pickTab(addTab().id))
   on('termPick', el => pickTab(el.dataset.id))

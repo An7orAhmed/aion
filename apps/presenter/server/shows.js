@@ -109,6 +109,15 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
     return { closed: id }
   }
 
+  async function remove({ id }) {
+    await get(id)
+    await fsp.rm(fileOf(id), { force: true })
+    shows.delete(id)
+    tell({ act: 'delete', id })
+    wake()
+    return { deleted: id }
+  }
+
   async function list() {
     await load()
     return [...shows.values()].reverse().map(publicShow)
@@ -116,5 +125,5 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
 
   const meta = async id => publicShow(await get(id))
   const page = async (id, theme) => wrap(await get(id), theme)
-  return { show, send, read, hear, close, list, meta, page }
+  return { show, send, read, hear, close, remove, list, meta, page }
 }
