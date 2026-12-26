@@ -125,7 +125,7 @@ pages['plugin-catalog'] = async main => {
     <div class="card row" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">${icon('store')}
       ${data.marketplaces.map(mk => `<span class="chip" title="${esc(mk.source)}">${esc(mk.name)}</span>`).join('')}
       <span class="sp" style="flex:1"></span>
-      <form class="row" id="mktadd" style="gap:6px"><input class="input mono" placeholder="owner/repo" style="width:200px;height:32px"><button class="btn sm">${icon('plus')}Marketplace</button></form>
+      <form class="row" id="mktadd" style="gap:6px"><input class="input mono" placeholder="owner/repo" style="width:200px;height:30px"><button class="btn sm">${icon('plus')}Marketplace</button></form>
     </div>
     <div class="filters" id="pcats"></div><div id="plist"></div>`
   render()

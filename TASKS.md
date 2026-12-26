@@ -536,6 +536,11 @@
 - [x] Attach files in the AION chat bubble
 - [ ] Drop on the whole chat in its own browser window
 
+## UI consistency
+- [x] One thin scrollbar style in every theme
+- [x] Tabs, search, filters and buttons in one row share a height
+- [x] Small button icons 16px, taskbar font size, undefined border colors
+
 ## Next: safe work
 - [ ] Checkpoint and undo per AI run
 - [ ] Check gate: build, test, ERC or DRC before "done"

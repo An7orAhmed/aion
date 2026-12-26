@@ -732,7 +732,7 @@ async function gitTab(p, body) {
   const scroll = body.scrollTop
   body.innerHTML = `<div class="gitwrap">
     <div class="row" style="gap:6px;flex-wrap:wrap">
-      <select id="gbranch" style="flex:1;min-width:140px;height:32px">
+      <select id="gbranch" style="flex:1;min-width:140px;height:30px">
         ${g.branch ? '' : '<option selected>(detached)</option>'}
         <optgroup label="Local">${local.map(b => `<option value="${esc(b.name)}" ${b.current ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</optgroup>
         ${remote.length ? `<optgroup label="Remote">${remote.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('')}</optgroup>` : ''}

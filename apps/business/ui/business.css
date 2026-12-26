@@ -24,7 +24,7 @@
 #bizchsec .biz-bar { margin-bottom: 12px; }
 .biz-kpi-targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 10px; min-width: 0; }
 #biztabai .set-row { flex-wrap: wrap; gap: 8px; }
-#biztabai .tabs { flex-wrap: wrap; }
+#biztabai .tabs { flex-wrap: wrap; height: auto; min-height: 36px; }
 .biz-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; min-width: 0; }
 .biz-kpis.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 1050px) { .biz-kpis, .biz-kpis.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -189,7 +189,7 @@
 .biz-node.biz-alert { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
 .biz-node.on { border-color: var(--accent); border-top-color: var(--nc, var(--accent)); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 18px color-mix(in srgb, var(--nc, var(--accent)) 32%, transparent), 0 8px 30px rgba(0, 0, 0, .25); }
 .biz-node .tbadge svg.i { width: 14px; height: 14px; }
-.biz-range-hud .btn { font-size: 12px; height: 34px; padding: 0 10px; }
+.biz-range-hud .btn { font-size: 12px; height: 36px; padding: 0 10px; }
 .biz-range-hud .btn.on { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .biz-ticker .min-chip { padding: 5px 10px; gap: 6px; cursor: pointer; max-width: none; color: var(--text); font: inherit; }
 .biz-ticker .min-chip:hover { border-color: var(--accent); color: var(--accent); }

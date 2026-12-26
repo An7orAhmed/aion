@@ -161,7 +161,7 @@ body.has-dock .home .ppanel { display: none; }
 .pp-row.agent .pp-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 .pp-row.bad .pp-dot { background: var(--bad); }
 .pp-tabs .tab:not(.on) span { display: none; }
-.pp-tabs .tab { flex: 1 1 auto; padding: 6px 8px; }
+.pp-tabs .tab { flex: 1 1 auto; padding: 0 8px; }
 .gfile { padding: 6px 8px; gap: 8px; }
 .gfile.on { background: var(--accent-soft); }
 .tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }

@@ -244,7 +244,7 @@ body.has-taskbar:not(.popout-mode) .toasts { bottom: calc(58px + var(--term-h));
 .tb-item.minimized:hover { opacity: 1; }
 .tb-item.live .tb-open { padding-right: 10px; }
 .tb-item.live .tb-dot { animation: tb-blink 1.4s ease-in-out infinite; }
-.tb-item.glow.ok { border-color: var(--ok); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent); }
+.tb-item.glow.ok { border-color: var(--good); box-shadow: 0 0 0 1px color-mix(in srgb, var(--good) 35%, transparent); }
 .tb-item.glow.bad { border-color: var(--bad); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 35%, transparent); }
 .tb-item.glow.ask { border-color: var(--warn); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent); }
 @keyframes tb-blink {
@@ -262,7 +262,7 @@ body.has-taskbar:not(.popout-mode) .toasts { bottom: calc(58px + var(--term-h));
   border: 0;
   background: transparent;
   color: inherit;
-  font: 500 12.5px/1 inherit;
+  font: 500 12.5px/1 var(--font);
   cursor: pointer;
 }
 .tb-open svg.i { width: 14px; height: 14px; flex: none; opacity: .88; }
@@ -323,7 +323,7 @@ body.has-taskbar:not(.popout-mode) .toasts { bottom: calc(58px + var(--term-h));
   border-radius: 10px;
   background: transparent;
   color: var(--text-2);
-  font: 600 12px/1 inherit;
+  font: 600 12px/1 var(--font);
   cursor: pointer;
   transition: background .12s, color .12s, border-color .12s;
 }
@@ -407,7 +407,7 @@ body.has-taskbar:not(.popout-mode) .toasts { bottom: calc(58px + var(--term-h));
   border-radius: 9px;
   background: transparent;
   color: var(--text);
-  font: 500 12.5px/1.2 inherit;
+  font: 500 12.5px/1.2 var(--font);
   text-align: left;
   cursor: pointer;
   transition: background .12s, color .12s;
