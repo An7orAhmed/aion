@@ -1,10 +1,13 @@
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, sign => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[sign]))
 
-const inline = text => esc(text).split(/(`[^`\n]+`)/).map(part => part.length > 2 && part.startsWith('`') && part.endsWith('`')
-  ? `<code>${part.slice(1, -1)}</code>`
-  : part
-    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')).join('')
+function inline(text) {
+  const codes = []
+  return esc(text.replaceAll('\0', ''))
+    .replace(/`([^`\n]+)`/g, (_, code) => `\0${codes.push(code) - 1}\0`)
+    .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)\0]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/\0(\d+)\0/g, (_, index) => `<code>${codes[index]}</code>`)
+}
 
 function blockHtml(block) {
   const lines = block.split('\n')

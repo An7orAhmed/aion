@@ -606,6 +606,7 @@
 ## Phone
 - [x] `http://aion.local` in the same Wi-Fi, pairing with QR or code, remove a phone in Settings
 - [x] Phone page with two tabs, Chat and Projects, answers questions and permissions
+- [x] Reply box sits on the keyboard, tabs hide while typing
 - [ ] Tried on a real iPhone and Android phone
 - [ ] HTTPS, files and voice from the phone
 

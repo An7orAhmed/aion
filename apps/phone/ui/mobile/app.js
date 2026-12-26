@@ -6,11 +6,14 @@ import { esc, richText } from './text.js'
 const FAST_MS = 2000
 const SLOW_MS = 8000
 const NOTE_MS = 3500
+const KEYBOARD_PX = 150
 const PC = '~'
 const ACTIVE = new Set(['queued', 'running'])
 const view = document.querySelector('#view')
 const note = document.querySelector('#note')
 const $ = selector => view.querySelector(selector)
+const visible = window.visualViewport
+const fullSize = { width: 0, height: 0 }
 
 const state = { tab: 'chat', chats: [], projects: [], open: null, chat: null, target: '', find: '', online: true, isSending: false, waiting: '' }
 let timer = 0
@@ -235,6 +238,20 @@ function grow(field) {
   field.style.height = `${Math.min(field.scrollHeight, 140)}px`
 }
 
+function fitKeyboard() {
+  const { width, height, pageTop, scale } = visible
+  if (scale > 1.01) return
+  if (width !== fullSize.width) Object.assign(fullSize, { width, height })
+  fullSize.height = Math.max(fullSize.height, height)
+  const isOpen = Boolean(document.activeElement?.matches('input, textarea')) && fullSize.height - height > KEYBOARD_PX
+  const thread = $('#thread')
+  const isLow = thread && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80
+  view.classList.toggle('keyboard', isOpen)
+  view.style.height = isOpen ? `${height}px` : ''
+  view.style.translate = isOpen ? `0 ${pageTop}px` : ''
+  if (isLow) thread.scrollTop = thread.scrollHeight
+}
+
 view.addEventListener('click', event => {
   const el = event.target.closest('button')
   if (!el) return
@@ -293,5 +310,10 @@ view.addEventListener('keydown', event => {
   event.target.form.requestSubmit()
 })
 document.addEventListener('visibilitychange', () => document.hidden || shownSign === 'pair' || refresh())
+if (visible) {
+  visible.addEventListener('resize', fitKeyboard)
+  visible.addEventListener('scroll', fitKeyboard)
+  fitKeyboard()
+}
 view.innerHTML = '<div class="spin"></div>'
 refresh()

@@ -116,6 +116,8 @@ test('chat text is safe and formatted', () => {
   assert.ok(!html.includes('<img'))
   for (const part of ['<h4>Hi</h4>', '<b>bold</b>', '<code>a&lt;b</code>', '<li>one</li><li>two</li>', '<pre>if (a &lt; b) `x`</pre>', '<p>end</p>', '&lt;img']) assert.ok(html.includes(part), `${part} in ${html}`)
   assert.ok(!html.includes('href="javascript'))
+  assert.equal(richText("**If `a.local` doesn't open:** use `**x**`"), '<p><b>If <code>a.local</code> doesn&#39;t open:</b> use <code>**x**</code></p>')
+  assert.equal(richText('[see `a`](https://a.b) \u00000\u0000'), '<p><a href="https://a.b" target="_blank" rel="noopener noreferrer">see <code>a</code></a> 0</p>')
 })
 
 test('AION on a phone in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 60000 }, async t => {
@@ -156,6 +158,23 @@ test('AION on a phone in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is m
   })
   await t.test('fits a small screen', async () => {
     assert.equal(await page.run('return document.documentElement.scrollWidth <= 360'), true)
+  })
+  await t.test('the reply box sits on the keyboard without a gap', async () => {
+    const layout = (height, top) => page.run(`
+      const keyboard = window.visualViewport
+      Object.defineProperties(keyboard, { height: { value: ${height}, configurable: true }, pageTop: { value: ${top}, configurable: true } })
+      keyboard.dispatchEvent(new Event('resize'))
+      const box = document.querySelector('.composer').getBoundingClientRect()
+      return { bottom: Math.round(box.bottom + scrollY), top: Math.round(document.querySelector('header').getBoundingClientRect().top + scrollY), tabs: document.querySelector('nav').offsetHeight > 0 }`)
+    assert.equal(await page.run('return document.querySelector("meta[name=viewport]").content.includes("interactive-widget")'), false)
+    const before = await layout(740, 0)
+    assert.equal(before.tabs, true)
+    await page.run('document.querySelector(".composer textarea").focus()')
+    assert.deepEqual(await layout(400, 0), { bottom: 400, top: 0, tabs: false })
+    assert.deepEqual(await layout(400, 120), { bottom: 520, top: 120, tabs: false })
+    assert.deepEqual(await layout(740, 0), before)
+    assert.deepEqual((await layout(660, 0)).tabs, true)
+    await layout(740, 0)
   })
   await t.test('a removed phone must pair again', async () => {
     const { devices } = await (await fetch(`${aion.url}/api/phone`)).json()
