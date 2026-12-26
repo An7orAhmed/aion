@@ -1,0 +1,10 @@
+{
+  "name": "Papers",
+  "does": "quotes, invoices, receipts, contracts and CVs as PDF",
+  "order": 67,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "documents"
+  ]
+}

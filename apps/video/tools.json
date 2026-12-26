@@ -1,0 +1,41 @@
+{
+  "info": {
+    "kind": "sense",
+    "does": "length, size, frame rate and codecs of a video or sound file",
+    "input": {
+      "file": { "type": "path", "does": "Video or sound file", "need": true }
+    },
+    "example": { "file": "~/Movies/demo.mp4" },
+    "words": "video audio duration resolution"
+  },
+  "change": {
+    "kind": "act",
+    "does": "cuts, resizes, shrinks to a size or converts into a new file. The ending of out sets the type",
+    "input": {
+      "file": { "type": "path", "does": "Video or sound file", "need": true },
+      "out": { "type": "path", "does": "New file: mp4 mov webm gif mp3 m4a wav", "need": true },
+      "start": { "type": "text", "does": "Cut from here, seconds or 1:30" },
+      "end": { "type": "text", "does": "Cut to here, seconds or 2:00" },
+      "width": { "type": "number", "does": "New width in pixels" },
+      "mb": { "type": "number", "does": "Largest file size in MB, mp4 and mov only" },
+      "mute": { "type": "yes", "does": "Leave the sound out", "default": false }
+    },
+    "example": { "file": "~/Movies/demo.mp4", "out": "~/Movies/demo-small.mp4", "mb": 10 },
+    "words": "video audio compress trim cut convert gif mp3 mp4 sound extract shrink",
+    "seconds": 285
+  },
+  "pictures": {
+    "kind": "act",
+    "does": "one picture out of a video, or a sheet of many to see what happens in it",
+    "input": {
+      "file": { "type": "path", "does": "Video file", "need": true },
+      "out": { "type": "path", "does": "New .png or .jpg file", "need": true },
+      "at": { "type": "text", "does": "Time of one picture, seconds or 1:30" },
+      "count": { "type": "number", "does": "Pictures on the sheet, up to 36", "default": 9 },
+      "width": { "type": "number", "does": "Width of each picture", "default": 480 }
+    },
+    "example": { "file": "~/Movies/demo.mp4", "out": "~/Movies/demo.png" },
+    "words": "video frame thumbnail screenshot watch look contact sheet",
+    "seconds": 285
+  }
+}

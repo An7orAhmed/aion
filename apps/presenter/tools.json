@@ -1,0 +1,57 @@
+{
+  "show": {
+    "kind": "act",
+    "does": "opens a live popup window inside AION with your HTML, CSS and JS, or replaces what it shows",
+    "api": "POST /api/presenter/show",
+    "input": {
+      "title": { "type": "text", "does": "Short window title", "need": true },
+      "html": { "type": "text", "does": "The page or only its body, with <style> and <script>. html=@file reads it from a file" },
+      "file": { "type": "path", "does": "An .html or .svg file or a picture, instead of html" },
+      "id": { "type": "text", "does": "Same id replaces that window, like motor-demo" },
+      "data": { "type": "object", "does": "Start values, in the page as aion.data", "default": {} },
+      "files": { "type": "object", "does": "Name and path of pictures, scripts or data. {{name}} in the page becomes a data address" },
+      "width": { "type": "number", "does": "Pixels", "default": 760 },
+      "height": { "type": "number", "does": "Pixels", "default": 520 }
+    },
+    "example": { "title": "Hello", "html": "<h1 id=n></h1><script>aion.on(d => n.textContent = d.count)</script>", "data": { "count": 1 }, "id": "hello" },
+    "words": "present visual visually popup window display demo html page animation mockup slides prototype user see"
+  },
+  "send": {
+    "kind": "act",
+    "does": "sends new values into an open window without loading it again",
+    "api": "POST /api/presenter/send",
+    "input": {
+      "id": { "type": "text", "does": "Id from presenter.show", "need": true },
+      "data": { "type": "object", "does": "Values that change", "need": true }
+    },
+    "example": { "id": "hello", "data": { "count": 2 } },
+    "words": "live update window presentation values stream"
+  },
+  "read": {
+    "kind": "sense",
+    "does": "what the user clicked or typed in a window, and script errors",
+    "api": "GET /api/presenter/read",
+    "input": {
+      "id": { "type": "text", "does": "Id from presenter.show", "need": true },
+      "wait": { "type": "number", "does": "Seconds to wait for an answer, up to 90", "default": 0 }
+    },
+    "example": { "id": "hello", "wait": 60 },
+    "words": "answer choice click form input window presentation"
+  },
+  "list": {
+    "kind": "sense",
+    "does": "pages that were shown",
+    "api": "GET /api/presenter",
+    "words": "windows presentations shown history"
+  },
+  "close": {
+    "kind": "act",
+    "does": "closes a window",
+    "api": "POST /api/presenter/close",
+    "input": {
+      "id": { "type": "text", "does": "Id from presenter.show", "need": true }
+    },
+    "example": { "id": "hello" },
+    "words": "close hide window presentation"
+  }
+}

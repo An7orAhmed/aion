@@ -1,0 +1,3 @@
+- Use this when no other tool can compute it. Any library from PyPI works, `science.setup` asks the user once for each kit
+- The code has no network and reads only `folder`, which is the first argument (`sys.argv[1]`). Files it writes in the current folder go to `out`
+- Test the code on a case with a known answer first, then on the real one

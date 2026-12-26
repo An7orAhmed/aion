@@ -183,6 +183,7 @@ function inferMeta(el) {
     }
   }
   if (el.classList.contains('sketch-drawer')) return { kind: 'sketch', key: 'sketch', title: 'Sketch', sub: '', iconName: 'brush', isPanel: false }
+  if (el.dataset.show) return { kind: 'show', key: `show:${el.dataset.show}`, title: $('.drawer-head .t', el)?.textContent?.trim() || 'Show', sub: '', iconName: 'eye', isPanel: false }
   if (el.classList.contains('note-drawer')) return { kind: 'note', key: 'notepad', title: el.dataset.noteTitle || 'Notepad', sub: el.dataset.notePath || '', iconName: 'notebook', isPanel: false }
   if (el.dataset.filePath) {
     const fp = el.dataset.filePath
@@ -1345,6 +1346,8 @@ export function popoutDock(box, { state, handlers, closeSource } = {}) {
       : new URLSearchParams({ popout: 'machine' })
   } else if (box.classList.contains('run-drawer') && box.dataset.run) {
     params = new URLSearchParams({ popout: 'run', id: box.dataset.run })
+  } else if (box.dataset.show) {
+    params = new URLSearchParams({ popout: 'show', id: box.dataset.show })
   } else if (box.dataset.filePath) {
     params = new URLSearchParams({
       popout: 'file',

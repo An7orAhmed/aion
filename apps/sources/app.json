@@ -1,0 +1,10 @@
+{
+  "name": "Sources",
+  "does": "live outside knowledge: open datasets, open source code, expert answers, encyclopedia, physical constants, climate, country figures and patents",
+  "order": 82,
+  "host": "process",
+  "uses": [
+    "engineering"
+  ],
+  "server": "server/index.js"
+}

@@ -1,0 +1,180 @@
+{
+  "datasets": {
+    "kind": "sense",
+    "does": "finds open research datasets with files and license",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Search words",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 5
+      }
+    },
+    "example": {
+      "q": "battery degradation"
+    },
+    "words": "data set download zenodo open data measurements"
+  },
+  "code": {
+    "kind": "sense",
+    "does": "finds open source projects on GitHub",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Search words",
+        "need": true
+      },
+      "language": {
+        "type": "text",
+        "does": "Like C++ or Python"
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 8
+      }
+    },
+    "example": {
+      "q": "field oriented control",
+      "language": "C"
+    },
+    "words": "github repository library open source project driver"
+  },
+  "answers": {
+    "kind": "sense",
+    "does": "finds expert answers on Stack Exchange",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Search words",
+        "need": true
+      },
+      "site": {
+        "type": "text",
+        "does": "electronics, stackoverflow, engineering, physics, chemistry, mechanics, dsp, math",
+        "default": "electronics"
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 3
+      }
+    },
+    "example": {
+      "q": "buck converter ringing",
+      "site": "electronics"
+    },
+    "words": "stackoverflow stack exchange question answer help forum"
+  },
+  "wiki": {
+    "kind": "sense",
+    "does": "start of the best Wikipedia page",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "language": {
+        "type": "text",
+        "does": "en, bn",
+        "default": "en"
+      },
+      "size": {
+        "type": "number",
+        "does": "Characters",
+        "default": 1500
+      }
+    },
+    "example": {
+      "q": "yield strength"
+    },
+    "words": "wikipedia encyclopedia explain what is definition"
+  },
+  "constant": {
+    "kind": "sense",
+    "does": "physical constants from NIST",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Part of the name",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "planck constant"
+    },
+    "words": "physics constant codata speed of light electron"
+  },
+  "climate": {
+    "kind": "sense",
+    "does": "sun, temperature, rain and wind for each month at a place, from NASA",
+    "input": {
+      "latitude": {
+        "type": "number",
+        "does": "Degrees",
+        "need": true
+      },
+      "longitude": {
+        "type": "number",
+        "does": "Degrees",
+        "need": true
+      }
+    },
+    "example": {
+      "latitude": 23.8,
+      "longitude": 90.4
+    },
+    "words": "weather solar radiation irradiance sun hours temperature rainfall humidity"
+  },
+  "figures": {
+    "kind": "sense",
+    "does": "numbers of a country from the World Bank",
+    "input": {
+      "country": {
+        "type": "text",
+        "does": "Code, or more like BD;IN",
+        "need": true
+      },
+      "what": {
+        "type": "text",
+        "does": "population, gdp, inflation, exports and more, or a World Bank code",
+        "need": true
+      },
+      "years": {
+        "type": "number",
+        "does": "Last years",
+        "default": 10
+      }
+    },
+    "example": {
+      "country": "BD",
+      "what": "gdp"
+    },
+    "words": "country economy statistics population gdp inflation world bank market"
+  },
+  "patent": {
+    "kind": "sense",
+    "does": "reads a patent by its number",
+    "input": {
+      "number": {
+        "type": "text",
+        "does": "Like US9306465B2",
+        "need": true
+      },
+      "size": {
+        "type": "number",
+        "does": "Characters of the claims",
+        "default": 2000
+      }
+    },
+    "example": {
+      "number": "US9306465B2"
+    },
+    "words": "patent claims invention inventor prior art"
+  }
+}

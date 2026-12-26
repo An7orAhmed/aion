@@ -1,0 +1,10 @@
+{
+  "name": "Money",
+  "does": "income and expense book, loan plans, prices and profit, investments, tax from your own slabs",
+  "order": 71,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "data"
+  ]
+}

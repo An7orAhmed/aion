@@ -1,0 +1,68 @@
+import { inHome, near } from './home.js'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import test from 'node:test'
+const { tools: sim } = await import('../apps/simulation/server/index.js')
+const move = more => sim.motion({ values: {}, points: 100, ...more })
+
+test('motion matches exact answers', async () => {
+  const decay = await move({ equations: "v' = -v/(R*C)", start: { v: 5 }, values: { R: '10k', C: '1u' }, to: 0.01 })
+  near(decay.end.v, 5 * Math.exp(-1), 1e-6)
+  const swing = await move({ equations: "x' = v; v' = -4*x", start: { x: 1, v: 0 }, to: 10, out: inHome('swing.csv') })
+  near(swing.end.x, Math.cos(20), 1e-5)
+  assert.equal(fs.readFileSync(inHome('swing.csv'), 'utf8').trim().split('\n').length, 102)
+  near((await move({ equations: "y' = t^2", start: { y: 0 }, to: 3 })).end.y, 9, 1e-6)
+  await assert.rejects(move({ equations: "y' = y^2", start: { y: 1 }, to: 2 }), /runs away|Stopped/)
+  await assert.rejects(move({ equations: "y' = a*y", start: {}, to: 2 }), /start of y, a/)
+  await assert.rejects(move({ equations: 'y = 2', start: {}, to: 2 }), /like/)
+  await assert.rejects(move({ equations: "y' = 1", start: { y: 0 }, to: 2, out: inHome('swing.csv') }), /new/)
+})
+test('chance', () => {
+  const sum = sim.chance({ expression: 'a + 2*b', spread: { a: { mean: 1, deviation: 3 }, b: { mean: 1, deviation: 2 } }, values: {}, runs: 200000, seed: 1, low: 3 })
+  near(sum.mean, 3, 0.02)
+  near(sum.deviation, 5, 0.01)
+  near(parseFloat(sum['inside limits']), 50, 0.02)
+  near(parseFloat(sum['who causes the spread'].b), 64, 0.03)
+  near(sim.chance({ expression: 'R', spread: { R: '10k 5%' }, values: {}, runs: 100000, seed: 2 }).deviation, 500 / Math.sqrt(3), 0.01)
+  assert.throws(() => sim.chance({ expression: 'R', spread: { X: '1 5%' }, values: { R: 1 }, runs: 100, seed: 1 }), /not in/)
+})
+test('control matches the second order formulas', () => {
+  const second = sim.control({ top: [1], under: [1, 1, 0], kp: 1, ki: 0, kd: 0, loop: true })
+  near(parseFloat(second.overshoot), 100 * Math.exp(-Math.PI * 0.5 / Math.sqrt(0.75)), 0.005)
+  near(parseFloat(second['phase margin']), 51.83, 0.002)
+  assert.equal(second['gain margin'], 'no limit found')
+  const third = sim.control({ top: [1], under: [1, 3, 2, 0], kp: 1, ki: 0, kd: 0, loop: true })
+  near(parseFloat(third['gain margin']), 20 * Math.log10(6), 0.001)
+  assert.equal(sim.control({ top: [1], under: [1, 3, 2, 0], kp: 6.1, ki: 0, kd: 0, loop: true }).stable, false)
+  assert.equal(sim.control({ top: [1], under: [1, 3, 2, 0], kp: 5.9, ki: 0, kd: 0, loop: true }).stable, true)
+  assert.equal(sim.control({ top: [2], under: [5, 1], kp: 1, ki: 0.5, kd: 0, loop: true })['error left'], '0 %')
+  const plain = sim.control({ top: [3], under: [2, 1], kp: 1, ki: 0, kd: 0, loop: false })
+  assert.equal(plain.end, 3)
+  near(parseFloat(plain['rise time']), 2 * Math.log(9), 0.01)
+  near(parseFloat(plain['settles in']), 2 * Math.log(50), 0.01)
+  assert.equal(sim.control({ top: [1], under: [1, 3, 2], kp: 10, ki: 5, kd: 1, loop: true }).stable, true)
+  assert.throws(() => sim.control({ top: [1, 0, 0], under: [1, 1], kp: 1, ki: 0, kd: 0, loop: true }), /higher power/)
+})
+test('heat', () => {
+  const even = sim.heat({ width: 100, height: 50, thickness: 2, conductivity: 200, sources: [{ x: 0, y: 0, width: 100, height: 50, watts: 5 }], cooling: 10, air: 25 })
+  near(parseFloat(even.hottest), 75, 0.001)
+  const [length, half] = [0.1, 0.01]
+  const strip = sim.heat({ width: 100, height: 5, thickness: 1, conductivity: 50, sources: [{ x: 0, y: 0, width: 10, height: 5, watts: 1 }], cooling: 20, air: 0 })
+  const m = Math.sqrt(2 * 20 / (50 * 0.001))
+  const lift = 1 / (0.01 * 0.005) / (2 * 20)
+  near(parseFloat(strip.hottest), lift * (1 - Math.sinh(m * (length - half)) / Math.sinh(m * length)), 0.005)
+  near(parseFloat(strip.coldest), lift * Math.sinh(m * half) / Math.sinh(m * length), 0.01)
+  assert.throws(() => sim.heat({ width: 10, height: 5, thickness: 1, conductivity: 50, sources: [{ x: 8, y: 0, width: 10, height: 5, watts: 1 }], cooling: 20, air: 0 }), /outside/)
+})
+test('truss', () => {
+  const frame = { nodes: { A: [0, 0], B: [2, 0], C: [1, 1] }, bars: ['A-B', 'A-C', 'B-C'], supports: { A: 'pin', B: 'roller' }, loads: { C: [0, -1000] }, area: 100, modulus: 200, strength: 160 }
+  const { bars, supports } = sim.truss(frame)
+  near(bars[0].force, 500, 1e-4)
+  near(bars[1].force, -1000 / Math.SQRT2, 1e-4)
+  assert.deepEqual(supports, { A: [0, 500], B: [0, 500] })
+  const rod = sim.truss({ nodes: { A: [0, 0], B: [1, 0] }, bars: ['A-B'], supports: { A: 'pin', B: 'roller' }, loads: { B: [-1000, 0] }, area: 100, modulus: 200, inertia: 100 })
+  near(rod.moves.B[0], -0.05, 1e-6)
+  near(rod['safety factor'], Math.PI ** 2 * 200000 * 100 / 1e6 / 1000, 0.005)
+  assert.equal(rod.holds, false)
+  assert.throws(() => sim.truss({ ...frame, supports: { A: 'pin' } }), /freely/)
+})

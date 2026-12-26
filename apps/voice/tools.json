@@ -1,0 +1,146 @@
+{
+  "write": {
+    "kind": "sense",
+    "does": "writes down what is said in a video or recording, with times for subtitles",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "Video or sound file",
+        "need": true
+      },
+      "language": {
+        "type": "text",
+        "does": "en, bn, auto",
+        "default": "auto"
+      },
+      "english": {
+        "type": "yes",
+        "does": "Translate into English",
+        "default": false
+      },
+      "model": {
+        "type": "choice",
+        "does": "best is slower and more exact, any takes what is there",
+        "options": [
+          "any",
+          "tiny",
+          "base",
+          "small",
+          "best"
+        ],
+        "default": "any"
+      },
+      "out": {
+        "type": "path",
+        "does": "New .srt or .txt file"
+      }
+    },
+    "example": {
+      "file": "~/Movies/talk.mp4",
+      "out": "~/Movies/talk.srt"
+    },
+    "words": "transcribe transcription recording speech subtitles captions meeting interview translate",
+    "seconds": 285
+  },
+  "speak": {
+    "kind": "act",
+    "does": "reads text out into a sound file",
+    "input": {
+      "text": {
+        "type": "text",
+        "does": "What to say",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .m4a, .mp3 or .wav file",
+        "need": true
+      },
+      "voice": {
+        "type": "text",
+        "does": "Name from voice.voices"
+      },
+      "speed": {
+        "type": "number",
+        "does": "Words per minute",
+        "default": 175
+      }
+    },
+    "example": {
+      "text": "Welcome to the demo",
+      "out": "~/Desktop/intro.m4a"
+    },
+    "words": "voice over voiceover narration tts read aloud speech",
+    "seconds": 285
+  },
+  "voices": {
+    "kind": "sense",
+    "does": "voices on this computer",
+    "input": {
+      "language": {
+        "type": "text",
+        "does": "Like en or bn"
+      }
+    },
+    "example": {
+      "language": "en"
+    },
+    "words": "speaker narrator"
+  },
+  "subtitle": {
+    "kind": "act",
+    "does": "puts an .srt into a video as subtitles that can be switched on",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "Video file",
+        "need": true
+      },
+      "srt": {
+        "type": "path",
+        "does": "Subtitle file",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .mp4 file",
+        "need": true
+      },
+      "language": {
+        "type": "text",
+        "does": "Three letters",
+        "default": "eng"
+      }
+    },
+    "example": {
+      "file": "~/a.mp4",
+      "srt": "~/a.srt",
+      "out": "~/b.mp4"
+    },
+    "words": "subtitles captions video",
+    "seconds": 285
+  },
+  "model": {
+    "kind": "act",
+    "does": "downloads a speech model once, 75 MB to 575 MB, from Hugging Face",
+    "input": {
+      "size": {
+        "type": "choice",
+        "does": "tiny 75 MB, base 141 MB, small 465 MB, best 547 MB",
+        "options": [
+          "tiny",
+          "base",
+          "small",
+          "best"
+        ],
+        "default": "base"
+      }
+    },
+    "example": {
+      "size": "base"
+    },
+    "words": "whisper install download transcribe",
+    "ask": true,
+    "seconds": 285
+  }
+}

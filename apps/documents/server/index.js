@@ -4,7 +4,8 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { atomicWrite, backup, tilde } from '../../../core/files.js'
+import { atomicWrite, backup, exists, expand, isSecret, tilde } from '../../../core/files.js'
+import { runBrowser } from '../../../core/browser.js'
 import { which } from '../../../core/platform.js'
 import { makeSheet, readSheets, readSlides, readWord } from './office.js'
 import { markdownHtml, pageHtml } from './page.js'
@@ -13,9 +14,9 @@ const run = promisify(execFile)
 const MAX_BYTES = 200 * 1024 * 1024
 const MAX_SCANNED = 20
 const MIN_TEXT = 40
+const MAX_PAGES = 200
 const IMAGE = /\.(png|jpe?g|tiff?|bmp|webp|gif)$/i
-const BROWSERS = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Chromium.app/Contents/MacOS/Chromium', '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser']
-const HINTS = { pdftotext: 'brew install poppler', pdftoppm: 'brew install poppler', tesseract: 'brew install tesseract' }
+const HINTS = { pdfinfo: 'brew install poppler', pdfunite: 'brew install poppler', pdfseparate: 'brew install poppler', pdftotext: 'brew install poppler', pdftoppm: 'brew install poppler', tesseract: 'brew install tesseract' }
 
 async function program(name) {
   const found = await which(name)
@@ -88,27 +89,18 @@ async function save(out, content) {
   return { file: tilde(out), bytes: Buffer.byteLength(content), ...(old ? { backup: tilde(old) } : {}) }
 }
 
-async function browser() {
-  for (const file of BROWSERS) if (await fsp.access(file).then(() => true, () => false)) return file
-  const found = await which('google-chrome') || await which('chromium') || await which('msedge')
-  if (!found) throw new Error('PDF needs Chrome, Edge or Chromium. Write an .html file instead')
-  return found
-}
-
-export async function pdfOf(html) {
-  const bin = await browser()
-  return inTemp(async dir => {
-    const [source, target] = [path.join(dir, 'page.html'), path.join(dir, 'page.pdf')]
-    await fsp.writeFile(source, html)
-    await run(bin, ['--headless=new', '--use-mock-keychain', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`, '--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href], { timeout: 45000 }).catch(async error => {
-      if (!await fsp.stat(target).catch(() => null)) throw new Error(`The browser made no PDF: ${error.message.split('\n')[0]}`)
-    })
-    return fsp.readFile(target)
-  })
-}
+export const pdfOf = html => inTemp(async dir => {
+  const [source, target] = [path.join(dir, 'page.html'), path.join(dir, 'page.pdf')]
+  await fsp.writeFile(source, html)
+  await runBrowser(['--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href], { makes: target })
+  return fsp.readFile(target)
+})
 
 async function write({ markdown, out, title }) {
-  const html = pageHtml(title, markdownHtml(markdown))
+  return savePage(pageHtml(title, markdownHtml(markdown)), out)
+}
+
+export async function savePage(html, out) {
   if (/\.html?$/i.test(out)) return save(out, html)
   if (/\.pdf$/i.test(out)) return save(out, await pdfOf(html))
   throw new Error('"out" must end in .pdf or .html')
@@ -123,4 +115,57 @@ async function sheet({ rows, out, name }) {
   return { ...await save(out, makeSheet(table, name)), rows: table.length - 1 }
 }
 
-export const tools = { read, find, write, sheet }
+const isNewPdf = out => {
+  if (!/\.pdf$/i.test(out)) throw new Error('"out" must end in .pdf')
+  if (exists(out)) throw new Error('"out" is there already, give another name')
+}
+
+async function pdfFile(name) {
+  const file = expand(String(name))
+  if (!path.isAbsolute(file) || isSecret(file)) throw new Error(`${name}: give the full path, or start with ~`)
+  if (!/\.pdf$/i.test(file) || !(await fsp.stat(file).catch(() => null))?.isFile()) throw new Error(`${name} is not a PDF file`)
+  return file
+}
+
+async function pageCount(file) {
+  const { stdout } = await run(await program('pdfinfo'), [file]).catch(error => {
+    throw new Error(`${tilde(file)} could not be read: ${(error.stderr || error.message).trim().split('\n')[0]}`)
+  })
+  return Number(stdout.match(/^Pages:\s+(\d+)/m)?.[1]) || 0
+}
+
+async function unite(files, out) {
+  await inTemp(async dir => {
+    const ready = path.join(dir, 'ready.pdf')
+    await run(await program('pdfunite'), [...files, ready])
+    await fsp.mkdir(path.dirname(out), { recursive: true })
+    await fsp.copyFile(ready, out, fsp.constants.COPYFILE_EXCL)
+  })
+  return { file: tilde(out), pages: await pageCount(out) }
+}
+
+async function join({ files, out }) {
+  isNewPdf(out)
+  if (files.length < 2 || files.length > MAX_PAGES) throw new Error(`"files" is 2 to ${MAX_PAGES} PDF files`)
+  return unite(await Promise.all(files.map(pdfFile)), out)
+}
+
+async function pages({ file, pages: wanted, out }) {
+  isNewPdf(out)
+  const source = await pdfFile(file)
+  const count = await pageCount(source)
+  const list = String(wanted).split(',').flatMap(part => {
+    const [, first, last = first] = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*$/.exec(part) || (() => { throw new Error('"pages" is like 1-3,7') })()
+    const [from, to] = [Number(first), Number(last)]
+    if (from < 1 || to < from || to > count) throw new Error(`${part.trim()} does not fit, the file has ${count} pages`)
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  })
+  if (list.length > MAX_PAGES) throw new Error(`Up to ${MAX_PAGES} pages at once`)
+  return inTemp(async dir => {
+    const bin = await program('pdfseparate')
+    for (const page of new Set(list)) await run(bin, ['-f', String(page), '-l', String(page), source, path.join(dir, 'p%d.pdf')])
+    return unite(list.map(page => path.join(dir, `p${page}.pdf`)), out)
+  })
+}
+
+export const tools = { read, find, write, sheet, join, pages }

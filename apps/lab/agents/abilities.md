@@ -1,0 +1,4 @@
+- For a question nobody has answered: `research.trend` and `research.papers` for what is known, `lab.start` with the check fixed first, `lab.plan` for the runs, measure or simulate, `lab.record`, then report the verdict
+- Making something better with few tries: `lab.next` again and again, add each result to `done`
+- Say "found" only for a verdict `holds` with real or simulated values, name which of the two. Report `fails` and `not clear` as they are, never change the check after the values
+- Never make up measured values. If the user must measure, ask for them

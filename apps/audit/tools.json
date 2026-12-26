@@ -1,0 +1,23 @@
+{
+  "site": {
+    "kind": "sense",
+    "does": "walks through a website and lists what hurts search and visitors, worst first",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "Address, localhost works too",
+        "need": true
+      },
+      "pages": {
+        "type": "number",
+        "does": "Most pages to check, up to 100",
+        "default": 25
+      }
+    },
+    "example": {
+      "url": "example.com"
+    },
+    "words": "seo google ranking broken links meta website check marketing",
+    "seconds": 240
+  }
+}

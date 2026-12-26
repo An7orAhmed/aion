@@ -1,0 +1,2 @@
+- `voice.write` needs a speech model once, `voice.model` asks the user. For Bangla use `small` or `best`
+- Speak only with the voices of this computer, never copy the voice of a real person

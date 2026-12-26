@@ -13,7 +13,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, parts, bench, images |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, money, papers, building, audit, parts, bench, images |
 | `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
 | `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
@@ -325,11 +325,72 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 📁 Folders | Copied to `~/.aion/attachments/<id>-<name>/`, up to 300 files and 100 MB for a chat, 2000 files and 2 GB for a project. Protected files, `node_modules` and `.git` stay out |
 | 🪟 Own windows | A chat in its own browser window takes files on the text box only |
 
+## Phase 25: safe work, part one
+
+| Area | How |
+|---|---|
+| 🛟 Points | `apps/safety/server/points.js`: one hidden git store per project in `~/.aion/points`, the git repo of the user is never touched. Keeps 30 points. Private files, files above 25 MB, ignored files and inner git repos are left out and named in the answer |
+| ↩️ Undo | `safety.undo` asks the user, saves the state of now first, then brings files back. A file that was ignored or too large at one of the two points stays |
+| ✅ Check | `safety.check` runs what the project has: `test`, `typecheck`, `check`, `lint` scripts, node, pytest, cargo, go, dart, PlatformIO, design rules, secrets. `passed` needs at least one real test or design rule. 250 s in total |
+| 📐 Design | `safety.design` runs the `check` of `bin/design.js` or `bin/case.js` on one file |
+| 🔎 Reach | `files.search`, `network.read`, `network.shot`, `engineering.calc`, `engineering.solve`. `core/browser.js` runs the installed Chrome for pages and PDF |
+| 🧭 Tool search | `findTools()` drops common words, weighs rare words more, and also shows apps without tools, like Painter |
+
+## Phase 26: undo per run, time, video
+
+| Area | How |
+|---|---|
+| ↩️ Run point | `apps/ai-agents/server/runpoint.js` calls `safety.save` in `start()`, waits 5 s at most, a failure never blocks the run. Not for plan, read only and worktree runs. Event kind `point` draws the Undo button, the undo still asks |
+| ⏰ Schedule | `when.js` reads times and finds the next slot, `schedule.js` holds the items with injected clock, tools and notices, `index.js` ticks every 15 s. The next time is saved before the run, so a crash never repeats it. Missed slots run once. Tools with `ask` still ask |
+| 📈 Watch | `expect` compares values in the result, also `>14`. The user hears only a change from good to bad and back. 50 results per item |
+| 🎬 Video | `apps/video`: ffmpeg from this computer, file protocol only, known file types only, result goes to a new file |
+| 📄 PDF | `documents.join` and `documents.pages` with poppler |
+
+## Phase 27: keep the last work
+
+| Area | How |
+|---|---|
+| 💾 Keep | `apps/shell/ui/keep.js`: `createKeep(key)` writes to `localStorage` at once, above 500 kB or when it is full to IndexedDB. `read()` is direct, `readBig()` comes later |
+| 🖌️ Painter | Drawing, paper and name stay after close, reload and Attach. Only Clear empties it |
+| 📓 Notepad | Text not saved yet is kept per note and saved at the next start. A note changed elsewhere meanwhile becomes a second note. Project notes are kept per file until Save or Discard |
+| 🧪 Test | `tests/keep.test.js` drives a real Chrome over DevTools with `tests/browser.js` |
+
+## Phase 28: work people pay for
+
+| App | How |
+|---|---|
+| 💰 Money | `book.js` keeps the ledger in cents in `~/.aion/money/book.json`. Loan, price, investment and tax are plain formulas, tax slabs come from the caller |
+| 📄 Papers | Quote, invoice, receipt, CV and five contracts from `contracts.js`. Missing details become a blank line and are named in the answer |
+| 🏠 Building | Rules of thumb and IEC cable table, every answer says who must check it |
+| 🔍 Site audit | Walks one site, 4 pages at once, follows robots.txt, up to 100 pages. `page.js` reads one page |
+| 🎙️ Voice | `whisper-cli` and `say`, all on this computer. Models by fixed checksum into `~/.aion/libraries/speech`, only after a yes. Test the writing part with `AION_TEST_MODEL=<ggml file>` |
+
+## Phase 29: work beyond what is known
+
+| App | How |
+|---|---|
+| 🧪 Lab | `law.js` fits up to 4 inputs with sums of terms, free powers and growth curves, ranks by fit against size and names the next point to measure. `next.js` is Gaussian process search. `proof.js` has effects, sample size, joined studies and the verdict. Experiments in `~/.aion/lab/experiments.json`, the check is fixed at the start |
+| 🌀 Simulation | Dormand Prince for equations, random tries for tolerances, PID with margins, heat in a plate, frames |
+| 📡 Signals | FFT, measure and Butterworth filter on recorded files |
+| ⚗️ Chemistry | Own weights table and exact balancing, facts from PubChem, crystals from Alexandria |
+| 🌍 Sources | Zenodo, GitHub, Stack Exchange, Wikipedia, NIST, NASA POWER, World Bank, patents by number. Google does not allow automatic patent search |
+| 🐍 Science | Kits with `uv` in `~/.aion/libraries/science`, wheels only, setup asks. Code runs in `sandbox-exec`: no network, no other programs, reads only the kit and one folder |
+| 🔎 Research | `related`, `trend`, `check` for papers that were taken back or do not exist |
+| 🔁 Web client | `core/web.js` waits and asks a busy server again, two times at most |
+
+## Phase 30: show it live
+
+| Area | How |
+|---|---|
+| 🖼️ Presenter | `presenter.show` opens a floating window inside AION, `send` changes values without a reload, `read` brings back clicks and script errors. Last 30 pages in `~/.aion/presenter` |
+| 🔒 Page | `page.js` adds theme colors and the `aion` bridge. The frame is sandboxed with its own rules: no network, no access to AION |
+| 🪟 Window | Same window system as Painter and Notepad. Shown while AION is closed: opens at the next start, up to 10 minutes later |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 25 Safe work | Checkpoint and undo per AI run, check gate after a run, chat limits with a short handoff, budget stop |
-| 26 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 27 Memory and time | Search in run logs, scheduler for tools and AI runs |
-| 28 More apps | Deploy, uptime over time, Keychain vault |
+| 25 Safe work, part two | A check after every AI run without asking the agent, chat limits with a short handoff, budget stop |
+| 31 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 32 Memory | Search in run logs |
+| 33 More apps | Schedule page, deploy, Keychain vault |

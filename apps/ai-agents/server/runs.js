@@ -17,6 +17,7 @@ import { sessionContext, restoreCost, claudeSpend } from './promptcache.js'
 import { startEngine, keepInfo } from './cacheengine.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 import { personaKey, runPersona, withPersona } from './identity.js'
+import { pointBefore } from './runpoint.js'
 import { CODEX_POLICY, appServerArgs, rpcClient, codexInput, changeText, makeWorktree } from './codexapp.js'
 
 const RUNS_DIR = path.join(DATA_DIR, 'runs')
@@ -38,6 +39,7 @@ const procs = new Map()
 const inputs = new Map()
 const askHandlers = new Map()
 const queue = []
+const starting = new Set()
 const writes = new Map()
 const deltas = new Map()
 const run$ = promisify(execFile)
@@ -445,6 +447,12 @@ function codexLive(run, rpc) {
 }
 
 async function start(run) {
+  const point = await pointBefore(run)
+  if (run.status !== 'queued') return
+  if (point) {
+    update(run, { point })
+    emit(run, { kind: 'point', point, project: run.cwd })
+  }
   const inbox = run.inbox || []
   const prompt = [run.pending, ...inbox.map(m => m.text)].filter(Boolean).join('\n\n')
   const files = [...(run.pendingFiles || []), ...inbox.flatMap(m => m.files)]
@@ -569,9 +577,11 @@ async function pingRun(run) {
 
 async function pump() {
   const { maxParallel } = await getSettings()
-  while (queue.length && procs.size < maxParallel) {
+  while (queue.length && procs.size + starting.size < maxParallel) {
     const run = runs.get(queue.shift())
-    if (run?.status === 'queued') await start(run)
+    if (run?.status !== 'queued' || starting.has(run.id)) continue
+    starting.add(run.id)
+    await start(run).finally(() => starting.delete(run.id))
   }
 }
 

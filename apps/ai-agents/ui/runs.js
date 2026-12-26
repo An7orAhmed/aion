@@ -169,6 +169,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'init') return `<div class="run-meta">${icon('zap')}${esc(e.model || 'default model')}${e.cwd ? ` · ${esc(e.cwd)}` : ''}</div>`
   if (e.kind === 'done') return `<div class="run-meta">${icon('check')}Turn done${e.cost ? ` · ${usd(e.cost)}` : ''}${e.ms ? ` · ${(e.ms / 1000).toFixed(1)}s` : ''}</div>`
   if (e.kind === 'compact') return `<div class="run-meta">${icon('layers')}Compacted ${fmt(e.before)} → ${fmt(e.after)}</div>`
+  if (e.kind === 'point') return `<div class="run-meta">${icon('history')}Point saved<button type="button" class="btn sm" data-act="runUndo" data-point="${esc(e.point)}" data-project="${esc(e.project)}" title="Bring the files back to before this message">Undo</button></div>`
   if (e.kind === 'status') return `<div class="run-meta">${icon('stop')}${esc(e.text)}</div>`
   if (e.kind === 'log') return `<div class="msg meta">${esc(e.text)}</div>`
   return ''
@@ -720,6 +721,7 @@ on('msgEdit', el => {
   ta.setSelectionRange(ta.value.length, ta.value.length)
 })
 on('runCompact', el => run(api(`/api/runs/${el.dataset.id}/reply`, { method: 'POST', body: { text: '/compact' } }), 'Compacting'))
+on('runUndo', el => run(api('/api/tools/safety.undo', { method: 'POST', body: { input: { project: el.dataset.project, point: el.dataset.point }, by: 'you' } })))
 on('runStop', el => run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping'))
 on('runDelete', async el => {
   if (!await confirmBox('Delete run', 'Delete this run and its log? The agent session stays in History.')) return

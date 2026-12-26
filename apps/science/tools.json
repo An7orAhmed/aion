@@ -1,0 +1,65 @@
+{
+  "kits": {
+    "kind": "sense",
+    "does": "libraries that are ready and kits that can be set up",
+    "input": {},
+    "example": {},
+    "words": "python packages library installed scipy numpy"
+  },
+  "setup": {
+    "kind": "act",
+    "does": "downloads science libraries for Python once",
+    "input": {
+      "kit": {
+        "type": "text",
+        "does": "Known kit or a new name",
+        "need": true
+      },
+      "packages": {
+        "type": "list",
+        "does": "PyPI names, for a new kit or on top"
+      }
+    },
+    "example": {
+      "kit": "math"
+    },
+    "words": "install python package scipy numpy sympy rdkit fem pybamm",
+    "ask": true,
+    "seconds": 295
+  },
+  "run": {
+    "kind": "act",
+    "does": "runs Python code with a kit, without network",
+    "input": {
+      "kit": {
+        "type": "text",
+        "does": "Name of the kit",
+        "need": true
+      },
+      "code": {
+        "type": "text",
+        "does": "Python code",
+        "need": true
+      },
+      "folder": {
+        "type": "path",
+        "does": "Folder it may read"
+      },
+      "out": {
+        "type": "path",
+        "does": "New folder for the files it writes"
+      },
+      "seconds": {
+        "type": "number",
+        "does": "Time limit, up to 270",
+        "default": 120
+      }
+    },
+    "example": {
+      "kit": "math",
+      "code": "import sympy as s; x = s.symbols('x'); print(s.integrate(s.sin(x)**2, x))"
+    },
+    "words": "python script compute numeric symbolic integral derivative machine learning finite element simulation scipy",
+    "seconds": 290
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Presenter",
+  "does": "shows the user live pages in a popup window inside AION: charts, animations, 3D, mockups, slides, buttons and forms",
+  "order": 61,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/presenter.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

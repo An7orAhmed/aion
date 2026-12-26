@@ -1,0 +1,199 @@
+{
+  "add": {
+    "kind": "act",
+    "does": "writes one income or expense in the book",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "in is income, out is expense",
+        "options": [
+          "in",
+          "out"
+        ],
+        "need": true
+      },
+      "amount": {
+        "type": "number",
+        "does": "Amount",
+        "need": true
+      },
+      "category": {
+        "type": "text",
+        "does": "One word, like food or rent",
+        "need": true
+      },
+      "date": {
+        "type": "text",
+        "does": "2026-12-31, today when empty"
+      },
+      "note": {
+        "type": "text",
+        "does": "A few words"
+      }
+    },
+    "example": {
+      "kind": "out",
+      "amount": 250,
+      "category": "food"
+    },
+    "words": "expense income spend spent track accounting bookkeeping money"
+  },
+  "report": {
+    "kind": "sense",
+    "does": "income, expense and what is left, by month and category",
+    "input": {
+      "from": {
+        "type": "text",
+        "does": "First day, 2026-12-01"
+      },
+      "to": {
+        "type": "text",
+        "does": "Last day"
+      },
+      "category": {
+        "type": "text",
+        "does": "Only this one"
+      }
+    },
+    "example": {
+      "from": "2026-12-01"
+    },
+    "words": "expenses spending budget accounting bookkeeping summary"
+  },
+  "remove": {
+    "kind": "act",
+    "does": "takes one entry out of the book",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Id from money.report",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "m1abc"
+    },
+    "words": "expense delete"
+  },
+  "loan": {
+    "kind": "sense",
+    "does": "monthly payment, total interest, and what paying extra saves",
+    "input": {
+      "amount": {
+        "type": "number",
+        "does": "Loan amount",
+        "need": true
+      },
+      "rate": {
+        "type": "number",
+        "does": "Interest per year in percent",
+        "need": true
+      },
+      "months": {
+        "type": "number",
+        "does": "Number of months",
+        "need": true
+      },
+      "extra": {
+        "type": "number",
+        "does": "Extra paid each month",
+        "default": 0
+      }
+    },
+    "example": {
+      "amount": 100000,
+      "rate": 9,
+      "months": 60
+    },
+    "words": "emi mortgage payment interest bank credit installment"
+  },
+  "price": {
+    "kind": "sense",
+    "does": "price, profit, margin and how many to sell to break even",
+    "input": {
+      "cost": {
+        "type": "number",
+        "does": "Cost of one piece",
+        "need": true
+      },
+      "price": {
+        "type": "number",
+        "does": "Selling price"
+      },
+      "margin": {
+        "type": "number",
+        "does": "Wanted margin in percent, instead of price"
+      },
+      "fixed": {
+        "type": "number",
+        "does": "Fixed cost per month",
+        "default": 0
+      },
+      "fee": {
+        "type": "number",
+        "does": "Fee of the shop in percent of the price",
+        "default": 0
+      }
+    },
+    "example": {
+      "cost": 15,
+      "margin": 40,
+      "fixed": 1000
+    },
+    "words": "pricing profit markup selling breakeven"
+  },
+  "invest": {
+    "kind": "sense",
+    "does": "is an investment worth it: present value, yearly return, time to get the money back",
+    "input": {
+      "flows": {
+        "type": "numbers",
+        "does": "Money per year, the first is negative",
+        "need": true
+      },
+      "rate": {
+        "type": "number",
+        "does": "Wanted return per year in percent",
+        "default": 10
+      }
+    },
+    "example": {
+      "flows": [
+        -1000,
+        500,
+        500,
+        500
+      ]
+    },
+    "words": "npv irr roi payback return business"
+  },
+  "tax": {
+    "kind": "sense",
+    "does": "tax from slabs you give, take them from the official page of the year",
+    "input": {
+      "income": {
+        "type": "number",
+        "does": "Taxable income",
+        "need": true
+      },
+      "slabs": {
+        "type": "list",
+        "does": "In order: size of the slab and rate in percent, the last without size",
+        "need": true
+      }
+    },
+    "example": {
+      "income": 500000,
+      "slabs": [
+        {
+          "size": 300000,
+          "rate": 0
+        },
+        {
+          "rate": 10
+        }
+      ]
+    },
+    "words": "income tax slab bracket"
+  }
+}

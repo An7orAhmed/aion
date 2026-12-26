@@ -1,0 +1,11 @@
+{
+  "name": "Simulation",
+  "does": "simulates motion and any equations over time, tolerances, control loops, heat in a plate and loaded frames",
+  "order": 78,
+  "host": "process",
+  "uses": [
+    "data",
+    "engineering"
+  ],
+  "server": "server/index.js"
+}

@@ -1,0 +1,112 @@
+{
+  "mass": {
+    "kind": "sense",
+    "does": "molar mass and share of each element",
+    "input": {
+      "formula": {
+        "type": "text",
+        "does": "Like Ca(OH)2 or CuSO4·5H2O",
+        "need": true
+      },
+      "grams": {
+        "type": "number",
+        "does": "Gives moles"
+      },
+      "moles": {
+        "type": "number",
+        "does": "Gives grams"
+      }
+    },
+    "example": {
+      "formula": "H2SO4",
+      "grams": 10
+    },
+    "words": "molar mass molecular weight moles grams element"
+  },
+  "balance": {
+    "kind": "sense",
+    "does": "balances a chemical reaction, also with charges like Fe^2+",
+    "input": {
+      "reaction": {
+        "type": "text",
+        "does": "Split by + with spaces, and ->",
+        "need": true
+      }
+    },
+    "example": {
+      "reaction": "C3H8 + O2 -> CO2 + H2O"
+    },
+    "words": "balance equation reaction stoichiometry redox"
+  },
+  "solution": {
+    "kind": "sense",
+    "does": "grams to weigh or stock to dilute for a solution",
+    "input": {
+      "formula": {
+        "type": "text",
+        "does": "Solid to weigh"
+      },
+      "molar": {
+        "type": "number",
+        "does": "Wanted mol per litre",
+        "need": true
+      },
+      "litres": {
+        "type": "number",
+        "does": "Wanted volume",
+        "need": true
+      },
+      "purity": {
+        "type": "number",
+        "does": "Percent",
+        "default": 100
+      },
+      "stock": {
+        "type": "number",
+        "does": "Mol per litre of the stock, to dilute"
+      }
+    },
+    "example": {
+      "formula": "NaCl",
+      "molar": 0.5,
+      "litres": 0.25
+    },
+    "words": "solution dilution molarity concentration buffer"
+  },
+  "compound": {
+    "kind": "sense",
+    "does": "facts and dangers of a compound from PubChem",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Name or CAS number",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "acetone"
+    },
+    "words": "chemical compound properties boiling melting density hazard safety pubchem",
+    "seconds": 90
+  },
+  "crystal": {
+    "kind": "sense",
+    "does": "computed crystals of a formula: band gap and stability",
+    "input": {
+      "formula": {
+        "type": "text",
+        "does": "Like TiO2",
+        "need": true
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 5
+      }
+    },
+    "example": {
+      "formula": "TiO2"
+    },
+    "words": "material semiconductor band gap crystal structure materials"
+  }
+}

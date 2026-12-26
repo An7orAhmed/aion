@@ -1,3 +1,4 @@
+import { calc, solve } from './formula.js'
 import { E24_VALUES, nearestE24, nice, round, value } from './numbers.js'
 import { simulate } from './simulate.js'
 
@@ -92,4 +93,4 @@ function beam({ kind, load, length, width, height, modulus, strength }) {
   return { bend: `${round(load * l ** 3 / (stiff * modulus * 1e9 * inertia) * 1000)} mm`, stress: `${round(stress)} MPa`, ...(strength ? { safety: round(strength / stress, 3) } : {}) }
 }
 
-export const tools = { convert, ohm, divider, led, trace, filter, battery, heat, beam, simulate }
+export const tools = { calc, solve, convert, ohm, divider, led, trace, filter, battery, heat, beam, simulate }

@@ -1,0 +1,291 @@
+{
+  "law": {
+    "kind": "sense",
+    "does": "finds the formula behind measured points and where to measure next",
+    "input": {
+      "inputs": {
+        "type": "object",
+        "does": "Numbers for each input, up to 4",
+        "need": true
+      },
+      "result": {
+        "type": "numbers",
+        "does": "Result of each point",
+        "need": true
+      }
+    },
+    "example": {
+      "inputs": {
+        "d": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "result": "10,2.5,1.111,0.625,0.4,0.2778"
+    },
+    "words": "discover formula equation symbolic regression model curve fit law pattern"
+  },
+  "plan": {
+    "kind": "sense",
+    "does": "list of runs for an experiment, in mixed order",
+    "input": {
+      "factors": {
+        "type": "object",
+        "does": "[low, high] of each factor, or all levels for grid",
+        "need": true
+      },
+      "kind": {
+        "type": "choice",
+        "does": "corners: all lows and highs. grid: all levels. spread: even over the range",
+        "options": [
+          "corners",
+          "grid",
+          "spread"
+        ],
+        "default": "corners"
+      },
+      "runs": {
+        "type": "number",
+        "does": "Runs for spread"
+      },
+      "repeat": {
+        "type": "number",
+        "does": "Times each run is done",
+        "default": 1
+      },
+      "middle": {
+        "type": "number",
+        "does": "Extra runs in the middle, for corners",
+        "default": 0
+      },
+      "seed": {
+        "type": "number",
+        "does": "Same seed, same order",
+        "default": 1
+      }
+    },
+    "example": {
+      "factors": {
+        "temperature": [
+          180,
+          220
+        ],
+        "speed": [
+          30,
+          60
+        ]
+      },
+      "middle": 3
+    },
+    "words": "design of experiments doe factorial latin hypercube test matrix"
+  },
+  "next": {
+    "kind": "sense",
+    "does": "picks the next try to reach the best result with few tries",
+    "input": {
+      "factors": {
+        "type": "object",
+        "does": "[low, high] of each factor",
+        "need": true
+      },
+      "done": {
+        "type": "object",
+        "does": "List of runs so far, each with the factors and \"result\"",
+        "default": []
+      },
+      "goal": {
+        "type": "choice",
+        "does": "Which result is best",
+        "options": [
+          "high",
+          "low"
+        ],
+        "default": "high"
+      },
+      "seed": {
+        "type": "number",
+        "does": "Same seed, same answer",
+        "default": 1
+      }
+    },
+    "example": {
+      "factors": {
+        "temperature": [
+          180,
+          220
+        ],
+        "speed": [
+          30,
+          60
+        ]
+      },
+      "done": [
+        {
+          "temperature": 190,
+          "speed": 40,
+          "result": 7.1
+        }
+      ],
+      "goal": "high"
+    },
+    "words": "optimize optimise optimization bayesian tune best settings parameters experiment"
+  },
+  "effects": {
+    "kind": "sense",
+    "does": "shows which inputs really change a result and which work together",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, Excel or JSON file, one row for each run",
+        "need": true
+      },
+      "inputs": {
+        "type": "list",
+        "does": "Columns",
+        "need": true
+      },
+      "result": {
+        "type": "text",
+        "does": "Column",
+        "need": true
+      }
+    },
+    "example": {
+      "file": "~/runs.csv",
+      "inputs": "temperature,speed",
+      "result": "strength"
+    },
+    "words": "anova regression factor influence experiment analysis significance"
+  },
+  "size": {
+    "kind": "sense",
+    "does": "how many samples a test needs",
+    "input": {
+      "difference": {
+        "type": "number",
+        "does": "Smallest difference that matters",
+        "need": true
+      },
+      "deviation": {
+        "type": "number",
+        "does": "Usual spread of single values",
+        "need": true
+      },
+      "power": {
+        "type": "number",
+        "does": "Chance to find it, percent",
+        "default": 80
+      },
+      "error": {
+        "type": "number",
+        "does": "False alarm, percent",
+        "default": 5
+      }
+    },
+    "example": {
+      "difference": 5,
+      "deviation": 8
+    },
+    "words": "sample size power analysis how many samples"
+  },
+  "pool": {
+    "kind": "sense",
+    "does": "joins the results of several studies into one",
+    "input": {
+      "studies": {
+        "type": "object",
+        "does": "List of {\"name\", \"effect\", \"error\"} or with \"low\" and \"high\" of the 95 % range",
+        "need": true
+      }
+    },
+    "example": {
+      "studies": [
+        {
+          "name": "A",
+          "effect": 0.4,
+          "error": 0.1
+        },
+        {
+          "name": "B",
+          "effect": 0.2,
+          "error": 0.15
+        }
+      ]
+    },
+    "words": "meta analysis evidence combine studies review heterogeneity"
+  },
+  "start": {
+    "kind": "act",
+    "does": "opens an experiment and fixes the pass check before any value is known",
+    "input": {
+      "question": {
+        "type": "text",
+        "does": "What do you want to know",
+        "need": true
+      },
+      "guess": {
+        "type": "text",
+        "does": "What you expect",
+        "need": true
+      },
+      "check": {
+        "type": "text",
+        "does": "For the mean, like >10 or <=0.5",
+        "need": true
+      },
+      "method": {
+        "type": "text",
+        "does": "How it is measured"
+      }
+    },
+    "example": {
+      "question": "Does the new coil lower the loss?",
+      "guess": "Loss falls below 2 W",
+      "check": "<2"
+    },
+    "words": "experiment hypothesis notebook log"
+  },
+  "record": {
+    "kind": "act",
+    "does": "adds measured values and gives the verdict",
+    "input": {
+      "id": {
+        "type": "number",
+        "does": "Number of the experiment",
+        "need": true
+      },
+      "values": {
+        "type": "numbers",
+        "does": "Measured values",
+        "need": true
+      },
+      "note": {
+        "type": "text",
+        "does": "Conditions"
+      }
+    },
+    "example": {
+      "id": 1,
+      "values": "1.8,1.7,1.9"
+    },
+    "words": "experiment result measurement log verdict"
+  },
+  "list": {
+    "kind": "sense",
+    "does": "experiments with their verdict",
+    "input": {
+      "find": {
+        "type": "text",
+        "does": "Word"
+      }
+    },
+    "example": {
+      "find": "coil"
+    },
+    "words": "experiment notebook history"
+  }
+}

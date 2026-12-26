@@ -1,0 +1,11 @@
+{
+  "name": "Signals",
+  "does": "reads recorded signals: frequency, noise, distortion, and filters them",
+  "order": 80,
+  "host": "process",
+  "uses": [
+    "data",
+    "engineering"
+  ],
+  "server": "server/index.js"
+}

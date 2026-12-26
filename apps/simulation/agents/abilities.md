@@ -1,0 +1,2 @@
+- A simulation is a model. Compare it once with a hand calculation or a measurement before you trust it
+- Bigger work like 3D FEM, fluids or fields: `science.run`

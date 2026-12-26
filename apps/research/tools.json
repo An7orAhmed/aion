@@ -118,5 +118,69 @@
       "file": "~/refs.bib"
     },
     "words": "save reference bibliography library"
+  },
+  "related": {
+    "kind": "sense",
+    "does": "papers a paper builds on, or papers that build on it",
+    "input": {
+      "doi": {
+        "type": "text",
+        "does": "DOI of the paper",
+        "need": true
+      },
+      "way": {
+        "type": "choice",
+        "does": "before: its sources. after: newer work",
+        "options": [
+          "before",
+          "after"
+        ],
+        "default": "after"
+      },
+      "limit": {
+        "type": "number",
+        "does": "How many",
+        "default": 10
+      }
+    },
+    "example": {
+      "doi": "10.1038/nature14539"
+    },
+    "words": "citations references citing cited graph snowball follow"
+  },
+  "trend": {
+    "kind": "sense",
+    "does": "papers for each year on a topic and its main fields, shows gaps",
+    "input": {
+      "q": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "from": {
+        "type": "number",
+        "does": "First year",
+        "default": 2015
+      }
+    },
+    "example": {
+      "q": "perovskite solar cell stability"
+    },
+    "words": "research gap growth history publications topic novelty"
+  },
+  "check": {
+    "kind": "sense",
+    "does": "checks if papers are real and not taken back",
+    "input": {
+      "dois": {
+        "type": "list",
+        "does": "DOIs",
+        "need": true
+      }
+    },
+    "example": {
+      "dois": "10.1038/nature14539"
+    },
+    "words": "retracted retraction fake reference verify citation"
   }
 }

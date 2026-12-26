@@ -1,0 +1,1 @@
+- For real lab work name the dangers from `chemistry.compound` and point to the safety data sheet

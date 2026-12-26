@@ -77,5 +77,66 @@
     "kind": "sense",
     "does": "addresses of this computer in the local network",
     "words": "ip lan wifi"
+  },
+  "read": {
+    "kind": "sense",
+    "does": "text, headings and links of a web page",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "Address",
+        "need": true
+      },
+      "render": {
+        "type": "yes",
+        "does": "Run the scripts of the page first, for pages that come out empty",
+        "default": false
+      },
+      "from": {
+        "type": "number",
+        "does": "Start at this character",
+        "default": 0
+      },
+      "size": {
+        "type": "number",
+        "does": "How many characters",
+        "default": 8000
+      }
+    },
+    "example": {
+      "url": "example.com"
+    },
+    "words": "web page website fetch open url article browse"
+  },
+  "shot": {
+    "kind": "act",
+    "does": "saves a picture of a website, to look at a design or a page of mine",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "Address, localhost works too",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .png file",
+        "need": true
+      },
+      "width": {
+        "type": "number",
+        "does": "Pixels, 390 is a phone",
+        "default": 1280
+      },
+      "height": {
+        "type": "number",
+        "does": "Pixels",
+        "default": 800
+      }
+    },
+    "example": {
+      "url": "localhost:9999",
+      "out": "~/Desktop/page.png"
+    },
+    "words": "screenshot website web page picture capture"
   }
 }

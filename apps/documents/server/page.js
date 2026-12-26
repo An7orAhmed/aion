@@ -6,6 +6,7 @@ function inline(text) {
   const kept = []
   const keep = html => `\u0000${kept.push(html) - 1}\u0000`
   return escapeHtml(text)
+    .replace(/\\([*_`~[\]|])/g, (_, mark) => keep(mark))
     .replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`))
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, label, url) => keep(`<img alt="${label}" src="${safe(url)}">`))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => keep(`<a href="${safe(url)}">${label}</a>`))

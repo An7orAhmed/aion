@@ -1,0 +1,10 @@
+{
+  "name": "Chemistry",
+  "does": "molar mass, balanced reactions, solutions, compound facts and dangers, crystals with band gap",
+  "order": 81,
+  "host": "process",
+  "uses": [
+    "engineering"
+  ],
+  "server": "server/index.js"
+}

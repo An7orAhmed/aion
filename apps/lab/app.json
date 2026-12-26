@@ -1,0 +1,11 @@
+{
+  "name": "Lab",
+  "does": "finds new knowledge: plans experiments, picks the next best try, finds the formula behind data, proves or rejects a guess, joins studies",
+  "order": 79,
+  "host": "process",
+  "uses": [
+    "data",
+    "engineering"
+  ],
+  "server": "server/index.js"
+}

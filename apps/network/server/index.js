@@ -3,17 +3,14 @@ import net from 'node:net'
 import os from 'node:os'
 import tls from 'node:tls'
 import { AGENT } from '../../../core/web.js'
+import { addressOf } from './address.js'
+import { readPage, shotPage } from './page.js'
 
 const WAIT_MS = 10000
 const MAX_HOPS = 6
 const MAX_SITES = 20
 const PAGE_BYTES = 200000
 const DAY = 24 * 60 * 60 * 1000
-const addressOf = text => {
-  const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)
-  if (url.username || url.password) throw new Error('Leave the login out of the link')
-  return url
-}
 const hostOf = text => {
   const host = /:\/\//.test(text) ? new URL(text).hostname : text.trim()
   if (!/^[\w.:-]+$/.test(host) || host.startsWith('-')) throw new Error('"host" looks like example.com')
@@ -104,4 +101,7 @@ const port = ({ host, port: number, wait }) => new Promise((resolve, reject) => 
 
 const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, list]) => list.filter(({ internal, family }) => !internal && family === 'IPv4').map(({ address, netmask }) => ({ name, address, mask: netmask })))
 
-export const tools = { site, sites, lookup, port, addresses }
+const read = async input => readPage({ ...input, url: addressOf(input.url) })
+const shot = async input => shotPage({ ...input, url: addressOf(input.url) })
+
+export const tools = { site, sites, lookup, port, addresses, read, shot }

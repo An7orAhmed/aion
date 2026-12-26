@@ -1,0 +1,10 @@
+{
+  "name": "Schedule",
+  "does": "reminders, tools that run later or again and again, watching a site or value over time, clock of any place",
+  "order": 54,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "uses": [
+    "shell"
+  ]
+}

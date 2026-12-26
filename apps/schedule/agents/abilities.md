@@ -1,0 +1,2 @@
+- Watch a site: `schedule.tool tool=network.site input='{"url":"example.com"}' every="15 minutes" expect='{"up":true}'`. The user hears only when it goes bad and when it is good again
+- It runs while this computer is on. What was missed runs once after wake up

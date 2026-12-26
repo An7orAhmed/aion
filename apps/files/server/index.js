@@ -1,6 +1,7 @@
 import { pruneThumbs } from './thumbs.js'
 import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './media.js'
-import { listDir, searchFiles, readFile, rawFile, writeFile } from './fsbrowse.js'
+import { listDir, resolve, searchFiles, readFile, rawFile, writeFile } from './fsbrowse.js'
+import { searchText } from './textsearch.js'
 import { clipInfo, copyToClip } from './clipboard.js'
 
 export function routes(route) {
@@ -10,6 +11,10 @@ export function routes(route) {
   route('POST', '/api/clipboard', ({ body }) => copyToClip(body))
   route('GET', '/api/fs/list', ({ query }) => listDir(query.get('project'), query.get('path')))
   route('GET', '/api/fs/search', ({ query }) => searchFiles(query.get('project'), query.get('q')))
+  route('GET', '/api/fs/text', async ({ query }) => {
+    const { root, rel } = await resolve(query.get('project'), query.get('path'))
+    return searchText(root, query.get('q'), { pattern: query.get('pattern') === '1', within: rel })
+  })
   route('GET', '/api/fs/read', ({ query }) => readFile(query.get('project'), query.get('path')))
   route('GET', '/api/fs/raw', async ({ query }) => ({ __raw: await rawFile(query.get('project'), query.get('path')) }))
   route('PUT', '/api/fs/write', ({ body }) => writeFile(body.project, body.path, body.content))

@@ -1,0 +1,128 @@
+{
+  "measure": {
+    "kind": "sense",
+    "does": "mean, rms, frequency, duty and jitter of a recorded signal",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, Excel or JSON file",
+        "need": true
+      },
+      "column": {
+        "type": "text",
+        "does": "Column with the signal",
+        "need": true
+      },
+      "time": {
+        "type": "text",
+        "does": "Column with seconds"
+      },
+      "rate": {
+        "type": "number",
+        "does": "Samples per second, when there is no time column"
+      }
+    },
+    "example": {
+      "file": "~/scope.csv",
+      "column": "volts",
+      "time": "seconds"
+    },
+    "words": "oscilloscope waveform frequency rms duty period sensor"
+  },
+  "spectrum": {
+    "kind": "sense",
+    "does": "strongest frequencies and distortion of a recorded signal",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, Excel or JSON file",
+        "need": true
+      },
+      "column": {
+        "type": "text",
+        "does": "Column with the signal",
+        "need": true
+      },
+      "time": {
+        "type": "text",
+        "does": "Column with seconds"
+      },
+      "rate": {
+        "type": "number",
+        "does": "Samples per second, when there is no time column"
+      },
+      "peaks": {
+        "type": "number",
+        "does": "How many",
+        "default": 8
+      }
+    },
+    "example": {
+      "file": "~/scope.csv",
+      "column": "volts",
+      "rate": 10000
+    },
+    "words": "fft frequency harmonics thd vibration noise fourier"
+  },
+  "filter": {
+    "kind": "act",
+    "does": "cleans a signal with a low or high pass into a new CSV",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "CSV, Excel or JSON file",
+        "need": true
+      },
+      "column": {
+        "type": "text",
+        "does": "Column with the signal",
+        "need": true
+      },
+      "time": {
+        "type": "text",
+        "does": "Column with seconds"
+      },
+      "rate": {
+        "type": "number",
+        "does": "Samples per second, when there is no time column"
+      },
+      "kind": {
+        "type": "choice",
+        "does": "What stays",
+        "options": [
+          "low",
+          "high"
+        ],
+        "default": "low"
+      },
+      "cutoff": {
+        "type": "number",
+        "does": "Hz",
+        "need": true
+      },
+      "order": {
+        "type": "number",
+        "does": "1 to 8",
+        "default": 2
+      },
+      "live": {
+        "type": "yes",
+        "does": "Forward only, like in a device",
+        "default": false
+      },
+      "out": {
+        "type": "path",
+        "does": "New .csv file",
+        "need": true
+      }
+    },
+    "example": {
+      "file": "~/scope.csv",
+      "column": "volts",
+      "rate": 1000,
+      "cutoff": 50,
+      "out": "~/clean.csv"
+    },
+    "words": "butterworth low pass high pass smooth denoise signal"
+  }
+}

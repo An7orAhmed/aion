@@ -1,0 +1,3 @@
+- Not sure, or it may be newer than you know: look here, in `research` or with `network.read` before you answer, and name the source
+- Check the license before you use code or data. `none` means it may not be used without asking
+- Patents are read by number. There is no search by words here, find the number on the web first

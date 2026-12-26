@@ -75,4 +75,39 @@ async function keep({ doi, file }) {
   return { file: tilde(file), added: true, papers: total(text) }
 }
 
-export const tools = { papers, preprints, paper, cite, keep }
+const OPENALEX = 'https://api.openalex.org/works'
+const short = item => ({ title: plain(item.title), year: item.publication_year, cited: item.cited_by_count, doi: item.doi?.replace('https://doi.org/', ''), ...(item.is_retracted ? { retracted: true } : {}) })
+const FIELDS = 'id,title,publication_year,cited_by_count,doi,is_retracted'
+const known = (doi, select) => fetchJson(withQuery(`${OPENALEX}/doi:${encodeURI(doiOf(doi))}`, { select }), { missing })
+
+async function related({ doi, way, limit }) {
+  const from = await known(doi, `${FIELDS},referenced_works`)
+  const id = from.id.split('/').at(-1)
+  if (way === 'before' && !from.referenced_works.length) throw new Error('The source list of this paper is not open')
+  const filter = way === 'after' ? `cites:${id}` : `cited_by:${id}`
+  const { results, meta } = await fetchJson(withQuery(OPENALEX, { filter, sort: ORDER.cited, 'per-page': count(limit), select: FIELDS }))
+  return { paper: short(from), way: way === 'after' ? 'papers that build on it' : 'papers it builds on', total: meta.count, papers: results.map(short) }
+}
+
+async function trend({ q, from }) {
+  const start = Math.round(from)
+  const group = by => fetchJson(withQuery(OPENALEX, { search: q, filter: `from_publication_date:${start}-01-01`, group_by: by }))
+  const [years, topics] = [await group('publication_year'), await group('primary_topic.id')]
+  const list = years.group_by.map(({ key, count: papers }) => [Number(key), papers]).filter(([year]) => year <= new Date().getFullYear()).sort(([a], [b]) => a - b)
+  if (!list.length) throw new Error(`No papers about "${q}"`)
+  return { papers: years.meta.count, years: Object.fromEntries(list), topics: Object.fromEntries(topics.group_by.slice(0, 10).map(({ key_display_name: name, count: papers }) => [name, papers])), note: 'A small number can be a gap to work on, or other words for the same thing. This year is not complete' }
+}
+
+async function check({ dois }) {
+  const out = []
+  for (const doi of dois.slice(0, MOST)) {
+    const found = await known(doi, FIELDS).catch(error => {
+      if (error.status === 404) return null
+      throw error
+    })
+    out.push(found ? { ...short(found), doi: doiOf(doi), retracted: found.is_retracted } : { doi: doiOf(doi), problem: 'No paper with this DOI, it may be invented' })
+  }
+  return { papers: out, safe: out.every(({ retracted, problem }) => !retracted && !problem), ...(dois.length > MOST ? { left: dois.length - MOST } : {}) }
+}
+
+export const tools = { papers, preprints, paper, cite, keep, related, trend, check }

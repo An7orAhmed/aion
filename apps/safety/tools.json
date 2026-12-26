@@ -1,0 +1,67 @@
+{
+  "save": {
+    "kind": "act",
+    "does": "saves a point of a project to come back to, git history stays as it is",
+    "input": {
+      "project": { "type": "path", "does": "Project folder", "need": true },
+      "note": { "type": "text", "does": "What comes next, a few words" }
+    },
+    "example": { "project": "~/MyWork/Web/aion", "note": "before the new menu" },
+    "words": "checkpoint snapshot backup",
+    "seconds": 240
+  },
+  "points": {
+    "kind": "sense",
+    "does": "saved points of a project, newest first",
+    "input": {
+      "project": { "type": "path", "does": "Project folder", "need": true }
+    },
+    "example": { "project": "~/MyWork/Web/aion" },
+    "words": "checkpoint snapshot backup history"
+  },
+  "changes": {
+    "kind": "sense",
+    "does": "what changed since a point, or the lines of one file",
+    "input": {
+      "project": { "type": "path", "does": "Project folder", "need": true },
+      "point": { "type": "text", "does": "Point from safety.points, the newest when empty" },
+      "file": { "type": "text", "does": "Show the changed lines of this file" }
+    },
+    "example": { "project": "~/MyWork/Web/aion" },
+    "words": "checkpoint compare diff",
+    "seconds": 240
+  },
+  "undo": {
+    "kind": "act",
+    "ask": true,
+    "does": "brings files back to a point. Saves the state of now first, so the undo can be undone",
+    "input": {
+      "project": { "type": "path", "does": "Project folder", "need": true },
+      "point": { "type": "text", "does": "Point from safety.points", "need": true },
+      "files": { "type": "list", "does": "Only these files, all when empty" }
+    },
+    "example": { "project": "~/MyWork/Web/aion", "point": "p1abc" },
+    "words": "restore revert rollback checkpoint file change",
+    "seconds": 240
+  },
+  "check": {
+    "kind": "act",
+    "does": "is the work done: runs the tests, types, lint, firmware build, design rules and secret scan of a project",
+    "input": {
+      "project": { "type": "path", "does": "Project folder", "need": true }
+    },
+    "example": { "project": "~/MyWork/Web/aion" },
+    "words": "test tests code verify proof done gate lint",
+    "seconds": 280
+  },
+  "design": {
+    "kind": "sense",
+    "does": "rule check of one schematic, board or case",
+    "input": {
+      "file": { "type": "path", "does": "File that ends in .ahsch, .ahpcb or .ahcase", "need": true }
+    },
+    "example": { "file": "~/MyWork/Embedded/psu/psu.ahpcb" },
+    "words": "drc erc circuit pcb enclosure clearance unrouted run",
+    "seconds": 240
+  }
+}

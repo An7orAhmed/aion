@@ -1,0 +1,1 @@
+- Tax and bank rules change by year and country. Look up the official numbers first, name the source, and say it is not advice from an accountant

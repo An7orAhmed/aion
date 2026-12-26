@@ -1,6 +1,6 @@
 {
   "name": "Research",
-  "does": "finds papers, abstracts and citations, keeps a reference list",
+  "does": "finds papers, abstracts, citations, related work and research gaps, spots papers that were taken back, keeps a reference list",
   "order": 114,
   "host": "process",
   "server": "server/index.js"

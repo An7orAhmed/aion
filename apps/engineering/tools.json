@@ -345,5 +345,63 @@
       "strength": 250
     },
     "words": "mechanical strength bracket stress deflection"
+  },
+  "calc": {
+    "kind": "sense",
+    "does": "works out a formula, takes values like 4.7k and 100n",
+    "input": {
+      "expression": {
+        "type": "text",
+        "does": "Formula with + - * / ^ ( ), sqrt sin cos tan asin acos atan exp ln log10 log2 abs min max round floor ceil mod rad deg, pi and e",
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Values of the letters in it",
+        "default": {}
+      }
+    },
+    "example": {
+      "expression": "1/(2*pi*R*C)",
+      "values": {
+        "R": "4.7k",
+        "C": "100n"
+      }
+    },
+    "words": "calculate calculator math formula expression"
+  },
+  "solve": {
+    "kind": "sense",
+    "does": "finds the unknown in an equation, by search between two limits",
+    "input": {
+      "equation": {
+        "type": "text",
+        "does": "Equation with one unknown letter, same signs as engineering.calc",
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Values of the known letters",
+        "default": {}
+      },
+      "from": {
+        "type": "number",
+        "does": "Lowest answer",
+        "default": -1000000.0
+      },
+      "to": {
+        "type": "number",
+        "does": "Highest answer",
+        "default": 1000000.0
+      }
+    },
+    "example": {
+      "equation": "5*exp(-t/(R*C)) = 2.5",
+      "values": {
+        "R": "10k",
+        "C": "1u"
+      }
+    },
+    "words": "equation solver math root unknown algebra"
   }
 }

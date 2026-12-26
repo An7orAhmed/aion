@@ -1,0 +1,282 @@
+{
+  "concrete": {
+    "kind": "sense",
+    "does": "cement, sand and stone for a volume of concrete",
+    "input": {
+      "volume": {
+        "type": "number",
+        "does": "Cubic metres",
+        "need": true
+      },
+      "mix": {
+        "type": "text",
+        "does": "Cement : sand : stone",
+        "default": "1:2:4"
+      },
+      "waste": {
+        "type": "number",
+        "does": "Percent more",
+        "default": 5
+      }
+    },
+    "example": {
+      "volume": 3.5
+    },
+    "words": "cement sand slab column foundation construction house"
+  },
+  "wall": {
+    "kind": "sense",
+    "does": "bricks, cement and sand for a wall",
+    "input": {
+      "length": {
+        "type": "number",
+        "does": "Metres",
+        "need": true
+      },
+      "height": {
+        "type": "number",
+        "does": "Metres",
+        "need": true
+      },
+      "openings": {
+        "type": "number",
+        "does": "Doors and windows, square metres",
+        "default": 0
+      },
+      "brick": {
+        "type": "numbers",
+        "does": "Length, depth, height in mm",
+        "default": [
+          240,
+          115,
+          70
+        ]
+      },
+      "joint": {
+        "type": "number",
+        "does": "Mortar joint in mm",
+        "default": 10
+      },
+      "thickness": {
+        "type": "number",
+        "does": "How many bricks deep",
+        "default": 1
+      },
+      "waste": {
+        "type": "number",
+        "does": "Percent more",
+        "default": 5
+      }
+    },
+    "example": {
+      "length": 5,
+      "height": 3
+    },
+    "words": "bricks brick masonry mortar construction house"
+  },
+  "paint": {
+    "kind": "sense",
+    "does": "litres of paint",
+    "input": {
+      "area": {
+        "type": "number",
+        "does": "Wall area, square metres",
+        "need": true
+      },
+      "openings": {
+        "type": "number",
+        "does": "Doors and windows, square metres",
+        "default": 0
+      },
+      "coats": {
+        "type": "number",
+        "does": "Coats",
+        "default": 2
+      },
+      "coverage": {
+        "type": "number",
+        "does": "Square metres per litre, on the can",
+        "default": 10
+      },
+      "waste": {
+        "type": "number",
+        "does": "Percent more",
+        "default": 5
+      }
+    },
+    "example": {
+      "area": 60
+    },
+    "words": "painting wall colour house room"
+  },
+  "tiles": {
+    "kind": "sense",
+    "does": "tiles and boxes for a floor or wall",
+    "input": {
+      "length": {
+        "type": "number",
+        "does": "Metres",
+        "need": true
+      },
+      "width": {
+        "type": "number",
+        "does": "Metres",
+        "need": true
+      },
+      "tile": {
+        "type": "numbers",
+        "does": "Tile sides in mm",
+        "default": [
+          600,
+          600
+        ]
+      },
+      "waste": {
+        "type": "number",
+        "does": "Percent more, 15 for diagonal",
+        "default": 10
+      },
+      "box": {
+        "type": "number",
+        "does": "Tiles in one box",
+        "default": 4
+      }
+    },
+    "example": {
+      "length": 4,
+      "width": 3
+    },
+    "words": "floor tile flooring house room"
+  },
+  "cable": {
+    "kind": "sense",
+    "does": "wire size from current and voltage drop",
+    "input": {
+      "amps": {
+        "type": "number",
+        "does": "Current",
+        "need": true
+      },
+      "length": {
+        "type": "number",
+        "does": "One way, metres",
+        "need": true
+      },
+      "volts": {
+        "type": "number",
+        "does": "Voltage",
+        "default": 230
+      },
+      "phases": {
+        "type": "choice",
+        "does": "Phases",
+        "options": [
+          "1",
+          "3"
+        ],
+        "default": "1"
+      },
+      "drop": {
+        "type": "number",
+        "does": "Largest voltage drop in percent",
+        "default": 3
+      },
+      "metal": {
+        "type": "choice",
+        "does": "Wire",
+        "options": [
+          "copper",
+          "aluminium"
+        ],
+        "default": "copper"
+      }
+    },
+    "example": {
+      "amps": 20,
+      "length": 30
+    },
+    "words": "wire size awg electrical wiring electrician gauge voltage drop"
+  },
+  "solar": {
+    "kind": "sense",
+    "does": "panels, battery and inverter for your devices",
+    "input": {
+      "loads": {
+        "type": "list",
+        "does": "List of name, watts, hours per day and count",
+        "need": true
+      },
+      "sun": {
+        "type": "number",
+        "does": "Sun hours per day at your place",
+        "default": 4.5
+      },
+      "days": {
+        "type": "number",
+        "does": "Days without sun",
+        "default": 1
+      },
+      "battery": {
+        "type": "number",
+        "does": "Battery voltage",
+        "default": 24
+      },
+      "depth": {
+        "type": "number",
+        "does": "Usable battery percent, lead acid 50, lithium 80",
+        "default": 80
+      },
+      "panel": {
+        "type": "number",
+        "does": "Watts of one panel",
+        "default": 550
+      }
+    },
+    "example": {
+      "loads": [
+        {
+          "name": "Fan",
+          "watts": 75,
+          "hours": 10,
+          "count": 2
+        }
+      ]
+    },
+    "words": "solar panel system size ips ups inverter backup off grid"
+  },
+  "cooling": {
+    "kind": "sense",
+    "does": "size of an air conditioner for a room",
+    "input": {
+      "area": {
+        "type": "number",
+        "does": "Square metres",
+        "need": true
+      },
+      "height": {
+        "type": "number",
+        "does": "Metres",
+        "default": 3
+      },
+      "people": {
+        "type": "number",
+        "does": "People",
+        "default": 2
+      },
+      "sunny": {
+        "type": "yes",
+        "does": "Strong sun on the room",
+        "default": false
+      },
+      "kitchen": {
+        "type": "yes",
+        "does": "It is a kitchen",
+        "default": false
+      }
+    },
+    "example": {
+      "area": 18
+    },
+    "words": "ac air conditioner btu ton room hvac"
+  }
+}

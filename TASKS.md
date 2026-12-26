@@ -544,9 +544,35 @@
 ## Build standard
 - [x] Persona sets the pass check first and shows proof, covered by `tests/identity.test.js`
 
+## Keep the last work
+- [x] Sketch stays after close, reload and Attach until Clear, also with large pictures
+- [x] Notes keep text while AION is down, project notes until Save or Discard
+- [x] Browser test with a real Chrome
+
+## Work people pay for
+- [x] Money, Papers, Building, Site audit, Voice
+- [ ] Pages in the UI for Money and Schedule
+- [ ] Bangla contracts and bills
+- [ ] Try voice.model and Bangla speech with a larger model
+
+## Work beyond what is known
+- [x] Lab, Simulation, Signals, Chemistry, Sources, Science, three tools in Research
+- [x] Compared with SciPy, statsmodels and python-control
+- [ ] Try the big kits fem, battery and molecules on real problems
+- [ ] Science sandbox on Linux and Windows
+
+## Show it live
+- [x] Presenter: live window inside AION, new values, answers, errors, list
+- [x] Lock in test and window test in a real Chrome
+
 ## Next: safe work
-- [ ] Checkpoint and undo per AI run
-- [ ] Check gate: build, test, ERC or DRC before "done"
+- [x] Safety app: save a point, see changes, undo with approval
+- [x] Check gate: tests, types, lint, firmware build, design rules, secrets
+- [x] Search inside files, read and picture a web page, calculator and equation solver
+- [x] Better tool search, `npm test` and `npm run check`
+- [x] Save a point before every AI run, Undo button in the chat
+- [ ] Check after every AI run, without the agent
+- [ ] Try the check on real Flutter, Rust, Go, Python and PlatformIO projects
 - [ ] Chat limits with a short handoff, budget stop
 
 ## Next: small models
@@ -554,7 +580,10 @@
 
 ## Next: memory and time
 - [ ] Search in run logs
-- [ ] Scheduler for tools and AI runs
+- [x] Schedule: reminders, tools at a time or repeated, watch a site with uptime
+- [x] Video: info, cut, shrink, convert, picture sheet
+- [x] PDF join and pages
+- [ ] Schedule page in the UI
 
 ## Next: more apps
-- [ ] Deploy, uptime over time, Keychain vault
+- [ ] Deploy, Keychain vault

@@ -1,5 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, api, closeLayer, debounce, drawer, esc, toast } from '../../shell/ui/core.js'
+import { createKeep } from '../../shell/ui/keep.js'
 import { on } from '../../shell/ui/shared.js'
 import { attachTargetFor, latestAttachTarget } from '../../ai-agents/ui/attach.js'
 import { POPOUT, addTaskbarStart, closeFloatingWindow, focusWindow } from '../../shell/ui/dockwin.js'
@@ -11,6 +12,7 @@ import {
 } from './model.js'
 
 const DRAFT_KEY = 'hub.sketch'
+const DEFAULT_NAME = 'sketch'
 const PREFS_KEY = 'hub.sketch.prefs'
 const GRID = 20
 const MIN_ZOOM = 0.1
@@ -138,7 +140,7 @@ const bodyHtml = (prefs, folder) => `
     </div>
   </div>
   <div class="sk-foot">
-    <input class="input sk-name" value="sketch" aria-label="File name" spellcheck="false" autocomplete="off" data-nodraft>
+    <input class="input sk-name" value="${DEFAULT_NAME}" aria-label="File name" spellcheck="false" autocomplete="off" data-nodraft>
     <div class="sk-format" role="group" aria-label="Format"><button type="button" data-format="png">PNG</button><button type="button" data-format="svg">SVG</button></div>
     <span class="sk-space"></span>
     <button type="button" class="btn sm icon" data-do="copy" title="Copy image" aria-label="Copy image">${icon('copy')}</button>
@@ -152,7 +154,10 @@ function createSketch(el, { onDone, target, folder }) {
   const svg = $('.sk-svg', el)
   const layers = { world: $('.sk-world', el), shapes: $('.sk-shapes', el), draft: $('.sk-draft', el), select: $('.sk-select', el) }
   const prefs = { ...DEFAULT_PREFS, ...readStore(PREFS_KEY) }
-  const saved = cleanSketch(readStore(DRAFT_KEY)) || { paper: 'white', shapes: [] }
+  const keep = createKeep(DRAFT_KEY)
+  const kept = keep.read()
+  const saved = cleanSketch(kept) || { paper: 'white', shapes: [] }
+  const nameInput = $('.sk-name', el)
   const camera = { x: 0, y: 0, zoom: 1 }
   const nodes = new Map()
   let { paper, shapes } = saved
@@ -165,9 +170,24 @@ function createSketch(el, { onDone, target, folder }) {
   let spaceHeld = false
   let editor = null
   let frame = 0
+  let isChanged = false
+  let hasWarned = false
 
   const savePrefs = () => writeStore(PREFS_KEY, prefs)
-  const saveDraft = debounce(() => writeStore(DRAFT_KEY, { paper, shapes }), 400)
+  const saveNow = () => {
+    if (!isChanged) return
+    isChanged = false
+    keep.write({ paper, shapes, name: nameInput.value }).catch(() => {
+      isChanged = true
+      if (!hasWarned) toast('The browser cannot keep this sketch, save it as a file', 'bad')
+      hasWarned = true
+    })
+  }
+  const saveSoon = debounce(saveNow, 400)
+  const saveDraft = () => {
+    isChanged = true
+    saveSoon()
+  }
   const picked = () => shapes.filter(shape => selected.has(shape.id))
   const toWorld = event => {
     const box = stage.getBoundingClientRect()
@@ -253,7 +273,6 @@ function createSketch(el, { onDone, target, folder }) {
   function refresh() {
     paint()
     paintTools()
-    saveDraft()
   }
 
   function commit(next, keep = selected) {
@@ -262,6 +281,7 @@ function createSketch(el, { onDone, target, folder }) {
     shapes = next
     selected = new Set([...keep].filter(id => next.some(shape => shape.id === id)))
     refresh()
+    saveDraft()
   }
 
   function travel(from, to) {
@@ -270,6 +290,7 @@ function createSketch(el, { onDone, target, folder }) {
     shapes = from.pop()
     selected = new Set([...selected].filter(id => shapes.some(shape => shape.id === id)))
     refresh()
+    saveDraft()
   }
 
   const changePicked = change => selected.size && commit(shapes.map(shape => selected.has(shape.id) ? change(shape) : shape))
@@ -542,7 +563,7 @@ function createSketch(el, { onDone, target, folder }) {
   }
 
   async function addPicture(source) {
-    const picture = await loadPicture(source)
+    const [picture] = await Promise.all([loadPicture(source), restored])
     const isEmpty = !shapes.length
     if (isEmpty && picture.paper) paper = picture.paper
     const box = unionBounds(picture.shapes)
@@ -568,21 +589,21 @@ function createSketch(el, { onDone, target, folder }) {
     return blob
   }
 
-  const fileName = () => `${$('.sk-name', el).value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\.(png|svg)$/i, '') || 'sketch'}.${prefs.format}`
+  const fileName = () => `${nameInput.value.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\.(png|svg)$/i, '') || DEFAULT_NAME}.${prefs.format}`
 
   function finish() {
-    shapes = []
-    past = []
-    future = []
-    saveDraft.now()
+    saveNow()
     onDone()
   }
-  saveDraft.now = () => writeStore(DRAFT_KEY, { paper, shapes })
 
   const actions = {
     undo: () => travel(past, future),
     redo: () => travel(future, past),
-    clear: () => commit([], []),
+    clear: () => {
+      nameInput.value = DEFAULT_NAME
+      commit([], [])
+      saveNow()
+    },
     grid: () => { prefs.grid = !prefs.grid },
     snap: () => { prefs.snap = !prefs.snap },
     fill: () => {
@@ -811,6 +832,20 @@ function createSketch(el, { onDone, target, folder }) {
   el.addEventListener('keyup', event => event.key === ' ' && releaseSpace())
   stage.addEventListener('blur', releaseSpace)
 
+  nameInput.addEventListener('input', saveDraft)
+
+  const restored = keep.readBig().then(value => {
+    const big = cleanSketch(value)
+    if (!big) return
+    past = [...past, ...(shapes.length ? [big.shapes] : [])]
+    paper = big.paper
+    shapes = [...big.shapes, ...shapes]
+    if (value.name && nameInput.value === DEFAULT_NAME) nameInput.value = value.name
+    refresh()
+    fit()
+    if (past.length) saveDraft()
+  }).catch(() => toast('The last sketch could not be opened', 'bad'))
+  if (kept?.name) nameInput.value = kept.name
   refresh()
   if (shapes.length) fit()
   stage.focus({ preventScroll: true })
@@ -820,7 +855,7 @@ function createSketch(el, { onDone, target, folder }) {
     openPicture,
     flush: () => {
       finishText()
-      saveDraft.now()
+      saveNow()
     },
     aim: next => {
       if (next.target) target = next.target
@@ -830,7 +865,7 @@ function createSketch(el, { onDone, target, folder }) {
         save.hidden = false
         save.title = `${folder.project}/${folder.dir}`
       }
-      if (next.name) $('.sk-name', el).value = next.name
+      if (next.name) nameInput.value = next.name
     }
   }
 }
@@ -886,6 +921,9 @@ on('sketchOpen', el => {
   const { project, dir = '' } = el.dataset
   openSketch({ target: attachTargetFor(el), folder: project ? { project, dir } : null })
 })
+addEventListener('pagehide', () => current?.flush())
+document.addEventListener('visibilitychange', () => document.hidden && current?.flush())
+
 on('sketchClose', () => {
   current?.flush()
   closeSketch()

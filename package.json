@@ -1,1 +1,8 @@
-{"type":"module"}
+{
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/",
+    "check": "node bin/check.js"
+  }
+}

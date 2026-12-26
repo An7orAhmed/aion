@@ -1,0 +1,174 @@
+{
+  "bill": {
+    "kind": "act",
+    "does": "makes a quote, invoice or receipt with all sums worked out",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "What it is",
+        "options": [
+          "quote",
+          "invoice",
+          "receipt"
+        ],
+        "need": true
+      },
+      "number": {
+        "type": "text",
+        "does": "Number of the paper",
+        "need": true
+      },
+      "from": {
+        "type": "text",
+        "does": "Seller: name, address, phone. New lines are kept",
+        "need": true
+      },
+      "to": {
+        "type": "text",
+        "does": "Client",
+        "need": true
+      },
+      "items": {
+        "type": "list",
+        "does": "List of name, price, and count when it is not 1",
+        "need": true
+      },
+      "discount": {
+        "type": "number",
+        "does": "Percent",
+        "default": 0
+      },
+      "tax": {
+        "type": "number",
+        "does": "Percent, after the discount",
+        "default": 0
+      },
+      "currency": {
+        "type": "text",
+        "does": "Sign before the amounts",
+        "default": ""
+      },
+      "date": {
+        "type": "text",
+        "does": "Today when empty"
+      },
+      "due": {
+        "type": "text",
+        "does": "Pay or accept until"
+      },
+      "note": {
+        "type": "text",
+        "does": "Bank details or terms"
+      },
+      "out": {
+        "type": "path",
+        "does": ".pdf or .html file",
+        "need": true
+      }
+    },
+    "example": {
+      "kind": "quote",
+      "number": "Q-12",
+      "from": "My shop",
+      "to": "Client",
+      "items": [
+        {
+          "name": "PCB design",
+          "count": 2,
+          "price": 150
+        }
+      ],
+      "out": "~/Desktop/quote.pdf"
+    },
+    "words": "invoice quotation estimate receipt bill make client"
+  },
+  "contract": {
+    "kind": "act",
+    "does": "makes a contract to fill in and check: service, secrecy, rent, job or sale",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "What it is",
+        "options": [
+          "service",
+          "nda",
+          "rent",
+          "job",
+          "sale"
+        ],
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Known details, call it once with {} to see the names",
+        "default": {}
+      },
+      "extra": {
+        "type": "list",
+        "does": "More rules, one line each",
+        "default": []
+      },
+      "out": {
+        "type": "path",
+        "does": ".pdf or .html file",
+        "need": true
+      }
+    },
+    "example": {
+      "kind": "service",
+      "values": {
+        "provider": "A Ltd",
+        "client": "B Ltd"
+      },
+      "out": "~/Desktop/contract.pdf"
+    },
+    "words": "agreement legal lawyer nda lease employment terms write"
+  },
+  "cv": {
+    "kind": "act",
+    "does": "makes a clean CV that hiring software can read",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Full name",
+        "need": true
+      },
+      "title": {
+        "type": "text",
+        "does": "Job title",
+        "default": ""
+      },
+      "contact": {
+        "type": "list",
+        "does": "Email, phone, city, links",
+        "default": []
+      },
+      "about": {
+        "type": "text",
+        "does": "Two or three lines",
+        "default": ""
+      },
+      "sections": {
+        "type": "list",
+        "does": "List of title and items. An item has what, where, when and points",
+        "default": []
+      },
+      "skills": {
+        "type": "list",
+        "does": "Skills",
+        "default": []
+      },
+      "out": {
+        "type": "path",
+        "does": ".pdf or .html file",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "Full Name",
+      "title": "Engineer",
+      "out": "~/Desktop/cv.pdf"
+    },
+    "words": "resume cv job application write"
+  }
+}

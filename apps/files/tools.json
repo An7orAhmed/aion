@@ -40,7 +40,7 @@
       "q": "readme"
     },
     "take": "results",
-    "words": "search"
+    "words": "search name"
   },
   "read": {
     "kind": "sense",
@@ -90,5 +90,36 @@
       "content": "# To do"
     },
     "words": "save"
+  },
+  "search": {
+    "kind": "sense",
+    "does": "finds text or code inside the files of a project",
+    "api": "GET /api/fs/text",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "q": {
+        "type": "text",
+        "does": "Text to find, upper and lower case are the same",
+        "need": true
+      },
+      "pattern": {
+        "type": "yes",
+        "does": "The text is a regular expression",
+        "default": false
+      },
+      "path": {
+        "type": "text",
+        "does": "Only in this folder or file"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Web/aion",
+      "q": "createStore"
+    },
+    "words": "search grep code content function text"
   }
 }

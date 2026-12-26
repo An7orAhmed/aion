@@ -1,0 +1,7 @@
+{
+  "name": "Building",
+  "does": "amounts for concrete, brick walls, paint and tiles, cable size, solar system and cooling",
+  "order": 77,
+  "host": "process",
+  "server": "server/index.js"
+}

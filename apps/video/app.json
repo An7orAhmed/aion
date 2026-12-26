@@ -1,0 +1,7 @@
+{
+  "name": "Video",
+  "does": "cuts, shrinks and converts video and sound, takes pictures out of a video",
+  "order": 69,
+  "host": "process",
+  "server": "server/index.js"
+}

@@ -1,0 +1,64 @@
+{
+  "remind": {
+    "kind": "act",
+    "does": "reminds the user at a time, once or again and again",
+    "api": "POST /api/schedule/remind",
+    "input": {
+      "text": { "type": "text", "does": "What to say", "need": true },
+      "at": { "type": "text", "does": "in 20 minutes, 15:00, tomorrow 9:00, monday 10:00 or 2027-01-05 07:30" },
+      "every": { "type": "text", "does": "Repeat: 30 minutes, 2 hours, day, weekday, week or month" }
+    },
+    "example": { "text": "Call the PCB shop", "at": "tomorrow 9:00" },
+    "words": "reminder remind alarm later tomorrow timer notify"
+  },
+  "tool": {
+    "kind": "act",
+    "does": "runs any AION tool later or again and again, and tells the user when the result is not as expected",
+    "api": "POST /api/schedule/tool",
+    "input": {
+      "tool": { "type": "text", "does": "Tool name", "need": true },
+      "input": { "type": "object", "does": "Inputs of that tool", "default": {} },
+      "at": { "type": "text", "does": "First time, like tomorrow 9:00" },
+      "every": { "type": "text", "does": "Repeat: 30 minutes, 2 hours, day, weekday, week or month" },
+      "expect": { "type": "object", "does": "Wanted values in the result, like {\"up\":true} or {\"certificate.days left\":\">14\"}" }
+    },
+    "example": { "tool": "network.site", "input": { "url": "example.com" }, "every": "15 minutes", "expect": { "up": true } },
+    "words": "schedule cron repeat daily automatic monitor watch uptime every"
+  },
+  "list": {
+    "kind": "sense",
+    "does": "reminders and planned tools with their next time",
+    "api": "GET /api/schedule",
+    "words": "schedule reminders planned upcoming"
+  },
+  "results": {
+    "kind": "sense",
+    "does": "last results of a planned tool and how often it was good",
+    "api": "GET /api/schedule/results",
+    "input": {
+      "id": { "type": "text", "does": "Id from schedule.list", "need": true }
+    },
+    "example": { "id": "s1abc" },
+    "words": "schedule uptime history"
+  },
+  "remove": {
+    "kind": "act",
+    "does": "deletes a reminder or a planned tool",
+    "api": "POST /api/schedule/remove",
+    "input": {
+      "id": { "type": "text", "does": "Id from schedule.list", "need": true }
+    },
+    "example": { "id": "s1abc" },
+    "words": "schedule cancel stop reminder"
+  },
+  "time": {
+    "kind": "sense",
+    "does": "date and time now in a city",
+    "api": "GET /api/schedule/time",
+    "input": {
+      "place": { "type": "text", "does": "Large city or zone, like Tokyo or Europe/Paris", "need": true }
+    },
+    "example": { "place": "Tokyo" },
+    "words": "clock timezone zone what time"
+  }
+}

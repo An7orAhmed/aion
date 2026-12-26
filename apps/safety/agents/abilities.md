@@ -1,0 +1,2 @@
+- Before a change in more than two files, or anything hard to take back: `safety.save`. It is separate from the project's git
+- Before you say done: `safety.check`. Say "proven" only when it answers `passed`, else name what failed or is not checked

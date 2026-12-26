@@ -1,6 +1,7 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, ago, api, closeLayer, debounce, drawer, empty, esc, toast } from '../../shell/ui/core.js'
 import { on, openFile } from '../../shell/ui/shared.js'
+import { createKeep } from '../../shell/ui/keep.js'
 import { createEditor } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
 import { pageMenu } from '../../shell/ui/popmenu.js'
@@ -9,7 +10,9 @@ import { continueList, cycleHeading, indentList, insertCode, insertLink, insertT
 
 const PREFS_KEY = 'hub.notepad'
 const LIBRARY = 'library'
+const KEEP_KEY = 'hub.notepad.kept'
 const SAVE_DELAY_MS = 600
+const RETRY_MS = 5000
 const PREVIEW_DELAY_MS = 80
 const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*/gu
@@ -69,7 +72,7 @@ const bodyHtml = isLibrary => `
       <span class="np-info np-words"></span><span class="np-info np-state" role="status"></span>
       <span class="np-space"></span>
       ${button('copy', 'copy', 'Copy')}${button('download', 'download', 'Download')}
-      ${isLibrary ? button('remove', 'trash', 'Delete') : `<button type="button" class="btn sm primary" data-do="save" title="${MOD}S">${icon('save')}Save</button>`}
+      ${isLibrary ? button('remove', 'trash', 'Delete') : `${button('discard', 'trash', 'Discard changes')}<button type="button" class="btn sm primary" data-do="save" title="${MOD}S">${icon('save')}Save</button>`}
     </div>
   </div>`
 
@@ -286,6 +289,12 @@ function createLibrary() {
   let queue = Promise.resolve()
   let pendingSaves = 0
   let opening = 0
+  let retry
+  let hasFailed = false
+  let isAtRisk = false
+  const keep = createKeep(`${KEEP_KEY}:${LIBRARY}`)
+  let drafts = keep.read() || {}
+  const loaded = keep.readBig().then(big => { drafts = { ...big, ...drafts } }).catch(() => {})
 
   const isDirty = () => pad.text() !== note.saved
   const isBusy = () => isDirty() || pendingSaves > 0
@@ -294,6 +303,7 @@ function createLibrary() {
   const pad = createPad(el, {
     onInput: () => {
       if (isDirty()) pad.setState('Editing')
+      keepText()
       scheduleSave()
     },
     resolveImage: url => url.startsWith('data:image/') ? url : null,
@@ -310,6 +320,45 @@ function createLibrary() {
       remove
     }
   })
+
+  function writeDrafts() {
+    if (!Object.keys(drafts).length) return keep.drop()
+    keep.write(drafts).then(() => { isAtRisk = false }, () => { isAtRisk = true })
+  }
+
+  function dropDraft(id) {
+    if (!drafts[id]) return
+    delete drafts[id]
+    writeDrafts()
+  }
+
+  function keepText() {
+    if (!isDirty()) return dropDraft(note.id)
+    drafts[note.id] = { content: pad.text(), mtime: note.mtime, at: Date.now() }
+    writeDrafts()
+  }
+
+  function showDraft() {
+    const [id, draft] = Object.entries(drafts).sort(([, a], [, b]) => b.at - a.at)[0] || []
+    if (!id || !note.isNew || pad.text()) return
+    note = { id, saved: null, mtime: draft.mtime, isNew: !draft.mtime }
+    pad.setText(draft.content)
+    pad.setState('Editing')
+  }
+
+  async function saveDrafts() {
+    for (const [id, { content, mtime }] of Object.entries(drafts)) {
+      const latest = notes.find(other => other.id === id)
+      const hasMoved = latest && latest.mtime !== mtime
+      if (id === note.id) {
+        if (!hasMoved) continue
+        Object.assign(note, { id: newNoteId(), mtime: undefined, isNew: true })
+        drafts[note.id] = { content, at: Date.now() }
+      } else await api(noteUrl(hasMoved ? newNoteId() : id), { method: 'PUT', body: { content, mtime: hasMoved ? undefined : mtime } })
+      dropDraft(id)
+    }
+    if (drafts[note.id]) await save()
+  }
 
   function paintList() {
     list.innerHTML = notes.length ? notes.map(({ id, title, excerpt, mtime }) => `<button type="button" class="np-note ${id === note.id ? 'on' : ''}" data-note="${esc(id)}"><b class="ellipsis">${esc(title || 'Untitled')}</b><span class="ellipsis">${ago(mtime)}${excerpt ? ` · ${esc(excerpt)}` : ''}</span></button>`).join('') : empty('notebook', search.value ? 'No match' : 'No notes')
@@ -334,6 +383,9 @@ function createLibrary() {
       try {
         const out = await api(noteUrl(target.id), { method: 'PUT', body: { content, mtime: target.mtime } })
         Object.assign(target, { mtime: out.mtime, isNew: false })
+        hasFailed = false
+        if (drafts[target.id]?.content === content) dropDraft(target.id)
+        else if (drafts[target.id]) drafts[target.id].mtime = out.mtime
         notes = [out, ...notes.filter(({ id }) => id !== out.id)]
         paintList()
         if (note !== target) return
@@ -342,7 +394,10 @@ function createLibrary() {
       } catch (error) {
         if (target.saved === content) target.saved = before
         if (note === target) pad.setState('Not saved', true)
-        toast(error.message, 'bad')
+        clearTimeout(retry)
+        retry = setTimeout(() => note === target && save(), RETRY_MS)
+        if (!hasFailed) toast(error.message, 'bad')
+        hasFailed = true
       } finally {
         pendingSaves--
       }
@@ -381,6 +436,7 @@ function createLibrary() {
     const content = pad.text()
     if (isNew) return
     await api(noteUrl(id), { method: 'DELETE' })
+    dropDraft(id)
     notes = notes.filter(other => other.id !== id)
     note = { id: newNoteId(), saved: '', isNew: true }
     pad.setText('')
@@ -420,7 +476,13 @@ function createLibrary() {
   })
 
   async function start(isFresh) {
+    await loaded
+    if (!isFresh) showDraft()
     await loadList()
+    if (Object.keys(drafts).length) {
+      await saveDrafts()
+      await loadList()
+    }
     if (isFresh || !note.isNew || isDirty()) return
     const { last } = readPrefs()
     const first = notes.find(({ id }) => id === last) || notes[0]
@@ -431,7 +493,7 @@ function createLibrary() {
   nameWindow(el, 'Notepad')
   pad.setText('')
   pad.focus()
-  return { el, isDirty: isBusy, startNote, refresh, flush: save, start }
+  return { el, isAtRisk: () => isAtRisk && isBusy(), startNote, refresh, flush: save, start }
 }
 
 export function openNotepad({ isFresh = false } = {}) {
@@ -445,15 +507,37 @@ export function openNotepad({ isFresh = false } = {}) {
 }
 
 const fileKey = (project, path) => `${project}/${path}`
+const keepKey = name => `${KEEP_KEY}:${name}`
+const openKeeps = new Set()
+const NEW_SLOTS = Array.from({ length: 9 }, (_, i) => i + 1)
+
+function newFileKeep(project, dir) {
+  const free = NEW_SLOTS.map(slot => keepKey(`${project}/${dir}/+${slot}`)).filter(name => !openKeeps.has(name))
+  return free.find(name => localStorage.getItem(name)) || free[0] || keepKey(`${project}/${dir}/+${Date.now()}`)
+}
+
+const markOf = text => {
+  let hash = 0
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0
+  return `${text.length}:${hash}`
+}
 
 function openFileWindow({ project, path = '', folder, content = '' }) {
   let key = path ? fileKey(project, path) : Symbol('draft')
   let saved = content
   let isSaving = false
   const dir = path ? dirName(path) : folder?.dir || ''
-  const el = openWindow(key, path ? baseName(path) : 'New note', () => {
-    if (isDirty() && !window.confirm('Discard changes?')) return false
+  let keepName = path ? keepKey(key) : newFileKeep(project, dir)
+  let keep = createKeep(keepName)
+  let isAtRisk = false
+  openKeeps.add(keepName)
+  const forget = () => {
     openPads.delete(key)
+    openKeeps.delete(keepName)
+  }
+  const el = openWindow(key, path ? baseName(path) : 'New note', () => {
+    if (isAtRisk && isDirty() && !window.confirm('Discard changes?')) return false
+    forget()
   })
   const nameInput = $('.np-name', el)
   const saveBtn = $('[data-do="save"]', el)
@@ -462,7 +546,10 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
 
   const pad = createPad(el, {
     path: path || undefined,
-    onInput: paintState,
+    onInput: () => {
+      keepText()
+      paintState()
+    },
     resolveImage: url => {
       if (url.startsWith('data:image/')) return url
       if (/^([a-z]+:|\/)/i.test(url)) return null
@@ -475,6 +562,7 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     },
     actions: {
       save,
+      discard,
       download: () => downloadText(path ? baseName(path) : fileName(), pad.text())
     }
   })
@@ -484,8 +572,38 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     return /\.[^.]+$/.test(name) ? name : `${name}.md`
   }
 
+  function keepText() {
+    if (!isDirty()) return keep.drop()
+    keep.write({ text: pad.text(), base: markOf(saved), name: nameInput.value }).then(() => { isAtRisk = false }, () => { isAtRisk = true })
+  }
+
+  function showKept(kept) {
+    if (typeof kept?.text !== 'string' || isDirty()) return
+    pad.setText(kept.text)
+    if (!path && kept.name) nameInput.value = kept.name
+    if (kept.base !== markOf(saved)) toast('The file has changed since. Discard shows the new one', 'bad')
+    paintState()
+  }
+
+  function discard() {
+    const text = pad.text()
+    pad.setText(saved)
+    keep.drop()
+    paintState()
+    toast('Discarded', 'ok', {
+      label: 'Undo',
+      fn: () => {
+        if (!el.isConnected || isDirty()) return
+        pad.setText(text)
+        keepText()
+        paintState()
+      }
+    })
+  }
+
   function paintState() {
-    pad.setState(isDirty() ? 'Unsaved' : path ? 'Saved' : '')
+    $('[data-do="discard"]', el).disabled = isSaving || !isDirty()
+    pad.setState(isDirty() ? 'Not in the file yet' : path ? 'Saved' : '')
     saveBtn.disabled = isSaving || !isDirty()
   }
 
@@ -495,6 +613,11 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     openPads.delete(key)
     key = fileKey(project, path)
     openPads.set(key, entry)
+    keep.drop()
+    openKeeps.delete(keepName)
+    keepName = keepKey(key)
+    openKeeps.add(keepName)
+    keep = createKeep(keepName)
     paintName()
   }
 
@@ -507,6 +630,7 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
       const text = pad.text()
       await api('/api/fs/write', { method: 'PUT', body: { project, path, content: text } })
       saved = text
+      keepText()
       folder?.reload?.()
     } finally {
       isSaving = false
@@ -519,11 +643,14 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     nameWindow(el, path ? baseName(path) : 'New note', join(project, path || dir))
   }
 
-  const entry = { el, isDirty }
+  const entry = { el, isAtRisk: () => isAtRisk && isDirty(), forget }
   openPads.set(key, entry)
   paintName()
   pad.setText(content)
   paintState()
+  showKept(keep.read())
+  keep.readBig().then(showKept).catch(() => {})
+  nameInput.addEventListener('input', keepText)
   if (!path) pad.showEditor()
   pad.focus()
 }
@@ -552,8 +679,9 @@ on('noteNew', el => {
 on('noteClose', el => {
   const box = el.closest('.note-drawer')
   const [key, pad] = [...openPads].find(([, open]) => open.el === box) || []
-  if (pad?.isDirty() && key !== LIBRARY && !window.confirm('Discard changes?')) return
+  if (pad?.isAtRisk() && !window.confirm('Discard changes?')) return
   pad?.flush?.()
+  pad?.forget?.()
   openPads.delete(key)
   if (closeFloatingWindow(box, { force: true })) return
   if ($('#layer').contains(box)) closeLayer()
@@ -563,10 +691,9 @@ on('noteClose', el => {
 addEventListener('focus', () => openPads.get(LIBRARY)?.refresh().catch(() => {}))
 document.addEventListener('visibilitychange', () => document.hidden && openPads.get(LIBRARY)?.flush())
 addEventListener('beforeunload', event => {
-  const dirty = [...openPads.values()].filter(pad => pad.el.isConnected && pad.isDirty())
-  if (!dirty.length) return
-  dirty.forEach(pad => pad.flush?.())
-  event.preventDefault()
+  const open = [...openPads.values()].filter(pad => pad.el.isConnected)
+  open.forEach(pad => pad.flush?.())
+  if (open.some(pad => pad.isAtRisk())) event.preventDefault()
 })
 
 pageMenu.push({ icon: 'notebook', label: 'New note', run: () => openNotepad({ isFresh: true }) })

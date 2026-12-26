@@ -15,6 +15,10 @@ const SAMPLE = /your|example|placeholder|change.?me|xxxx|\*\*\*|dummy|sample|red
 
 const SETTING_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/
 
+const PRIVATE_FILE = /(^|\/)(\.env(\.(?!example|sample|template)[^/]*)?|id_(rsa|ed25519|ecdsa)|credentials\.json|[^/]+\.(pem|p12|pfx|jks|keystore))$/i
+
+export const isPrivateFile = file => PRIVATE_FILE.test(file)
+
 const mask = text => `${text.slice(0, 4)}… (${text.length} characters)`
 
 export function secretsIn(text) {

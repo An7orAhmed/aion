@@ -36,7 +36,7 @@ const commaOf = line => [',', ';', '\t', '|'].reduce((best, mark) => line.split(
 function typed(value) {
   if (typeof value !== 'string') return value
   const text = value.trim()
-  return /^-?(0|[1-9]\d*)(\.\d+)?(e[-+]?\d+)?$/i.test(text) && text.replace(/\D/g, '').length < 16 ? Number(text) : text
+  return /^-?(0|[1-9]\d*)(\.\d+)?(e[-+]?\d+)?$/i.test(text) && (/[.e]/i.test(text) || text.length < 16) ? Number(text) : text
 }
 
 function named(head) {

@@ -118,5 +118,56 @@
       "out": "~/parts.xlsx"
     },
     "words": "excel xlsx spreadsheet table export"
+  },
+  "join": {
+    "kind": "act",
+    "does": "puts PDF files together into a new one",
+    "input": {
+      "files": {
+        "type": "list",
+        "does": "PDF files in order, full paths",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .pdf file",
+        "need": true
+      }
+    },
+    "example": {
+      "files": [
+        "~/a.pdf",
+        "~/b.pdf"
+      ],
+      "out": "~/all.pdf"
+    },
+    "words": "pdf merge combine join"
+  },
+  "pages": {
+    "kind": "act",
+    "does": "takes pages out of a PDF into a new one, in any order",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "PDF file",
+        "need": true
+      },
+      "pages": {
+        "type": "text",
+        "does": "Like 1-3,7",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .pdf file",
+        "need": true
+      }
+    },
+    "example": {
+      "file": "~/all.pdf",
+      "pages": "1-3,7",
+      "out": "~/part.pdf"
+    },
+    "words": "pdf split extract reorder remove page"
   }
 }

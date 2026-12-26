@@ -1,0 +1,2 @@
+- Ask for the details that are left blank, never invent a name, price or date. Say that a lawyer must check a contract before it is signed
+- Personal details stay on this computer

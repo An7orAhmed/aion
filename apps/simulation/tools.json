@@ -1,0 +1,284 @@
+{
+  "motion": {
+    "kind": "sense",
+    "does": "solves differential equations over time, like motion, charging, reactions or growth",
+    "input": {
+      "equations": {
+        "type": "text",
+        "does": "One for each value, split by ; like x' = v; v' = -k/m*x. t is the time",
+        "need": true
+      },
+      "start": {
+        "type": "object",
+        "does": "Start of each value",
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Known letters",
+        "default": {}
+      },
+      "to": {
+        "type": "number",
+        "does": "End time",
+        "need": true
+      },
+      "points": {
+        "type": "number",
+        "does": "Steps to keep",
+        "default": 200
+      },
+      "out": {
+        "type": "path",
+        "does": "New .csv file with all points"
+      }
+    },
+    "example": {
+      "equations": "x' = v; v' = -k/m*x - c/m*v",
+      "start": {
+        "x": 0.1,
+        "v": 0
+      },
+      "values": {
+        "k": 50,
+        "m": 2,
+        "c": 1
+      },
+      "to": 10
+    },
+    "words": "differential equation ode dynamics oscillation spring pendulum kinetics physics"
+  },
+  "chance": {
+    "kind": "sense",
+    "does": "shows how part tolerances spread the result, thousands of random tries",
+    "input": {
+      "expression": {
+        "type": "text",
+        "does": "Formula",
+        "need": true
+      },
+      "spread": {
+        "type": "object",
+        "does": "Letters that vary: \"10k 5%\", [low, high] or {\"mean\": 5, \"deviation\": 0.1}",
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Fixed letters",
+        "default": {}
+      },
+      "low": {
+        "type": "number",
+        "does": "Lowest good result"
+      },
+      "high": {
+        "type": "number",
+        "does": "Highest good result"
+      },
+      "runs": {
+        "type": "number",
+        "does": "Tries",
+        "default": 20000
+      },
+      "seed": {
+        "type": "number",
+        "does": "Same seed, same answer",
+        "default": 1
+      }
+    },
+    "example": {
+      "expression": "1/(2*pi*R*C)",
+      "spread": {
+        "R": "10k 1%",
+        "C": "10n 10%"
+      },
+      "low": 1500,
+      "high": 1700
+    },
+    "words": "monte carlo tolerance yield uncertainty worst case random"
+  },
+  "control": {
+    "kind": "sense",
+    "does": "step response, overshoot and safety margins of a PID loop",
+    "input": {
+      "top": {
+        "type": "numbers",
+        "does": "Plant, numbers above the line, highest power of s first",
+        "need": true
+      },
+      "under": {
+        "type": "numbers",
+        "does": "Plant, numbers below the line",
+        "need": true
+      },
+      "kp": {
+        "type": "number",
+        "does": "P gain",
+        "default": 1
+      },
+      "ki": {
+        "type": "number",
+        "does": "I gain",
+        "default": 0
+      },
+      "kd": {
+        "type": "number",
+        "does": "D gain",
+        "default": 0
+      },
+      "filter": {
+        "type": "number",
+        "does": "Filter time of the D part in seconds"
+      },
+      "loop": {
+        "type": "yes",
+        "does": "Closed loop",
+        "default": true
+      },
+      "stop": {
+        "type": "number",
+        "does": "End time in seconds"
+      }
+    },
+    "example": {
+      "top": "1",
+      "under": "1,3,2",
+      "kp": 10,
+      "ki": 5,
+      "kd": 1
+    },
+    "words": "pid tune tuning feedback transfer function stability phase margin bode step response"
+  },
+  "heat": {
+    "kind": "sense",
+    "does": "temperature map of a plate or board with hot parts",
+    "input": {
+      "width": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "height": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "thickness": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "conductivity": {
+        "type": "number",
+        "does": "W per m and K: aluminium 205, FR4 with copper planes 20 to 40, steel 50",
+        "need": true
+      },
+      "sources": {
+        "type": "object",
+        "does": "List of {\"name\", \"x\", \"y\", \"width\", \"height\", \"watts\"}, mm from one corner",
+        "need": true
+      },
+      "cooling": {
+        "type": "number",
+        "does": "W per m² and K: still air 5 to 10, fan 25 to 50",
+        "default": 10
+      },
+      "air": {
+        "type": "number",
+        "does": "Air °C",
+        "default": 25
+      }
+    },
+    "example": {
+      "width": 100,
+      "height": 60,
+      "thickness": 1.6,
+      "conductivity": 30,
+      "sources": [
+        {
+          "name": "U1",
+          "x": 20,
+          "y": 20,
+          "width": 10,
+          "height": 10,
+          "watts": 2
+        }
+      ]
+    },
+    "words": "thermal hot spot temperature pcb plate finite element heatsink spread"
+  },
+  "truss": {
+    "kind": "sense",
+    "does": "forces, stress and sag of a frame of straight bars",
+    "input": {
+      "nodes": {
+        "type": "object",
+        "does": "Points in metres",
+        "need": true
+      },
+      "bars": {
+        "type": "list",
+        "does": "Like A-B,B-C",
+        "need": true
+      },
+      "supports": {
+        "type": "object",
+        "does": "pin, roller (holds up and down) or wall (holds sideways)",
+        "need": true
+      },
+      "loads": {
+        "type": "object",
+        "does": "N in x and y, down is negative",
+        "need": true
+      },
+      "area": {
+        "type": "number",
+        "does": "Bar area in mm²",
+        "need": true
+      },
+      "modulus": {
+        "type": "number",
+        "does": "GPa: steel 200, aluminium 69",
+        "default": 200
+      },
+      "strength": {
+        "type": "number",
+        "does": "Allowed MPa"
+      },
+      "inertia": {
+        "type": "number",
+        "does": "mm⁴, checks buckling"
+      }
+    },
+    "example": {
+      "nodes": {
+        "A": [
+          0,
+          0
+        ],
+        "B": [
+          2,
+          0
+        ],
+        "C": [
+          1,
+          1
+        ]
+      },
+      "bars": "A-B,A-C,B-C",
+      "supports": {
+        "A": "pin",
+        "B": "roller"
+      },
+      "loads": {
+        "C": [
+          0,
+          -1000
+        ]
+      },
+      "area": 100,
+      "strength": 160
+    },
+    "words": "structure frame bridge roof tower force finite element buckling statics"
+  }
+}

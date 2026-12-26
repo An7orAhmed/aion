@@ -1,0 +1,7 @@
+{
+  "name": "Voice",
+  "does": "turns speech into text and subtitles, and text into a voice recording, on this computer",
+  "order": 68,
+  "host": "process",
+  "server": "server/index.js"
+}

@@ -7,13 +7,12 @@ import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { AGENT } from '../../../core/web.js'
 import { packages } from './packages.js'
-import { secretsIn } from './secrets.js'
+import { isPrivateFile, secretsIn } from './secrets.js'
 
 const run = promisify(execFile)
 const MAX_FILES = 20000
 const MAX_BYTES = 2 * 1024 * 1024
 const SKIP = new Set(['.git', 'node_modules', '.pio', 'build', 'dist', '.dart_tool', 'Pods', '.venv', 'venv', '__pycache__'])
-const PRIVATE_FILE = /(^|\/)(\.env(\.(?!example|sample|template)[^/]*)?|id_(rsa|ed25519|ecdsa)|credentials\.json|[^/]+\.(pem|p12|pfx|jks|keystore))$/i
 
 async function filesIn(folder) {
   const listed = await run('git', ['-C', folder, 'ls-files', '-z', '-co', '--exclude-standard'], { maxBuffer: 64 * MAX_BYTES }).catch(() => null)
@@ -40,7 +39,7 @@ async function secrets({ folder }) {
     const full = path.join(folder, file)
     const stat = await fsp.lstat(full).catch(() => null)
     if (!stat?.isFile()) continue
-    if (PRIVATE_FILE.test(file)) found.push({ file, kind: 'Private file' })
+    if (isPrivateFile(file)) found.push({ file, kind: 'Private file' })
     if (stat.size > MAX_BYTES) {
       skipped++
       continue

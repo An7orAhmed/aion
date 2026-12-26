@@ -51,3 +51,10 @@ test('charts of every kind', async () => {
   }
   await assert.rejects(tools.chart({ kind: 'bar', title: 'x', labels: ['a'], series: { one: [1, 2] }, out: inHome('x.svg') }), /needs 1 numbers/)
 })
+test('long decimals stay numbers, long ids stay text', async () => {
+  const { readTables } = await import('../apps/data/server/table.js')
+  const file = inHome('long.csv')
+  fs.writeFileSync(file, 'x,id\n0.12345678901234567,12345678901234567890\n')
+  const [{ rows }] = await readTables(file)
+  assert.deepEqual(rows, [[0.12345678901234567, '12345678901234567890']])
+})

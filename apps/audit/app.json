@@ -1,0 +1,10 @@
+{
+  "name": "Site audit",
+  "does": "checks a website like an SEO expert: titles, descriptions, broken links, speed and phone view",
+  "order": 126,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "network"
+  ]
+}

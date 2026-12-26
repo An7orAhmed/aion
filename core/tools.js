@@ -31,20 +31,26 @@ export const allTools = async () => (await Promise.all((await readManifests()).m
 
 const words = text => String(text || '').toLowerCase().match(/[a-z0-9]+/g) || []
 
-function score(tool, wanted) {
-  const strong = words(`${tool.id} ${tool.words || ''}`)
-  const weak = words(`${tool.does} ${tool.app.name} ${tool.app.group || ''} ${Object.keys(tool.input).join(' ')}`)
-  const near = (list, word) => list.some(item => item === word || word.length > 3 && item.length > 3 && (item.startsWith(word) || word.startsWith(item)))
-  return wanted.reduce((sum, word) => sum + (near(strong, word) ? 3 : near(weak, word) ? 1 : 0), 0)
-}
+const COMMON = new Set('a about all an and any are as at be by can do does for from get give has have how i in is it its let make me my need of on or our please should so some that the then there this to use want was we what when where which who why will with you your'.split(' '))
+const FOUND_MAX = 8
+const FOUND_SHARE = 0.35
+
+const isNear = (item, word) => word.length > 3 && item.length > 3 && (item.startsWith(word) || word.startsWith(item))
+const match = (list, word) => list.includes(word) ? 1 : list.some(item => isNear(item, word)) ? 0.6 : 0
+const hit = ({ strong, weak }, word) => Math.max(3 * match(strong, word), match(weak, word))
 
 const brief = ({ id, kind, does, ask }) => ({ id, kind, does, ...(ask ? { ask: true } : {}) })
+const toolEntry = tool => ({ show: brief(tool), strong: words(`${tool.id} ${tool.words || ''}`), weak: words(`${tool.does} ${tool.app.name} ${tool.app.group || ''} ${Object.keys(tool.input).join(' ')}`) })
+const appEntry = ({ id, name, does, words: more }) => ({ show: { id, kind: 'app', does }, strong: words(`${id} ${name} ${more || ''}`), weak: words(does) })
 
 export async function findTools(query) {
-  const tools = await allTools()
-  const wanted = words(query)
-  if (!wanted.length) return tools.map(brief)
-  return tools.map(tool => ({ tool, points: score(tool, wanted) })).filter(({ points }) => points).sort((a, b) => b.points - a.points).slice(0, 8).map(({ tool }) => brief(tool))
+  const [tools, manifests] = await Promise.all([allTools(), readManifests()])
+  if (!words(query).length) return tools.map(brief)
+  const wanted = [...new Set(words(query))].filter(word => !COMMON.has(word))
+  const entries = [...tools.map(toolEntry), ...manifests.filter(app => app.id !== 'shell' && !app.internal).map(appEntry)]
+  const weights = wanted.map(word => Math.log(1 + entries.length / (1 + entries.filter(entry => hit(entry, word)).length)))
+  const scored = entries.map(entry => ({ entry, points: wanted.reduce((sum, word, i) => sum + weights[i] * hit(entry, word), 0) })).filter(({ points }) => points).sort((a, b) => b.points - a.points)
+  return scored.filter(({ points }) => points >= scored[0].points * FOUND_SHARE).slice(0, FOUND_MAX).map(({ entry }) => entry.show)
 }
 
 const quote = value => {
@@ -57,7 +63,7 @@ export async function toolInfo(id) {
   const tools = await allTools()
   const tool = tools.find(item => item.id === id)
   if (tool) return { ...brief(tool), input: tool.input, example: usage(tool) }
-  const near = (await findTools(id)).map(item => item.id)
+  const near = (await findTools(id)).filter(({ kind }) => kind !== 'app').map(item => item.id)
   throw httpError(404, `No tool ${id}.${near.length ? ` Did you mean: ${near.join(', ')}` : ''}`)
 }
 
@@ -123,6 +129,11 @@ function readInput(tool, input = {}) {
   }
   if (problems.length) throw httpError(400, `${problems.join('. ')}. Inputs: ${Object.keys(tool.input).join(', ') || 'none'}. Example: ${usage(tool)}`)
   return out
+}
+
+export async function checkTool(id, input) {
+  await toolInfo(id)
+  return readInput((await allTools()).find(item => item.id === id), input)
 }
 
 const dig = (value, place) => place.split('.').reduce((at, key) => at?.[key], value)
@@ -238,9 +249,8 @@ export function decide(id, allow) {
 }
 
 export async function runTool(id, input, { by = 'agent' } = {}) {
-  await toolInfo(id)
+  const ready = await checkTool(id, input)
   const tool = (await allTools()).find(item => item.id === id)
-  const ready = readInput(tool, input)
   if (tool.ask) return { approval: askUser(tool, ready, by).id }
   return { result: await perform(tool, ready, by) }
 }

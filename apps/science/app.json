@@ -1,0 +1,7 @@
+{
+  "name": "Science",
+  "does": "runs Python with real science libraries in a closed sandbox: FEM, machine learning, molecules, batteries, control",
+  "order": 83,
+  "host": "process",
+  "server": "server/index.js"
+}

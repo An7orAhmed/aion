@@ -1,0 +1,1 @@
+- These are amounts for planning. Load bearing parts, wiring and gas need a licensed engineer or electrician, say so
