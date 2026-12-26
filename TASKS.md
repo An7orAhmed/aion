@@ -541,6 +541,9 @@
 - [x] Tabs, search, filters and buttons in one row share a height
 - [x] Small button icons 16px, taskbar font size, undefined border colors
 
+## Build standard
+- [x] Persona sets the pass check first and shows proof, covered by `tests/identity.test.js`
+
 ## Next: safe work
 - [ ] Checkpoint and undo per AI run
 - [ ] Check gate: build, test, ERC or DRC before "done"

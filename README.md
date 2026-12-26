@@ -30,6 +30,8 @@ Every chat answers as AION, whichever agent runs it. The persona lives in `apps/
 
 AION builds with its own apps first, then with tools you already have, and offers an install last. It reads the app list fresh for every message, so a new app is known right away.
 
+What AION builds is test driven, proven, scalable, modular, secure, optimized and reliable. It sets the pass check first and shows the result.
+
 ## Requirements
 
 - macOS (Linux and Windows partly supported)
