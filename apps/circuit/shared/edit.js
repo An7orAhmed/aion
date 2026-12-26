@@ -1,4 +1,4 @@
-import { OUTLINE, moveOutline } from './outline.js'
+import { OUTLINE, cornersOf, moveOutline, turnOutline } from './outline.js'
 import { round, snap, transform, pinsOf, defOf, newId, nextRef, segmentDistance } from './core.js'
 
 const EPS = 0.02
@@ -117,6 +117,7 @@ export function rectSelect(design, rect, crossing) {
   }
   for (const item of ['labels', 'vias', 'texts'].flatMap(key => design[key] || [])) if (inside([item.x, item.y])) keys.push(item.id)
   for (const zone of design.pours || []) if (zone.points?.every(inside)) keys.push(zone.id)
+  if (design.kind === 'pcb' && design.outline && cornersOf(design.outline).every(inside)) keys.push(OUTLINE)
   for (const line of linesOf(design)) {
     const hits = segsOf(line.points).map(seg => (crossing ? segHitsRect(seg, rect) : inside(seg[0]) && inside(seg[1])))
     if (hits.length && hits.every(Boolean)) keys.push(line.id)
@@ -280,7 +281,8 @@ export function rotateKeys(design, keys, grid) {
   for (const id of segs.keys()) whole.add(id)
   const items = LISTS.flatMap(key => (design[key] || []).filter(item => whole.has(item.id)))
   const lines = [...linesOf(design).filter(line => whole.has(line.id)), ...zonesIn(design, whole)]
-  const pts = [...items.map(item => [item.x, item.y]), ...lines.flatMap(line => line.points)]
+  const hasOutline = whole.has(OUTLINE) && design.outline
+  const pts = [...items.map(item => [item.x, item.y]), ...lines.flatMap(line => line.points), ...(hasOutline ? cornersOf(design.outline) : [])]
   if (!pts.length) return
   const xs = pts.map(p => p[0])
   const ys = pts.map(p => p[1])
@@ -292,6 +294,7 @@ export function rotateKeys(design, keys, grid) {
     if (design.parts.includes(item)) item.rot = ((item.rot || 0) + 90) % 360
   }
   for (const line of lines) line.points = line.points.map(turn)
+  if (hasOutline) design.outline = turnOutline(design.outline, turn)
 }
 
 function touching(a, b) {

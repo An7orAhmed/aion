@@ -41,6 +41,8 @@ export function shapeOutline(outline, corners) {
   return { ...next, points: clean.map(([x, y, r = radius]) => r === radius ? [x, y] : [x, y, r]) }
 }
 
+export const turnOutline = (outline, turn) => shapeOutline(outline, cornersOf(outline).map(([x, y, radius]) => [...turn([x, y]), radius]))
+
 export function resizeOutline(outline, w, h, radius = outline.radius) {
   if (![w, h].every(side => Number.isFinite(side) && side >= MIN_SIDE)) throw new Error(`The board is ${MIN_SIDE} mm or more on each side`)
   if (radius !== undefined && !(radius >= 0)) throw new Error('The corner radius is 0 or more')

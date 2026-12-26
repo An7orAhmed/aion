@@ -924,10 +924,10 @@ function createView(host, project, file) {
     for (const zone of kind === 'pcb' ? zonesOf(d) : []) {
       const points = view.zoneEdit?.id === zone.id ? view.zoneEdit.points : zone.points
       const path = `${pathData(points)}Z`
-      const handles = view.selected.has(zone.id) && view.tool === 'select' ? cornerHandles(points) : ''
+      const handles = isOnly(zone.id) && view.tool === 'select' ? cornerHandles(points) : ''
       out.push(`<g data-id="${zone.id}" class="${classes(zone, 'cv-zone')} ${layerClass(zone.layer)} ${zone.layer !== view.layer && !view.selected.has(zone.id) ? 'dim' : ''}"><path d="${path}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${path}"/>${handles}</g>`)
     }
-    if (kind === 'pcb' && view.selected.has(OUTLINE) && view.tool === 'select') out.push(`<g data-id="${OUTLINE}" class="cv-edge sel">${cornerHandles(view.zoneEdit?.corners || cornersOf(view.zoneEdit?.outline || d.outline))}</g>`)
+    if (kind === 'pcb' && isOnly(OUTLINE) && view.tool === 'select') out.push(`<g data-id="${OUTLINE}" class="cv-edge sel">${cornerHandles(view.zoneEdit?.corners || cornersOf(view.zoneEdit?.outline || d.outline))}</g>`)
     if (view.zoneDraft) {
       const points = [...view.zoneDraft, view.raw]
       out.push(`<path class="cv-zdraft" d="${pathData(points)}Z"/><circle class="cv-zcorner" cx="${points[0][0]}" cy="${points[0][1]}" r="0.8"/>`)
@@ -1065,6 +1065,8 @@ function createView(host, project, file) {
     }
   })
 
+  const isOnly = id => view.selected.size === 1 && view.selected.has(id)
+  const inGroup = id => view.selected.size > 1 && view.selected.has(id)
   const touchesCopper = keys => baseIds(keys).some(id => [...(view.design.tracks || []), ...(view.design.vias || [])].some(item => item.id === id))
   const keepMine = (before, isMine) => {
     if (kind === 'pcb' && isMine) markHand(JSON.parse(before), view.design)
@@ -1999,7 +2001,7 @@ function createView(host, project, file) {
     },
     all: () => {
       const d = kind === 'sch' ? splitSheets(view.design).find(group => group.sheet === activeSheet()) : view.design
-      select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || []), ...zonesOf(d)].map(item => item.id))
+      select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || []), ...zonesOf(d)].map(item => item.id).concat(kind === 'pcb' ? OUTLINE : []))
     },
     help: showHelp,
     undo: () => step(view.undo, view.redo),
@@ -2279,7 +2281,7 @@ function createView(host, project, file) {
     if (view.tool === 'zone') return drawZone(point)
     svg.setPointerCapture(event.pointerId)
     const zone = zoneById(view.design, event.target.closest('.cv-zone')?.dataset.id)
-    if (zone && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+    if (zone && !inGroup(zone.id) && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
       const { zcorner, zedge } = event.target.dataset
       if (!view.selected.has(zone.id)) select([zone.id])
       const points = zone.points.map(corner => [...corner])
@@ -2288,7 +2290,7 @@ function createView(host, project, file) {
       drag = { zone: zone.id, start: snapped(point), corner, points }
       return
     }
-    if (event.target.closest('.cv-edge') && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+    if (event.target.closest('.cv-edge') && !inGroup(OUTLINE) && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
       const { zcorner, zedge } = event.target.dataset
       const { outline } = view.design
       if (!view.selected.has(OUTLINE)) select([OUTLINE])

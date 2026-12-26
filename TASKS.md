@@ -504,3 +504,4 @@
 - [x] Drag the board outline to move it, corners resize, edge dots add a corner, `shared/outline.js`
 - [x] Pad tool with presets, hold for a custom size, `shared/pads.js`. A pad is a part with a `pad:` footprint, kept out of BOM and silkscreen
 - [x] `outline` with corners and `pad` in the CLI
+- [x] Select all and box select take the board outline too, a mixed selection moves and rotates with it
