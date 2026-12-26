@@ -3,6 +3,7 @@ import { $, $$, esc, api, toast, run, modal, closeLayer, confirmBox } from '../.
 import { on } from '../../shell/ui/shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 import { isDrawable, openSketch, openSketchFile } from '../../painter/ui/sketch.js'
+import { isNote, newNoteFile, openNoteFile } from '../../notepad/ui/notepad.js'
 import '../../git/ui/clone.js'
 
 let F = null
@@ -184,6 +185,7 @@ function rowMenu(rel) {
   return [
     row ? menuItem(dir ? 'folder' : 'file', 'Open', 'pfOpen') : '',
     row && !dir && isDrawable(rel) ? menuItem('brush', 'Edit in Sketch', 'pfSketch', `data-path="${esc(rel)}"`) : '',
+    row && !dir && isNote(rel) ? menuItem('notebook', 'Open in Notepad', 'pfNote', `data-path="${esc(rel)}"`) : '',
     row ? SEP : '',
     menuItem('copy', plural(n, 'Copy'), 'pfClip', 'data-mode="copy"'),
     menuItem('scissors', plural(n, 'Cut'), 'pfClip', 'data-mode="cut"'),
@@ -203,6 +205,7 @@ const areaMenu = () => [
   menuItem('filePlus', 'New file', 'pfCreate', 'data-op="mkfile"'),
   menuItem('folderPlus', 'New folder', 'pfCreate', 'data-op="mkdir"'),
   menuItem('brush', 'New sketch', 'pfSketch'),
+  menuItem('notebook', 'New note', 'pfNote'),
   menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(F.project, F.dir))}"`),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
   SEP,
@@ -343,4 +346,11 @@ on('pfSketch', el => {
   const { path } = el.dataset
   if (path) openSketchFile({ project, path, folder })
   else openSketch({ folder })
+})
+on('pfNote', el => {
+  const { project, dir, reload } = F
+  const folder = { project, dir, reload }
+  const { path } = el.dataset
+  if (path) openNoteFile({ project, path, folder })
+  else newNoteFile(folder)
 })

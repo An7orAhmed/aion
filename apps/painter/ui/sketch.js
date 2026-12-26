@@ -3,7 +3,7 @@ import { $, $$, api, closeLayer, debounce, drawer, esc, toast } from '../../shel
 import { on } from '../../shell/ui/shared.js'
 import { attachTargetFor, latestAttachTarget } from '../../ai-agents/ui/attach.js'
 import { POPOUT, addTaskbarStart, closeFloatingWindow, focusWindow } from '../../shell/ui/dockwin.js'
-import { openPopMenu } from '../../shell/ui/popmenu.js'
+import { openPopMenu, pageMenu } from '../../shell/ui/popmenu.js'
 import { SYMBOL_GROUPS, symbolPath } from './symbols.js'
 import {
   BOXES, FONT, LINES, LINE_HEIGHT, PAPERS, STROKES, boundsOf, boxFrom, cleanSketch, hits, isLine, moveShape, newId,
@@ -894,12 +894,13 @@ on('sketchClose', () => {
 if (!POPOUT) addTaskbarStart(() => `<button class="tb-tool" data-act="sketchOpen" title="Sketch" aria-label="Sketch">${icon('brush')}</button>`)
 
 document.addEventListener('contextmenu', event => {
-  if (event.defaultPrevented || event.target.closest('input, textarea, [contenteditable=""], [contenteditable="true"], .cm-content, .ctx-menu, .terminal, .taskbar, .sketch-drawer')) return
+  if (event.defaultPrevented || event.target.closest('input, textarea, [contenteditable=""], [contenteditable="true"], .cm-content, .ctx-menu, .terminal, .taskbar, .sketch-drawer, .note-drawer')) return
   event.preventDefault()
   const picture = event.target.closest('.att-img, .att, .pp-image')?.querySelector('img')
   const target = attachTargetFor(event.target)
   openPopMenu(event, [
     picture && { icon: 'brush', label: 'Edit in Sketch', run: () => openSketch({ target, image: picture.src }) },
-    { icon: 'shapes', label: target ? 'Sketch to chat' : 'New sketch', run: () => openSketch({ target }) }
+    { icon: 'shapes', label: target ? 'Sketch to chat' : 'New sketch', run: () => openSketch({ target }) },
+    ...pageMenu
   ].filter(Boolean))
 })

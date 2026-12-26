@@ -183,6 +183,7 @@ function inferMeta(el) {
     }
   }
   if (el.classList.contains('sketch-drawer')) return { kind: 'sketch', key: 'sketch', title: 'Sketch', sub: '', iconName: 'brush', isPanel: false }
+  if (el.classList.contains('note-drawer')) return { kind: 'note', key: 'notepad', title: el.dataset.noteTitle || 'Notepad', sub: el.dataset.notePath || '', iconName: 'notebook', isPanel: false }
   if (el.dataset.filePath) {
     const fp = el.dataset.filePath
     const title = el.dataset.fileTitle || $('.drawer-head .t', el)?.textContent?.trim() || fp.split('/').pop()
@@ -231,7 +232,7 @@ function defaultRect(el, kind) {
   if (saved) return cascadeRect(saved, el.dataset.winId)
   const cur = el.getBoundingClientRect()
   const prefW = kind === 'file' ? 760 : kind === 'run' ? 600 : 680
-  const w = kind === 'sketch' ? Math.min(960, wa.w) : Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
+  const w = ['sketch', 'note'].includes(kind) ? Math.min(960, wa.w) : Math.min(prefW, Math.max(480, Math.round(cur.width || prefW)), wa.w)
   const h = Math.min(680, Math.max(440, Math.round(wa.h * 0.82)), wa.h)
   const base = {
     x: Math.round(wa.left + (wa.w - w) / 2),
@@ -1233,7 +1234,7 @@ function trackPopout(entry) {
 
 function redockLiveDrawer(popId, closeIt = false) {
   const rec = popouts.get(popId)
-  if (!rec) return
+  if (!rec || (closeIt && rec.onClose?.() === false)) return
   popouts.delete(popId)
   const { win, box, onClose } = rec
   if (box && !closeIt) {
@@ -1277,7 +1278,7 @@ function popoutLiveDrawer(box, handlers) {
   const root = document.documentElement
   const d = win.document
   d.open()
-  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · AION</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="${location.origin}/app.css"></head><body class="popout-mode popout-live"></body></html>`)
+  d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · AION</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml">${$$('link[rel="stylesheet"]').map(link => `<link rel="stylesheet" href="${esc(link.href)}">`).join('')}</head><body class="popout-mode popout-live"></body></html>`)
   d.close()
 
   for (const attr of root.attributes) {

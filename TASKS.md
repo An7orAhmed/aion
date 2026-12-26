@@ -510,3 +510,9 @@
 - [x] Pad tool with presets, hold for a custom size, `shared/pads.js`. A pad is a part with a `pad:` footprint, kept out of BOM and silkscreen
 - [x] `outline` with corners and `pad` in the CLI
 - [x] Select all and box select take the board outline too, a mixed selection moves and rotates with it
+
+## Notepad
+- [x] Notes library in `~/.aion/notes`: search, autosave, delete with undo, picks up notes written by an agent
+- [x] Write, split and read views, format bar, list continue, clickable checklists
+- [x] Markdown: nested lists, table alignment, code colors, local images, bare links, escapes
+- [x] New note and Open in Notepad in the canvas, Files and Media menus, taskbar button

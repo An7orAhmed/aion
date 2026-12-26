@@ -1,0 +1,13 @@
+{
+  "name": "Notepad",
+  "does": "notes and Markdown files with live preview",
+  "order": 65,
+  "server": "server/index.js",
+  "ui": "ui/notepad.js",
+  "styles": [
+    "ui/notepad.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

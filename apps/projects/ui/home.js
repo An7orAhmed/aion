@@ -785,6 +785,7 @@ function projectMenu(p) {
     item('sparkles', 'Ask AI', 'homeOpen', `${at} data-tab="ai"`),
     item('terminal', 'Logs', 'homeOpen', `${at} data-tab="logs"`),
     item('brush', 'Sketch', 'sketchOpen', `data-project="${esc(p.path)}"`),
+    item('notebook', 'New note', 'noteNew', `data-project="${esc(p.path)}"`),
     SEP,
     item('code', 'VS Code', 'ppOpenApp', `${at} data-app="vscode"`),
     item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
@@ -819,7 +820,8 @@ const canvasMenu = () => [
   item('layers', 'Saved layouts', 'homeLayouts'),
   item('grid', 'Reset layout', 'homeLayout'),
   SEP,
-  item('brush', 'New sketch', 'sketchOpen')
+  item('brush', 'New sketch', 'sketchOpen'),
+  item('notebook', 'New note', 'noteNew')
 ].join('')
 
 function closeMenu() {

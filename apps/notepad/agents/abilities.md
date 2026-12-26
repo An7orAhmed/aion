@@ -1,0 +1,1 @@
+- Note for the user: write Markdown to `~/.aion/notes/<name>.md`, the first line is the title. It shows in Notepad right away. Notes about one project go in that project folder instead

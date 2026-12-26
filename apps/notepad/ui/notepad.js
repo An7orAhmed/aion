@@ -1,0 +1,573 @@
+import { icon } from '../../shell/ui/icons.js'
+import { $, $$, ago, api, closeLayer, debounce, drawer, empty, esc, toast } from '../../shell/ui/core.js'
+import { on, openFile } from '../../shell/ui/shared.js'
+import { createEditor } from '../../shell/ui/editor.js'
+import { md } from '../../shell/ui/md.js'
+import { pageMenu } from '../../shell/ui/popmenu.js'
+import { POPOUT, addTaskbarStart, closeFloatingWindow, focusWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
+import { continueList, cycleHeading, indentList, insertCode, insertLink, insertTable, toggleLines, toggleMark, toggleTask } from './format.js'
+
+const PREFS_KEY = 'hub.notepad'
+const LIBRARY = 'library'
+const SAVE_DELAY_MS = 600
+const PREVIEW_DELAY_MS = 80
+const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+'
+const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*/gu
+const VIEWS = [['write', 'pencil', 'Write'], ['split', 'columns', 'Split'], ['read', 'eye', 'Read']]
+const TOOLS = [
+  ['heading', 'heading', 'Heading', cycleHeading],
+  ['bold', 'bold', `Bold (${MOD}B)`, state => toggleMark(state, '**')],
+  ['italic', 'italic', `Italic (${MOD}I)`, state => toggleMark(state, '_')],
+  ['strike', 'strike', 'Strikethrough', state => toggleMark(state, '~~')], null,
+  ['list', 'list', 'List', state => toggleLines(state, 'list')],
+  ['ordered', 'listOrdered', 'Numbered list', state => toggleLines(state, 'ordered')],
+  ['task', 'checkbox', 'Checklist', state => toggleLines(state, 'task')], null,
+  ['quote', 'quote', 'Quote', state => toggleLines(state, 'quote')],
+  ['code', 'code', 'Code', insertCode],
+  ['link', 'link', `Link (${MOD}K)`, insertLink],
+  ['table', 'table', 'Table', insertTable]
+]
+const FORMATS = Object.fromEntries(TOOLS.filter(Boolean).map(([name, , , change]) => [name, change]))
+const FORMAT_KEYS = { b: 'bold', i: 'italic', k: 'link' }
+
+const openPads = new Map()
+
+function readPrefs() {
+  try {
+    return { view: 'split', side: true, last: '', ...JSON.parse(localStorage.getItem(PREFS_KEY)) }
+  } catch {
+    return { view: 'split', side: true, last: '' }
+  }
+}
+
+function savePrefs(change) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...readPrefs(), ...change }))
+  } catch {}
+}
+
+const baseName = path => path.split('/').pop()
+const dirName = path => path.split('/').slice(0, -1).join('/')
+const join = (...parts) => parts.filter(Boolean).join('/')
+const button = (action, glyph, label, extra = '') => `<button type="button" class="np-btn" data-do="${action}" title="${label}" aria-label="${label}" ${extra}>${icon(glyph)}</button>`
+
+const bodyHtml = isLibrary => `
+  ${isLibrary ? `<div class="np-side">
+    <div class="np-find"><input class="input" type="search" placeholder="Search" aria-label="Search notes" data-nodraft>${button('new', 'plus', 'New note')}</div>
+    <div class="np-list"></div>
+  </div>` : ''}
+  <div class="np-main">
+    <div class="np-bar">
+      ${isLibrary ? `${button('side', 'sidebar', 'Notes')}<i class="np-sep"></i>` : ''}
+      <div class="np-tools" role="toolbar" aria-label="Format">${TOOLS.map(tool => tool ? `<button type="button" class="np-btn" data-format="${tool[0]}" title="${tool[2]}" aria-label="${tool[2]}">${icon(tool[1])}</button>` : '<i class="np-sep"></i>').join('')}</div>
+      <span class="np-space"></span>
+      <div class="np-views" role="group" aria-label="View">${VIEWS.map(([view, glyph, label]) => `<button type="button" class="np-btn" data-view="${view}" title="${label} (${MOD}E)" aria-label="${label}">${icon(glyph)}</button>`).join('')}</div>
+    </div>
+    <div class="np-body"><div class="np-edit"></div><div class="np-view" tabindex="0" aria-label="Preview"><div class="np-page md"></div></div></div>
+    <div class="np-foot">
+      ${isLibrary ? '' : '<input class="input np-name" value="untitled.md" aria-label="File name" spellcheck="false" autocomplete="off" data-nodraft hidden>'}
+      <span class="np-info np-words"></span><span class="np-info np-state" role="status"></span>
+      <span class="np-space"></span>
+      ${button('copy', 'copy', 'Copy')}${button('download', 'download', 'Download')}
+      ${isLibrary ? button('remove', 'trash', 'Delete') : `<button type="button" class="btn sm primary" data-do="save" title="${MOD}S">${icon('save')}Save</button>`}
+    </div>
+  </div>`
+
+function createPad(el, { path = 'note.md', actions, onInput, resolveLink = () => null, resolveImage }) {
+  const isPlain = /\.txt$/i.test(path)
+  const body = $('.np-body', el)
+  const view = $('.np-view', el)
+  const page = $('.np-page', el)
+  const editor = createEditor($('.np-edit', el), { path })
+  const { input } = editor
+  const box = $('.ce', el)
+  let leader = box
+
+  editor.setWrap(true)
+  input.setAttribute('aria-label', 'Note')
+
+  const text = () => input.value
+  const selection = () => ({ value: input.value, start: input.selectionStart, end: input.selectionEnd })
+  const currentView = () => body.dataset.view
+
+  function syncScroll() {
+    const follower = leader === box ? view : box
+    const range = leader.scrollHeight - leader.clientHeight
+    if (currentView() === 'split' && range > 0) follower.scrollTop = leader.scrollTop / range * (follower.scrollHeight - follower.clientHeight)
+  }
+
+  function paintPreview() {
+    if (currentView() !== 'write') page.innerHTML = md(text(), { headingShift: 0, highlight: true, image: resolveImage })
+  }
+
+  function paintWords() {
+    const words = text().match(WORD)?.length || 0
+    $('.np-words', el).textContent = `${words} ${words === 1 ? 'word' : 'words'}`
+  }
+
+  const schedulePreview = debounce(() => {
+    paintPreview()
+    syncScroll()
+  }, PREVIEW_DELAY_MS)
+
+  function setView(next, { remember = true } = {}) {
+    body.dataset.view = next
+    $$('[data-view]', $('.np-views', el)).forEach(node => {
+      node.classList.toggle('on', node.dataset.view === next)
+      node.setAttribute('aria-pressed', String(node.dataset.view === next))
+    })
+    $('.np-tools', el).hidden = isPlain || next === 'read'
+    paintPreview()
+    if (remember) savePrefs({ view: next })
+  }
+
+  function apply(edit) {
+    if (!edit) return
+    const isHidden = currentView() === 'read'
+    if (!isHidden) input.focus({ preventScroll: true })
+    if (edit.text !== input.value.slice(edit.from, edit.to)) {
+      input.setSelectionRange(edit.from, edit.to)
+      if (isHidden || !input.ownerDocument.execCommand(edit.text ? 'insertText' : 'delete', false, edit.text)) {
+        input.setRangeText(edit.text, edit.from, edit.to)
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    }
+    input.setSelectionRange(...edit.select)
+  }
+
+  const allActions = {
+    copy: async () => {
+      await el.ownerDocument.defaultView.navigator.clipboard.writeText(text())
+      toast('Copied')
+    },
+    ...actions
+  }
+
+  async function act(name) {
+    try {
+      await allActions[name]?.()
+    } catch (error) {
+      toast(error.message, 'bad')
+    }
+  }
+
+  function followLink(event) {
+    const ref = event.target.closest('.md-file-ref')
+    const anchor = event.target.closest('a[href^="#"]')
+    if (!ref && !anchor) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (ref) return resolveLink(ref.dataset.fileRef, Number(ref.dataset.fileLine) || 0)
+    const slug = decodeURIComponent(anchor.hash.slice(1)).toLowerCase()
+    $$('h1, h2, h3, h4, h5, h6', view).find(head => head.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-') === slug)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  input.addEventListener('input', () => {
+    leader = box
+    paintWords()
+    schedulePreview()
+    onInput()
+  })
+  for (const pane of [box, view]) {
+    for (const type of ['pointerenter', 'wheel', 'focusin']) pane.addEventListener(type, () => { leader = pane }, { passive: true })
+    pane.addEventListener('scroll', () => leader === pane && syncScroll(), { passive: true })
+  }
+  $('.np-edit', el).addEventListener('mousedown', event => event.target === input && event.stopPropagation(), true)
+  $('.np-tools', el).addEventListener('mousedown', event => event.preventDefault())
+  view.addEventListener('click', event => {
+    const task = event.target.closest('li.task > svg')?.parentElement
+    if (task) return apply(toggleTask(text(), $$('li.task', view).indexOf(task)))
+    followLink(event)
+  })
+  el.addEventListener('click', event => {
+    const node = event.target.closest('[data-do], [data-format], .np-views [data-view]')
+    if (!node || node.disabled) return
+    const { do: action, format, view: next } = node.dataset
+    if (action) act(action)
+    if (format) apply(FORMATS[format](selection()))
+    if (next) setView(next)
+  })
+
+  function onKey(event) {
+    const key = event.key.toLowerCase()
+    const isInput = event.target === input
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+      if (key === 's') return act('save')
+      if (key === 'e' && !isPlain) return setView(VIEWS[(VIEWS.findIndex(([name]) => name === currentView()) + 1) % VIEWS.length][0])
+      if (isInput && !isPlain && FORMAT_KEYS[key]) return apply(FORMATS[FORMAT_KEYS[key]](selection()))
+      return false
+    }
+    if (!isInput || isPlain || event.isComposing || event.altKey) return false
+    const edit = key === 'enter' && !event.shiftKey ? continueList(selection()) : key === 'tab' ? indentList(selection(), event.shiftKey) : null
+    if (!edit) return false
+    apply(edit)
+  }
+  el.addEventListener('keydown', event => {
+    if (onKey(event) === false) return
+    event.preventDefault()
+    event.stopPropagation()
+  }, true)
+
+  if (isPlain) $('.np-views', el).hidden = true
+  setView(isPlain ? 'write' : readPrefs().view, { remember: false })
+
+  return {
+    text,
+    setText(value, { keepPlace = false } = {}) {
+      const top = box.scrollTop
+      input.value = value
+      editor.refresh()
+      input.setSelectionRange(0, 0)
+      box.scrollTop = keepPlace ? top : 0
+      if (!keepPlace) view.scrollTop = 0
+      paintPreview()
+      paintWords()
+    },
+    setState(label, isBad = false) {
+      const node = $('.np-state', el)
+      node.textContent = label
+      node.classList.toggle('bad', isBad)
+    },
+    focus: () => currentView() !== 'read' && input.focus({ preventScroll: true }),
+    showEditor: () => currentView() === 'read' && setView('write', { remember: false })
+  }
+}
+
+function downloadText(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }))
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
+}
+
+function openWindow(key, title, onClose) {
+  const el = drawer(title, bodyHtml(key === LIBRARY), {
+    cls: `note-drawer${POPOUT ? ' note-cover' : ''}`,
+    newWindow: true,
+    onClose
+  })
+  if (POPOUT) {
+    document.body.append(el)
+    $('.dw-capsule', el).innerHTML = `<button class="dw-btn dw-close" data-act="noteClose" title="Close" aria-label="Close">${icon('x')}</button>`
+  }
+  return el
+}
+
+function nameWindow(el, title, path = '') {
+  $('.drawer-head .t', el).textContent = title
+  el.dataset.noteTitle = title
+  el.dataset.notePath = path
+  updateWindowMeta(el)
+}
+
+function showPad(key) {
+  const pad = openPads.get(key)
+  if (!pad?.el.isConnected) return null
+  const page = pad.el.ownerDocument
+  if (page === document) focusWindow(pad.el)
+  else page.defaultView.focus()
+  return pad
+}
+
+const newNoteId = () => {
+  const now = new Date()
+  return `${now.toLocaleString('sv').replace(/[: ]/g, '-')}-${String(now.getMilliseconds()).padStart(3, '0')}.md`
+}
+const noteUrl = id => `/api/notes/${encodeURIComponent(id)}`
+
+function createLibrary() {
+  const el = openWindow(LIBRARY, 'Notepad', () => {
+    save()
+    openPads.delete(LIBRARY)
+  })
+  const list = $('.np-list', el)
+  const search = $('.np-find input', el)
+  let notes = []
+  let note = { id: newNoteId(), saved: '', isNew: true }
+  let queue = Promise.resolve()
+  let pendingSaves = 0
+  let opening = 0
+
+  const isDirty = () => pad.text() !== note.saved
+  const isBusy = () => isDirty() || pendingSaves > 0
+  const scheduleSave = debounce(() => save(), SAVE_DELAY_MS)
+
+  const pad = createPad(el, {
+    onInput: () => {
+      if (isDirty()) pad.setState('Editing')
+      scheduleSave()
+    },
+    resolveImage: url => url.startsWith('data:image/') ? url : null,
+    resolveLink: (path, line) => /^[/~]/.test(path) && openFile(path, { newWindow: true, line }),
+    actions: {
+      new: startNote,
+      save: () => save(),
+      side: () => {
+        const side = $('.np-side', el)
+        side.hidden = !side.hidden
+        savePrefs({ side: !side.hidden })
+      },
+      download: () => downloadText(note.id, pad.text()),
+      remove
+    }
+  })
+
+  function paintList() {
+    list.innerHTML = notes.length ? notes.map(({ id, title, excerpt, mtime }) => `<button type="button" class="np-note ${id === note.id ? 'on' : ''}" data-note="${esc(id)}"><b class="ellipsis">${esc(title || 'Untitled')}</b><span class="ellipsis">${ago(mtime)}${excerpt ? ` · ${esc(excerpt)}` : ''}</span></button>`).join('') : empty('notebook', search.value ? 'No match' : 'No notes')
+  }
+
+  async function loadList() {
+    const query = search.value
+    const out = await api(`/api/notes?q=${encodeURIComponent(query)}`)
+    if (query !== search.value) return
+    notes = out.notes
+    paintList()
+  }
+
+  function save() {
+    const target = note
+    const content = pad.text()
+    if (content === target.saved) return queue
+    const before = target.saved
+    target.saved = content
+    pendingSaves++
+    queue = queue.then(async () => {
+      try {
+        const out = await api(noteUrl(target.id), { method: 'PUT', body: { content, mtime: target.mtime } })
+        Object.assign(target, { mtime: out.mtime, isNew: false })
+        notes = [out, ...notes.filter(({ id }) => id !== out.id)]
+        paintList()
+        if (note !== target) return
+        savePrefs({ last: target.id })
+        if (!isDirty()) pad.setState('Saved')
+      } catch (error) {
+        if (target.saved === content) target.saved = before
+        if (note === target) pad.setState('Not saved', true)
+        toast(error.message, 'bad')
+      } finally {
+        pendingSaves--
+      }
+    })
+    return queue
+  }
+
+  function show(next, content) {
+    note = next
+    pad.setText(content)
+    pad.setState(next.isNew ? '' : 'Saved')
+    paintList()
+  }
+
+  function startNote() {
+    opening++
+    save()
+    show({ id: newNoteId(), saved: '', isNew: true }, '')
+    pad.showEditor()
+    pad.focus()
+  }
+
+  async function open(id) {
+    const turn = ++opening
+    await save()
+    const { content, mtime } = await api(noteUrl(id))
+    if (turn !== opening) return
+    save()
+    show({ id, saved: content, mtime }, content)
+    savePrefs({ last: id })
+  }
+
+  async function remove() {
+    await save()
+    const { id, isNew } = note
+    const content = pad.text()
+    if (isNew) return
+    await api(noteUrl(id), { method: 'DELETE' })
+    notes = notes.filter(other => other.id !== id)
+    note = { id: newNoteId(), saved: '', isNew: true }
+    pad.setText('')
+    if (notes.length) await open(notes[0].id)
+    else show(note, '')
+    toast('Moved to trash', 'ok', {
+      label: 'Undo',
+      fn: async () => {
+        try {
+          await api(noteUrl(id), { method: 'PUT', body: { content } })
+          if (!el.isConnected) return
+          await loadList()
+          await open(id)
+        } catch (error) {
+          toast(error.message, 'bad')
+        }
+      }
+    })
+  }
+
+  async function refresh() {
+    if (!el.isConnected || isBusy()) return
+    await loadList()
+    const latest = notes.find(({ id }) => id === note.id)
+    if (note.isNew || !latest || latest.mtime === note.mtime) return
+    const target = note
+    const { content, mtime } = await api(noteUrl(target.id))
+    if (note !== target || isBusy()) return
+    Object.assign(target, { saved: content, mtime })
+    if (content !== pad.text()) pad.setText(content, { keepPlace: true })
+  }
+
+  search.addEventListener('input', debounce(() => loadList().catch(error => toast(error.message, 'bad'))))
+  list.addEventListener('click', event => {
+    const { note: id } = event.target.closest('[data-note]')?.dataset || {}
+    if (id && id !== note.id) open(id).catch(error => toast(error.message, 'bad'))
+  })
+
+  async function start(isFresh) {
+    await loadList()
+    if (isFresh || !note.isNew || isDirty()) return
+    const { last } = readPrefs()
+    const first = notes.find(({ id }) => id === last) || notes[0]
+    if (first) await open(first.id)
+  }
+
+  $('.np-side', el).hidden = !readPrefs().side
+  nameWindow(el, 'Notepad')
+  pad.setText('')
+  pad.focus()
+  return { el, isDirty: isBusy, startNote, refresh, flush: save, start }
+}
+
+export function openNotepad({ isFresh = false } = {}) {
+  let library = showPad(LIBRARY)
+  if (!library) {
+    library = createLibrary()
+    openPads.set(LIBRARY, library)
+    library.start(isFresh).catch(error => toast(error.message, 'bad'))
+  }
+  if (isFresh) library.startNote()
+}
+
+const fileKey = (project, path) => `${project}/${path}`
+
+function openFileWindow({ project, path = '', folder, content = '' }) {
+  let key = path ? fileKey(project, path) : Symbol('draft')
+  let saved = content
+  let isSaving = false
+  const dir = path ? dirName(path) : folder?.dir || ''
+  const el = openWindow(key, path ? baseName(path) : 'New note', () => {
+    if (isDirty() && !window.confirm('Discard changes?')) return false
+    openPads.delete(key)
+  })
+  const nameInput = $('.np-name', el)
+  const saveBtn = $('[data-do="save"]', el)
+  const isDirty = () => pad.text() !== saved
+  const inside = url => join(dir, url.replace(/^\.\//, ''))
+
+  const pad = createPad(el, {
+    path: path || undefined,
+    onInput: paintState,
+    resolveImage: url => {
+      if (url.startsWith('data:image/')) return url
+      if (/^([a-z]+:|\/)/i.test(url)) return null
+      return `/api/fs/raw?project=${encodeURIComponent(project)}&path=${encodeURIComponent(inside(url))}`
+    },
+    resolveLink: (ref, line) => {
+      if (/^[/~]/.test(ref)) return openFile(ref, { newWindow: true, line })
+      if (isNote(ref)) return openNoteFile({ project, path: new URL(inside(ref).split('/').map(encodeURIComponent).join('/'), 'file:///').pathname.slice(1).split('/').map(decodeURIComponent).join('/'), folder })
+      openFile(join(project, inside(ref)), { newWindow: true, line })
+    },
+    actions: {
+      save,
+      download: () => downloadText(path ? baseName(path) : fileName(), pad.text())
+    }
+  })
+
+  function fileName() {
+    const name = nameInput.value.trim() || 'untitled'
+    return /\.[^.]+$/.test(name) ? name : `${name}.md`
+  }
+
+  function paintState() {
+    pad.setState(isDirty() ? 'Unsaved' : path ? 'Saved' : '')
+    saveBtn.disabled = isSaving || !isDirty()
+  }
+
+  async function createFile() {
+    const { name } = await api('/api/media/op', { method: 'POST', body: { op: 'mkfile', project, path: dir, name: fileName() } })
+    path = join(dir, name)
+    openPads.delete(key)
+    key = fileKey(project, path)
+    openPads.set(key, entry)
+    paintName()
+  }
+
+  async function save() {
+    if (isSaving || !isDirty()) return
+    isSaving = true
+    paintState()
+    try {
+      if (!path) await createFile()
+      const text = pad.text()
+      await api('/api/fs/write', { method: 'PUT', body: { project, path, content: text } })
+      saved = text
+      folder?.reload?.()
+    } finally {
+      isSaving = false
+      paintState()
+    }
+  }
+
+  function paintName() {
+    nameInput.hidden = Boolean(path)
+    nameWindow(el, path ? baseName(path) : 'New note', join(project, path || dir))
+  }
+
+  const entry = { el, isDirty }
+  openPads.set(key, entry)
+  paintName()
+  pad.setText(content)
+  paintState()
+  if (!path) pad.showEditor()
+  pad.focus()
+}
+
+export const isNote = path => /\.(md|markdown|mdx|txt)$/i.test(path)
+
+export const newNoteFile = folder => openFileWindow({ project: folder.project, folder })
+
+export async function openNoteFile({ project, path, folder }) {
+  if (showPad(fileKey(project, path))) return
+  try {
+    const file = await api(`/api/fs/read?${new URLSearchParams({ project, path })}`)
+    if (file.content == null) throw new Error(file.tooLarge ? 'File too large' : 'Not a text file')
+    if (!showPad(fileKey(project, path))) openFileWindow({ project, path, folder, content: file.content })
+  } catch (error) {
+    toast(error.message, 'bad')
+  }
+}
+
+on('noteOpen', () => openNotepad())
+on('noteNew', el => {
+  const { project, dir = '' } = el.dataset
+  if (project) newNoteFile({ project, dir })
+  else openNotepad({ isFresh: true })
+})
+on('noteClose', el => {
+  const box = el.closest('.note-drawer')
+  const [key, pad] = [...openPads].find(([, open]) => open.el === box) || []
+  if (pad?.isDirty() && key !== LIBRARY && !window.confirm('Discard changes?')) return
+  pad?.flush?.()
+  openPads.delete(key)
+  if (closeFloatingWindow(box, { force: true })) return
+  if ($('#layer').contains(box)) closeLayer()
+  else box.remove()
+})
+
+addEventListener('focus', () => openPads.get(LIBRARY)?.refresh().catch(() => {}))
+document.addEventListener('visibilitychange', () => document.hidden && openPads.get(LIBRARY)?.flush())
+addEventListener('beforeunload', event => {
+  const dirty = [...openPads.values()].filter(pad => pad.el.isConnected && pad.isDirty())
+  if (!dirty.length) return
+  dirty.forEach(pad => pad.flush?.())
+  event.preventDefault()
+})
+
+pageMenu.push({ icon: 'notebook', label: 'New note', run: () => openNotepad({ isFresh: true }) })
+if (!POPOUT) addTaskbarStart(() => `<button class="tb-tool" data-act="noteOpen" title="Notepad" aria-label="Notepad">${icon('notebook')}</button>`)

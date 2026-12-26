@@ -152,7 +152,7 @@ async function filesTab(p, body) {
   const rel = map[p.path] || ''
   const open = state.ui.fileOpen?.[p.path]
   const crumbs = ['', ...rel.split('/').filter(Boolean)]
-  const newBtns = open ? '' : `<span class="sp"></span><button class="btn sm icon" data-act="pfCreate" data-op="mkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="btn sm icon" data-act="pfCreate" data-op="mkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button><button class="btn sm icon" data-act="pfSketch" data-tip="New sketch" aria-label="New sketch">${icon('brush')}</button>`
+  const newBtns = open ? '' : `<span class="sp"></span><button class="btn sm icon" data-act="pfCreate" data-op="mkfile" data-tip="New file" aria-label="New file">${icon('filePlus')}</button><button class="btn sm icon" data-act="pfCreate" data-op="mkdir" data-tip="New folder" aria-label="New folder">${icon('folderPlus')}</button><button class="btn sm icon" data-act="pfSketch" data-tip="New sketch" aria-label="New sketch">${icon('brush')}</button><button class="btn sm icon" data-act="pfNote" data-tip="New note" aria-label="New note">${icon('notebook')}</button>`
   const crumbHtml = `<div class="crumbs">${crumbs.map((c, i) => `<button class="crumb" data-act="ppDir" data-path="${esc(crumbs.slice(1, i + 1).join('/'))}">${i === 0 ? icon('folder') + esc(p.name) : esc(c)}</button>`).join('<span class="muted">/</span>')}${open ? `<span class="muted">/</span><b class="crumb">${esc(open.split('/').pop())}</b>` : ''}${newBtns}</div>`
   if (open) return fileView(p, open, body, crumbHtml)
   const q = state.ui.filesQ?.[p.path] || ''

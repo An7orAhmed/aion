@@ -1,5 +1,6 @@
 import { esc } from './core.js'
 import { icon } from './icons.js'
+import { detectLang, highlightLines } from './editor.js'
 
 const safeUrl = url => /^(https?:|mailto:|#)/i.test(url) ? url : '#'
 
@@ -35,30 +36,96 @@ function parseFileRef(raw) {
   return null
 }
 
-function inline(text) {
-  const codes = []
-  let out = esc(text).replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
-  out = out
-    .replace(/!?\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
-      const ref = parseFileRef(url)
-      if (ref) return `<a href="#" class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${label}</a>`
-      return `<a href="${safeUrl(url)}" target="_blank" rel="noopener">${label}</a>`
+const BARE_URL = /(^|[\s(])(https?:\/\/(?:(?!&(?:quot|#39|lt|gt);)[^\s<*\u0000])+)/g
+
+function codeHtml(raw) {
+  const ref = parseFileRef(raw)
+  if (ref) return `<code class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${raw}</code>`
+  return `<code>${raw}</code>`
+}
+
+function inline(text, options) {
+  const kept = []
+  const keep = html => `\u0000${kept.push(html) - 1}\u0000`
+  const restore = html => html.replace(/\u0000(\d+)\u0000/g, (_, i) => restore(kept[i]))
+  const link = (open, label) => `${keep(open)}${label}${keep('</a>')}`
+  const out = esc(text)
+    .replace(/`([^`\n]+)`/g, (_, code) => keep(codeHtml(code)))
+    .replace(/(?<!\\)!\[([^\]]*)\]\(([^)\s\u0000]+)\)/g, (whole, label, url) => {
+      const src = options.image?.(url)
+      return src ? keep(`<img src="${src}" alt="${restore(label).replace(/<[^>]*>/g, '')}" loading="lazy">`) : whole
     })
+    .replace(/(?<!\\)!?\[([^\]]+)\]\(([^)\s\u0000]+)\)/g, (_, label, url) => {
+      const ref = parseFileRef(url)
+      if (ref) return link(`<a href="#" class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">`, label)
+      return link(`<a href="${safeUrl(url)}" target="_blank" rel="noopener">`, label)
+    })
+    .replace(BARE_URL, (_, before, found) => {
+      const url = found.replace(/[.,;:!?)]+$/, '')
+      return `${before}${keep(`<a href="${url}" target="_blank" rel="noopener">${url}</a>`)}${found.slice(url.length)}`
+    })
+    .replace(/\\([\\*_~#\[\]()!.+-])/g, (_, char) => keep(char))
     .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<b>${a || b}</b>`)
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)|(^|\W)_([^_\n]+)_(?!\w)/g, (_, p1, a, p2, b) => `${p1 ?? p2}<i>${a || b}</i>`)
     .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-  return out.replace(/\u0000(\d+)\u0000/g, (_, i) => {
-    const raw = codes[i]
-    const ref = parseFileRef(raw)
-    if (ref) return `<code class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${raw}</code>`
-    return `<code>${raw}</code>`
-  })
+  return restore(out)
 }
 
 const cells = row => row.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())
 
-export function md(src) {
-  const lines = String(src || '').replace(/\r/g, '').split('\n')
+const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+const isTable = (lines, i) => lines[i].includes('|') && (lines[i + 1] || '').includes('-') && TABLE_RULE.test(lines[i + 1])
+
+const LANG_EXT = { javascript: 'js', typescript: 'ts', python: 'py', shell: 'sh', console: 'sh', ruby: 'rb', rust: 'rs', golang: 'go', kotlin: 'kt', csharp: 'cs', 'c++': 'cpp', arduino: 'cpp', ino: 'cpp' }
+
+function codeBlock(text, name, options) {
+  const lang = options.highlight && name ? detectLang(`x.${LANG_EXT[name.toLowerCase()] || name}`) : null
+  return `<pre class="md-code"${name ? ` data-lang="${esc(name)}"` : ''}><code>${lang ? highlightLines(text, lang).join('\n') : esc(text)}</code></pre>`
+}
+
+const ITEM = /^\s*([-*+]|\d+[.)])\s+(.*)/
+const isOrdered = line => /^\s*\d/.test(line)
+const indentOf = line => line.match(/^\s*/)[0].replace(/\t/g, '    ').length
+
+function nextFilled(lines, i) {
+  while (i < lines.length && !lines[i].trim()) i++
+  return i
+}
+
+function dedent(lines) {
+  const depth = Math.min(...lines.filter(line => line.trim()).map(indentOf))
+  return lines.map(line => ' '.repeat(Math.max(0, indentOf(line) - depth)) + line.trimStart()).join('\n')
+}
+
+function listBlock(lines, start, options) {
+  const base = indentOf(lines[start])
+  const ordered = isOrdered(lines[start])
+  const isInside = i => i < lines.length && indentOf(lines[i]) > base + 1
+  const items = []
+  let i = start
+  while (i < lines.length) {
+    const at = nextFilled(lines, i)
+    if (!ITEM.test(lines[at] || '') || isOrdered(lines[at]) !== ordered || RULE.test(lines[at])) break
+    const text = lines[at].match(ITEM)[2]
+    const inner = []
+    i = at + 1
+    while (isInside(nextFilled(lines, i))) inner.push(lines[i++])
+    const nested = inner.length ? render(dedent(inner), options) : ''
+    const task = text.match(/^\[([ xX])\]\s+(.*)/)
+    items.push(task
+      ? `<li class="task${task[1] === ' ' ? '' : ' done'}">${icon(task[1] === ' ' ? 'square' : 'checkbox')} ${inline(task[2], options)}${nested}</li>`
+      : `<li>${inline(text, options)}${nested}</li>`)
+  }
+  const first = parseInt(lines[start].trim(), 10)
+  const open = ordered ? `ol${first !== 1 ? ` start="${first}"` : ''}` : 'ul'
+  return { html: `<${open}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`, next: i }
+}
+
+export const md = (src, options = {}) => render(String(src || '').replace(/[\r\u0000]/g, ''), options)
+
+function render(src, options) {
+  const lines = src.split('\n')
   const html = []
   let i = 0
   while (i < lines.length) {
@@ -69,7 +136,7 @@ export function md(src) {
       i++
       while (i < lines.length && !lines[i].trim().startsWith(fence[1])) code.push(lines[i++])
       i++
-      html.push(`<pre class="md-code"${fence[2] ? ` data-lang="${esc(fence[2])}"` : ''}><code>${esc(code.join('\n'))}</code></pre>`)
+      html.push(codeBlock(code.join('\n'), fence[2], options))
       continue
     }
     if (!line.trim()) {
@@ -78,46 +145,41 @@ export function md(src) {
     }
     const head = line.match(/^(#{1,6})\s+(.*)/)
     if (head) {
-      const level = Math.min(6, head[1].length + 2)
-      html.push(`<h${level}>${inline(head[2])}</h${level}>`)
+      const level = Math.min(6, head[1].length + (options.headingShift ?? 2))
+      html.push(`<h${level}>${inline(head[2], options)}</h${level}>`)
       i++
       continue
     }
-    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+    if (RULE.test(line)) {
       html.push('<hr>')
       i++
       continue
     }
-    if (line.includes('|') && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
+    if (isTable(lines, i)) {
       const top = cells(line)
+      const align = cells(lines[i + 1]).map(rule => /^:-+:$/.test(rule) ? 'center' : /^-+:$/.test(rule) ? 'right' : '')
+      const cell = (tag, text, k) => `<${tag}${align[k] ? ` style="text-align:${align[k]}"` : ''}>${inline(text, options)}</${tag}>`
       const rows = []
       i += 2
       while (i < lines.length && lines[i].includes('|') && lines[i].trim()) rows.push(cells(lines[i++]))
-      html.push(`<div class="md-table"><table><thead><tr>${top.map(c => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)
+      html.push(`<div class="md-table"><table><thead><tr>${top.map((c, k) => cell('th', c, k)).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, k) => cell('td', c, k)).join('')}</tr>`).join('')}</tbody></table></div>`)
       continue
     }
     if (/^\s*>/.test(line)) {
       const quote = []
       while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''))
-      html.push(`<blockquote>${md(quote.join('\n'))}</blockquote>`)
+      html.push(`<blockquote>${render(quote.join('\n'), options)}</blockquote>`)
       continue
     }
-    const item = /^\s*([-*+]|\d+[.)])\s+(.*)/
-    if (item.test(line)) {
-      const ordered = /^\s*\d/.test(line)
-      const items = []
-      while (i < lines.length && item.test(lines[i])) {
-        const text = lines[i++].match(item)[2]
-        const task = text.match(/^\[([ xX])\]\s+(.*)/)
-        items.push(task ? `<li class="task">${icon(task[1] === ' ' ? 'square' : 'checkbox')} ${inline(task[2])}</li>` : `<li>${inline(text)}</li>`)
-      }
-      const tag = ordered ? 'ol' : 'ul'
-      html.push(`<${tag}>${items.join('')}</${tag}>`)
+    if (ITEM.test(line)) {
+      const list = listBlock(lines, i, options)
+      html.push(list.html)
+      i = list.next
       continue
     }
     const para = []
-    while (i < lines.length && lines[i].trim() && !/^(\s*(```|~~~|#{1,6}\s|>|[-*+]\s|\d+[.)]\s))/.test(lines[i])) para.push(inline(lines[i++]))
-    if (!para.length) para.push(inline(lines[i++]))
+    while (i < lines.length && lines[i].trim() && !RULE.test(lines[i]) && !isTable(lines, i) && !/^(\s*(```|~~~|#{1,6}\s|>|[-*+]\s|\d+[.)]\s))/.test(lines[i])) para.push(inline(lines[i++], options))
+    if (!para.length) para.push(inline(lines[i++], options))
     html.push(`<p>${para.join('<br>')}</p>`)
   }
   return html.join('')

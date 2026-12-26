@@ -1,6 +1,8 @@
 import { icon } from './icons.js'
 import { esc } from './core.js'
 
+export const pageMenu = []
+
 let menu = null
 
 export function closePopMenu() {

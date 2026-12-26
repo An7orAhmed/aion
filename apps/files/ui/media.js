@@ -3,6 +3,7 @@ import { $, $$, esc, api, bytes, ago, toast, run, modal, closeLayer, confirmBox,
 import { pages, on, state } from '../../shell/ui/shared.js'
 import { copyFiles, pasteFiles, pasteCount, isCut, onClip } from './fileclip.js'
 import { isDrawable, openSketch, openSketchFile } from '../../painter/ui/sketch.js'
+import { isNote, newNoteFile, openNoteFile } from '../../notepad/ui/notepad.js'
 import '../../git/ui/clone.js'
 
 const enc = encodeURIComponent
@@ -186,6 +187,7 @@ function tileMenu(rel) {
   return [
     item ? menuItem(item.dir ? 'folder' : 'eye', 'Open', 'mdOpen', `data-rel="${esc(rel)}"`) : '',
     item && !item.dir && isDrawable(rel) ? menuItem('brush', 'Edit in Sketch', 'mdSketch', `data-rel="${esc(rel)}"`) : '',
+    item && !item.dir && isNote(rel) ? menuItem('notebook', 'Open in Notepad', 'mdNote', `data-rel="${esc(rel)}"`) : '',
     item && !item.dir ? `<a class="ctx-item" href="${rawUrl(M.project, rel, true)}">${icon('download')}<span>Download</span></a>` : '',
     item ? MENU_SEP : '',
     menuItem('copy', n > 1 ? `Copy ${n}` : 'Copy', 'mdClip', 'data-mode="copy"'),
@@ -201,6 +203,7 @@ const areaMenu = () => [
   menuItem('filePlus', 'New file', 'mdMkfile'),
   menuItem('folderPlus', 'New folder', 'mdMkdir'),
   menuItem('brush', 'New sketch', 'mdSketch'),
+  menuItem('notebook', 'New note', 'mdNote'),
   menuItem('download', 'Clone here', 'gitClone', `data-parent="${esc(join(M.project, M.path))}"`),
   menuItem('upload', 'Upload', 'mdUpload'),
   pasteCount() ? menuItem('paste', `Paste ${pasteCount()}`, 'mdPaste') : '',
@@ -746,10 +749,20 @@ pages.media = async main => {
 
 export const mediaPathFor = project => state.ui.mediaPath?.[project] || ''
 
-on('mdSketch', el => {
+const openFolder = () => {
   const { project, path: dir } = M
-  const folder = { project, dir, reload: () => M.project === project && load() }
+  return { project, dir, reload: () => M.project === project && load() }
+}
+
+on('mdSketch', el => {
+  const folder = openFolder()
   const { rel } = el.dataset
-  if (rel) openSketchFile({ project, path: rel, folder })
+  if (rel) openSketchFile({ project: folder.project, path: rel, folder })
   else openSketch({ folder })
+})
+on('mdNote', el => {
+  const folder = openFolder()
+  const { rel } = el.dataset
+  if (rel) openNoteFile({ project: folder.project, path: rel, folder })
+  else newNoteFile(folder)
 })

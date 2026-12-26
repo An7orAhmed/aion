@@ -13,7 +13,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, circuit, enclosure, firmware, devices, kaggle, business, system |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system |
 | `bin/` | `design.js`, `case.js`, `sketch.js`, `check.js` |
 
 Inside an app:
@@ -36,6 +36,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 |---|---|
 | `~/.aion/knowledge/` | Facts the AI learned, one file per topic |
 | `~/.aion/lessons/` | Short lessons, one file per app |
+| `~/.aion/notes/` | Notepad notes, one Markdown file each |
 | `~/.aion/agents/<app>/<name>.md` | Own instructions, added after the shipped `apps/<app>/agents/<name>.md` |
 | `~/.aion/libraries/symbols` `footprints` `models` | Own SCH, PCB and 3D parts |
 | `~/.aion/libraries/kicad` | KiCad libraries |
@@ -88,7 +89,8 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/files/server/media.js` `apps/files/ui/media.js` | Media folders: type detect, list, Range streaming, streamed upload, copy, move, rename, mkdir, delete to trash; Media panel tab and full page `#/media/<project>` |
 | `apps/files/server/thumbs.js` | Cached JPEG thumbnails (240, 480, 1600) in `~/.aion/thumbs`: sips for photos, Quick Look for RAW, ffmpeg for video; parallel queue, cancel on abort, 1.5 GB cap pruned at boot |
 | `apps/painter/ui/sketch.js` `apps/painter/ui/` | Sketch window: tools, history, export, attach. `model.js` shapes, hit test and SVG, `symbols.js` symbol sets |
-| `apps/shell/ui/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu |
+| `apps/notepad/ui/notepad.js` `apps/notepad/server/notes.js` | Notepad: notes library with autosave, and project Markdown files, one window each with Save. `format.js` is the text editing without DOM, rendering is `apps/shell/ui/md.js` (`headingShift`, `highlight`, `image` options) |
+| `apps/shell/ui/popmenu.js` | Small right click menu used by Sketch and by pages without their own menu. Apps add items with `pageMenu` |
 | `apps/shell/ui/shared.js` | Shared UI state, helpers, page registry |
 | `apps/ai-agents/ui/insights.js` `tracker.js` `manage.js` | Insights page, Tracker page, agent Manage tab |
 | `service/` | launchd install and uninstall scripts |
