@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { readManifests } from '../../../core/apps.js'
+import { readActiveManifests } from '../../../core/apps.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR, ROOT_DIR } from '../../../core/data.js'
 import { tilde } from '../../../core/files.js'
 import { PORT } from '../../../core/http.js'
@@ -14,7 +14,7 @@ function appGuide(app, tools) {
   return [appLine(app), abilities.replace(/^(?=.)/gm, '  '), names.length ? `  - Tools: ${names.join(' ')}` : ''].filter(Boolean).join('\n')
 }
 
-const builtInApps = async () => (await readManifests()).filter(app => app.id !== 'shell' && !app.internal)
+const builtInApps = async () => (await readActiveManifests()).filter(app => app.id !== 'shell' && !app.internal)
 
 export async function persona() {
   return `${instructions('ai-agents', 'persona')}\n\nBuilt in apps:\n${(await builtInApps()).map(appLine).join('\n')}`

@@ -1,0 +1,7 @@
+{
+  "name": "Sounds",
+  "does": "finds music and sound effects that are free to use, keeps the license and credit, and makes simple effects itself",
+  "order": 70,
+  "host": "process",
+  "server": "server/index.js"
+}

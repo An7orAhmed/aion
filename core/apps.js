@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { httpError } from './files.js'
 import { onFirstUse, route } from './http.js'
+import { getSettings } from './settings.js'
 
 const APPS_DIR = fileURLToPath(new URL('../apps/', import.meta.url))
 const PUBLIC_DIRS = new Set(['ui', 'shared', 'library', 'vendor'])
@@ -23,6 +24,11 @@ export async function readManifests() {
     return null
   })))
   return found.filter(Boolean).sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+}
+
+export async function readActiveManifests() {
+  const [manifests, settings] = await Promise.all([readManifests(), getSettings()])
+  return manifests.filter(({ when }) => !when || settings[when])
 }
 
 async function start(app) {

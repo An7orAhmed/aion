@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { readManifests } from './apps.js'
+import { readActiveManifests, readManifests } from './apps.js'
 import { DATA_DIR, atomicWrite, expand, httpError, isSecret, tilde } from './files.js'
 import { callHost } from './host.js'
 import { callRoute } from './http.js'
@@ -27,7 +27,7 @@ async function toolsOf(app) {
   return Object.entries(JSON.parse(text)).map(([name, spec]) => ({ input: {}, ...spec, id: `${app.id}.${name}`, name, app }))
 }
 
-export const allTools = async () => (await Promise.all((await readManifests()).map(toolsOf))).flat()
+export const allTools = async () => (await Promise.all((await readActiveManifests()).map(toolsOf))).flat()
 
 const words = text => String(text || '').toLowerCase().match(/[a-z0-9]+/g) || []
 
@@ -44,7 +44,7 @@ const toolEntry = tool => ({ show: brief(tool), strong: words(`${tool.id} ${tool
 const appEntry = ({ id, name, does, words: more }) => ({ show: { id, kind: 'app', does }, strong: words(`${id} ${name} ${more || ''}`), weak: words(does) })
 
 export async function findTools(query) {
-  const [tools, manifests] = await Promise.all([allTools(), readManifests()])
+  const [tools, manifests] = await Promise.all([allTools(), readActiveManifests()])
   if (!words(query).length) return tools.map(brief)
   const wanted = [...new Set(words(query))].filter(word => !COMMON.has(word))
   const entries = [...tools.map(toolEntry), ...manifests.filter(app => app.id !== 'shell' && !app.internal).map(appEntry)]
@@ -63,6 +63,8 @@ export async function toolInfo(id) {
   const tools = await allTools()
   const tool = tools.find(item => item.id === id)
   if (tool) return { ...brief(tool), input: tool.input, example: usage(tool) }
+  const off = (await readManifests()).find(app => app.when && id.startsWith(`${app.id}.`) && !tools.some(item => item.app.id === app.id))
+  if (off) throw httpError(409, `${off.name} is switched off. The user can switch it on in Settings, General`)
   const near = (await findTools(id)).filter(({ kind }) => kind !== 'app').map(item => item.id)
   throw httpError(404, `No tool ${id}.${near.length ? ` Did you mean: ${near.join(', ')}` : ''}`)
 }

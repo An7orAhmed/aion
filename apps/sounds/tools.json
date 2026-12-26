@@ -1,0 +1,42 @@
+{
+  "find": {
+    "kind": "sense",
+    "does": "finds music or effects that are free for business use: CC0, public domain or CC BY",
+    "input": {
+      "words": { "type": "text", "does": "Two or three English words", "need": true },
+      "kind": { "type": "choice", "does": "What it is for", "options": ["music", "effect"], "default": "music" },
+      "count": { "type": "number", "does": "Results, up to 20", "default": 8 }
+    },
+    "example": { "words": "calm piano", "kind": "music" },
+    "words": "background music bgm soundtrack song sfx sound effect free royalty license cc0",
+    "seconds": 90
+  },
+  "get": {
+    "kind": "act",
+    "does": "downloads one result of sounds.find and saves its license and credit next to it",
+    "input": {
+      "id": { "type": "text", "does": "The id from sounds.find", "need": true },
+      "out": { "type": "path", "does": "New .m4a, .mp3 or .wav file", "need": true }
+    },
+    "example": { "id": "commons:12345", "out": "~/Movies/music.m4a" },
+    "words": "download music effect credit",
+    "seconds": 280
+  },
+  "effects": {
+    "kind": "sense",
+    "does": "names of the effects AION makes itself, no license and no internet needed",
+    "input": {},
+    "example": {},
+    "words": "whoosh pop click ding sfx"
+  },
+  "effect": {
+    "kind": "act",
+    "does": "makes one of the built in effects",
+    "input": {
+      "name": { "type": "text", "does": "Name from sounds.effects", "need": true },
+      "out": { "type": "path", "does": "New .wav file", "need": true }
+    },
+    "example": { "name": "whoosh", "out": "~/Movies/whoosh.wav" },
+    "words": "whoosh pop click ding riser hit sfx transition"
+  }
+}

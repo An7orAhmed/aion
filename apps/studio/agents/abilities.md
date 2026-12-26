@@ -1,0 +1,10 @@
+- Voice over, story or anything with feeling: `studio.voice`, Bangla and English in one script. `voice.speak` is only for plain reading
+- Script: `[excited] We did it! [pause 0.8] [scared] Wait... what was that?`. Tones are in `studio.tones`, own words work too. A tone stays until the next one. Break the text where the feeling changes, write numbers as words
+- Bangla takes about 4 seconds of work for 1 second of speech, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
+- Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
+- A performance the user does not like: same script, another `take`. Never copy the voice of a real person
+- New video: put `[scene]` into the script where the picture changes, make the voice, then `studio.video` with one object per scene. Look at it with `video.pictures` before you say it is done
+- As many `points` as spoken lines in a scene: each point shows with its line
+- Own animation: `html` for a scene. CSS animations run in time, and in a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
+- It cannot make realistic film from words or move lips. Say so and offer pictures, clips of the user or animation
+- An error about a missing or broken part: `studio.health deep=yes`, then `studio.repair` for the bad part, then the same call again

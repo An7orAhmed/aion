@@ -45,5 +45,28 @@
       "id": "2026-12-26T10-00-00-000Z"
     },
     "words": "undo undelete"
+  },
+  "studio": {
+    "kind": "sense",
+    "does": "is the Studio (voices with emotion, video maker) on, and is every part healthy",
+    "api": "GET /api/studio",
+    "words": "studio voice video emotion health switch"
+  },
+  "studio-switch": {
+    "kind": "act",
+    "does": "switches the Studio on or off. On checks every part and repairs what is missing, up to 8 GB of downloads",
+    "api": "POST /api/studio",
+    "input": {
+      "on": {
+        "type": "yes",
+        "does": "yes or no",
+        "need": true
+      }
+    },
+    "example": {
+      "on": "yes"
+    },
+    "words": "studio voice video emotion enable disable turn",
+    "ask": true
   }
 }

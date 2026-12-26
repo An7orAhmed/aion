@@ -1,0 +1,201 @@
+import crypto from 'node:crypto'
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { openBrowser } from '../../../core/browser.js'
+import { DATA_DIR, exists, expand, isSecret, tilde } from '../../../core/files.js'
+import { which } from '../../../core/platform.js'
+import { sceneHtml } from './scene.js'
+
+const PARTS_DIR = path.join(DATA_DIR, 'cache', 'video')
+const KEEP_PARTS_MS = 7 * 24 * 3600 * 1000
+const FPS = 30
+const TAIL = 0.5
+const TABS = 3
+const LIMIT_MS = 250 * 1000
+const MAX_SECONDS = 900
+const MAX_HTML = 2 * 1024 * 1024
+const MAX_PICTURE = 15 * 1024 * 1024
+const DRAWN = ['title', 'text', 'points', 'picture', 'clip', 'html']
+const FIELDS = [...DRAWN, 'sound']
+const FILES = ['picture', 'clip', 'sound']
+const SOUND = /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i
+const MUSIC_LEVEL = -26
+const SOUND_LEVEL = -20
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' }
+const CLIP = /\.(mp4|m4v|mov|webm|mkv)$/i
+const typeOf = file => path.extname(file).slice(1).toLowerCase()
+
+function checkScene(scene, i) {
+  const wrong = text => new Error(`Scene ${i + 1}: ${text}`)
+  if (!scene || typeof scene !== 'object' || Array.isArray(scene)) throw wrong('must be an object')
+  const unknown = Object.keys(scene).find(key => !FIELDS.includes(key))
+  if (unknown) throw wrong(`"${unknown}" is not known, use ${FIELDS.join(', ')}`)
+  if (!DRAWN.some(key => scene[key]?.length)) throw wrong(`is empty, give one of ${DRAWN.join(', ')}`)
+  for (const key of FIELDS) if (key !== 'points' && scene[key] !== undefined && typeof scene[key] !== 'string') throw wrong(`"${key}" must be text`)
+  if (scene.points && !(Array.isArray(scene.points) && scene.points.length <= 8 && scene.points.every(point => typeof point === 'string'))) throw wrong('"points" is a list of up to 8 texts')
+  if (scene.html?.length > MAX_HTML) throw wrong('"html" is too long')
+  if (scene.picture && !TYPES[typeOf(scene.picture)]) throw wrong('"picture" must be png, jpg, webp, gif or svg')
+  if (scene.clip && !CLIP.test(scene.clip)) throw wrong('"clip" must be mp4, mov, webm or mkv')
+  if (scene.sound && !SOUND.test(scene.sound)) throw wrong('"sound" must be mp3, m4a, wav, flac or ogg')
+  for (const key of FILES) {
+    if (!scene[key]) continue
+    if (!path.isAbsolute(scene[key])) throw wrong(`"${key}" needs a full path`)
+    if (isSecret(scene[key])) throw wrong(`"${key}" may not be read`)
+  }
+}
+
+async function readTimes(voice) {
+  if (!(await fsp.stat(voice).catch(() => null))?.isFile()) throw new Error(`No file ${tilde(voice)}`)
+  const file = voice.replace(/\.\w+$/, '.json')
+  const plan = await fsp.readFile(file, 'utf8').then(JSON.parse).catch(() => null)
+  const lines = plan?.lines
+  const isGood = Array.isArray(lines) && lines.length && plan.seconds > 0 && lines.every(({ text, scene, start, end }, i) => typeof text === 'string' && Number.isInteger(scene) && scene >= 0 && start >= (lines[i - 1]?.end ?? 0) && end > start && scene - (lines[i - 1]?.scene ?? 0) <= 1 && scene >= (lines[i - 1]?.scene ?? 0))
+  if (!isGood) throw new Error(`${tilde(file)} has no line times. Make the voice with studio.voice, it writes them`)
+  if (plan.seconds > MAX_SECONDS) throw new Error(`A video has up to ${MAX_SECONDS / 60} minutes, split it`)
+  return plan
+}
+
+async function dataOf(file) {
+  const stat = await fsp.stat(file).catch(() => null)
+  if (!stat?.isFile()) throw new Error(`No file ${tilde(file)}`)
+  if (stat.size > MAX_PICTURE) throw new Error(`${tilde(file)} is larger than 15 MB`)
+  return `data:${TYPES[typeOf(file)]};base64,${(await fsp.readFile(file)).toString('base64')}`
+}
+
+async function planScenes({ scenes, plan, look, captions, width, height }) {
+  const firsts = scenes.map((_, i) => plan.lines.find(({ scene }) => scene === i))
+  const last = Math.ceil((plan.seconds + TAIL) * FPS)
+  const starts = [...firsts.map(({ start }, i) => i ? Math.round(start * FPS) : 0), last]
+  return Promise.all(scenes.map(async (scene, i) => {
+    const from = starts[i] / FPS
+    const frames = starts[i + 1] - starts[i]
+    const lines = plan.lines.filter(line => line.scene === i).map(({ text, start, end }) => ({ text, start: start - from, end: end - from }))
+    const html = sceneHtml({ scene, look, height, seconds: frames / FPS, cues: lines.map(({ start }) => Math.max(0, start)), captions, picture: scene.picture && await dataOf(scene.picture) })
+    const clip = scene.clip && await fsp.stat(scene.clip).catch(() => null)
+    if (scene.clip && !clip?.isFile()) throw new Error(`No file ${tilde(scene.clip)}`)
+    const key = crypto.createHash('sha256').update(JSON.stringify([html, frames, width, height, lines, scene.clip, clip?.size, clip?.mtimeMs])).digest('hex').slice(0, 32)
+    return { number: i + 1, from, html, frames, lines, clip: scene.clip, part: path.join(PARTS_DIR, `${key}.mp4`) }
+  }))
+}
+
+async function clipFrames({ clip, frames }, { dir, width, height, ffmpeg }) {
+  await fsp.mkdir(dir, { recursive: true })
+  await ffmpeg(['-protocol_whitelist', 'file', '-i', clip, '-an', '-vf', `fps=${FPS},scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`, '-frames:v', String(frames), '-q:v', '3', path.join(dir, '%06d.jpg')])
+  const files = (await fsp.readdir(dir)).sort()
+  if (!files.length) throw new Error(`${tilde(clip)} has no pictures`)
+  return i => fsp.readFile(path.join(dir, files[Math.min(i, files.length - 1)])).then(data => `data:image/jpeg;base64,${data.toString('base64')}`).then(data => ({ data, isLast: i >= files.length - 1 }))
+}
+
+async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLate }) {
+  const page = await browser.openPage({ width, height })
+  const ready = path.join(dir, `${scene.number}.mp4`)
+  const film = scene.clip && await clipFrames(scene, { dir: path.join(dir, `clip${scene.number}`), width, height, ffmpeg })
+  const child = spawn(bin, ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-r', String(FPS), '-video_track_timescale', '15360', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', ready], { stdio: ['pipe', 'ignore', 'pipe'] })
+  let problem = ''
+  child.stderr.setEncoding('utf8').on('data', chunk => (problem = (problem + chunk).slice(-500)))
+  child.stdin.on('error', () => {})
+  const ended = new Promise(resolve => {
+    child.once('error', error => resolve(error.message))
+    child.once('close', code => resolve(code ? problem || `ffmpeg ended with ${code}` : null))
+  })
+  try {
+    await page.write(scene.html)
+    await page.run('document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))')
+    let picture
+    let shown
+    for (let i = 0; i < scene.frames; i++) {
+      if (isLate()) throw new Error('This takes too long for one call. Run the same call again, it goes on where it stopped')
+      const time = i / FPS
+      const caption = scene.lines.find(({ start, end }) => time >= start - 0.02 && time < end + 0.15)?.text || ''
+      const isMoving = !picture || caption !== shown || film && !film.done || await page.run(`aion.moving(${Math.max(0, time - 1 / FPS)})`)
+      if (isMoving) {
+        const frame = film && await film(i)
+        if (frame?.isLast) film.done = true
+        await page.run(`aion.show(${JSON.stringify({ time, caption, frame: frame?.data })})`)
+        picture = await page.shot()
+        shown = caption
+      }
+      if (child.exitCode !== null) break
+      if (!child.stdin.write(picture)) await Promise.race([once(child.stdin, 'drain'), ended])
+    }
+    child.stdin.end()
+    const failed = await ended
+    if (failed) throw new Error(failed.trim())
+    await fsp.rename(ready, scene.part)
+  } catch (error) {
+    child.kill('SIGKILL')
+    await ended
+    throw new Error(`Scene ${scene.number}: ${error.message}`)
+  } finally {
+    await page.close().catch(() => {})
+  }
+}
+
+async function drawAll(scenes, options) {
+  const missing = [...new Map(scenes.filter(({ part }) => !exists(part)).map(scene => [scene.part, scene])).values()]
+  if (!missing.length) return
+  const browser = await openBrowser()
+  const late = Date.now() + LIMIT_MS
+  let failed
+  const worker = async () => {
+    while (missing.length && !failed) {
+      await drawScene(missing.shift(), { ...options, browser, isLate: () => Date.now() > late || Boolean(failed) }).catch(error => (failed ||= error))
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: TABS }, worker))
+  } finally {
+    await browser.stop()
+  }
+  if (failed) throw failed
+}
+
+async function dropOldParts() {
+  for (const name of await fsp.readdir(PARTS_DIR)) {
+    const file = path.join(PARTS_DIR, name)
+    const stat = await fsp.stat(file)
+    if (Date.now() - stat.mtimeMs > KEEP_PARTS_MS) await fsp.rm(file, { force: true })
+  }
+}
+
+const creditOf = file => fsp.readFile(`${file}.credit.json`, 'utf8').then(JSON.parse).then(({ credit }) => typeof credit === 'string' ? credit : null).catch(() => null)
+
+function mixSounds({ music, sounds, seconds }) {
+  const inputs = [...(music ? ['-stream_loop', '-1', '-protocol_whitelist', 'file', '-i', music] : []), ...sounds.flatMap(({ file }) => ['-protocol_whitelist', 'file', '-i', file])]
+  const first = music ? 3 : 2
+  const fit = `aresample=48000,aformat=channel_layouts=stereo`
+  const steps = [`[1:a]${fit},apad,atrim=0:${seconds}${music ? ',asplit=2[voice][key]' : '[voice]'}`]
+  if (music) steps.push(`[2:a]${fit},atrim=0:${seconds},loudnorm=I=${MUSIC_LEVEL}:TP=-6,aresample=48000,afade=t=in:d=0.8,afade=t=out:st=${Math.max(0, seconds - 1.5)}:d=1.5[bed]`, '[bed][key]sidechaincompress=threshold=0.015:ratio=5:attack=60:release=500[music]')
+  sounds.forEach(({ at }, i) => steps.push(`[${first + i}:a]${fit},atrim=0:${seconds},volume=${SOUND_LEVEL + 12}dB,adelay=${Math.round(at * 1000)}:all=1[sound${i}]`))
+  const all = ['[voice]', ...(music ? ['[music]'] : []), ...sounds.map((_, i) => `[sound${i}]`)]
+  steps.push(`${all.join('')}amix=inputs=${all.length}:normalize=0:duration=longest,atrim=0:${seconds},alimiter=limit=0.9:level=0[out]`)
+  return { inputs, filter: steps.join(';') }
+}
+
+const withFullPaths = scene => scene && typeof scene === 'object' ? { ...scene, ...Object.fromEntries(FILES.filter(key => typeof scene[key] === 'string').map(key => [key, expand(scene[key])])) } : scene
+
+export async function makeFilm({ voice, scenes: given, size, look, captions, music }, { ready, dir, ffmpeg }) {
+  const [width, height] = size.split('x').map(Number)
+  const scenes = given.map(withFullPaths)
+  scenes.forEach(checkScene)
+  if (music && !SOUND.test(music)) throw new Error('"music" must be mp3, m4a, wav, flac or ogg')
+  const heard = [...new Set([music, ...scenes.map(({ sound }) => sound)].filter(Boolean))]
+  for (const file of heard) if (!(await fsp.stat(file).catch(() => null))?.isFile()) throw new Error(`No file ${tilde(file)}`)
+  const plan = await readTimes(voice)
+  const wanted = plan.lines.at(-1).scene + 1
+  if (scenes.length !== wanted) throw new Error(`The voice has ${wanted} scenes, "scenes" has ${scenes.length}. Put [scene] into the voice script where the picture changes`)
+  await fsp.mkdir(PARTS_DIR, { recursive: true })
+  const planned = await planScenes({ scenes, plan, look, captions, width, height })
+  await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg') })
+  const list = path.join(dir, 'parts.txt')
+  await fsp.writeFile(list, planned.map(({ part }) => `file '${part.replaceAll("'", "'\\''")}'\n`).join(''))
+  const sounds = scenes.flatMap(({ sound }, i) => sound ? [{ file: sound, at: planned[i].from }] : [])
+  const seconds = planned.reduce((sum, { frames }) => sum + frames, 0) / FPS
+  const { inputs, filter } = mixSounds({ music, sounds, seconds })
+  await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-protocol_whitelist', 'file', '-i', voice, ...inputs, '-filter_complex', filter, '-map', '0:v:0', '-map', '[out]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', ready])
+  await dropOldParts().catch(() => {})
+  const credits = (await Promise.all(heard.map(creditOf))).filter(Boolean)
+  return { scenes: scenes.length, ...(credits.length ? { 'must be credited': credits } : {}) }
+}

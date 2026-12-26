@@ -1,0 +1,8 @@
+{
+  "name": "Studio",
+  "does": "voices with emotion in Bangla and English, and videos with scenes, captions, music and matching voice over",
+  "when": "studioEnabled",
+  "order": 71,
+  "host": "process",
+  "server": "server/index.js"
+}

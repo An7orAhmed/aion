@@ -15,7 +15,8 @@ export const DEFAULT_SETTINGS = {
   cacheEngine: { enabled: false, ttl: 5, hours: 12, cap: null, breakEven: false },
   ai: { agent: 'claude', providerId: '', model: '', effort: '', commitModel: '' },
   businessAi: { agent: '', providerId: '', model: '', effort: '' },
-  businessEnabled: true
+  businessEnabled: true,
+  studioEnabled: false
 }
 
 const AI_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['minimal', 'low', 'medium', 'high', 'xhigh'], antigravity: ['low', 'medium', 'high', 'xhigh', 'max'] }
@@ -74,7 +75,13 @@ export async function setSettings(body) {
   const businessAi = businessAiSettings(body?.businessAi, current.businessAi)
   const businessEnabled = body?.businessEnabled !== undefined ? Boolean(body.businessEnabled) : current.businessEnabled
   const next = { ...current, budgets, liveMinutes, maxParallel, cacheEngine, ai, businessAi, businessEnabled }
+  return save(next)
+}
+
+async function save(next) {
   await atomicWrite(SETTINGS_FILE, JSON.stringify(next, null, 2))
   listeners.forEach(fn => fn(next))
   return next
 }
+
+export const setStudio = async isOn => save({ ...await getSettings(), studioEnabled: Boolean(isOn) })

@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { modelSelect } from '../../ai-agents/ui/runs.js'
+import { modelSelect, openNewRun } from '../../ai-agents/ui/runs.js'
 import { $, toast, api, esc, fmt, usd, run, confirmBox, loading } from '../../shell/ui/core.js'
 import { pages, top, on, state, renderSide } from '../../shell/ui/shared.js'
 import { prefs, setPref } from '../../shell/ui/prefs.js'
@@ -92,6 +92,46 @@ async function loadGeneral() {
   $('#pageset').innerHTML = `${head('grid', 'Pages')}
     ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
 }
+
+const STUDIO_LOOK_MS = 1500
+let studioTurn = 0
+
+function studioHtml({ on: isOn, working, problem, parts = [], left = [] }) {
+  const chips = parts.map(({ name, ok, need, problem: why }) => `<span class="chip ${ok ? 'ok' : need ? 'bad' : 'warn'}" title="${esc(why || 'Ready')}">${icon(ok ? 'check' : 'alert')}${esc(name)}</span>`).join('')
+  const sick = parts.some(({ ok }) => !ok)
+  const repair = isOn && sick && !working ? `<button class="btn sm" data-act="studioRepair">${icon('wrench')}Repair</button>` : ''
+  const notes = [problem, ...left].filter(Boolean)
+  return `${head('film', 'Studio', working ? '<span class="chip on"><span class="spin"></span>Checking</span>' : repair)}
+    ${row('volume', 'Voice and video', `<button type="button" class="switch ${isOn || working ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="Studio" data-act="studioToggle" data-on="${Boolean(isOn)}" ${working ? 'disabled' : ''}></button>`)}
+    ${working ? `<div class="set-row small muted" role="status">${esc(working)}</div>` : ''}
+    ${!working && notes.length ? notes.map(note => `<div class="set-row small">${icon('alert')}<span class="set-label">${esc(note)}</span></div>`).join('') + `<div class="set-row"><span class="set-label"></span><button class="btn sm" data-act="studioAsk">${icon('sparkles')}Let AION fix it</button></div>` : ''}
+    ${!working && (isOn || problem) && chips ? `<div class="chips set-uses">${chips}</div>` : ''}`
+}
+
+async function loadStudio() {
+  const turn = ++studioTurn
+  for (let wasWorking = false; ;) {
+    const now = await api('/api/studio').catch(error => ({ on: false, problem: error.message }))
+    const el = $('#studioset')
+    if (!el?.isConnected || turn !== studioTurn) return
+    el.innerHTML = studioHtml(now)
+    el.studioNotes = [now.problem, ...(now.left || [])].filter(Boolean)
+    if (!now.working) {
+      if (wasWorking) toast(now.on ? 'Studio is on' : now.problem || 'Studio stays off', now.on ? 'ok' : 'bad')
+      return
+    }
+    wasWorking = true
+    await new Promise(resolve => setTimeout(resolve, STUDIO_LOOK_MS))
+  }
+}
+
+const switchStudio = isOn => run(api('/api/studio', { method: 'POST', body: { on: isOn } }), isOn ? 'Checking the studio' : 'Studio is off').then(loadStudio, () => {})
+on('studioToggle', async el => {
+  if (el.dataset.on === 'true') return switchStudio(false)
+  if (await confirmBox('Turn on Studio?', 'Checks every part and installs what is missing. The first time needs about 9 GB.', 'Turn on')) switchStudio(true)
+})
+on('studioRepair', () => switchStudio(true))
+on('studioAsk', () => openNewRun({ prompt: `The AION Studio (voice and video) has a problem:\n${$('#studioset').studioNotes.join('\n')}\n\nLook with the tool system.studio, find the cause and fix it on this computer. Then switch it on with system.studio-switch on=yes and check again. If I must do a step myself, tell me exactly what.` }))
 
 on('bizPageToggle', async () => {
   const next = !state.businessEnabled
@@ -212,11 +252,14 @@ function bindSection(main) {
     loadEngine()
   }
   if (section === 'ai') loadAi()
-  if (section === 'general') loadGeneral()
+  if (section === 'general') {
+    loadGeneral()
+    loadStudio()
+  }
 }
 
 const BODIES = {
-  general: () => waiting('genset', 'pulse', 'Service') + waiting('pageset', 'grid', 'Pages'),
+  general: () => waiting('genset', 'pulse', 'Service') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
   appearance: appearanceHtml,
   ai: () => waiting('aiset', 'sparkles', 'Default AI') + waiting('bizaiset', 'store', 'Business AI'),
   runs: () => waiting('runsset', 'bot', 'Runs') + waiting('engine', 'zap', 'Cache engine'),

@@ -13,7 +13,7 @@ Runs at `http://localhost:9999` as a launchd user service.
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, money, papers, building, audit, parts, bench, images |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), money, papers, building, audit, parts, bench, images |
 | `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
 | `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
@@ -48,6 +48,11 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `server.js` | HTTP server, routing, security checks |
 | `apps/ai-agents/server/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
 | `apps/ai-agents/server/identity.js` | AION name, persona and the live app list, built for every message from `app.json` and `abilities.md`. Tool order (built in, installed, offer install) is in `agents/projects.md` |
+| `core/wav.js` | Read and write WAV files |
+| `core/browser.js` | Headless Chrome: one shot runs, and `openBrowser` for pages drawn frame by frame |
+| `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |
+| `apps/system/server/turnon.js` | Switching the Studio on: check, repair, check again, then on. Bangla is extra, it does not block English |
+| `apps/sounds/` | Free music and effects with license check, own effects |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |
 | `apps/ai-agents/server/toml.js` | Small TOML reader for Codex MCP |
 | `apps/ai-agents/server/mcp.js` | List, add, remove, copy MCP servers across agents |

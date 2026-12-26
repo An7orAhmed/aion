@@ -1,0 +1,174 @@
+{
+  "voice": {
+    "kind": "act",
+    "does": "acts a script out with emotion and exact pauses in Bangla and English, and writes the times of every line next to it",
+    "input": {
+      "script": {
+        "type": "text",
+        "does": "Words with tags before them: [excited] [pause 0.8] [voice Aiden] [scene]. A tone stays until the next one",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .m4a, .mp3 or .wav file, the times go to the same name with .json",
+        "need": true
+      },
+      "take": {
+        "type": "number",
+        "does": "Another number gives another performance",
+        "default": 1
+      }
+    },
+    "example": {
+      "script": "[excited] We did it! [pause 0.8] [scared] Wait, what was that?",
+      "out": "~/Desktop/story.m4a"
+    },
+    "words": "emotion emotional feeling happy sad angry fear voice over voiceover narration tts bangla bengali human natural story speech",
+    "seconds": 285
+  },
+  "video": {
+    "kind": "act",
+    "does": "makes a video with voice over: each scene starts exactly with its line in the voice of studio.voice",
+    "input": {
+      "voice": {
+        "type": "path",
+        "does": "Sound file from studio.voice, with its .json next to it. [scene] in that script starts the next scene",
+        "need": true
+      },
+      "scenes": {
+        "type": "list",
+        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), or html",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .mp4 file",
+        "need": true
+      },
+      "size": {
+        "type": "choice",
+        "does": "Wide, tall for phones, or square",
+        "options": [
+          "1920x1080",
+          "1280x720",
+          "1080x1920",
+          "1080x1080",
+          "640x360"
+        ],
+        "default": "1920x1080"
+      },
+      "look": {
+        "type": "choice",
+        "does": "Colors",
+        "options": [
+          "dark",
+          "light"
+        ],
+        "default": "dark"
+      },
+      "music": {
+        "type": "path",
+        "does": "Background music, repeats to the end and goes quiet under the voice. Find some with sounds.find"
+      },
+      "captions": {
+        "type": "yes",
+        "does": "Show the spoken words",
+        "default": true
+      }
+    },
+    "example": {
+      "voice": "~/Movies/story.m4a",
+      "scenes": [
+        {
+          "title": "Meet AION"
+        },
+        {
+          "title": "What it does",
+          "points": [
+            "Design",
+            "Build"
+          ]
+        }
+      ],
+      "out": "~/Movies/story.mp4"
+    },
+    "words": "create generate make video film explainer reel short voice over voiceover narration sync animation slides captions",
+    "seconds": 285
+  },
+  "tones": {
+    "kind": "sense",
+    "does": "tones and voices, and which languages are ready",
+    "input": {},
+    "example": {},
+    "words": "emotion speaker voice bangla english"
+  },
+  "health": {
+    "kind": "sense",
+    "does": "checks that every program, library and model of the studio is there",
+    "input": {
+      "deep": {
+        "type": "yes",
+        "does": "Also start the engines and compare every fingerprint, takes up to a minute",
+        "default": false
+      }
+    },
+    "example": {},
+    "words": "health check broken problem dependencies ready",
+    "seconds": 280
+  },
+  "check": {
+    "kind": "sense",
+    "does": "checks one part closely, *-speech parts really speak",
+    "input": {
+      "part": {
+        "type": "text",
+        "does": "Part id from studio.parts",
+        "need": true
+      }
+    },
+    "example": {
+      "part": "english-tools"
+    },
+    "words": "health part",
+    "seconds": 285
+  },
+  "repair": {
+    "kind": "act",
+    "does": "repairs one part: installs the program, rebuilds the engine or downloads damaged files again",
+    "input": {
+      "part": {
+        "type": "text",
+        "does": "Part id from studio.parts",
+        "need": true
+      }
+    },
+    "example": {
+      "part": "english-model"
+    },
+    "words": "fix install download broken",
+    "ask": true,
+    "seconds": 1800
+  },
+  "parts": {
+    "kind": "sense",
+    "does": "ids of all parts the studio needs",
+    "input": {},
+    "example": {},
+    "words": "health parts"
+  },
+  "progress": {
+    "kind": "sense",
+    "does": "how much of a part is downloaded",
+    "input": {
+      "part": {
+        "type": "text",
+        "does": "Part id from studio.parts",
+        "need": true
+      }
+    },
+    "example": {
+      "part": "english-model"
+    },
+    "words": "download progress"
+  }
+}

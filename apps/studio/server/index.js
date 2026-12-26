@@ -1,0 +1,70 @@
+import fsp from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { exists, tilde } from '../../../core/files.js'
+import { which } from '../../../core/platform.js'
+import { perform, tones } from './acting.js'
+import { check, health, parts, progress, repair } from './health.js'
+import { makeFilm } from './make.js'
+
+const run = promisify(execFile)
+const WAIT_MS = 270 * 1000
+const typeOf = file => path.extname(file).slice(1).toLowerCase()
+
+async function ffmpeg(args) {
+  const bin = await which('ffmpeg')
+  if (!bin) throw new Error('ffmpeg is missing. Repair it with studio.repair part=ffmpeg')
+  await run(bin, ['-v', 'error', '-nostdin', '-y', ...args], { timeout: WAIT_MS, killSignal: 'SIGKILL', maxBuffer: 16 * 1024 * 1024 }).catch(error => {
+    throw new Error(error.killed ? 'This takes longer than 4 minutes, make it shorter' : `The file could not be made: ${(error.stderr || error.message).trim().split('\n').at(-1).slice(0, 200)}`)
+  })
+}
+
+function needNew(file) {
+  if (exists(file)) throw new Error(`${tilde(file)} is there already, give another name`)
+}
+
+async function inTemp(work) {
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'studio-'))
+  try {
+    return await work(dir)
+  } finally {
+    await fsp.rm(dir, { recursive: true, force: true })
+  }
+}
+
+async function keep(file, out) {
+  await fsp.mkdir(path.dirname(out), { recursive: true })
+  await fsp.copyFile(file, out, fsp.constants.COPYFILE_EXCL)
+}
+
+async function voice({ script, out, take }) {
+  if (!['m4a', 'mp3', 'wav'].includes(typeOf(out))) throw new Error('"out" must end in .m4a or .mp3 or .wav')
+  const plan = out.replace(/\.\w+$/, '.json')
+  needNew(out)
+  needNew(plan)
+  const { wav, seconds, lines } = await perform({ script, take })
+  return inTemp(async dir => {
+    const [raw, ready, times] = [path.join(dir, 'raw.wav'), path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
+    await fsp.writeFile(raw, wav)
+    await ffmpeg(['-i', raw, ...(typeOf(out) === 'wav' ? [] : ['-b:a', '192k']), ready])
+    await fsp.writeFile(times, JSON.stringify({ seconds, lines }, null, 2))
+    await keep(ready, out)
+    await keep(times, plan)
+    return { file: tilde(out), times: tilde(plan), seconds: Math.round(seconds * 10) / 10, lines: lines.length, note: 'Made by a machine, let the user listen. Another "take" gives another performance' }
+  })
+}
+
+async function video({ out, ...film }) {
+  if (typeOf(out) !== 'mp4') throw new Error('"out" must end in .mp4')
+  needNew(out)
+  return inTemp(async dir => {
+    const ready = path.join(dir, 'ready.mp4')
+    const made = await makeFilm(film, { ready, dir, ffmpeg })
+    await keep(ready, out)
+    return { file: tilde(out), ...made }
+  })
+}
+
+export const tools = { voice, video, tones, health, check, repair, parts, progress }

@@ -1,0 +1,3 @@
+- For a video: `sounds.effect` first, it is free of any license. Music from `sounds.find`, then `sounds.get`, then `music` in `studio.video`
+- CC0 and public domain need no credit. For CC BY tell the user the credit line and that it must stand in the video or its description
+- The license is what the uploader says. For a paid job ask the user to look at the page once

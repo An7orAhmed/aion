@@ -6,6 +6,7 @@ import { listJobs, getJob } from '../../../core/jobs.js'
 import { readText, writeText, httpError, listBackups, readBackup, restoreBackup } from '../../../core/files.js'
 import { quickScan, quickClean } from './quickclean.js'
 import { scanCleaner, runCleaner } from './cleaner.js'
+import { studioState, switchStudio } from './studio.js'
 
 const SERVICE_LABEL = 'local.aion'
 const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL
@@ -15,6 +16,8 @@ export function routes(route) {
   route('PUT', '/api/file', ({ body }) => writeText(body.path, body.content))
   route('GET', '/api/settings', () => getSettings())
   route('PUT', '/api/settings', ({ body }) => setSettings(body))
+  route('GET', '/api/studio', () => studioState())
+  route('POST', '/api/studio', ({ body }) => switchStudio(body))
   route('GET', '/api/service', () => ({ managed: managed(), pid: process.pid, startedAt: Date.now() - process.uptime() * 1000, node: process.version, port: PORT }))
   route('POST', '/api/service/restart', () => {
     if (!managed()) throw httpError(400, 'Not running as the background service')

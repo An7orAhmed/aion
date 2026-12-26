@@ -579,6 +579,19 @@
 - [ ] Try the check on real Flutter, Rust, Go, Python and PlatformIO projects
 - [ ] Chat limits with a short handoff, budget stop
 
+## Voice with emotion and video maker
+- [x] `studio.voice`: tones, exact pauses, voices, Bangla and English lines, times of every line
+- [x] `studio.video`: scenes start with their line, captions, points, pictures, clips, own animation
+- [x] Optional app Studio: switch in Settings, health check, own repair, tested with a broken copy
+- [ ] English voice heard and approved
+- [x] Bangla voice runs: six voices, memory 18 GB down to 3 GB, load 33 s down to 1 s
+- [ ] Bangla accent and tones heard and approved
+- [ ] Bangla faster than 4 s of work for 1 s of speech
+- [ ] Voice page in the UI: script box, tone buttons, player
+- [x] Sounds app: free music and effects with credit, own effects, music goes quiet under the voice
+- [x] Bad takes are noticed and spoken again
+- [ ] Word by word captions
+
 ## Next: small models
 - [ ] Step runner, model scores, model pick by task
 
