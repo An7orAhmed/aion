@@ -1,7 +1,9 @@
+import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { DATA_DIR, httpError } from '../../../core/files.js'
+import { pipeline } from 'node:stream/promises'
+import { DATA_DIR, httpError, isSecret } from '../../../core/files.js'
 
 export const ATTACH_DIR = path.join(DATA_DIR, 'attachments')
 const MAX_SIZE = 20 * 1024 * 1024
@@ -25,14 +27,46 @@ export async function saveAttachment({ name, type, data }) {
   return { path: file, name: base, size: buf.length, image: isImage(file) }
 }
 
+export async function makeFolder({ name }) {
+  const folder = path.join(ATTACH_DIR, `${crypto.randomUUID().slice(0, 8)}-${cleanName(name)}`)
+  await fsp.mkdir(folder, { recursive: true })
+  return { path: folder }
+}
+
+export async function saveInFolder(req, folder, rel) {
+  if (!/^[\da-f]{8}-[\w.-]+$/.test(folder || '')) throw httpError(400, 'Bad folder')
+  const base = path.join(ATTACH_DIR, folder)
+  const full = path.resolve(base, String(rel || ''))
+  if (!full.startsWith(base + path.sep) || /[\x00-\x1f]/.test(rel)) throw httpError(400, 'Bad path')
+  if (isSecret(`/${rel}`)) throw httpError(403, 'Protected file')
+  if (Number(req.headers['content-length'] || 0) > MAX_SIZE) throw httpError(413, 'File is over 20 MB')
+  if (!(await fsp.stat(base).catch(() => null))?.isDirectory()) throw httpError(404, 'Folder missing')
+  await fsp.mkdir(path.dirname(full), { recursive: true })
+  let size = 0
+  try {
+    await pipeline(req, async function* (source) {
+      for await (const chunk of source) {
+        size += chunk.length
+        if (size > MAX_SIZE) throw httpError(413, 'File is over 20 MB')
+        yield chunk
+      }
+    }, fs.createWriteStream(full))
+  } catch (error) {
+    await fsp.rm(full, { force: true })
+    throw error
+  }
+  return { size }
+}
+
 export async function checkAttachments(list) {
   if (!Array.isArray(list) || !list.length) return []
   if (list.length > MAX_FILES) throw httpError(400, `Up to ${MAX_FILES} files`)
   return Promise.all(list.map(async p => {
     const full = path.resolve(String(p))
     if (path.dirname(full) !== ATTACH_DIR) throw httpError(400, 'Bad attachment')
-    if (!(await fsp.stat(full).catch(() => null))?.isFile()) throw httpError(404, 'Attachment missing')
-    return { path: full, name: path.basename(full).replace(/^[\da-f]{8}-/, ''), image: isImage(full) }
+    const stat = await fsp.stat(full).catch(() => null)
+    if (!stat?.isFile() && !stat?.isDirectory()) throw httpError(404, 'Attachment missing')
+    return { path: full, name: path.basename(full).replace(/^[\da-f]{8}-/, ''), image: stat.isFile() && isImage(full) }
   }))
 }
 
@@ -51,6 +85,6 @@ export async function pruneAttachments() {
   await Promise.all(files.map(async f => {
     const full = path.join(ATTACH_DIR, f)
     const st = await fsp.stat(full).catch(() => null)
-    if (st && now - st.mtimeMs > KEEP_MS) await fsp.rm(full, { force: true })
+    if (st && now - st.mtimeMs > KEEP_MS) await fsp.rm(full, { recursive: true, force: true })
   }))
 }

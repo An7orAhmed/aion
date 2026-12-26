@@ -1,6 +1,8 @@
 import { icon } from '../../shell/ui/icons.js'
 import { esc, api, toast } from '../../shell/ui/core.js'
 
+export const MAX_FILE = 20 * 1024 * 1024
+const MAX_ITEMS = 10
 let seq = 0
 const targets = new Set()
 
@@ -15,8 +17,8 @@ const touchTarget = target => {
 }
 
 export const latestAttachTarget = () => liveTargets().findLast(target => target.field.offsetParent && !target.field.disabled) || null
-export const attachTargetFor = el => {
-  const box = el.closest('.run-panel, .modal, form')
+export const attachTargetFor = (el, within = '.run-panel, .modal, form') => {
+  const box = el.closest(within)
   return box ? liveTargets().find(target => box.contains(target.field)) || null : null
 }
 
@@ -36,7 +38,7 @@ export function bindAttach({ button, list, field, items = [] }) {
   const render = () => {
     list.hidden = !items.length
     list.innerHTML = items.map(i => `<span class="att ${i.busy ? 'busy' : ''}" data-att="${i.id}" title="${esc(i.name)}">
-      ${i.url ? `<img src="${i.url}" alt="">` : icon('file')}<span class="ellipsis">${esc(i.name)}</span>
+      ${i.url ? `<img src="${i.url}" alt="">` : icon(i.folder ? 'folder' : 'file')}<span class="ellipsis">${esc(i.name)}</span>
       <button type="button" class="att-x" data-rm="${i.id}" title="Remove">${icon('x')}</button></span>`).join('')
   }
 
@@ -57,14 +59,55 @@ export function bindAttach({ button, list, field, items = [] }) {
     render()
   }
 
+  const hasRoom = count => {
+    if (items.length + count <= MAX_ITEMS) return true
+    toast(`Up to ${MAX_ITEMS} files, drop a folder for more`, 'bad')
+    return false
+  }
+
   function add(files) {
+    if (!hasRoom(files.length)) return
     for (const file of files) {
+      if (file.size > MAX_FILE) {
+        toast(`${file.name} is over 20 MB`, 'bad')
+        continue
+      }
       const ext = (file.type.split('/')[1] || 'bin').replace('jpeg', 'jpg')
       const item = { id: ++seq, name: file.name || `pasted.${ext}`, url: null, busy: true }
       items.push(item)
       upload(item, file)
     }
     render()
+  }
+
+  async function addFolder(name, files) {
+    if (!hasRoom(1)) return
+    const item = { id: ++seq, name, folder: true, busy: true }
+    items.push(item)
+    render()
+    let skipped = 0
+    try {
+      const { path } = await api('/api/attachments/folder', { method: 'POST', body: { name } })
+      for (const { path: at, file } of files) {
+        const res = await fetch(`/api/attachments/file?folder=${encodeURIComponent(path.split('/').pop())}&path=${encodeURIComponent(at)}`, { method: 'POST', headers: { 'x-aion': '1' }, body: file })
+        if (!res.ok) skipped++
+      }
+      if (skipped === files.length) throw new Error(`${name}: no file could be attached`)
+      if (skipped) toast(`${name}: ${skipped} protected or large files left out`, 'bad')
+      item.path = path
+    } catch (error) {
+      toast(error.message, 'bad')
+      const at = items.indexOf(item)
+      if (at >= 0) items.splice(at, 1)
+    }
+    item.busy = false
+    render()
+  }
+
+  function write(text) {
+    field.value = `${field.value.trimEnd()}${field.value.trim() ? '\n' : ''}${text}`
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.focus()
   }
 
   button.addEventListener('click', () => input.click())
@@ -79,11 +122,11 @@ export function bindAttach({ button, list, field, items = [] }) {
     add(files)
   })
   field.addEventListener('dragover', e => {
-    if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+    if (field.ownerDocument !== document && e.dataTransfer?.types.includes('Files')) e.preventDefault()
   })
   field.addEventListener('drop', e => {
     const files = [...(e.dataTransfer?.files || [])]
-    if (!files.length) return
+    if (field.ownerDocument === document || !files.length) return
     e.preventDefault()
     add(files)
   })
@@ -96,7 +139,7 @@ export function bindAttach({ button, list, field, items = [] }) {
     render()
   })
   render()
-  const target = { field, add, isLive: () => field.isConnected }
+  const target = { field, add, addFolder, write, isLive: () => field.isConnected }
   touchTarget(target)
   field.addEventListener('focus', () => touchTarget(target))
 

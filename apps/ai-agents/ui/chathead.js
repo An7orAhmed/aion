@@ -4,6 +4,7 @@ import { on, state, dot } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
 import { openRunDrawer } from './runs.js'
 import { projectPrefs } from './aiprefs.js'
+import { attachButton, attachList, bindAttach } from './attach.js'
 
 const PC = '~'
 const AUTO = ''
@@ -12,6 +13,8 @@ let getProjects = () => []
 let target = AUTO
 let draft = ''
 let busy = false
+let files = null
+const attached = []
 
 const nameOf = path => path === PC ? 'My PC' : getProjects().find(p => p.path === path)?.name || path.split('/').pop()
 const chatRuns = () => allRuns().filter(r => r.source?.kind === 'chathead').slice(0, 6)
@@ -45,7 +48,9 @@ function panelHtml() {
     <div class="ch-recent">${recentHtml()}</div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
+      ${attachList()}
       <textarea rows="3" placeholder="Ask or give a task">${esc(draft)}</textarea>
+      <div class="ch-tools">${attachButton()}</div>
       <button class="btn primary icon" title="Send (Enter)">${icon('send')}</button>
     </form>
   </div>`
@@ -69,7 +74,7 @@ async function start(project, prompt) {
   const prefs = projectPrefs(project)
   const agent = { agent: prefs.agent, providerId: prefs.providerId || '', model: prefs.model || '', effort: prefs.effort || '', permission: prefs.permission || 'auto' }
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Starting in <b>${esc(nameOf(project))}</b></div>`)
-  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, agents: [agent], source: { kind: 'chathead', label: 'AION' } } }).catch(e => {
+  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, attachments: files.paths(), agents: [agent], source: { kind: 'chathead', label: 'AION' } } }).catch(e => {
     toast(e.message, 'bad')
     return null
   })
@@ -77,6 +82,7 @@ async function start(project, prompt) {
   if (!out) return setStatus('')
   draft = ''
   $('textarea', root).value = ''
+  files.clear()
   setStatus('')
   paintRecent()
   await waitRun(out[0].id)
@@ -92,7 +98,8 @@ function askPick(candidates, prompt) {
 
 async function send() {
   if (busy) return
-  const prompt = $('textarea', root).value.trim()
+  if (files.busy()) return toast('Still uploading', 'bad')
+  const prompt = $('textarea', root).value.trim() || (attached.length ? `Look at the attached files: ${attached.map(item => item.name).join(', ')}` : '')
   if (!prompt) return
   busy = true
   if (target) return start(target, prompt)
@@ -115,6 +122,7 @@ export function mountChatHead(host, projects) {
   root.innerHTML = `${panelHtml()}<button class="ch-fab" data-ch="fab" title="AION">${icon('aion')}</button>`
   host.append(root)
   const ta = $('textarea', root)
+  files = bindAttach({ button: $('.attach-btn', root), list: $('.attach-list', root), field: ta, items: attached })
   ta.addEventListener('input', () => (draft = ta.value))
   ta.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -145,10 +153,11 @@ export function mountChatHead(host, projects) {
   if (state.ui.chatHeadOpen) toggle(true)
 }
 
-export function openChatHead(project = AUTO) {
-  if (!root?.isConnected) return
+export function openChatHead(project = target) {
+  if (!root?.isConnected) return false
   target = project
   toggle(true)
+  return true
 }
 
 on('chatHeadOpen', el => openChatHead(el.dataset.project ?? AUTO))

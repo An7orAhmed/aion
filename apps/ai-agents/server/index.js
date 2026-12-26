@@ -22,7 +22,7 @@ import { routeChat } from './chatroute.js'
 import { searchRegistry, POPULAR, availablePlugins, installPlugin, uninstallPlugin, addMarketplace, updateMarketplaces } from './catalog.js'
 import { engineStatus } from './cacheengine.js'
 import { burn } from './burn.js'
-import { saveAttachment, rawAttachment, pruneAttachments } from './attachments.js'
+import { makeFolder, saveInFolder, saveAttachment, rawAttachment, pruneAttachments } from './attachments.js'
 import { askAI } from './askai.js'
 
 export function routes(route) {
@@ -102,6 +102,8 @@ export function routes(route) {
   route('POST', '/api/runs/:id/config', ({ params, body }) => configureRun(params.id, body))
   route('POST', '/api/runs/:id/answer', ({ params, body }) => answerRun(params.id, body))
   route('POST', '/api/attachments', ({ body }) => saveAttachment(body), { maxBody: BIG_BODY })
+  route('POST', '/api/attachments/folder', ({ body }) => makeFolder(body))
+  route('POST', '/api/attachments/file', ({ req, query }) => saveInFolder(req, query.get('folder'), query.get('path')), { rawBody: true })
   route('GET', '/api/attachments/raw', async ({ query }) => ({ __raw: await rawAttachment(query.get('path')) }))
   route('POST', '/api/runs/:id/stop', ({ params }) => stopRun(params.id))
   route('DELETE', '/api/runs/:id', ({ params }) => deleteRun(params.id))

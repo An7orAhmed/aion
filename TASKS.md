@@ -530,6 +530,12 @@
 - [ ] Try the serial, phone, Daraz and Kaggle tools with real hardware and accounts
 - [ ] Remove idle Circuit, Business and Kaggle code from memory, they stay until a restart
 
+## Drop anything
+- [x] Drop files, folders, links and Media tiles on a chat, a project or empty space
+- [x] Ask AION or Copy here on a project
+- [x] Attach files in the AION chat bubble
+- [ ] Drop on the whole chat in its own browser window
+
 ## Next: safe work
 - [ ] Checkpoint and undo per AI run
 - [ ] Check gate: build, test, ERC or DRC before "done"

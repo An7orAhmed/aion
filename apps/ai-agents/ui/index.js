@@ -7,6 +7,7 @@ import './insights.js'
 import './tracker.js'
 import { openRunDrawer } from './runs.js'
 import './pages.js'
+import './drop.js'
 
 pageOptions.insights = { refreshOn: ['sessions'] }
 pageOptions.tracker = { refreshOn: ['sessions', 'tracker'] }

@@ -317,11 +317,19 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 
 New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, then `node bin/check.js`.
 
+## Phase 24: drop anything
+
+| Area | How |
+|---|---|
+| 🎯 Zones | `apps/ai-agents/ui/drop.js` listens on the window. `zoneAt()` picks chat, project or new chat. A part that handles its own drop calls `preventDefault()` in `dragover`, like Media and Painter |
+| 📁 Folders | Copied to `~/.aion/attachments/<id>-<name>/`, up to 300 files and 100 MB for a chat, 2000 files and 2 GB for a project. Protected files, `node_modules` and `.git` stay out |
+| 🪟 Own windows | A chat in its own browser window takes files on the text box only |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 24 Safe work | Checkpoint and undo per AI run, check gate after a run, chat limits with a short handoff, budget stop |
-| 25 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 26 Memory and time | Search in run logs, scheduler for tools and AI runs |
-| 27 More apps | Deploy, uptime over time, Keychain vault |
+| 25 Safe work | Checkpoint and undo per AI run, check gate after a run, chat limits with a short handoff, budget stop |
+| 26 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 27 Memory and time | Search in run logs, scheduler for tools and AI runs |
+| 28 More apps | Deploy, uptime over time, Keychain vault |

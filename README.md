@@ -9,6 +9,7 @@
 ## What it does
 
 - **AION chat**: ask or give a task, AION picks the project and starts working. Claude Code, Codex or Antigravity runs behind it, and you can switch in the middle of a chat.
+- **Drop anything**: files, folders and links on a chat, a project or empty space.
 - **Home canvas**: your computer in the middle, projects around it. Pan, zoom, drag cards, and save named layouts.
 - **Notepad**: quick notes and project Markdown files with live preview.
 - **Project panel**: run dev commands, browse and edit files, Git, logs, AI runs, tasks and disk cleanup.
