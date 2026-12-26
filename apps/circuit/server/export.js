@@ -8,6 +8,8 @@ import { partBox, holeSize } from '../shared/edit.js'
 import { strokeText, strokeWidth } from '../shared/strokefont.js'
 import { SILK_WIDTH, LABEL_SIZE, JUNCTION_RADIUS, junctionsOf, noteSize, partLabels, pinLabels, plainText, showsPinNames } from '../shared/labels.js'
 import { groupParts } from '../shared/bom.js'
+import { isPad, silkRef } from '../shared/pads.js'
+import { moveOutline } from '../shared/outline.js'
 import { FRAME_INSET, TITLE_CELLS, TITLE_HEIGHT, TITLE_TEXT, shifted, sheetSize, splitSheets } from '../shared/sheets.js'
 import { fanoutZones } from '../shared/fanout.js'
 
@@ -54,7 +56,7 @@ function movedBoard(pcb, dx, dy) {
   })
   return {
     ...pcb,
-    outline: at({ x: 0, y: 0, ...pcb.outline }),
+    outline: moveOutline(pcb.outline, dx, dy),
     parts: pcb.parts.map(at),
     tracks: pcb.tracks.map(track => ({ ...track, points: line(track.points) })),
     vias: pcb.vias.map(at),
@@ -175,7 +177,7 @@ function gerberFiles(pcb, name) {
     const write = (text, x, y, size) => strokeText(plainText(text), x, y, size, { flip: side === 'B' }).forEach(points => out.draw(circle(strokeWidth(size)), points))
     for (const part of pcb.parts) if ((part.side === 'B' ? 'B' : 'F') === side) {
       const { size, ref } = partLabels(pcb, part)
-      write(part.ref, part.x + ref[0], part.y + ref[1], size)
+      write(silkRef(part), part.x + ref[0], part.y + ref[1], size)
     }
     for (const note of pcb.texts || []) if ((String(note.layer || '').startsWith('B') ? 'B' : 'F') === side) write(note.text, note.x, note.y, noteSize(pcb, note))
     files[`${name}-${suffix}`] = out.text()
@@ -199,12 +201,12 @@ function gerberFiles(pcb, name) {
 
 function bomFiles(parts, name) {
   return {
-    [`${name}-bom.csv`]: csv([['Refs', 'Qty', 'Value', 'Footprint', 'LCSC'], ...groupParts(parts).map(group => [group.refs.join(' '), group.refs.length, group.value, group.footprint, group.lcsc])])
+    [`${name}-bom.csv`]: csv([['Refs', 'Qty', 'Value', 'Footprint', 'LCSC'], ...groupParts(parts.filter(part => !isPad(part))).map(group => [group.refs.join(' '), group.refs.length, group.value, group.footprint, group.lcsc])])
   }
 }
 
 function positionFile(pcb, name) {
-  return { [`${name}-pos.csv`]: csv([['Ref', 'Value', 'Package', 'PosX', 'PosY', 'Rot', 'Side'], ...pcb.parts.map(part => [part.ref, part.value, part.footprint, n(part.x), n(-part.y), part.rot || 0, part.side === 'B' ? 'bottom' : 'top'])]) }
+  return { [`${name}-pos.csv`]: csv([['Ref', 'Value', 'Package', 'PosX', 'PosY', 'Rot', 'Side'], ...pcb.parts.filter(part => !isPad(part)).map(part => [part.ref, part.value, part.footprint, n(part.x), n(-part.y), part.rot || 0, part.side === 'B' ? 'bottom' : 'top'])]) }
 }
 
 function netlistFile(parts, nets, name, footprints) {
@@ -257,7 +259,7 @@ function footprintBody(def, back, angle, padNet = () => '') {
   ]
 }
 
-const footprintAttr = def => `    (attr ${def?.pads?.some(pad => pad.drill) ? 'through_hole' : 'smd'})`
+const footprintAttr = (def, id) => `    (attr ${def?.pads?.some(pad => pad.drill) ? 'through_hole' : 'smd'}${isPad({ footprint: id }) ? ' board_only exclude_from_pos_files exclude_from_bom' : ''})`
 
 function footprintLibrary(pcb, footprints) {
   const files = {}
@@ -266,7 +268,7 @@ function footprintLibrary(pcb, footprints) {
     if (!def) continue
     const base = libId.slice(PROJECT_LIB.length + 1)
     const text = (kind, value, layer) => `    (fp_text ${kind} ${q(value)} (at 0 0 0) (layer "${layer}") (effects (font (size 0.8 0.8) (thickness 0.12))))`
-    files[`${PROJECT_LIB}.pretty/${base}.kicad_mod`] = [`(footprint ${q(base)} (version 20221018) (generator "aion") (layer "F.Cu")`, footprintAttr(def), text('reference', 'REF**', 'F.SilkS'), text('value', base, 'F.Fab'), ...footprintBody(def, false, 0), ')'].join('\n') + '\n'
+    files[`${PROJECT_LIB}.pretty/${base}.kicad_mod`] = [`(footprint ${q(base)} (version 20221018) (generator "aion") (layer "F.Cu")`, footprintAttr(def, id), text('reference', 'REF**', 'F.SilkS'), text('value', base, 'F.Fab'), ...footprintBody(def, false, 0), ')'].join('\n') + '\n'
   }
   files['fp-lib-table'] = libTable('fp', `${PROJECT_LIB}.pretty`)
   return files
@@ -336,8 +338,8 @@ function kicadPcb(board, name, sch, footprints) {
     const lcsc = part.lcsc || symbols.get(part.ref)?.lcsc
     if (lcsc) out.push(`    (property "LCSC" ${q(lcsc)})`)
     if (symbols.has(part.ref)) out.push(`    (path "${sheetPaths.get(symbols.get(part.ref).id) || ''}/${uuidOf(name, 'symbol', symbols.get(part.ref).id)}")`)
-    out.push(footprintAttr(def))
-    out.push(`    (fp_text reference ${q(part.ref)} (at ${place(refAt)} 0) (layer "${side}.SilkS") (effects ${silkFont(part.ref, size)}${mirror}))`)
+    out.push(footprintAttr(def, part.footprint))
+    out.push(`    (fp_text reference ${q(part.ref)} (at ${place(refAt)} 0) (layer "${side}.SilkS")${isPad(part) ? ' hide' : ''} (effects ${silkFont(part.ref, size)}${mirror}))`)
     out.push(`    (fp_text value ${q(part.value)} (at 0 0 0) (layer "${side}.Fab") hide (effects ${silkFont(part.value, size)}${mirror}))`)
     out.push(...footprintBody(def, back, angle, pad => {
       const net = netOf.get(`${part.ref}.${pad.num}`)

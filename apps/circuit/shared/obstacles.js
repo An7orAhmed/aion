@@ -16,8 +16,8 @@ export function createObstacles(pcb, pads, clearance) {
   const buckets = layerNames.map(() => new Map())
   const byOwner = new Map()
   const clearances = new Map()
-  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = pcb.outline || {}
-  const inset = Math.max(radius, ...notches.map(notch => notch.depth))
+  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [], points } = pcb.outline || {}
+  const inset = points ? Infinity : Math.max(radius, ...notches.map(notch => notch.depth))
   const probe = outlineProbe(pcb.outline)
   const probed = new Map()
   const edgeDistance = (px, py) => {

@@ -19,6 +19,8 @@ import { startTask } from './background.js'
 import { createPcb3DView } from './view3d.js'
 import { createCaseView } from '../../enclosure/ui/view.js'
 import { setPartDetails } from '../shared/bom.js'
+import { PAD_DEFAULT, PAD_KINDS, PAD_PRESETS, PAD_SHAPES, bindPadNets, isPad, padDef, padId, padProblem, padSpec, silkRef } from '../shared/pads.js'
+import { OUTLINE, cornersOf, dragCorner, isPlainOutline, moveOutline, outlineProblem, resizeOutline, shapeOutline } from '../shared/outline.js'
 import { openBom } from './bom.js'
 import { openPdfExport } from './pdfexport.js'
 import { openExportDialog } from './exportdialog.js'
@@ -51,6 +53,8 @@ const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warning
 const FOCUS_WIDTH = { sch: 90, pcb: 26 }
 const MAX_MARKS = 150
 const FOLLOW_KEY = 'design-follow-width'
+const PAD_KEY = 'design-pad'
+const padIcon = ({ kind, shape }) => `pad${kind === 'tht' ? 'Tht' : 'Smd'}${shape[0].toUpperCase()}${shape.slice(1)}`
 const TIDY_TASKS = ['clean', 'align', 'polish', 'wire']
 const COARSE = { mm: 2, th: 0 }
 let unit = UNITS.includes(localStorage.getItem(UNIT_KEY)) ? localStorage.getItem(UNIT_KEY) : 'mm'
@@ -73,9 +77,9 @@ const paneTag = pane => {
 const STYLE_LABELS = { curved: ['trackCurved', 'Curved'], straight: ['trackStraight', '45°'], mixed: ['trackMixed', 'Mixed'] }
 const TOOLS = {
   sch: [['select', 'pointer', 'Select (V)'], ['part', 'partAdd', 'Add part (A)'], ['wire', 'wire', 'Wire (W)'], ['label', 'netLabel', 'Net label (L)'], ['text', 'textNote', 'Text note (N)'], ['measure', 'ruler', 'Measure (D)']],
-  pcb: [['select', 'pointer', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['zone', 'pcbZone', 'Copper zone (Z)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
+  pcb: [['select', 'pointer', 'Select (V)'], ['part', 'partAdd', 'Add footprint (A)'], ['track', 'pcbTrack', 'Track (T)'], ['via', 'pcbVia', 'Via (X)'], ['pad', 'pcbPad', 'Pad (P), hold to set the size'], ['zone', 'pcbZone', 'Copper zone (Z)'], ['text', 'textNote', 'Silkscreen text (N)'], ['measure', 'ruler', 'Measure (D)']]
 }
-const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', z: 'zone', n: 'text', d: 'measure' }
+const KEYS = { v: 'select', a: 'part', w: 'wire', l: 'label', t: 'track', x: 'via', p: 'pad', z: 'zone', n: 'text', d: 'measure' }
 
 let views = []
 let active = null
@@ -95,7 +99,7 @@ let compareProject = ''
 const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire', 'Select connected wire'], ['Double-click track', 'Start a track with its width'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
-  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['Drag zone corner or edge', 'Reshape, right click for settings'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
+  ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['P', 'Pad, hold the button for a custom size (PCB)'], ['Drag zone or board edge', 'Move, dots reshape, right click for settings'], ['Alt + drag board corner', 'Move one corner freely'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
   ['Checks', [['K', 'Run ERC or DRC'], ['[ ]', 'Previous, next issue']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
@@ -843,11 +847,9 @@ function createView(host, project, file) {
       }
     }
     if (kind === 'pcb') {
-      const ox = Number.isFinite(d.outline?.x) ? d.outline.x : 0
-      const oy = Number.isFinite(d.outline?.y) ? d.outline.y : 0
-      const ow = d.outline?.w || 50
-      const oh = d.outline?.h || 40
-      const boardPath = ringsSvgPath([outlinePolygon({ ...d.outline, x: ox, y: oy, w: ow, h: oh })])
+      const outline = view.zoneEdit?.outline || d.outline
+      const { x: ox, y: oy, w: ow, h: oh } = outline
+      const boardPath = boardOutline(outline)
       out.push(`<path class="cv-substrate" d="${boardPath}"/><rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`)
       if (!isMoving()) shownPours = computeAllPours(d, bstate.pads, { step: 0.25 })
       for (const p of [...shownPours].sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))) {
@@ -856,7 +858,7 @@ function createView(host, project, file) {
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
         out.push(`<path class="cv-pour-fill ${layerClass(p.pour.layer)} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
       }
-      out.push(`<path class="cv-outline" d="${boardPath}"/>`)
+      out.push(`<g data-id="${OUTLINE}" class="${classes({ id: OUTLINE }, 'cv-edge')}"><path class="cv-outline" d="${boardPath}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${boardPath}"/></g>`)
       const pourList = normalizePours(d)
       const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${p.layer}(${p.net})`).join(' + ')}` : ''
       out.push(textSvg(ox + ow / 2, oy - 1.2, `${ow} × ${oh} mm${pourLabel}`, 1.2, 'cv-dim'))
@@ -895,7 +897,7 @@ function createView(host, project, file) {
       const [minX, minY, maxX, maxY] = box
       const hit = `<rect class="cv-hit" x="${round(minX)}" y="${round(minY)}" width="${round(maxX - minX)}" height="${round(maxY - minY)}"/>`
       const { size, ref: refOff, value: valOff } = partLabels(d, part, box)
-      const refEl = `<text class="cv-text cv-plabel" data-part="${part.id}" data-label="ref" data-ox="${refOff[0]}" data-oy="${refOff[1]}" x="${round(part.x + refOff[0])}" y="${round(part.y + refOff[1])}" font-size="${size}">${esc(part.ref)}</text>`
+      const refEl = `<text class="cv-text cv-plabel" data-part="${part.id}" data-label="ref" data-ox="${refOff[0]}" data-oy="${refOff[1]}" x="${round(part.x + refOff[0])}" y="${round(part.y + refOff[1])}" font-size="${size}">${esc(kind === 'pcb' ? silkRef(part) : part.ref)}</text>`
       const valEl = kind === 'sch' && part.value ? `<text class="cv-value cv-plabel" data-part="${part.id}" data-label="val" data-ox="${valOff[0]}" data-oy="${valOff[1]}" x="${round(part.x + valOff[0])}" y="${round(part.y + valOff[1])}" font-size="${size}">${esc(part.value)}</text>` : ''
       const sideDim = kind === 'pcb' && !pins.some(p => p.drill) && ((part.side === 'B') !== (view.layer === 'B.Cu')) ? 'dim' : ''
       out.push(`<g data-id="${part.id}" class="${classes(part, `cv-part ${part.side === 'B' ? 'back' : ''} ${sideDim}`)}">${hit}${body.join('')}${refEl}${valEl}${def ? '' : textSvg(part.x, part.y, '?', 3)}</g>`)
@@ -915,15 +917,17 @@ function createView(host, project, file) {
       out.push(`<g class="cv-diff-art">${diff.map(row => view.diffHidden.has(row.type) ? '' : diffArt(row, view.base, d)).join('')}</g>`)
       if (diff.includes(view.diffFocus)) out.push(`<circle class="cv-diff-focus" cx="${view.diffFocus.at[0]}" cy="${view.diffFocus.at[1]}" r="3"/>`)
     }
+    const cornerHandles = points => points.map((corner, index) => {
+      const next = points[(index + 1) % points.length]
+      return `<circle class="cv-zmid" data-zedge="${index}" cx="${round((corner[0] + next[0]) / 2)}" cy="${round((corner[1] + next[1]) / 2)}" r="0.6"/><circle class="cv-zcorner" data-zcorner="${index}" cx="${corner[0]}" cy="${corner[1]}" r="0.8"/>`
+    }).join('')
     for (const zone of kind === 'pcb' ? zonesOf(d) : []) {
       const points = view.zoneEdit?.id === zone.id ? view.zoneEdit.points : zone.points
       const path = `${pathData(points)}Z`
-      const handles = view.selected.has(zone.id) && view.tool === 'select' ? points.map((corner, index) => {
-        const next = points[(index + 1) % points.length]
-        return `<circle class="cv-zmid" data-zedge="${index}" cx="${round((corner[0] + next[0]) / 2)}" cy="${round((corner[1] + next[1]) / 2)}" r="0.6"/><circle class="cv-zcorner" data-zcorner="${index}" cx="${corner[0]}" cy="${corner[1]}" r="0.8"/>`
-      }).join('') : ''
+      const handles = view.selected.has(zone.id) && view.tool === 'select' ? cornerHandles(points) : ''
       out.push(`<g data-id="${zone.id}" class="${classes(zone, 'cv-zone')} ${layerClass(zone.layer)} ${zone.layer !== view.layer && !view.selected.has(zone.id) ? 'dim' : ''}"><path d="${path}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${path}"/>${handles}</g>`)
     }
+    if (kind === 'pcb' && view.selected.has(OUTLINE) && view.tool === 'select') out.push(`<g data-id="${OUTLINE}" class="cv-edge sel">${cornerHandles(view.zoneEdit?.corners || cornersOf(view.zoneEdit?.outline || d.outline))}</g>`)
     if (view.zoneDraft) {
       const points = [...view.zoneDraft, view.raw]
       out.push(`<path class="cv-zdraft" d="${pathData(points)}Z"/><circle class="cv-zcorner" cx="${points[0][0]}" cy="${points[0][1]}" r="0.8"/>`)
@@ -945,10 +949,11 @@ function createView(host, project, file) {
       out.push(`<circle class="cv-snap" cx="${view.snapPin.x}" cy="${view.snapPin.y}" r="${kind === 'sch' ? 0.9 : 0.7}"/>`)
     }
     if (view.pending && view.inside) {
-      const ghost = { x: view.raw[0], y: view.raw[1], rot: view.pending.rot, mirror: view.pending.mirror }
+      const ghost = { x: view.raw[0], y: view.raw[1], rot: view.pending.rot, mirror: view.pending.mirror, side: view.pending.isPad && view.layer === 'B.Cu' ? 'B' : 'F' }
       const { def } = view.pending
       out.push(`<g class="cv-part ghost">${def.draw.map(shape => shapeSvg(ghost, shape)).join('')}${(def.pads || def.pins).map(pin => {
         const [x, y] = transform(ghost, pin.x, pin.y)
+        if (view.pending.isPad) return padShapeSvg(ghost, { ...pin, x, y })
         return `<circle class="cv-pin" cx="${x}" cy="${y}" r="0.4"/>`
       }).join('')}</g>`)
     }
@@ -1072,6 +1077,7 @@ function createView(host, project, file) {
     if (view.undo.length > HISTORY) view.undo.shift()
     view.redo = []
     mutate(view.design)
+    if (kind === 'pcb') bindPadNets(view.design)
     keepMine(before, mine)
     invalidateState()
     view.dirty = true
@@ -1250,6 +1256,128 @@ function createView(host, project, file) {
       return render()
     }
     change(design => updateZone(design, id, { points: corners }))
+  }
+
+  const reshapeOutline = corners => {
+    const problem = outlineProblem(cleanCorners(corners))
+    if (problem) {
+      toast(problem, 'warn')
+      return render()
+    }
+    change(design => { design.outline = shapeOutline(design.outline, corners) })
+  }
+
+  const dragOutline = (dx, dy, isFree) => {
+    const { outline, corners, corner } = drag
+    if (corner === null) return { outline: moveOutline(outline, dx, dy) }
+    const moved = dragCorner(corners, corner, view.raw, isPlainOutline(outline) && corners.length === 4 && !isFree)
+    const { notches, ...rest } = outline
+    const xs = moved.map(([x]) => x)
+    const ys = moved.map(([, y]) => y)
+    const [x, y] = [Math.min(...xs), Math.min(...ys)]
+    return { corners: moved, outline: { ...rest, x, y, w: round(Math.max(...xs) - x), h: round(Math.max(...ys) - y), points: moved } }
+  }
+
+  const askOutline = () => {
+    const { outline } = view.design
+    const field = (id, label, value) => `<div class="field" style="flex:1"><label for="${id}">${label}</label><input class="input mono" id="${id}" value="${size(value)}" autocomplete="off" data-nodraft></div>`
+    const m = modal('Board outline', `<div class="row" style="gap:8px">${field('cvw', 'Width', outline.w)}${field('cvh', 'Height', outline.h)}${field('cvr', 'Corner radius', outline.radius ?? 0.8)}</div>`, `<button class="btn primary" id="ok" aria-label="Save outline">${icon('check')}</button>`)
+    const read = id => parseLength($(id, m).value, unit) ?? NaN
+    $('#ok', m).addEventListener('click', () => {
+      const same = (id, value) => $(id, m).value === size(value) ? value : read(id)
+      const radius = same('#cvr', outline.radius ?? 0.8)
+      try {
+        const next = resizeOutline(outline, same('#cvw', outline.w), same('#cvh', outline.h), radius === 0.8 && outline.radius === undefined ? undefined : radius)
+        change(design => { design.outline = next })
+        closeLayer()
+        view.tool = 'select'
+        select([OUTLINE])
+      } catch (error) {
+        toast(error.message, 'warn')
+      }
+    })
+  }
+
+  const savedPad = () => {
+    try {
+      const spec = JSON.parse(localStorage.getItem(PAD_KEY))
+      return padSpec(padId(spec)) ? spec : PAD_DEFAULT
+    } catch {
+      return PAD_DEFAULT
+    }
+  }
+  const padLabel = ({ shape, w, h, drill }) => `${shape === 'circle' ? `Ø${size(w)}` : `${size(w)} × ${size(h)}`}${drill ? ` · ${size(drill)} hole` : ''}`
+  const usePad = (spec = savedPad(), net = spec.net || '') => {
+    localStorage.setItem(PAD_KEY, JSON.stringify({ ...spec, net: '' }))
+    const id = padId(spec)
+    view.draft = view.zoneDraft = null
+    view.tool = 'pad'
+    view.pending = { id, def: padDef(id), rot: view.pending?.isPad ? view.pending.rot : 0, isPad: true, net }
+    render()
+    svg.focus()
+  }
+  const pickPad = anchor => {
+    usePad()
+    const current = padId(savedPad())
+    const { right, top } = anchor.getBoundingClientRect()
+    const rows = kindName => PAD_PRESETS.filter(spec => spec.kind === kindName).map(spec => ({ icon: padIcon(spec), label: padLabel(spec), on: padId(spec) === current, fn: () => usePad(spec) }))
+    showCtx(right + 6, top, [...rows('tht'), '-', ...rows('smd'), '-', { icon: 'pencil', label: 'Custom size', hint: 'hold', fn: () => askPad() }])
+  }
+  const askPad = (part = null) => {
+    const spec = { ...PAD_DEFAULT, ...(part ? padSpec(part.footprint) : savedPad()) }
+    const net = part ? part.net || '' : view.pending?.net || ''
+    const options = (names, value) => Object.entries(names).map(([id, label]) => `<option value="${id}" ${id === value ? 'selected' : ''}>${label}</option>`).join('')
+    const length = (id, value) => `<div class="field" style="flex:1" data-row="${id}"><label for="cvp${id}"></label><input class="input mono" id="cvp${id}" value="${size(value)}" placeholder="1.8mm, 70th" autocomplete="off" data-nodraft></div>`
+    const m = modal(part ? part.ref : 'Pad', `
+      <div class="cv-prev-box cv-pad-preview"></div>
+      <div class="row" style="gap:8px">
+        <div class="field" style="flex:1"><label for="cvpk">Type</label><select class="input" id="cvpk">${options(PAD_KINDS, spec.kind)}</select></div>
+        <div class="field" style="flex:1"><label for="cvps">Shape</label><select class="input" id="cvps">${options(PAD_SHAPES, spec.shape)}</select></div>
+        <div class="field" style="flex:1"><label for="cvpn">Net</label><input class="input mono" id="cvpn" value="${esc(net)}" placeholder="${part ? 'None' : 'Auto'}" list="cvpns" autocomplete="off" data-nodraft><datalist id="cvpns">${Object.keys(view.design.nets || {}).map(name => `<option value="${esc(name)}">`).join('')}</datalist></div>
+      </div>
+      <div class="row" style="gap:8px">${length('w', spec.w)}${length('h', spec.h)}${length('d', spec.drill)}</div>
+      <div class="small" style="color:var(--bad)" data-problem></div>`, `<button class="btn primary" id="ok" aria-label="${part ? 'Save pad' : 'Place pad'}">${icon('check')}</button>`)
+    const exact = { w: spec.w, h: spec.h, d: spec.drill }
+    const typed = id => $(`#cvp${id}`, m).value === size(exact[id]) ? exact[id] : parseLength($(`#cvp${id}`, m).value, unit) ?? NaN
+    const read = () => {
+      const [kindName, shape, w] = [$('#cvpk', m).value, $('#cvps', m).value, typed('w')]
+      return { kind: kindName, shape, w, h: shape === 'circle' ? w : typed('h'), ...(kindName === 'tht' && { drill: typed('d') }) }
+    }
+    const show = () => {
+      const now = read()
+      const problem = padProblem(now)
+      const isRound = now.shape === 'circle'
+      const label = (id, text) => { $(`[data-row="${id}"] label`, m).textContent = text }
+      label('w', isRound ? 'Outer Ø' : 'Width')
+      label('h', 'Height')
+      label('d', 'Hole Ø')
+      $('[data-row="h"]', m).hidden = isRound
+      $('[data-row="d"]', m).hidden = now.kind === 'smd'
+      $('[data-problem]', m).textContent = problem
+      $('#ok', m).disabled = Boolean(problem)
+      if (!problem) $('.cv-pad-preview', m).innerHTML = previewSvg(padDef(padId(now)), 'pcb')
+    }
+    const submit = () => {
+      const now = read()
+      if (padProblem(now)) return
+      const name = $('#cvpn', m).value.trim()
+      closeLayer()
+      if (!part) return usePad(now, name)
+      const id = padId(now)
+      change(design => {
+        design.defs[id] = padDef(id)
+        for (const item of design.parts) if (isPad(item) && (item.id === part.id || view.selected.has(item.id))) {
+          item.footprint = id
+          if (name !== net) item.net = name
+        }
+      })
+    }
+    m.addEventListener('input', show)
+    m.addEventListener('keydown', event => event.key === 'Enter' && event.target.matches('input') && submit())
+    $('#ok', m).addEventListener('click', submit)
+    show()
+    $('#cvpw', m).focus()
+    $('#cvpw', m).select()
   }
 
   const lineHit = point => {
@@ -1471,6 +1599,7 @@ function createView(host, project, file) {
   function editPart() {
     const part = view.design.parts.find(item => view.selected.has(item.id))
     if (!part) return
+    if (kind === 'pcb' && isPad(part)) return askPad(part)
     const m = modal(part.ref, `
       <div class="field"><label>Ref</label><input class="input mono" id="cvref" value="${esc(part.ref)}" data-nodraft></div>
       <div class="field"><label>Value</label><input class="input mono" id="cvval" value="${esc(part.value)}" data-nodraft></div>
@@ -1624,6 +1753,7 @@ function createView(host, project, file) {
       return select(f.prevSel)
     }
     if (f.rubber) fitMoved(view.design, f.base, f.keys)
+    if (kind === 'pcb') bindPadNets(view.design)
     keepMine(f.before, touchesCopper(f.keys))
     invalidateState()
     view.undo.push(f.before)
@@ -1738,6 +1868,7 @@ function createView(host, project, file) {
     }
     const zone = zoneById(d, id)
     if (zone) return askZone(zone.points, zone)
+    if (id === OUTLINE) return askOutline()
     const line = lineAt(id)
     if (!line || kind !== 'pcb') return
     const tracks = d.tracks.filter(t => view.selected.has(t.id) || selectedSegs(view.selected, t).length)
@@ -1778,7 +1909,7 @@ function createView(host, project, file) {
     view.grid = value
     render()
   })
-  const holds = { width: typeWidth, grid: typeGrid }
+  const holds = { width: typeWidth, grid: typeGrid, pad: () => askPad() }
 
   const cycleStyle = () => {
     const nets = selectedNets()
@@ -2007,15 +2138,7 @@ function createView(host, project, file) {
         toast(`${PROFILES[profile].label} rules on`)
       })
     },
-    outline: () => {
-      const m = modal('Board size (mm)', `<div class="row" style="gap:8px"><input class="input mono" id="cvw" type="number" value="${view.design.outline.w}" data-nodraft><input class="input mono" id="cvh" type="number" value="${view.design.outline.h}" data-nodraft></div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
-      $('#ok', m).addEventListener('click', () => {
-        const w = Number($('#cvw', m).value)
-        const h = Number($('#cvh', m).value)
-        if (w > 0 && h > 0) change(design => Object.assign(design.outline, { w, h }))
-        closeLayer()
-      })
-    },
+    outline: () => askOutline(),
     export: async () => {
       await Promise.all(views.map(other => other.flush()))
       openExportDialog({
@@ -2050,6 +2173,7 @@ function createView(host, project, file) {
       view.tool = tool.dataset.tool
       view.draft = view.zoneDraft = view.pending = null
       if (view.tool === 'part') pickPart()
+      if (view.tool === 'pad') return pickPad(tool)
       return render()
     }
     const clearnet = event.target.closest('[data-clearnet]')
@@ -2068,7 +2192,8 @@ function createView(host, project, file) {
   host.addEventListener('pointerdown', event => {
     release()
     held = false
-    const type = holds[event.target.closest('[data-do]')?.dataset.do]
+    const button = event.target.closest('[data-do], [data-tool]')
+    const type = holds[button?.dataset.do || button?.dataset.tool]
     if (!type || event.button !== 0 || !view.design) return
     holdTimer = setTimeout(() => {
       held = true
@@ -2123,6 +2248,12 @@ function createView(host, project, file) {
       view.design = structuredClone(before)
       const added = addPart(view.design, view.pending.def, view.pending.id, { x, y, rot: view.pending.rot })
       if (view.pending.mirror) added.mirror = true
+      if (view.pending.isPad) {
+        const isThrough = view.pending.def.pads[0].drill
+        const layers = isThrough ? [view.layer, ...trackLayers(before)] : [view.layer === 'B.Cu' ? 'B.Cu' : 'F.Cu']
+        Object.assign(added, { x, y, side: view.layer === 'B.Cu' ? 'B' : 'F', net: view.pending.net || layers.map(layer => netAt(before, [x, y], layer)).find(Boolean) || '' })
+        bindPadNets(view.design)
+      }
       const placed = view.design
       const refused = !event.altKey && isBlocked(before, [added.id])
       view.design = before
@@ -2155,6 +2286,16 @@ function createView(host, project, file) {
       if (zedge !== undefined) points.splice(Number(zedge) + 1, 0, snapped(point))
       const corner = zcorner !== undefined ? Number(zcorner) : zedge !== undefined ? Number(zedge) + 1 : null
       drag = { zone: zone.id, start: snapped(point), corner, points }
+      return
+    }
+    if (event.target.closest('.cv-edge') && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
+      const { zcorner, zedge } = event.target.dataset
+      const { outline } = view.design
+      if (!view.selected.has(OUTLINE)) select([OUTLINE])
+      const corners = cornersOf(outline)
+      if (zedge !== undefined) corners.splice(Number(zedge) + 1, 0, [...snapped(point), outline.radius ?? 0.8])
+      const corner = zcorner !== undefined ? Number(zcorner) : zedge !== undefined ? Number(zedge) + 1 : null
+      drag = { edge: true, start: snapped(point), corner, corners, outline }
       return
     }
     const plabel = event.target.closest('.cv-plabel')
@@ -2199,6 +2340,12 @@ function createView(host, project, file) {
     }
     updateCoords()
     if (view.float) return floatMove()
+    if (drag?.edge) {
+      const [dx, dy] = [round(view.raw[0] - drag.start[0]), round(view.raw[1] - drag.start[1])]
+      if (!view.zoneEdit && !dx && !dy) return
+      view.zoneEdit = dragOutline(dx, dy, event.altKey)
+      return render()
+    }
     if (drag?.zone) {
       const [dx, dy] = [round(view.raw[0] - drag.start[0]), round(view.raw[1] - drag.start[1])]
       if (!view.zoneEdit && !dx && !dy) return
@@ -2253,6 +2400,13 @@ function createView(host, project, file) {
   })
 
   svg.addEventListener('pointerup', event => {
+    if (drag?.edge) {
+      const edited = view.zoneEdit
+      drag = view.zoneEdit = null
+      if (edited?.corners) reshapeOutline(edited.corners)
+      else if (edited) change(design => { design.outline = edited.outline })
+      return
+    }
     if (drag?.zone) {
       const edited = view.zoneEdit
       drag = view.zoneEdit = null
@@ -2337,6 +2491,13 @@ function createView(host, project, file) {
         items.push({ icon: 'pencil', label: 'Zone settings (E)', fn: () => askZone(zone.points, zone) })
         if (corner !== undefined && zone.points.length > 3) items.push({ icon: 'trash', label: 'Remove corner', fn: () => reshapeZone(id, zone.points.filter((_, index) => index !== Number(corner))) })
         items.push({ icon: 'branch', label: `Highlight net ${zone.net}`, fn: () => setActiveNet(zone.net) })
+      } else if (id === OUTLINE) {
+        const corners = cornersOf(d.outline)
+        items.push({ icon: 'pencil', label: 'Board size (E)', fn: askOutline })
+        if (corner !== undefined && corners.length > 3) items.push({ icon: 'trash', label: 'Remove corner', fn: () => reshapeOutline(corners.filter((_, index) => index !== Number(corner))) })
+        if (!isPlainOutline(d.outline)) items.push({ icon: 'pcbOutline', label: 'Make rectangle', fn: () => change(design => { const { points, notches, ...rest } = design.outline; design.outline = rest }) })
+        items.push({ icon: 'swap', label: 'Move (M)', fn: () => moveSel(false) })
+        return showCtx(event.clientX, event.clientY, items)
       } else if (note) {
         items.push({ icon: 'pencil', label: 'Edit text (E)', fn: () => askText([note.x, note.y], note) })
       } else if (label) {
@@ -2501,6 +2662,7 @@ function createView(host, project, file) {
     view.tool = tool
     view.draft = view.zoneDraft = view.pending = null
     if (tool === 'part') pickPart()
+    if (tool === 'pad') return usePad()
     render()
   }
   view.load = load

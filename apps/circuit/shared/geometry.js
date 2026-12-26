@@ -314,8 +314,9 @@ export function solidPolygons(rings) {
   return items.filter(item => !item.isHole).map(({ ring, holes }) => holes.sort((a, b) => leftmost(a) - leftmost(b)).reduce(bridgeHole, ring))
 }
 
-export function outlinePolygon(outline = {}, segs = 10) {
-  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = outline
+export function outlineVertices(outline = {}) {
+  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [], points } = outline
+  if (points) return points.map(([px, py, own = radius]) => [px, py, own])
   const place = {
     top: (along, inward) => [x + along, y + inward],
     right: (along, inward) => [x + w - inward, y + along],
@@ -336,15 +337,31 @@ export function outlinePolygon(outline = {}, segs = 10) {
       vertices.push([...place[side](first, 0), mouth], [...place[side](first, cut.depth), inner], [...place[side](last, cut.depth), inner], [...place[side](last, 0), mouth])
     }
   }
+  return vertices
+}
+
+export function outlineBox(points) {
+  const [xs, ys] = [0, 1].map(axis => points.map(point => point[axis]))
+  const [x, y] = [Math.min(...xs), Math.min(...ys)]
+  return { x: r3(x), y: r3(y), w: r3(Math.max(...xs) - x), h: r3(Math.max(...ys) - y) }
+}
+
+export const isShapedOutline = outline => Boolean(outline?.points || outline?.notches?.length || outline?.radius > 0.8)
+
+export function outlinePolygon(outline = {}, segs = 10) {
+  const vertices = outlineVertices(outline)
   const count = vertices.length
   return vertices.flatMap(([vx, vy, wanted], index) => {
     const before = vertices[(index + count - 1) % count]
     const after = vertices[(index + 1) % count]
     const [inLength, outLength] = [Math.hypot(vx - before[0], vy - before[1]), Math.hypot(after[0] - vx, after[1] - vy)]
-    const r = Math.max(0, Math.min(wanted, inLength / 2, outLength / 2))
-    if (r < 1e-3) return [[r3(vx), r3(vy)]]
+    if (!inLength || !outLength) return [[r3(vx), r3(vy)]]
     const [ax, ay] = [(before[0] - vx) / inLength, (before[1] - vy) / inLength]
     const [bx, by] = [(after[0] - vx) / outLength, (after[1] - vy) / outLength]
+    const bend = ax * bx + ay * by
+    const setback = wanted * Math.sqrt((1 + bend) / Math.max(1e-9, 1 - bend))
+    const r = Math.max(0, Math.min(setback, inLength / 2, outLength / 2))
+    if (!(r >= 1e-3)) return [[r3(vx), r3(vy)]]
     return Array.from({ length: segs + 1 }, (_, step) => {
       const angle = step / segs * Math.PI / 2
       const [back, ahead] = [r * (1 - Math.sin(angle)), r * (1 - Math.cos(angle))]
@@ -354,8 +371,8 @@ export function outlinePolygon(outline = {}, segs = 10) {
 }
 
 export function outlineProbe(outline = {}) {
-  const { x = 0, y = 0, w = 50, h = 40, radius = 0.8, notches = [] } = outline
-  if (!notches.length && radius <= 0.8) return (px, py) => Math.min(px - x, x + w - px, y + h - py, py - y)
+  const { x = 0, y = 0, w = 50, h = 40 } = outline
+  if (!isShapedOutline(outline)) return (px, py) => Math.min(px - x, x + w - px, y + h - py, py - y)
   return ringProbe(outlinePolygon(outline))
 }
 

@@ -8,6 +8,7 @@ import basicFootprints from '../library/footprints/basic.js'
 import kitsimFootprints from '../library/footprints/kitsim.js'
 import basicSymbols from '../library/symbols/basic.js'
 import kitsimSymbols from '../library/symbols/kitsim.json' with { type: 'json' }
+import { padDef } from '../shared/pads.js'
 import { symbolsIn, symbolDef, footprintDef } from './kicad.js'
 
 const named = (source, ...lists) => Object.fromEntries(lists.flat().map(part => [`${source}:${part.name}`, part]))
@@ -142,6 +143,7 @@ async function readSymbol(library, name) {
 export async function getPart(id, kind) {
   const [source, ...rest] = String(id || '').split(':')
   if (!rest.length || !rest.every(piece => NAME.test(piece))) return null
+  if (source === 'pad') return padDef(id)
   if (source === 'basic') return BASIC[id] || null
   if (source === 'kitsim') return KITSIM[id] || null
   if (source === 'custom') return customPart(rest[0])

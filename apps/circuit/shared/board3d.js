@@ -1,4 +1,5 @@
 import { defOf, pinsOf, transform, padDimensions } from './core.js'
+import { silkRef } from './pads.js'
 import { trackCornerRadius, traceCanvasPath, triangulate } from './geometry.js'
 import { SILK_WIDTH, noteSize, partLabels } from './labels.js'
 import { BOARD_THICKNESS, createBuilder, stadiumRing } from './mesh3d.js'
@@ -69,7 +70,7 @@ function drawSilk(ctx, design, side) {
       ctx.stroke()
     }
     const { size, ref } = partLabels(design, part)
-    write(part.ref, part.x + ref[0], part.y + ref[1], size)
+    write(silkRef(part), part.x + ref[0], part.y + ref[1], size)
   }
   for (const note of design.texts || []) {
     if ((String(note.layer || '').startsWith('B') ? 'B' : 'F') === side) write(note.text, note.x, note.y, noteSize(design, note))

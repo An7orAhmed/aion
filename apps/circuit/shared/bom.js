@@ -1,3 +1,5 @@
+import { isPad } from './pads.js'
+
 const CHIP_SIZE = /(?:^|[_:])(0201|0402|0603|0805|1206|1210|1812|2010|2512)(?=_|$)/
 const PACKAGE = /(SOT|SOD|SOIC|TSSOP|SSOP|MSOP|LQFP|TQFP|QFN|DFN|DIP|TO)[-_]?(\d+)/i
 const isPowerSymbol = part => !part.footprint && /^(PWR|GND|VCC)/i.test(part.ref)
@@ -15,7 +17,7 @@ export function groupParts(parts) {
   return [...groups.values()]
 }
 
-export const bomGroups = parts => groupParts(parts.filter(part => !isPowerSymbol(part)))
+export const bomGroups = parts => groupParts(parts.filter(part => !isPowerSymbol(part) && !isPad(part)))
   .sort((a, b) => a.refs[0].localeCompare(b.refs[0], undefined, { numeric: true }))
 
 export function packageHint(footprint) {

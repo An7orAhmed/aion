@@ -1,4 +1,6 @@
 import { boardPads, defOf, pinsOf, pointToPadDistance, schematicNets, segmentDistance } from './core.js'
+import { outlineProbe } from './geometry.js'
+import { isPad } from './pads.js'
 import { shapeBounds } from './edit.js'
 import { isGround, isPower, netWidth } from './netclass.js'
 import { normalizePours } from './pour.js'
@@ -124,12 +126,12 @@ function reviewBoard(pcb) {
   const pads = boardPads(pcb)
   const padsByRef = new Map(pcb.parts.map(part => [part.ref, pads.filter(pad => pad.ref === part.ref)]))
   const frames = pcb.parts.map(part => ({ part, box: partFrame(pcb, part, padsByRef.get(part.ref)) }))
-  const { x, y, w, h } = pcb.outline
+  const edgeDistance = outlineProbe(pcb.outline)
   frames.forEach(({ part, box }, index) => {
     for (const other of frames.slice(index + 1)) if ((part.side || 'F') === (other.part.side || 'F') && overlap(box, other.box)) found.push(`${part.ref} overlaps ${other.part.ref}`)
-    if (padsByRef.get(part.ref).some(pad => pad.x < x || pad.y < y || pad.x > x + w || pad.y > y + h)) found.push(`${part.ref} is off the board`)
+    if (padsByRef.get(part.ref).some(pad => edgeDistance(pad.x, pad.y) < 0)) found.push(`${part.ref} is off the board`)
     const label = labelBoxes(pcb, part, box)[0]
-    const covered = pads.find(pad => pad.ref !== part.ref && overlap(label.box, [pad.x - pad.rw / 2, pad.y - pad.rh / 2, pad.x + pad.rw / 2, pad.y + pad.rh / 2]))
+    const covered = !isPad(part) && pads.find(pad => pad.ref !== part.ref && overlap(label.box, [pad.x - pad.rw / 2, pad.y - pad.rh / 2, pad.x + pad.rw / 2, pad.y + pad.rh / 2]))
     if (covered) found.push(`name ${part.ref} prints on pad ${covered.key}`)
   })
 

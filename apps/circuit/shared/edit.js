@@ -1,3 +1,4 @@
+import { OUTLINE, moveOutline } from './outline.js'
 import { round, snap, transform, pinsOf, defOf, newId, nextRef, segmentDistance } from './core.js'
 
 const EPS = 0.02
@@ -230,6 +231,7 @@ export function moveKeys(design, keys, dx, dy, { rubber = true, grid = 1.27 } = 
     ;[item.x, item.y] = shift([item.x, item.y])
   }
   for (const zone of zonesIn(design, whole)) zone.points = zone.points.map(shift)
+  if (whole.has(OUTLINE) && design.outline) design.outline = moveOutline(design.outline, dx, dy)
   const lines = linesOf(design)
   for (const line of lines) {
     if (whole.has(line.id)) {

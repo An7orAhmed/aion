@@ -1,4 +1,4 @@
-import { trackCornerRadius, tessellateTrack, outlineProbe, ringProbe } from './geometry.js'
+import { trackCornerRadius, tessellateTrack, isShapedOutline, outlineProbe, ringProbe } from './geometry.js'
 import { createIsolation, netClearance } from './netclass.js'
 import { fabRules } from './core.js'
 
@@ -271,7 +271,7 @@ function extractContours(sdf, cols, rows, ox, oy, step, valueAt) {
 function pourSignature(pcb, pourDef, step) {
   const o = pcb.outline || {}
   return JSON.stringify([
-    o.x, o.y, o.w, o.h, o.radius, o.notches, step, pourDef,
+    o.x, o.y, o.w, o.h, o.radius, o.notches, o.points, step, pourDef,
     (pcb.parts || []).map(p => [p.id, p.x, p.y, p.rot, p.side, p.footprint]),
     (pcb.tracks || []).filter(t => t.layer === pourDef.layer).map(t => [t.id, t.net, t.width, t.radius, t.points]),
     (pcb.vias || []).map(v => [v.id, v.net, v.x, v.y, v.size, v.drill]),
@@ -392,7 +392,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   const stride = cols + 1
   const vCount = stride * (rows + 1)
   const zones = zonesAbove(pcb, pourDef)
-  const fillKey = useCache ? JSON.stringify([ox, oy, ow, oh, pcb.outline?.radius, pcb.outline?.notches, effStep, pourDef, zones]) : ''
+  const fillKey = useCache ? JSON.stringify([ox, oy, ow, oh, pcb.outline?.radius, pcb.outline?.notches, pcb.outline?.points, effStep, pourDef, zones]) : ''
   const known = fillCache.get(fillKey)
 
   const bx0 = (pourDef.bounds?.x ?? ox) + pourDef.edgeClearance
@@ -400,7 +400,7 @@ export function computePour(pcb, pourDef, pads, { step = 0.2, useCache = true } 
   const bx1 = (pourDef.bounds ? pourDef.bounds.x + pourDef.bounds.w : ox + ow) - pourDef.edgeClearance
   const by1 = (pourDef.bounds ? pourDef.bounds.y + pourDef.bounds.h : oy + oh) - pourDef.edgeClearance
   const cr = pourDef.cornerRadius
-  const shaped = Boolean(pcb.outline?.notches?.length || pcb.outline?.radius > 0.8)
+  const shaped = isShapedOutline(pcb.outline)
   const edgeDistance = outlineProbe(pcb.outline)
   const zoneDistance = pourDef.points && ringProbe(pourDef.points)
 

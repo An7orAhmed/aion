@@ -21,12 +21,14 @@ export function cleanCorners(points) {
   })
 }
 
-export function zoneProblem(points) {
-  if (points.length < 3 || points.some(point => point.length !== 2 || !point.every(Number.isFinite))) return 'A zone needs 3 corners or more'
-  if (areaOf(points) < 1) return 'The zone is too small'
+export const zoneProblem = points => shapeProblem(points, 'zone')
+
+export function shapeProblem(points, name) {
+  if (points.length < 3 || points.some(point => point.length !== 2 || !point.every(Number.isFinite))) return `A ${name} needs 3 corners or more`
+  if (areaOf(points) < 1) return `The ${name} is too small`
   const edges = sides(points)
   const crossed = edges.some((edge, index) => edges.some((other, position) => position > index + 1 && !(index === 0 && position === edges.length - 1) && meets(edge, other)))
-  return crossed ? 'The zone outline crosses itself' : ''
+  return crossed ? `The ${name} outline crosses itself` : ''
 }
 
 function settingsOf(pcb, values) {

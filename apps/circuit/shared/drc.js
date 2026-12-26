@@ -1,9 +1,10 @@
-import { trackCornerRadius, tessellateTrack, outlineProbe } from './geometry.js'
+import { trackCornerRadius, tessellateTrack, isShapedOutline, outlineProbe } from './geometry.js'
 import { computeAllPours } from './pour.js'
 import { createIsolation, netClearance } from './netclass.js'
 import { copperQuality } from './quality.js'
 import { fanoutZones, inFanout, outsideFanout } from './fanout.js'
 
+const EDGE_STEP = 0.25
 const EPS = 0.01
 
 function segsOf(pts) {
@@ -171,6 +172,11 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   const ox1 = ox0 + (design.outline?.w ?? 0)
   const oy1 = oy0 + (design.outline?.h ?? 0)
   const edgeDistance = outlineProbe(design.outline)
+  const edgeSpots = points => !isShapedOutline(design.outline) ? points : points.flatMap(([x, y], index) => {
+    const [px, py] = points[index - 1] || [x, y]
+    const count = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / EDGE_STEP))
+    return Array.from({ length: count }, (_, step) => [px + (x - px) * (step + 1) / count, py + (y - py) * (step + 1) / count])
+  })
 
   for (let i = 0; i < tracks.length; i++) {
     const t = tracks[i]
@@ -180,7 +186,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
     if (design.outline?.w > 0 && design.outline?.h > 0) {
       const half = (t.width || 0) / 2
       let minEdge = Infinity
-      for (const [x, y] of tessTracks[i]) {
+      for (const [x, y] of edgeSpots(tessTracks[i])) {
         minEdge = Math.min(minEdge, edgeDistance(x, y) - half)
       }
       if (minEdge < -EPS) report('error', `Track ${t.id} extends outside board outline`, [t.id], 'analytic')
@@ -364,7 +370,7 @@ export function runMultiAlgorithmDrc(design, ctx, options = {}) {
   }
   for (const [ref, ring] of thinRings) report('error', `${ref} pad ring ${round(ring)}mm < ${JLCPCB.minAnnularRing}mm ${maker}`, [ref], 'analytic')
 
-  const shapedEdge = design.outline?.notches?.length || design.outline?.radius > 0.8
+  const shapedEdge = isShapedOutline(design.outline)
   if (design.outline?.w > 0 && design.outline?.h > 0) for (const pad of pads) {
     const [hx, hy] = [(pad.rw ?? pad.w) / 2, (pad.rh ?? pad.h) / 2]
     const spots = pad.shape === 'rect'

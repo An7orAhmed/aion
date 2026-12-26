@@ -22,6 +22,11 @@ Placement decides the result, spend the time here
 - `review` must be clean before any routing
 - `render <pcb> out.png` and `render <pcb> out.png --3d` before routing. Open both. Uneven rows, tilted parts or a big empty corner next to a crowd means place again
 
+Outline and single pads
+- `outline <pcb> 60 40` for a rectangle, `outline <pcb> "0,0 60,0 60,30 40,30 40,40 0,40" --radius 2` for any shape
+- `pad <pcb> --at 10,12 --shape rect --size 1.7 --drill 1 --net 5V` for a loose wire or test pad. Without `--drill` it is SMT
+- Loose pads stay out of the BOM and the schematic. Use a real footprint for a part
+
 Track width, 1oz copper
 - Signals under 0.3A: 0.2 to 0.25mm
 - 0.3 to 0.5A: 0.35 to 0.5mm

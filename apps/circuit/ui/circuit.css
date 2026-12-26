@@ -197,6 +197,9 @@
 .cv-svg .cv-pour-fill.net-hl { fill: color-mix(in srgb, var(--cv-net) 28%, transparent); stroke: var(--cv-net); stroke-width: .2; }
 .cv-svg .cv-zone path { stroke: #eb6a62; stroke-width: .2; stroke-dasharray: 1 .6; }
 .cv-svg .cv-zone.back path { stroke: #5898f5; }
+.cv-svg .cv-edge { cursor: pointer; }
+.cv-pad-preview { margin-bottom: 14px; }
+.cv-pad-preview .cv-prev-svg { display: block; width: 100%; height: 150px; }
 .cv-svg .cv-zone.dim { opacity: .3; }
 .cv-svg .cv-zone { cursor: pointer; }
 .cv-svg .cv-zdraft { fill: color-mix(in srgb, var(--cv-sel) 14%, transparent); stroke: var(--cv-sel); stroke-width: .2; stroke-dasharray: .8 .5; pointer-events: none; }

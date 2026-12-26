@@ -212,7 +212,7 @@ export function diffTexts(before, after, what = 'text', key = 'text') {
 
 function diffBoard(before, after) {
   const center = [after.outline.x + after.outline.w / 2, after.outline.y + after.outline.h / 2]
-  const shape = ({ x, y, w, h, radius, notches }) => [x, y, w, h, radius, notches]
+  const shape = ({ x, y, w, h, radius, notches, points }) => [x, y, w, h, radius, notches, points]
   const size = ({ w, h }) => `${round(w)} × ${mm(h)}`
   const rows = sameData(shape(before.outline), shape(after.outline)) ? [] : [{
     type: 'changed', what: 'outline', label: 'Board', at: center, old: before.outline, outline: after.outline,

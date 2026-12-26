@@ -13,6 +13,8 @@ import { routeConnection, autoRoute, suggestTrackWidth } from './shared/router.j
 import { computeAllPours } from './shared/pour.js'
 import { plainPours, addZone, setBoardPours, updateZone, zoneById, zonesOf } from './shared/zones.js'
 import { setPartDetails } from './shared/bom.js'
+import { bindPadNets, padId, padProblem } from './shared/pads.js'
+import { resizeOutline, shapeOutline } from './shared/outline.js'
 import { cleanDesign } from './shared/clean.js'
 import { alignParts } from './shared/align.js'
 import { polishBoard } from './shared/polish.js'
@@ -58,7 +60,9 @@ const HELP = `design <command>
   zone <pcb> add "x,y x,y x,y ..." [--net GND] [--layer B.Cu] [--clearance 0.5] [--min-width 0.5] [--solid] [--gap 0.25] [--spoke 0.35] [--priority n]
   zone <pcb> set <id> ["x,y x,y x,y ..."] [same flags, --thermal]
   zone <pcb> remove <id>
-  outline <pcb> <width> <height>
+  outline <pcb> <width> <height> [--radius mm]
+  outline <pcb> "x,y x,y x,y ..." [--radius mm]
+  pad <pcb> --at x,y [--shape circle|oval|rect] [--size 1.8 or 1,1.5] [--drill 1] [--net NAME] [--side F|B]   no --drill makes an SMT pad
   remove <file> <id or ref ...>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
@@ -79,7 +83,7 @@ const { values: flags, positionals } = parseArgs({
     profile: { type: 'string' },
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
-    radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
+    radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, shape: { type: 'string' }, size: { type: 'string' }, drill: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
     'min-width': { type: 'string' }, gap: { type: 'string' }, spoke: { type: 'string' }, solid: { type: 'boolean' }, thermal: { type: 'boolean' },
     sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
     isolation: { type: 'string' }, match: { type: 'string' }, rough: { type: 'boolean' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
@@ -353,7 +357,25 @@ const commands = {
     })
   },
   outline: () => edit(args[0], design => {
-    design.outline = { ...design.outline, w: Number(args[1]), h: Number(args[2]) }
+    const radius = flags.radius === undefined ? design.outline.radius : Number(flags.radius)
+    const isShape = String(args[1]).includes(',')
+    design.outline = isShape
+      ? shapeOutline({ ...design.outline, ...(radius !== undefined && { radius }) }, args.slice(1).join(' ').trim().split(/\s+/).map(point))
+      : resizeOutline(design.outline, Number(args[1]), Number(args[2]), radius)
+    return `outline ${design.outline.w}x${design.outline.h}`
+  }),
+  pad: () => edit(args[0], async design => {
+    if (design.kind !== 'pcb') throw new Error('Only a board has pads')
+    if (!flags.at) throw new Error('Give the place, like --at 10,12')
+    const [w, h = w] = String(flags.size || '1.8').split(',').map(Number)
+    const spec = { kind: flags.drill ? 'tht' : 'smd', shape: flags.shape || 'circle', w, h, ...(flags.drill && { drill: Number(flags.drill) }) }
+    const problem = padProblem(spec)
+    if (problem) throw new Error(problem)
+    const [x, y] = point(flags.at)
+    const part = await place(design, padId(spec), { x, y, ref: flags.ref, rot: Number(flags.rot) || 0 })
+    Object.assign(part, { x, y, side: flags.side || (trackLayers(design).includes('F.Cu') || flags.drill ? 'F' : 'B'), ...(flags.net && { net: flags.net }) })
+    bindPadNets(design)
+    return `${part.ref} added`
   }),
   remove: () => edit(args[0], design => removeItems(design, args.slice(1))),
   highlight: () => edit(args[0], design => {

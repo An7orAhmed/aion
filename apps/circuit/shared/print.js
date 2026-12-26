@@ -1,5 +1,6 @@
 import { boardState, copperLayers, defOf, padDimensions, pinsOf, schematicNets, transform } from './core.js'
 import { boardFrame } from './board3d.js'
+import { silkRef } from './pads.js'
 import { outlinePolygon, roundedRectPolygon, tessellateTrack, trackCornerRadius } from './geometry.js'
 import { holeSize } from './edit.js'
 import { JUNCTION_RADIUS, LABEL_SIZE, SILK_WIDTH, junctionsOf, noteSize, partLabels, pinLabels, showsPinNames } from './labels.js'
@@ -164,7 +165,7 @@ function silkOps({ pcb }, side, color) {
     if ((part.side === 'B') !== flip) continue
     for (const shape of defOf(pcb, part)?.draw || []) ops.push(shapeOp(part, shape, color, SILK_WIDTH))
     const { size, ref } = partLabels(pcb, part)
-    ops.push(...textOps(part.x + ref[0], part.y + ref[1], part.ref, size, color, { flip }))
+    ops.push(...textOps(part.x + ref[0], part.y + ref[1], silkRef(part), size, color, { flip }))
   }
   for (const note of pcb.texts || []) {
     if (String(note.layer || '').startsWith('B') === flip) ops.push(...textOps(note.x, note.y, note.text, noteSize(pcb, note), color, { flip }))

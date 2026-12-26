@@ -578,7 +578,7 @@ const RECIPES = [
   [isMount, null],
   [isLink, wireLink],
   [info => /^HS\d/.test(info.ref) || /heat_?sink/.test(info.name) && !/to-?\d/.test(info.name) && !/^[UQD]\d/.test(info.ref), heatsink],
-  [info => !info.pads.length || /mounting_?hole|test_?point|fiducial|jumper|logo|symbol/.test(info.library), null],
+  [info => !info.pads.length || /^pad:|mounting_?hole|test_?point|fiducial|jumper|logo|symbol/.test(info.library), null],
   [info => /esp-?\d|esp32|esp8266|wroom|wrover|devkit|pill|rf_module|module|rfm\d|nrf24/.test(`${info.library} ${info.text}`) && info.pads.length >= 8, radio],
   [info => /battery|cr20\d\d|coin/.test(info.library), coin],
   [info => /buzzer|speaker/.test(info.library), buzzer],

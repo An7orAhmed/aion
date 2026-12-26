@@ -498,3 +498,9 @@
 
 ## Home theme toggle
 - [x] Light and dark toggle in the Home header, goes back to the last used theme of each mode
+
+## Board outline and pads
+- [x] Grid dots show inside the board outline
+- [x] Drag the board outline to move it, corners resize, edge dots add a corner, `shared/outline.js`
+- [x] Pad tool with presets, hold for a custom size, `shared/pads.js`. A pad is a part with a `pad:` footprint, kept out of BOM and silkscreen
+- [x] `outline` with corners and `pad` in the CLI

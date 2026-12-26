@@ -1,10 +1,11 @@
-import { trackCornerRadius, tessellateTrack } from './geometry.js'
+import { outlineBox, trackCornerRadius, tessellateTrack } from './geometry.js'
 import { runMultiAlgorithmDrc } from './drc.js'
 import { setPartDetails } from './bom.js'
 import { computeAllPours, joinPours } from './pour.js'
 import { electricalIssues } from './erc.js'
 import { lengthIssues } from './lengths.js'
 import { LAYER_COUNTS, PROFILES, copperLayers, fabRules, isSingleSided, profileOf, trackLayers } from './profiles.js'
+import { bindPadNets, followNets } from './pads.js'
 import { newSheet, normalizeSheets, sheetIssues } from './sheets.js'
 
 export const GRID = { sch: 1.27, pcb: 0.25 }
@@ -26,6 +27,9 @@ export const normalize = design => {
     out.outline = { ...base.outline, ...(design.outline || {}) }
     if (!Number.isFinite(out.outline.x)) out.outline.x = 0
     if (!Number.isFinite(out.outline.y)) out.outline.y = 0
+    if (out.outline.points?.length > 2) Object.assign(out.outline, outlineBox(out.outline.points))
+    else delete out.outline.points
+    bindPadNets(out)
   }
   if (design.kind === 'sch') out.sheets = normalizeSheets({ ...out, sheets: design.sheets })
   return out
@@ -294,7 +298,10 @@ export function syncBoard(sch, pcb, footprintDef) {
     }
     pcb.defs[part.footprint] = def
   }
-  pcb.nets = schematicNets(sch)
+  const nets = schematicNets(sch)
+  followNets(pcb, nets)
+  pcb.nets = nets
+  bindPadNets(pcb)
   if (sch.classes) pcb.classes = structuredClone(sch.classes)
   return { added, missing: sch.parts.filter(part => !part.footprint || !footprintDef(part.footprint)).map(part => part.ref) }
 }
