@@ -1,10 +1,12 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc } from '../../shell/ui/core.js'
+import { FITS } from '../shared/extras.js'
 import { COMMON_FIELDS, DENSITY, FACES, LOOKS, SHAPES, SHELL_FIELDS, SIDES, homeOf, labelOf, readField } from '../shared/model.js'
 
 const LEVELS = { error: ['alert', 'bad'], warn: ['alert', 'warn'], info: ['bulb', ''] }
 const GROUPS = ['Form', 'Size', 'Walls', 'Join']
 const MAX_CHIPS = 4
+const SCRUB_PX = 4
 const VEC = ['X', 'Y', 'Z']
 const FACE_AXES = { front: ['X', 'Z'], back: ['X', 'Z'], left: ['Y', 'Z'], right: ['Y', 'Z'], top: ['X', 'Y'], bottom: ['X', 'Y'] }
 const AT = { key: 'at', label: 'Position', type: 'list', step: 0.5, min: -2000, max: 2000 }
@@ -21,7 +23,7 @@ function control(field, value, names) {
   }
   if (field.type === 'list') {
     const count = names.length
-    return `<div class="cs-row">${label}<div class="cs-list">${names.map((name, i) => `<label class="cs-num"><span>${name}</span><input type="number" data-field="${field.key}" data-index="${i}" data-count="${count}" step="${field.step}" value="${value?.[i] ?? ''}" ${field.auto ? 'placeholder="auto"' : ''} aria-label="${esc(field.label)} ${name}"></label>`).join('')}</div></div>`
+    return `<div class="cs-row">${label}<div class="cs-list">${names.map((name, i) => `<label class="cs-num" ${VEC.includes(name) ? `data-axis="${name}"` : ''}><span>${name}</span><input type="number" data-field="${field.key}" data-index="${i}" data-count="${count}" step="${field.step}" value="${value?.[i] ?? ''}" ${field.auto ? 'placeholder="auto"' : ''} aria-label="${esc(field.label)} ${name}"></label>`).join('')}</div></div>`
   }
   if (field.type === 'number') return `<label class="cs-row">${label}<input type="number" data-field="${field.key}" min="${field.min}" max="${field.max}" step="${field.step}" value="${value ?? ''}" placeholder="${field.auto ? 'auto' : '0'}"></label>`
   return `<label class="cs-row">${label}<input type="text" data-field="${field.key}" value="${esc(show(value))}" spellcheck="false" autocomplete="off" data-nodraft></label>`
@@ -47,9 +49,10 @@ function itemHtml(item, { doc, board }) {
   const refs = (board?.parts || []).map(part => part.ref).filter(Boolean)
   const face = item.on || board?.parts.find(part => part.ref === item.ref)?.face
   const homes = [...Object.entries(SIDES), ...doc.parts.map(part => [part.id, part.name])]
-  const common = COMMON_FIELDS.filter(field => (!field.when || field.when(item)) && (field.key !== 'depth' || !['sphere', 'revolve', 'tab', 'mesh', 'keyhole'].includes(item.type)))
+  const common = COMMON_FIELDS.filter(field => !field.when || field.when(item))
   return `
     <div class="cs-head">${icon(shape.icon)}<input class="cs-name" data-field="name" value="${esc(item.name || '')}" placeholder="${esc(labelOf(item))}" aria-label="Name" spellcheck="false" autocomplete="off" data-nodraft>
+      ${shape.loose ? `<label class="cs-color" title="Cap color"><input type="color" data-color="item" value="${item.color || shape.loose}" aria-label="Cap color"></label>` : ''}
       <button type="button" class="btn sm icon" data-do="duplicate" title="Duplicate (⌘D)" aria-label="Duplicate">${icon('copy')}</button>
       <button type="button" class="btn sm icon" data-do="remove" title="Delete (Del)" aria-label="Delete">${icon('trash')}</button></div>
     ${shape.only ? '' : control({ key: 'op', label: 'Mode', type: 'choice', options: ['cut', 'add'] }, item.op)}
@@ -59,11 +62,11 @@ function itemHtml(item, { doc, board }) {
     ${flat ? '' : control({ key: 'rot', label: 'Rotate °', type: 'list', step: 15 }, item.rot || [0, 0, 0], VEC)}
     <details class="cs-group" data-group="Place"><summary>Place${icon('chevronDown')}</summary>
       <label class="cs-row"><span class="cs-label">Part</span><select data-field="part">${`<option value="">auto: ${esc(SIDES[homeOf({ ...item, part: undefined })])}</option>`}${homes.map(([id, name]) => `<option value="${esc(id)}" ${item.part === id ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
-      ${doc.shell ? `<label class="cs-row"><span class="cs-label">Face</span><select data-field="on"><option value="">free</option>${FACES.map(name => `<option ${item.on === name ? 'selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}
+      ${doc.shell ? `<label class="cs-row"><span class="cs-label">Face</span><select data-field="on">${shape.control && !item.ref ? '' : `<option value="">${shape.control ? 'auto' : 'free'}</option>`}${FACES.map(name => `<option ${item.on === name ? 'selected' : ''}>${name}</option>`).join('')}</select></label>` : ''}
       ${refs.length && doc.shell ? `<label class="cs-row"><span class="cs-label">Follows</span><select data-field="ref"><option value="">nothing</option>${refs.map(ref => `<option ${item.ref === ref ? 'selected' : ''}>${esc(ref)}</option>`).join('')}</select></label>` : ''}
       ${control({ key: 'mirror', label: 'Mirror', type: 'choice', options: ['off', 'x', 'y', 'xy'] }, item.mirror || 'off')}
       ${control({ key: 'repeat', label: 'Repeat', type: 'list', step: 1 }, item.repeat || [1, 1, 0, 0], ['↔', '↕', '↔ mm', '↕ mm'])}
-      ${item.on ? control({ key: 'inside', label: 'Inner side', type: 'choice', options: ['off', 'on'] }, item.inside ? 'on' : 'off') : ''}
+      ${item.on && !shape.control ? control({ key: 'inside', label: 'Inner side', type: 'choice', options: ['off', 'on'] }, item.inside ? 'on' : 'off') : ''}
     </details>`
 }
 
@@ -81,7 +84,7 @@ const boardHtml = (ref, { board, doc }) => {
   return `<div class="cs-head">${icon('cpu')}<b>${esc(ref)}</b><span class="small muted ellipsis">${esc(part.value)}</span></div>
     <div class="cs-row"><span class="cs-label">Size</span><span class="mono small">${size}</span></div>
     <button type="button" class="btn" data-do="openPart">${icon('scissors')}Make opening</button>
-    ${part.kind === 'button' && part.side === 'F' && doc.shell ? `<button type="button" class="btn" data-do="cap">${icon('target')}Button cap</button>` : ''}`
+    ${FITS[part.kind] && doc.shell ? `<button type="button" class="btn" data-do="fitControl">${icon(SHAPES[FITS[part.kind]].icon)}${SHAPES[FITS[part.kind]].label}</button>` : ''}`
 }
 
 function listHtml({ doc, selected, issues }) {
@@ -177,6 +180,32 @@ export function createPanel(host, view) {
     const { target: input } = event
     if (input.dataset.color) return view.setColor(input.dataset.color, input.value)
     if (input.matches('input[data-field]')) commit(input)
+  })
+  propsEl.addEventListener('pointerdown', event => {
+    const name = event.target.closest('.cs-num > span, label.cs-row > .cs-label')
+    const input = name?.parentElement.querySelector('input[type="number"]')
+    if (!input || event.button !== 0) return
+    event.preventDefault()
+    const step = Number(input.step) || 1
+    const from = Number(input.value) || 0
+    let last = input.value
+    input.focus({ preventScroll: true })
+    name.setPointerCapture(event.pointerId)
+    const move = next => {
+      const steps = Math.round((next.clientX - event.clientX) / SCRUB_PX)
+      const [low, high] = [input.min, input.max].map((limit, k) => limit === '' ? [-Infinity, Infinity][k] : Number(limit))
+      const value = String(Math.round(Math.max(low, Math.min(high, from + steps * step * (next.shiftKey ? 0.1 : 1))) * 1000) / 1000)
+      if (value === last || (!steps && last === '')) return
+      last = value
+      input.value = value
+      commit(input)
+    }
+    const stop = () => {
+      name.removeEventListener('pointermove', move)
+      input.blur()
+    }
+    name.addEventListener('pointermove', move)
+    name.addEventListener('lostpointercapture', stop, { once: true })
   })
   propsEl.addEventListener('change', event => event.target.matches('select[data-field]') && commit(event.target))
   propsEl.addEventListener('focusout', () => setTimeout(() => stale && render()))

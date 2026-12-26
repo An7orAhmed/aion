@@ -19,8 +19,16 @@ function boardHits(kit, shellKey, layout, board, parts, issues) {
     const boxes = board.parts.map(part => ({ ref: part.ref, solid: boxOf(part) })).filter(({ solid }) => solid)
     return { slab: kit.extrude(kit.grow(kit.section([board.ring]), -0.05), layout.boardZ + 0.03, layout.boardTop - 0.03), boxes, all: boxes.length ? kit.union(boxes.map(({ solid }) => solid)) : null }
   }, LONG)
-  for (const { key, name, solid, custom } of parts) {
-    if (custom) continue
+  const capHits = ({ key, name, solid, matrix, loose }) => all ? kit.memo(`${shellKey}|${key}|${matrix}|caphits`, () => {
+    const placed = kit.place(solid, matrix)
+    if (kit.both(placed, all).volume() < HIT) return []
+    return boxes.filter(box => kit.both(placed, box.solid).volume() > HIT).map(({ ref }) => ({ level: 'warn', id: loose, text: `${name} hits ${ref}` }))
+  }) : []
+  for (const { key, name, solid, custom, matrix, loose } of parts) {
+    if (custom) {
+      if (loose) issues.push(...capHits({ key, name, solid, matrix, loose }))
+      continue
+    }
     issues.push(...kit.memo(`${key}|hits`, () => {
       const side = name.toLowerCase()
       const found = kit.both(solid, slab).volume() > HIT ? [{ level: 'error', text: `Board hits the ${side}` }] : []

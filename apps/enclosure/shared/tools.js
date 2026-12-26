@@ -2,6 +2,8 @@ import { strokeText } from '../../circuit/shared/strokefont.js'
 import { edgeSteps, matrixOf, regular, rotationAxes, roundedRect, segments } from './solids.js'
 import { fitRings, pathRings } from './svgpath.js'
 import { portRings, portWidth } from './ports.js'
+import { controlFor, controlWidth } from './controls.js'
+import { SHAPES } from './model.js'
 
 const FREE_DEPTH = 10
 const ADD_DEPTH = 2
@@ -34,7 +36,7 @@ function ventRings({ size: [w, h], pattern, hole, bar }) {
   return spread(h, rowStep).flatMap((y, row) => spread(w - (row % 2 ? pitch : 0), pitch).map(x => regular(6, hole / Math.sqrt(3), hole / Math.sqrt(3), Math.PI / 6, [x, y])))
 }
 
-export const widthOf = item => item.type === 'port' ? portWidth(item.port) : Math.max(1, ...(item.size || [item.d || 1]))
+export const widthOf = item => item.type === 'port' ? portWidth(item.port) : SHAPES[item.type].control ? controlWidth(item) : Math.max(1, ...(item.size || [item.d || 1]))
 
 function outlineOf(kit, item) {
   const { type, size, d } = item
@@ -97,7 +99,11 @@ const boxSize = solid => {
   return [max[0] - min[0], max[1] - min[1]]
 }
 
-export function toolFor(kit, item, { face, files }) {
+export function toolFor(kit, item, { face, files, target = null }) {
+  if (SHAPES[item.type].control) {
+    if (!face) throw new Error('Put it on a face of the case')
+    return controlFor(kit, item, { wall: face.wall, skin: face.skin, target })
+  }
   const isCut = item.op === 'cut'
   if (item.type === 'mesh') {
     const solid = meshSolid(kit, item, files)

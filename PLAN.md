@@ -288,4 +288,14 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🔩 Screws | `planClosing()` in `fasten.js` picks the screw, spots and extra room together |
 | 🎨 Render | Edge lines, floor and fill light in `apps/circuit/ui/gl3d.js`, colors in `palette.js` |
 | 🔌 Ports | `ports.js` holds the cutout sizes, item type `port` |
-| 🧩 Extras | `extras.js`: rubber feet and button caps |
+| 🧩 Extras | `extras.js`: rubber feet, `fitControl()` puts the matching control over a board part |
+
+## Phase 22: controls, axes, dimensions
+
+| Area | How |
+|---|---|
+| 🎛️ Controls | `controls.js`: button, knob, slider, joystick, led, display, hatch, post, handle. One item gives `solid` (cut), `add` (mounts) and `loose` (cap). `build.js` turns each cap into its own part with `loose: <item id>` and `home` |
+| 📚 Library | `ui/library.js` presets, `I` key. A new entry is one line, a new kind needs `SHAPES` and a maker |
+| 🧭 Axes | `ui/gizmo.js`: colored arrows and rings, kinds `axis0..2` and `ring0..2` in `startItemDrag()`. `ui/triad.js` is the axis ball |
+| 📏 Dimensions | `ui/dims.js`: case, item and part sizes, distance to the edges. Click writes through `editDim()`. Measure hover shows wall thickness |
+| 🖐️ Size | Handles on the case walls and top, `resizeShell()`. Panel labels scrub the number |

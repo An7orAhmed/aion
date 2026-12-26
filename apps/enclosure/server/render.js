@@ -165,7 +165,7 @@ export function renderCase(built, { pcb, views = ['iso', 'under'], width = 760, 
   const board = pcb && !hideBoard && layout ? { isBoard: true, vertices: boardMesh(pcb), offset: [0, 0, layout.boardZ + BOARD_THICKNESS / 2 + (explode ? layout.height * 0.6 * explode : 0)] } : null
   const meshes = parts.filter(part => !part.off).map(part => {
     const { vertices } = shadeMesh(moveMesh(meshOf(part.solid), part.matrix), rgbOf(part.color), () => 0)
-    return { vertices, offset: [0, 0, part.id === 'lid' && explode ? layout.height * 1.5 * explode : 0] }
+    return { vertices, offset: [0, 0, (part.home || part.id) === 'lid' && explode ? layout.height * 1.5 * explode : 0] }
   })
   return tileViews([...meshes, ...(board ? [board] : [])], { views, width, height, section })
 }

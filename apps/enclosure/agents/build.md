@@ -8,6 +8,9 @@ BUILD
 - Start: `new`, then `board` to see parts, heights and connectors, then `shell`, `openings`, items, `check`, `render`
 - An item with ref=J1 follows that part when the board changes. at is then an offset. Use it for every port, LED, button and display
 - Known connectors, switches, fans and displays: `add <file> port port=usb-c on=back at=0,8`. `rules fields` lists them, compare with the datasheet and use spare= for more air
+- Controls make the opening, the inner mounts and a loose printed cap in one item: button (form=cross for a D pad, repeat for a keypad), knob, slider, joystick, led, hatch. display makes window, bezel, pocket and posts. post is an inner standoff, handle a carry handle
+- Use a control with ref=SW1 and not a plain hole when the user touches the part. The cap of button and led then reaches down to the part by itself
+- Check shaft, panel hole, lever, window and screws against the datasheet, the defaults are common sizes only
 - op=cut goes through the wall unless depth is set. op=add stands out from the face, inside=true builds on the inner side
 - mirror=x|y|xy copies to the other side. repeat=columns,rows,dx,dy makes a grid
 - Items run in list order. Change what exists with `set`, do not add a second item over the first

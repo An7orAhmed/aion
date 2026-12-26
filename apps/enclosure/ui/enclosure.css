@@ -6,9 +6,9 @@
 .cs-handle::before { content: ''; position: absolute; inset: -9px; }
 .cs-handle:active { cursor: grabbing; background: var(--accent); }
 .cs-handle[hidden] { display: none; }
-.cs-handle:is([data-handle="move"], [data-handle="depth"], [data-handle="lift"]) { width: 24px; height: 24px; border-radius: 50%; }
+.cs-handle:is([data-handle="move"], [data-handle="depth"], [data-handle^="shell"]) { width: 24px; height: 24px; border-radius: 50%; }
 .cs-handle svg.i { width: 13px; height: 13px; pointer-events: none; }
-.cs-busy { position: absolute; right: 12px; top: 12px; }
+.cs-busy { position: absolute; left: 50%; top: 14px; }
 .cs-busy[hidden] { display: none; }
 .cs-slide { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 5px; color: var(--text-2); }
 .cs-slide svg.i { width: 14px; height: 14px; }
@@ -92,7 +92,44 @@ button.cs-issue:not([data-idle]):hover { background: var(--hover); }
 }
 .cv-wrap.split .cs-panel { width: 224px; }
 .cs-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
-.cs-over line { display: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
-.cs-over circle { display: none; fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
+.cs-marks line { display: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+.cs-marks circle { display: none; fill: var(--panel); stroke: var(--accent); stroke-width: 2; }
 .cs-tip { position: absolute; left: 0; top: 0; padding: 4px 9px; border-radius: 7px; background: var(--text); color: var(--panel); font-size: 11.5px; white-space: pre; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .cs-tip[hidden] { display: none; }
+.cs-axis { pointer-events: none; }
+.cs-over .cs-axis :is(line, path) { display: inline; fill: none; stroke: var(--axis); stroke-width: 3; stroke-dasharray: none; stroke-linecap: round; }
+.cs-over .cs-axis .hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: grab; }
+.cs-axis polygon { fill: var(--axis); pointer-events: auto; cursor: grab; }
+.cs-axis text { fill: var(--axis); font: 700 11px var(--mono); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.cs-over .cs-axis:hover :is(line, path):not(.hit) { stroke-width: 5; }
+.cs-dims path { fill: none; stroke: var(--text-2); stroke-width: 1.2; }
+.cs-dims .thin { opacity: .45; stroke-width: 1; }
+.cs-dims .soft { stroke-dasharray: 3 3; }
+.cs-dim, .cs-dim-input { position: absolute; left: 0; top: 0; height: 20px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font-size: 11px; line-height: 18px; pointer-events: auto; cursor: text; white-space: nowrap; }
+.cs-dim.soft { color: var(--text-2); }
+.cs-dim:disabled { pointer-events: none; opacity: .85; }
+.cs-dim:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
+.cs-dim[hidden] { display: none; }
+.cs-dim-input { width: 74px; height: 24px; border-color: var(--accent); z-index: 2; }
+.cs-triad { position: absolute; right: 8px; top: 8px; width: 92px; height: 92px; cursor: grab; touch-action: none; }
+.cs-triad .cs-ball { fill: var(--text); opacity: 0; transition: opacity .15s; }
+.cs-triad:hover .cs-ball { opacity: .07; }
+.cs-triad line { stroke: var(--axis); stroke-width: 2.5; }
+.cs-triad g circle { fill: color-mix(in srgb, var(--axis) 22%, var(--panel)); stroke: var(--axis); stroke-width: 1.5; cursor: pointer; }
+.cs-triad g circle.on, .cs-triad g[data-end]:hover circle { fill: var(--axis); }
+.cs-triad text { fill: #fff; font: 700 10px var(--mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.cs-modes { position: absolute; left: 10px; top: 10px; display: flex; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); }
+.cs-modes[hidden], .cs-lib[hidden] { display: none; }
+.cs-modes .btn { width: 28px; height: 26px; padding: 0; }
+.cs-lib { position: absolute; left: 8px; top: 8px; z-index: 3; width: 308px; max-width: calc(100% - 16px); max-height: calc(100% - 16px); overflow-y: auto; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+.cs-lib-h { margin: 8px 2px 5px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.cs-lib-h:first-child { margin-top: 0; }
+.cs-lib-g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.cs-lib-g button { display: grid; justify-items: center; gap: 5px; padding: 9px 2px 7px; border: 0; border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 11px; cursor: pointer; }
+.cs-lib-g button:is(:hover, :focus-visible) { background: var(--accent-soft); color: var(--accent); outline: none; }
+.cs-lib-g svg.i { width: 20px; height: 20px; }
+.cs-num > span { pointer-events: auto; z-index: 1; }
+.cs-num > span, label.cs-row:has(input[type="number"]) > .cs-label { cursor: ew-resize; touch-action: none; user-select: none; }
+.cs-num[data-axis="X"] > span { color: #e5484d; }
+.cs-num[data-axis="Y"] > span { color: #2fa567; }
+.cs-num[data-axis="Z"] > span { color: #3e7bfa; }

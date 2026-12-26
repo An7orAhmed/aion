@@ -15,6 +15,14 @@ export const PORTS = {
   'fan-30': { d: 28, grille: true, screws: { dx: 24, dy: 24, d: 3.2 } }, 'fan-40': { d: 38, grille: true, screws: { dx: 32, dy: 32, d: 3.4 } }, 'fan-60': { d: 57, grille: true, screws: { dx: 50, dy: 50, d: 4.4 } }
 }
 
+export const DISPLAYS = {
+  custom: null,
+  'oled-0.96': { size: [25, 14], module: [27.6, 28], screws: [23.5, 23.8] },
+  'oled-1.3': { size: [31, 17], module: [35.6, 33.8], screws: [30.4, 28.5] },
+  'lcd-1602': { size: [71.6, 24.6], module: [80, 36], screws: [75, 31] },
+  'lcd-2004': { size: [97, 40], module: [98, 60], screws: [93, 55] }
+}
+
 export const portWidth = name => {
   const { w, d, screws } = PORTS[name]
   return Math.max(w ?? d, (screws?.dx || 0) + (screws?.d || 0))

@@ -21,7 +21,7 @@ const codeOf = id => {
 }
 
 function partData(built, part) {
-  const facts = { id: part.id, name: part.name, color: part.color, custom: Boolean(part.custom), off: Boolean(part.off), matrix: part.matrix || null }
+  const facts = { id: part.id, name: part.name, color: part.color, custom: Boolean(part.custom), off: Boolean(part.off), matrix: part.matrix || null, loose: part.loose || null, home: part.home || null }
   const stamp = `${part.key}|${part.color}|${part.matrix}`
   if (sent.get(part.id) === stamp) return { ...facts, same: true }
   sent.set(part.id, stamp)
@@ -38,7 +38,7 @@ async function build({ id, doc, live }) {
     const matrices = Object.fromEntries(built.parts.map(part => [part.id, part.matrix]))
     const frames = Object.fromEntries(doc.items.filter(item => built.frames[item.id]).map(item => [item.id, inWorld(built.frames[item.id], matrices[item.part])]))
     const { layout, screwSpots } = built
-    const facts = layout && { height: layout.height, boardZ: layout.boardZ, roofZ: layout.roofZ, split: layout.split, bounds: layout.bounds, lift: layout.lift, wall: layout.shell.wall, edge: layout.edge, screwSpots }
+    const facts = layout && { height: layout.height, boardZ: layout.boardZ, roofZ: layout.roofZ, split: layout.split, bounds: layout.bounds, lift: layout.lift, wall: layout.shell.wall, floor: layout.shell.floor, roof: layout.shell.roof, edge: layout.edge, screwSpots }
     postMessage({ type: 'parts', id, live, parts, frames, facts, codes: Object.fromEntries(doc.items.map(item => [item.id, codeOf(item.id)])) }, parts.filter(part => !part.same).flatMap(part => [part.vertices.buffer, part.edges.buffer]))
     postMessage({ type: 'done', id, live, ...(!live && checkCase(built, doc, board)) })
   } finally {

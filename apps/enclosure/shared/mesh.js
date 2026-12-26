@@ -137,7 +137,7 @@ export function moveMesh(mesh, m) {
 
 export function forPrint(part) {
   const mesh = meshOf(part.solid)
-  if (part.id === 'lid') {
+  if (part.id === 'lid' || part.flip) {
     for (let i = 0; i < mesh.positions.length; i += 3) {
       mesh.positions[i + 1] *= -1
       mesh.positions[i + 2] *= -1

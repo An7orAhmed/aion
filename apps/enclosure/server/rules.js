@@ -20,8 +20,9 @@ ${SHELL_FIELDS.map(field => line(field, SHELL[field.key])).join('\n')}
   colors.base colors.lid  #RRGGBB
 every item
   op cut|add, on face, part base|lid|shell|own part, ref part on the board, at, rot x,y,z (free items), mirror, repeat, inside, off, name
+  types marked + cap print a loose part too, color=#RRGGBB sets it
 ${COMMON_FIELDS.map(field => line(field)).join('\n')}
-${Object.entries(SHAPES).map(([type, { label, fields, defaults, only }]) => `${type}: ${label}${only ? `, always ${only}` : ''}\n${fields.map(field => line(field, defaults[field.key])).join('\n')}`).join('\n')}`
+${Object.entries(SHAPES).map(([type, { label, fields, defaults, only, loose }]) => `${type}: ${label}${only ? `, always ${only}` : ''}${loose ? ' + cap' : ''}\n${fields.map(field => line(field, defaults[field.key])).join('\n')}`).join('\n')}`
   }
 }
 

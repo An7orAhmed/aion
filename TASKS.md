@@ -454,6 +454,11 @@
 - [ ] Open the 3MF in a slicer and print a real case
 - [ ] STEP export
 - [ ] Own fonts for text
+- [x] Controls: button, keypad, D pad, knob, slider, joystick, light pipe, display, hatch, standoff, handle
+- [x] Parts library, pocket and groove depth by dragging
+- [x] Axis arrows, turn rings, axis ball, resize the case by its walls
+- [x] Dimensions on the model, click to type, wall thickness on hover
+- [ ] Test print of the caps, tune the gaps
 
 ## Checks, own edits, agent rules
 - [x] Clean, polish and reroute keep tracks and vias drawn by hand or locked

@@ -1,4 +1,4 @@
-import { PORTS } from './ports.js'
+import { DISPLAYS, PORTS } from './ports.js'
 
 export const CASE_FILE = /\.ahcase$/
 export const ITEM_CODE = 10000
@@ -61,6 +61,7 @@ const ROUND = number('round', 'Round edge', 0, 100, 0.5)
 const BEVEL = number('bevel', 'Bevel', 0, 50, 0.5)
 const TAPER = number('taper', 'Taper °', 0, 60, 1)
 const ENDS = choice('ends', 'Edges on', ['top', 'both'])
+const INSIDE = number('length', 'Inside', 1, 200, 0.5, { auto: true })
 const DIAMETER = number('d', 'Diameter', 0.2, 600, 0.5)
 
 export const SHAPES = {
@@ -75,6 +76,15 @@ export const SHAPES = {
   revolve: { label: 'Turned', icon: 'rotateCw', fields: [{ key: 'points', label: 'r,z points', type: 'points' }], defaults: { points: [[0, 0], [8, 0], [8, 8], [6, 10], [0, 10]] } },
   tab: { label: 'Mount ear', icon: 'link', fields: [{ ...SIZE, names: ['W', 'L'] }, number('thick', 'Thickness', 1, 30, 0.5), number('hole', 'Hole', 0, 30, 0.1)], defaults: { size: [14, 14], thick: 3, hole: 4.5 }, only: 'add' },
   keyhole: { label: 'Keyhole', icon: 'lock', fields: [number('d', 'Head', 2, 40, 0.5), number('slot', 'Slot', 1, 30, 0.5), number('length', 'Length', 1, 100, 0.5)], defaults: { d: 8, slot: 4, length: 8 }, only: 'cut' },
+  button: { label: 'Button', icon: 'button', control: true, loose: '#f08c3a', fields: [choice('form', 'Form', ['box', 'cross']), SIZE, number('radius', 'Corner radius', 0, 100, 0.5), number('rise', 'Stands out', -2, 30, 0.5), number('gap', 'Gap', 0.1, 2, 0.05), INSIDE], defaults: { form: 'box', size: [10, 10], radius: 5, rise: 1.5, gap: 0.3 }, only: 'cut' },
+  knob: { label: 'Knob', icon: 'knob', control: true, loose: '#f08c3a', fields: [DIAMETER, number('tall', 'Height', 5, 100, 0.5), choice('grip', 'Grip', ['ribs', 'smooth']), number('hole', 'Panel hole', 1, 60, 0.1), number('shaft', 'Shaft', 1, 30, 0.1), choice('flat', 'Shaft form', ['d', 'round'])], defaults: { d: 20, tall: 14, grip: 'ribs', hole: 7.4, shaft: 6, flat: 'd' }, only: 'cut' },
+  slider: { label: 'Slider', icon: 'slider', control: true, loose: '#f08c3a', fields: [number('travel', 'Travel', 1, 300, 1), { ...SIZE, label: 'Cap', names: ['W', 'H'] }, number('tall', 'Height', 3, 50, 0.5), pair('lever', 'Lever', 0.6, 30, 0.1, { names: ['↔', '↕'] })], defaults: { travel: 30, size: [10, 14], tall: 8, lever: [4, 1.2] }, only: 'cut' },
+  joystick: { label: 'Joystick', icon: 'joystick', control: true, loose: '#2b2f36', fields: [{ ...DIAMETER, label: 'Opening' }, number('cap', 'Cap', 12, 60, 0.5), number('tall', 'Height', 6, 50, 0.5), pair('lever', 'Lever', 1, 6, 0.1, { names: ['↔', '↕'] })], defaults: { d: 26, cap: 18, tall: 10, lever: [4, 3] }, only: 'cut' },
+  led: { label: 'Light pipe', icon: 'bulb', control: true, loose: '#dff3ff', fields: [DIAMETER, number('rise', 'Stands out', 0.2, 20, 0.2), INSIDE], defaults: { d: 5, rise: 0.8 }, only: 'cut' },
+  display: { label: 'Display', icon: 'monitor', control: true, fields: [choice('model', 'Model', Object.keys(DISPLAYS)), { ...SIZE, label: 'Window', auto: true }, number('bezel', 'Bezel', 0, 10, 0.2), pair('module', 'Module', 1, 600, 0.5, { names: ['W', 'H'], auto: true }), pair('shift', 'Module shift', -100, 100, 0.5, { names: ['↔', '↕'] }), number('pocket', 'Pocket', 0, 20, 0.2), pair('screws', 'Screws', 1, 600, 0.5, { names: ['↔', '↕'], auto: true }), number('post', 'Posts', 0, 50, 0.5), number('drill', 'Post hole', 0.5, 6, 0.1)], defaults: { model: 'custom', bezel: 1.6, shift: [0, 0], pocket: 1, post: 4, drill: 1.7 }, only: 'cut' },
+  hatch: { label: 'Hatch', icon: 'hatch', control: true, loose: '#e8eaee', fields: [SIZE, number('gap', 'Gap', 0.1, 2, 0.05)], defaults: { size: [40, 26], gap: 0.25 }, only: 'cut' },
+  post: { label: 'Standoff', icon: 'post', control: true, fields: [DIAMETER, number('hole', 'Hole', 0, 30, 0.1), number('tall', 'Height', 1, 200, 0.5)], defaults: { d: 6, hole: 2.6, tall: 6 }, only: 'add' },
+  handle: { label: 'Handle', icon: 'handle', control: true, fields: [number('length', 'Length', 20, 400, 1), number('tall', 'Height', 8, 120, 1), number('thick', 'Bar', 3, 40, 0.5), number('wide', 'Width', 3, 80, 0.5)], defaults: { length: 80, tall: 28, thick: 7, wide: 12 }, only: 'add' },
   mesh: { label: 'STL file', icon: 'box3d', fields: [{ key: 'file', label: 'File', type: 'text' }, number('scale', 'Scale', 0.001, 1000, 0.1)], defaults: { file: '', scale: 1 } }
 }
 
@@ -126,10 +136,13 @@ const NAME = /^[A-Za-z][\w-]{0,30}$/
 const POINT = { label: 'Position', min: -2000, max: 2000 }
 const REPEAT = { label: 'Repeat', min: 0, max: 200 }
 
+const NO_DEPTH = ['sphere', 'revolve', 'tab', 'mesh', 'keyhole']
+export const hasDepth = item => !SHAPES[item.type].control && !NO_DEPTH.includes(item.type)
+
 export const COMMON_FIELDS = [
   number('turn', 'Turn °', -360, 360, 15),
-  number('margin', 'Margin', 0, 50, 0.1, { when: item => Boolean(item.ref) }),
-  number('depth', 'Depth', 0.1, 500, 0.5, { auto: true })
+  number('margin', 'Margin', 0, 50, 0.1, { when: item => Boolean(item.ref) && !SHAPES[item.type].control }),
+  number('depth', 'Depth', 0.1, 500, 0.5, { auto: true, when: hasDepth })
 ]
 
 export function normalizeItem(source, parts = []) {
@@ -154,12 +167,13 @@ export function normalizeItem(source, parts = []) {
   if (!flat && source.rot) item.rot = readList(source.rot, { label: 'Rotation', min: -360, max: 360 }, where, 3)
   for (const field of [...shape.fields, ...COMMON_FIELDS]) {
     const value = source[field.key] === undefined ? shape.defaults[field.key] : source[field.key]
-    if (item.ref && source[field.key] === undefined && ['size', 'd'].includes(field.key)) continue
+    if (item.ref && !shape.control && source[field.key] === undefined && ['size', 'd'].includes(field.key)) continue
     if (value === undefined || (value === null && !field.auto)) continue
     const read = readField(field, value, where)
     if (read !== null) item[field.key] = read
   }
-  if (source.inside) item.inside = true
+  if (shape.loose && COLOR.test(source.color || '')) item.color = source.color
+  if (source.inside && !shape.control) item.inside = true
   if (source.off) item.off = true
   if (source.mirror) {
     if (!['x', 'y', 'xy'].includes(source.mirror)) fail(`${where}: mirror is x, y or xy`)

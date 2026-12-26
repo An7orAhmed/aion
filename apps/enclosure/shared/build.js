@@ -1,10 +1,11 @@
-import { SIDES, homeOf } from './model.js'
+import { SHAPES, SIDES, homeOf, labelOf } from './model.js'
 import { applyMatrix, createKit, matrixOf } from './solids.js'
 import { freeAxes, gridSpots, mirrored, toolFor, turned, widthOf } from './tools.js'
 import { addRests, addScrews, addStandoffs, pickScrew, planClosing, pryNotches, snapRidges } from './fasten.js'
 
 const EPSILON = 0.01
 const NEAR = 0.02
+const MAX_LOOSE = 64
 const ids = new WeakMap()
 let lastId = 0
 
@@ -33,10 +34,19 @@ function refTarget(item, board, layout) {
   }
 }
 
+function depthTo(ref, board, boardZ, axis, origin) {
+  const part = board.parts.find(entry => entry.ref === ref)
+  const reach = [part.min, part.max].map(([x, y, z]) => [x, y, z + boardZ])
+  const nearest = axis.reduce((sum, value, k) => sum + Math.max(value * reach[0][k], value * reach[1][k]), 0)
+  return axis.reduce((sum, value, k) => sum + value * origin[k], 0) - nearest
+}
+
 function toolsOf(kit, source, { layout, board, files }) {
   const item = source.ref ? refTarget(source, board, layout) : source
   const tools = []
   const frames = []
+  const added = []
+  const loose = []
   const spots = gridSpots(item.repeat)
   const reach = widthOf(item) / 2
   for (const spot of mirrored(item, item.mirror, layout?.center || [0, 0])) {
@@ -56,16 +66,20 @@ function toolsOf(kit, source, { layout, board, files }) {
       axes = freeAxes({ ...item, turn: 0 })
       origin = spot.at
     }
-    const tool = toolFor(kit, item, { face, files })
+    const tool = toolFor(kit, item, { face, files, target: item.ref && face ? depthTo(item.ref, board, layout.boardZ, axes[2], origin) : null })
+    const cap = tool.loose && kit.mark(tool.loose)
     const spun = turned(axes, item.turn)
     for (const [dx, dy] of spots) {
       const center = origin.map((value, k) => value + axes[0][k] * dx + axes[1][k] * dy)
       const matrix = matrixOf(spun, center)
       tools.push(kit.place(tool.solid, matrix))
+      if (tool.add) added.push(kit.place(tool.add, matrix))
+      if (cap) loose.push({ solid: cap, matrix, flip: tool.flip, home: item.on === 'top' || (item.on !== 'bottom' && center[2] > layout.split) ? 'lid' : 'base' })
       frames.push({ matrix, size: tool.size, low: tool.low, high: tool.high })
     }
   }
-  return { solid: kit.mark(kit.union(tools)), frame: { ...frames[0], count: frames.length, on: item.on || null, at: item.at, resized: { size: item.size, d: item.d } } }
+  if (loose.length > MAX_LOOSE) throw new Error(`Over ${MAX_LOOSE} loose caps`)
+  return { solid: kit.mark(kit.union(tools)), add: added.length ? kit.mark(kit.union(added)) : null, loose, frame: { ...frames[0], count: frames.length, on: item.on || null, at: item.at, resized: { size: item.size, d: item.d } } }
 }
 
 function shellSides(kit, layout, plan) {
@@ -142,6 +156,7 @@ export function buildCase(wasm, doc, board, files = {}, cache = null) {
   const states = {}
   const context = { board, files, layout: null, plan: null }
   let hardware = []
+  const caps = []
   let shellKey = ''
   let shell = null
   let fixed = null
@@ -207,6 +222,15 @@ export function buildCase(wasm, doc, board, files = {}, cache = null) {
         })
         owners.set(tool.solid.originalID(), item.id)
         frames[item.id] = tool.frame
+        if (tool.add) {
+          owners.set(tool.add.originalID(), item.id)
+          applyTool(home, { op: 'add' }, { solid: tool.add })
+        }
+        tool.loose.forEach(({ solid, matrix, flip, home: side }, index) => {
+          owners.set(solid.originalID(), item.id)
+          caps.push({ id: `${item.id}-${index + 1}`, name: `${labelOf(item)}${tool.loose.length > 1 ? ` ${index + 1}` : ''}`, color: item.color || SHAPES[item.type].loose, custom: true, loose: item.id, home: side, flip, matrix, key: `loose${solid.originalID()}`, solid })
+        })
+        if (item.type === 'hatch') hardware.push({ count: 2 * tool.loose.length, name: 'M3×8', use: 'hatch' })
         if (!applyTool(home, item, tool) && item.op === 'cut') issues.push({ level: 'warn', id: item.id, text: 'Cuts nothing' })
       } catch (error) {
         issues.push({ level: 'error', id: item.id, text: cleanError(error) })
@@ -238,7 +262,7 @@ export function buildCase(wasm, doc, board, files = {}, cache = null) {
       shell = kit.memo(`${shellKey}|sides`, () => shellSides(kit, context.layout, context.plan))
       fixed = kit.memo(`${shellKey}|fixed`, () => hardwareOf(kit, context, shell.body))
       issues.push(...fixed.issues)
-      hardware = fixed.hardware
+      hardware = [...fixed.hardware]
       for (const side of ['base', 'lid']) states[side] = kit.memo(`${shellKey}|${side}`, () => ({ key: `${shellKey}|${side}`, solid: finishSide(kit, shell.sides[side], fixed[side]) }))
       apply('shell')
       if (context.plan.join === 'snap' && context.layout.shell.lip > 0) {
@@ -256,7 +280,8 @@ export function buildCase(wasm, doc, board, files = {}, cache = null) {
   const parts = [
     ...(states.base ? [{ id: 'base', name: 'Base', color: doc.shell.colors.base, ...states.base }] : []),
     ...(states.lid ? [{ id: 'lid', name: 'Lid', color: doc.shell.colors.lid, ...states.lid }] : []),
-    ...doc.parts.filter(part => states[part.id]).map(part => ({ id: part.id, name: part.name, color: part.color, off: part.off, custom: true, matrix: matrixOf(freeAxes(part), part.at), ...states[part.id] }))
+    ...doc.parts.filter(part => states[part.id]).map(part => ({ id: part.id, name: part.name, color: part.color, off: part.off, custom: true, matrix: matrixOf(freeAxes(part), part.at), ...states[part.id] })),
+    ...caps
   ].filter(part => {
     if (!part.solid.isEmpty()) return true
     issues.push({ level: 'error', text: `${part.name} is empty` })

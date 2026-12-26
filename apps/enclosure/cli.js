@@ -59,7 +59,7 @@ function assign(target, pairs, allowed = null) {
   return target
 }
 
-const itemKeys = type => ['op', 'on', 'part', 'ref', 'at', 'rot', 'mirror', 'repeat', 'inside', 'off', 'name', 'turn', 'margin', 'depth', ...SHAPES[type].fields.map(field => field.key)]
+const itemKeys = type => ['op', 'on', 'part', 'ref', 'at', 'rot', 'mirror', 'repeat', 'inside', 'off', 'name', 'turn', 'margin', 'depth', ...(SHAPES[type].loose ? ['color'] : []), ...SHAPES[type].fields.map(field => field.key)]
 const itemLine = item => {
   const { id, type, op, off, ...rest } = item
   return `${id} ${op} ${type} on ${homeOf(item)}${off ? ' OFF' : ''}: ${Object.entries(rest).map(([key, value]) => `${key}=${typeof value === 'string' && value.length > 60 ? `${value.slice(0, 60)}...` : value}`).join(' ')}`
