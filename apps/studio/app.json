@@ -11,7 +11,7 @@
       "id": "studio",
       "label": "Studio",
       "icon": "film",
-      "order": 35,
+      "order": 25,
       "when": "studioEnabled"
     }
   ],
