@@ -111,9 +111,13 @@ function studioHtml({ on: isOn, working, problem, parts = [], left = [] }) {
 async function loadStudio() {
   const turn = ++studioTurn
   for (let wasWorking = false; ;) {
-    const now = await api('/api/studio').catch(error => ({ on: false, problem: error.message }))
+    const now = await api('/api/studio').catch(error => ({ on: Boolean(state.studioEnabled), problem: error.message }))
     const el = $('#studioset')
     if (!el?.isConnected || turn !== studioTurn) return
+    if (now.on !== state.studioEnabled) {
+      state.studioEnabled = now.on
+      renderSide('settings')
+    }
     el.innerHTML = studioHtml(now)
     el.studioNotes = [now.problem, ...(now.left || [])].filter(Boolean)
     if (!now.working) {

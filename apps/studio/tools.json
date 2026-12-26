@@ -10,8 +10,7 @@
       },
       "out": {
         "type": "path",
-        "does": "New .m4a, .mp3 or .wav file, the times go to the same name with .json",
-        "need": true
+        "does": "New .m4a, .mp3 or .wav file, the times go to the same name with .json. Left out: named by its first words in ~/Movies/AION, shown on the Studio page"
       },
       "take": {
         "type": "number",
@@ -21,7 +20,7 @@
     },
     "example": {
       "script": "[excited] We did it! [pause 0.8] [scared] Wait, what was that?",
-      "out": "~/Desktop/story.m4a"
+      "out": "~/Movies/AION/story.m4a"
     },
     "words": "emotion emotional feeling happy sad angry fear voice over voiceover narration tts bangla bengali human natural story speech",
     "seconds": 285
@@ -42,8 +41,7 @@
       },
       "out": {
         "type": "path",
-        "does": "New .mp4 file",
-        "need": true
+        "does": "New .mp4 file. Left out: named like the voice in ~/Movies/AION, shown on the Studio page"
       },
       "size": {
         "type": "choice",
@@ -77,7 +75,7 @@
       }
     },
     "example": {
-      "voice": "~/Movies/story.m4a",
+      "voice": "~/Movies/AION/story.m4a",
       "scenes": [
         {
           "title": "Meet AION"
@@ -90,7 +88,7 @@
           ]
         }
       ],
-      "out": "~/Movies/story.mp4"
+      "out": "~/Movies/AION/story.mp4"
     },
     "words": "create generate make video film explainer reel short voice over voiceover narration sync animation slides captions",
     "seconds": 285

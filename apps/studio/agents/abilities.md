@@ -3,6 +3,7 @@
 - Bangla takes about 4 seconds of work for 1 second of speech, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
 - A performance the user does not like: same script, another `take`. Never copy the voice of a real person
+- Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
 - New video: put `[scene]` into the script where the picture changes, make the voice, then `studio.video` with one object per scene. Look at it with `video.pictures` before you say it is done
 - As many `points` as spoken lines in a scene: each point shows with its line
 - Own animation: `html` for a scene. CSS animations run in time, and in a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`

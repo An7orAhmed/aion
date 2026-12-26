@@ -1,0 +1,15 @@
+.works { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.work { padding: 0; overflow: hidden; }
+.work.on { border-color: var(--accent); }
+.work-face { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--panel-2); color: var(--muted); }
+.work-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.work-face > svg.i { width: 34px; height: 34px; }
+.work-play { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; opacity: 0; transition: opacity .15s; }
+.work-face:hover .work-play, .work-face:focus-visible .work-play { opacity: 1; }
+.work-foot { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 14px; }
+.work-foot .col { flex: 1; min-width: 0; }
+.work-player { margin-bottom: 18px; padding: 12px; }
+.work-player video { display: block; width: 100%; max-height: 62vh; border-radius: 8px; background: #000; }
+.work-player audio { display: block; width: 100%; }
+.work-player .row { gap: 8px; margin-top: 10px; }
+.work-player .t { flex: 1; min-width: 0; font-weight: 600; }

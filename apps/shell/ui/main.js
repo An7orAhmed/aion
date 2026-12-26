@@ -173,7 +173,7 @@ async function bootApp(app) {
 
 connect()
 const [apps, agents, settings] = await Promise.all([api('/apps.json'), api('/api/agents'), api('/api/settings').catch(() => ({}))])
-Object.assign(state, { apps, agents, settings, businessEnabled: settings.businessEnabled !== false })
+Object.assign(state, { apps, agents, settings, businessEnabled: settings.businessEnabled !== false, studioEnabled: settings.studioEnabled === true })
 for (const app of apps) await bootApp(app)
 
 if (POPOUT) bootPopout()

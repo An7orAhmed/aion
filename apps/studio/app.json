@@ -4,5 +4,22 @@
   "when": "studioEnabled",
   "order": 71,
   "host": "process",
-  "server": "server/index.js"
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "studio",
+      "label": "Studio",
+      "icon": "film",
+      "order": 35,
+      "when": "studioEnabled"
+    }
+  ],
+  "styles": [
+    "ui/studio.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "shell"
+  ]
 }

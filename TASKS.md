@@ -587,7 +587,8 @@
 - [x] Bangla voice runs: six voices, memory 18 GB down to 3 GB, load 33 s down to 1 s
 - [ ] Bangla accent and tones heard and approved
 - [ ] Bangla faster than 4 s of work for 1 s of speech
-- [ ] Voice page in the UI: script box, tone buttons, player
+- [x] Studio page: every video and voice in `~/Movies/AION` with player, download, delete
+- [ ] Studio page: script box and tone buttons
 - [x] Sounds app: free music and effects with credit, own effects, music goes quiet under the voice
 - [x] Bad takes are noticed and spoken again
 - [ ] Word by word captions

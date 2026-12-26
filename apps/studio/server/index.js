@@ -7,7 +7,9 @@ import { exists, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { perform, tones } from './acting.js'
 import { check, health, parts, progress, repair } from './health.js'
+import { newPlace } from './library.js'
 import { makeFilm } from './make.js'
+import { readScript } from './script.js'
 
 const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
@@ -40,6 +42,7 @@ async function keep(file, out) {
 }
 
 async function voice({ script, out, take }) {
+  out ||= await newPlace(readScript(script).lines[0].text, 'm4a')
   if (!['m4a', 'mp3', 'wav'].includes(typeOf(out))) throw new Error('"out" must end in .m4a or .mp3 or .wav')
   const plan = out.replace(/\.\w+$/, '.json')
   needNew(out)
@@ -57,6 +60,7 @@ async function voice({ script, out, take }) {
 }
 
 async function video({ out, ...film }) {
+  out ||= await newPlace(path.parse(film.voice).name, 'mp4')
   if (typeOf(out) !== 'mp4') throw new Error('"out" must end in .mp4')
   needNew(out)
   return inTemp(async dir => {

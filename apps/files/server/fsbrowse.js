@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { expand, httpError, isSecret, writeText } from '../../../core/files.js'
+import { WORKS_DIR } from '../../../core/data.js'
+import { expand, httpError, isSecret, tilde, writeText } from '../../../core/files.js'
 import { knownProjectPaths } from '../../projects/server/workspace.js'
 
 const MAX_SIZE = 2 * 1024 * 1024
@@ -14,8 +15,10 @@ const IMAGES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg
 
 export async function resolve(project, rel = '') {
   const { list } = await knownProjectPaths()
-  if (!list.some(p => p.path === project)) throw httpError(404, 'Unknown project')
-  const root = await fsp.realpath(expand(project))
+  if (project !== tilde(WORKS_DIR) && !list.some(p => p.path === project)) throw httpError(404, 'Unknown project')
+  const root = await fsp.realpath(expand(project)).catch(() => {
+    throw httpError(404, 'Folder not found')
+  })
   const target = path.resolve(root, String(rel || '').replace(/^\/+/, ''))
   if (target !== root && !target.startsWith(root + path.sep)) throw httpError(400, 'Path outside project')
   const real = await fsp.realpath(target).catch(() => target)
