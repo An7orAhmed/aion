@@ -2,6 +2,7 @@ import { icon } from '../../shell/ui/icons.js'
 import { ago, api, bytes, confirmBox, empty, esc, run } from '../../shell/ui/core.js'
 import { nav, on, pages, state, top } from '../../shell/ui/shared.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
+import { refreshUploads, youtubeSlot } from '../../youtube/ui/index.js'
 
 const LIBRARY = '~/Movies/AION'
 const THUMB_WIDTH = 480
@@ -17,7 +18,7 @@ async function readWorks() {
   })
   const byName = new Map()
   for (const item of items.filter(({ dir }) => !dir)) {
-    const name = item.name.replace(/\.[^.]+$/, '')
+    const name = item.name.replace(/(\.[^.]+\.credit)?\.[^.]+$/, '')
     const work = byName.get(name) || { name, files: [], at: 0 }
     work.files.push(item.name)
     if (item.kind === 'video' || item.kind === 'audio') {
@@ -43,7 +44,7 @@ function playerHtml({ name, video, audio }) {
   const save = (item, label, mark) => item ? `<a class="btn sm" href="${rawUrl(item.name)}&dl=1" download>${icon(mark)}${label}</a>` : ''
   return `<div class="card work-player">
     ${video ? `<video controls autoplay playsinline src="${rawUrl(video.name)}"></video>` : `<audio controls autoplay src="${rawUrl(audio.name)}"></audio>`}
-    <div class="row"><div class="t ellipsis">${esc(titleOf(name))}</div>${save(video, 'Video', 'download')}${save(audio, 'Voice', 'download')}<a class="btn icon sm" href="#/studio" title="Close" aria-label="Close player">${icon('x')}</a></div>
+    <div class="row"><div class="t ellipsis">${esc(titleOf(name))}</div>${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${save(video, 'Video', 'download')}${save(audio, 'Voice', 'download')}<a class="btn icon sm" href="#/studio" title="Close" aria-label="Close player">${icon('x')}</a></div>
   </div>`
 }
 
@@ -57,6 +58,7 @@ pages.studio = async (main, name) => {
   main.innerHTML = `${top('Studio', { actions: `<button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })}
     ${open ? playerHtml(open) : ''}
     ${works.length ? `<div class="works">${works.map(work => cardHtml(work, work === open)).join('')}</div>` : empty('film', 'No videos yet')}`
+  if (open?.video) refreshUploads()
 }
 
 on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))

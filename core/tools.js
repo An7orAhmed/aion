@@ -171,11 +171,13 @@ async function runRoute(tool, input) {
   return tool.text ? Buffer.concat(out[tool.text].map(({ d }) => Buffer.from(d, 'base64'))).toString('utf8') : out
 }
 
-const clip = value => {
+const CLIP_ALL = 6000
+const clip = (value, size = CLIP) => {
   const text = typeof value === 'string' ? value : JSON.stringify(value) ?? ''
-  return text.length > CLIP ? `${text.slice(0, CLIP)}…` : text
+  return text.length > size ? `${text.slice(0, size)}…` : text
 }
-const safe = input => Object.fromEntries(Object.entries(input || {}).map(([key, value]) => [key, HIDDEN.test(key) ? 'hidden' : clip(value)]))
+const safe = (input, size) => Object.fromEntries(Object.entries(input || {}).map(([key, value]) => [key, HIDDEN.test(key) ? 'hidden' : clip(value, size)]))
+const forUser = item => ({ ...publicApproval(item), input: safe(item.input, item.showAll ? CLIP_ALL : CLIP) })
 
 async function log(entry) {
   await fsp.mkdir(path.dirname(LOG_FILE), { recursive: true })
@@ -198,10 +200,10 @@ async function perform(tool, input, by) {
 }
 
 const publicApproval = ({ id, tool, does, input, by, at, status, result, error }) => ({ id, tool, does, input, by, at, status, result, error })
-const announce = item => broadcast({ type: 'approval', approval: { ...publicApproval(item), input: safe(item.input), result: undefined } })
+const announce = item => broadcast({ type: 'approval', approval: { ...forUser(item), result: undefined } })
 
 function askUser(tool, input, by) {
-  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: tool.does, input, by, at: Date.now(), status: 'waiting' }
+  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: tool.does, showAll: tool.showAll, input, by, at: Date.now(), status: 'waiting' }
   item.finished = new Promise(resolve => {
     item.finish = async allow => {
       clearTimeout(item.timer)
@@ -233,7 +235,7 @@ const approvalOf = id => {
   return item
 }
 
-export const listApprovals = () => [...approvals.values()].filter(({ status }) => status === 'waiting').map(item => ({ ...publicApproval(item), input: safe(item.input) }))
+export const listApprovals = () => [...approvals.values()].filter(({ status }) => status === 'waiting').map(forUser)
 
 export async function waitApproval(id, seconds = 0) {
   const item = approvalOf(id)

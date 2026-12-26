@@ -392,11 +392,20 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🔒 Page | `page.js` adds theme colors and the `aion` bridge. The frame is sandboxed with its own rules: no network, no access to AION |
 | 🪟 Window | Same window system as Painter and Notepad. Shown while AION is closed: opens at the next start, up to 10 minutes later |
 
+## Phase 31: YouTube
+
+| Area | How |
+|---|---|
+| 📺 App | `apps/youtube` runs in the main process, not in Studio, because an own process stops after 2 idle minutes |
+| 🔑 Sign in | `auth.js`: Desktop client, `http://127.0.0.1` with a free port, PKCE. Login in `~/.aion/youtube/auth.json`, only for the user |
+| ⬆️ Upload | `send.js` sends 8 MB parts and asks YouTube where it stopped. `uploads.js` keeps the list, a restart makes it paused |
+| 🧪 Test | `tests/fake-google.js` stands in for Google and is stricter than a mock: it checks PKCE, positions and sizes |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
 | 25 Safe work, part two | A check after every AI run without asking the agent, chat limits with a short handoff, budget stop |
-| 31 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 32 Memory | Search in run logs |
-| 33 More apps | Schedule page, deploy, Keychain vault |
+| 32 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 33 Memory | Search in run logs |
+| 34 More apps | Schedule page, deploy, Keychain vault |

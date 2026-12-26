@@ -1,0 +1,57 @@
+{
+  "status": {
+    "kind": "sense",
+    "does": "tells if the user's YouTube channel is connected",
+    "api": "GET /api/youtube/status",
+    "words": "youtube channel account login connected"
+  },
+  "draft": {
+    "kind": "sense",
+    "does": "title and needed sound credits for a video file",
+    "api": "GET /api/youtube/draft",
+    "input": { "file": { "type": "path", "does": "The video", "need": true } },
+    "example": { "file": "~/Movies/AION/my-tale.mp4" },
+    "words": "youtube title credit description"
+  },
+  "upload": {
+    "kind": "act",
+    "does": "uploads a video to the user's YouTube channel",
+    "api": "POST /api/youtube/uploads",
+    "ask": true,
+    "showAll": true,
+    "input": {
+      "file": { "type": "path", "does": "mp4, m4v, mov, webm or mkv", "need": true },
+      "title": { "type": "text", "does": "Up to 100 characters", "need": true },
+      "description": { "type": "text", "does": "Up to 5000 bytes. Needed sound credits are added by themselves" },
+      "tags": { "type": "list", "does": "Up to 500 characters together" },
+      "privacy": { "type": "choice", "does": "Who can see it", "options": ["private", "unlisted", "public"], "default": "private" },
+      "kids": { "type": "yes", "does": "Is it made for kids? The user must answer this, YouTube asks for it by law", "need": true },
+      "ai": { "type": "yes", "does": "Yes when it shows realistic people, places or events that are made or changed by AI", "default": false },
+      "picture": { "type": "path", "does": "Thumbnail, png or jpg up to 2 MB" }
+    },
+    "example": { "file": "~/Movies/AION/my-tale.mp4", "title": "My tale", "description": "A short story", "tags": ["story", "bangla"], "kids": "no" },
+    "words": "youtube publish post video channel share"
+  },
+  "uploads": {
+    "kind": "sense",
+    "does": "uploads with percent, problem and link",
+    "api": "GET /api/youtube/uploads",
+    "words": "youtube progress link status"
+  },
+  "resume": {
+    "kind": "act",
+    "does": "goes on with a paused upload",
+    "api": "POST /api/youtube/resume",
+    "input": { "id": { "type": "text", "does": "Id from youtube.uploads", "need": true } },
+    "example": { "id": "a1b2c3d4e5" },
+    "words": "youtube continue paused"
+  },
+  "stop": {
+    "kind": "act",
+    "does": "pauses a running upload",
+    "api": "POST /api/youtube/stop",
+    "input": { "id": { "type": "text", "does": "Id from youtube.uploads", "need": true } },
+    "example": { "id": "a1b2c3d4e5" },
+    "words": "youtube pause cancel"
+  }
+}

@@ -20,6 +20,7 @@
   ],
   "uses": [
     "ai-agents",
-    "shell"
+    "shell",
+    "youtube"
   ]
 }

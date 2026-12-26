@@ -67,6 +67,8 @@ async function video({ out, ...film }) {
     const ready = path.join(dir, 'ready.mp4')
     const made = await makeFilm(film, { ready, dir, ffmpeg })
     await keep(ready, out)
+    const credits = made['must be credited']
+    if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
     return { file: tilde(out), ...made }
   })
 }

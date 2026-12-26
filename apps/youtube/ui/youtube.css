@@ -1,0 +1,11 @@
+.yt-slot { display: contents; }
+.yt-bar { width: 74px; height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.yt-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.yt-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.yt-steps li { display: flex; align-items: center; gap: 10px; }
+.yt-steps b { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--panel-2); font-size: 12px; }
+.yt-steps span { flex: 1; }
+.yt-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.yt-row span { flex: 1; }
+.yt-account { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+.yt-account span { flex: 1; min-width: 0; }

@@ -592,6 +592,8 @@
 - [x] Sounds app: free music and effects with credit, own effects, music goes quiet under the voice
 - [x] Bad takes are noticed and spoken again
 - [ ] Word by word captions
+- [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
+- [ ] YouTube: first real private upload with the user's own Google client
 
 ## Next: small models
 - [ ] Step runner, model scores, model pick by task
