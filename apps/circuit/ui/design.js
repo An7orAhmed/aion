@@ -809,7 +809,7 @@ function createView(host, project, file) {
     if (!d) return
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
-    const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs>${kind === 'sch' ? '' : `<rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`}`]
+    const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs>`]
     if (kind === 'sch') d.sheets.forEach((sheet, index) => {
       const [width, height] = sheetSize(sheet)
       const { lines, texts } = sheetFrame(sheet, index, d.sheets.length, file.replace(/\.ahsch$/, ''))
@@ -848,7 +848,7 @@ function createView(host, project, file) {
       const ow = d.outline?.w || 50
       const oh = d.outline?.h || 40
       const boardPath = ringsSvgPath([outlinePolygon({ ...d.outline, x: ox, y: oy, w: ow, h: oh })])
-      out.push(`<path class="cv-substrate" d="${boardPath}"/>`)
+      out.push(`<path class="cv-substrate" d="${boardPath}"/><rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`)
       if (!isMoving()) shownPours = computeAllPours(d, bstate.pads, { step: 0.25 })
       for (const p of [...shownPours].sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))) {
         if (!p.rings.length) continue
