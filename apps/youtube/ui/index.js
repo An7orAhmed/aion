@@ -1,6 +1,7 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, api, closeLayer, esc, modal, run, toast } from '../../shell/ui/core.js'
 import { subscribe } from '../../shell/ui/live.js'
+import { paintNavBadge } from '../../shell/ui/navbadge.js'
 import { on } from '../../shell/ui/shared.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 
@@ -23,10 +24,12 @@ function slotHtml(file) {
   return `${link}<button class="btn sm" data-act="ytOpen" data-file="${esc(file)}">${icon('youtube')}${link ? 'Again' : 'Upload'}</button>`
 }
 
+export const allUploads = () => [...uploads.values()]
 export const youtubeSlot = file => `<span class="yt-slot" data-file="${esc(file)}">${slotHtml(file)}</span>`
 
 function drawSlots() {
   for (const slot of document.querySelectorAll('.yt-slot')) slot.innerHTML = slotHtml(slot.dataset.file)
+  paintNavBadge('studio')
 }
 
 async function readUploads() {

@@ -3,7 +3,7 @@ import './tips.js'
 import { $, api, toast, run, closeLayer, empty, debounce } from './core.js'
 import { state, on, top, pages, renderSide, openFile, nav, handlers, setFull, openers, pageOptions, loadApp, loadOwner } from './shared.js'
 import './notify.js'
-import { connect, subscribe, activeCount } from './live.js'
+import { connect, subscribe } from './live.js'
 import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
 
 on('open', el => openFile(el.dataset.path, { title: el.dataset.title }))
@@ -75,7 +75,6 @@ async function route() {
     lastPage = page
   }
   renderSide(page)
-  updateRunBadge()
   const main = $('#main')
   main.className = ['main', pageOptions[known]?.layout?.()].filter(Boolean).join(' ')
   try {
@@ -105,19 +104,9 @@ window.addEventListener('resize', debounce(() => {
 
 nav.route = route
 
-function updateRunBadge() {
-  const el = $('#runcount')
-  if (!el) return
-  const n = activeCount()
-  el.textContent = n || ''
-  el.classList.toggle('busy', n > 0)
-}
-
 let refreshTimer = null
 let lastRefresh = 0
 
-subscribe('run.update', updateRunBadge)
-subscribe('hello', updateRunBadge)
 subscribe('connection', ({ online }) => {
   const t = $('#livetext')
   if (t) t.textContent = online ? 'Live' : 'Offline'

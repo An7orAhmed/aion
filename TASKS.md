@@ -600,6 +600,11 @@
 ## Light and dark
 - [x] A switch reaches every open window, popped out windows and presenter pages at once, `tests/theme.test.js`
 
+## Badges
+- [x] Sidebar: Home commands, AI chats, Business orders and tickets, Studio uploads
+- [x] Project tabs: Run, Git, Logs, AI, Tasks, `tests/badges.test.js`
+- [ ] Phone width: taskbar covers the top of the bottom menu
+
 ## Living AION bubble
 - [x] Face with moods, eyes follow the mouse, sleeps when nobody is there
 - [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours

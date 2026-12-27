@@ -3,6 +3,7 @@ import * as bizAi from './business-ai.js'
 import * as daraz from './daraz.js'
 
 export function routes(route) {
+  route('GET', '/api/business/badge', () => biz.badge())
   route('GET', '/api/business', ({ query }) => biz.getBusiness(query.get('days') || 30))
   route('PUT', '/api/business/config', ({ body }) => biz.saveConfig(body))
   route('POST', '/api/business/channels', ({ body }) => biz.saveChannel(body))

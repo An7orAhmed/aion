@@ -2,7 +2,9 @@ import { icon } from '../../shell/ui/icons.js'
 import { ago, api, bytes, confirmBox, empty, esc, run } from '../../shell/ui/core.js'
 import { nav, on, pages, state, top } from '../../shell/ui/shared.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
-import { refreshUploads, youtubeSlot } from '../../youtube/ui/index.js'
+import { addNavBadge } from '../../shell/ui/navbadge.js'
+import { uploadsBadge } from '../../shell/shared/badges.js'
+import { allUploads, refreshUploads, youtubeSlot } from '../../youtube/ui/index.js'
 
 const LIBRARY = '~/Movies/AION'
 const THUMB_WIDTH = 480
@@ -10,6 +12,8 @@ const place = file => `project=${encodeURIComponent(LIBRARY)}&path=${encodeURICo
 const rawUrl = file => `/api/media/raw?${place(file)}`
 const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 let works = []
+
+addNavBadge('studio', () => uploadsBadge(allUploads()))
 
 async function readWorks() {
   const { items } = await api(`/api/media/list?project=${encodeURIComponent(LIBRARY)}&path=`).catch(error => {

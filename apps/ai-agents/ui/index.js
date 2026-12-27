@@ -1,6 +1,8 @@
 import { addNotice } from '../../shell/ui/notices.js'
 import { toast } from '../../shell/ui/core.js'
-import { getRunMeta, subscribe } from '../../shell/ui/live.js'
+import { allRuns, getRunMeta, isRead, subscribe } from '../../shell/ui/live.js'
+import { addNavBadge } from '../../shell/ui/navbadge.js'
+import { runsBadge } from '../../shell/shared/badges.js'
 import { openers, pageOptions, state } from '../../shell/ui/shared.js'
 import { setGlobalAi } from './aiprefs.js'
 import './insights.js'
@@ -13,6 +15,7 @@ pageOptions.insights = { refreshOn: ['sessions'] }
 pageOptions.tracker = { refreshOn: ['sessions', 'tracker'] }
 
 setGlobalAi(state.settings.ai)
+addNavBadge('ai', () => runsBadge(allRuns(), isRead), ['hello', 'run.update', 'run.delete', 'seen'])
 
 subscribe('models', ({ added }) => {
   addNotice({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' })

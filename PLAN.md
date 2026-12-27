@@ -136,6 +136,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 - `apps/projects/server/workspace.js`: project list (tracker projects plus pinned, minus hidden), type detection (Next, React, Vite, Expo, Flutter, Python, Django, FastAPI, Streamlit, Flask, Go, Rust, Docker Compose, Make, Node), commands per type, custom commands, git status, system stats, open in Finder, VS Code, Terminal
 - `apps/projects/server/procs.js`: dev process manager. Runs commands in a login shell, own process group, live log over WebSocket, URL detection, stdin input (Flutter hot reload), stop escalation, orphan cleanup on restart, kill all on service stop
 - `apps/files/server/fsbrowse.js`: browse, read, edit, raw image files inside known projects only, secret files blocked, realpath checked
+- `apps/shell/shared/badges.js`: badge rules, what counts and its color. `apps/shell/ui/navbadge.js` draws them: an app with loaded UI calls `addNavBadge`, a demand app gives a `badge` route in its `nav`
 - `apps/shell/ui/canvas.js`: pan, zoom, pinch, node drag, fit
 - `apps/projects/ui/home.js`: nodes, edges, satellites, search, layout saved per browser
 - `apps/projects/ui/projectpanel.js`: side panel tabs: Run, Files, Logs, AI, Tasks

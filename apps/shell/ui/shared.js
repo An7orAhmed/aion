@@ -3,6 +3,7 @@ import { BRANDS } from './brands.js'
 import { createEditor } from './editor.js'
 import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
 import { getRunMeta } from './live.js'
+import { checkNavBadges, navBadgeHtml } from './navbadge.js'
 import {
   resetPopup, popoutDock, triggerDockBack, handleCenterBtnClick, setPopoutHandler, toggleMaximize,
   minimizeWindow, toggleWindowFromTaskbar, closeFloatingWindow, updateWindowMeta,
@@ -60,10 +61,11 @@ export function renderSide(page) {
   document.title = `${links.find(p => p.id === active)?.label || 'Home'} · AION`
   $('#side').innerHTML = `
     <div class="brand" title="Autonomous Intelligence Operating Network"><div class="logo">${icon('aion')}</div>AION</div>
-    ${visiblePages.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${p.id === 'home' ? '<span class="count" id="runcount" title="Agents working"></span>' : ''}</a>`).join('')}
+    ${visiblePages.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${navBadgeHtml(p.id)}</a>`).join('')}
     <div class="grow"></div>
     <button class="nav side-toggle" data-act="toggleSide" title="Toggle sidebar">${icon('sidebar')}<span>Collapse</span></button>
     <div class="status"><span class="dot live"></span><span id="livetext">${document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'}</span></div>`
+  checkNavBadges(visiblePages)
 }
 
 export function top(title, { search, actions = '', back = '', lead = '' } = {}) {

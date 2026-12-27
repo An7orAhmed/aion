@@ -1,6 +1,8 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, safeHref, api, fmt, run, modal, closeLayer, confirmBox, empty } from '../../shell/ui/core.js'
 import { pages, on, top, state, renderSide } from '../../shell/ui/shared.js'
+import { setNavBadge } from '../../shell/ui/navbadge.js'
+import { ordersBadge } from '../../shell/shared/badges.js'
 import { createCanvas } from '../../shell/ui/canvas.js'
 import { B, CH_COLORS, chIcon, money, chOptions, datalist } from './biz-shared.js'
 import { renderBusinessSettings } from './biz-channels.js'
@@ -733,6 +735,7 @@ async function loadAndPaint(skipFetch = false) {
   if (!mainRef) return
   if (!skipFetch || !B.data) {
     B.data = await api(`/api/business?days=${encodeURIComponent(B.days)}`)
+    setNavBadge('business', ordersBadge({ ship: B.data.summary.pendingShipCount, tickets: B.data.summary.openTicketsCount }))
   }
   layout()
   renderCanvas()

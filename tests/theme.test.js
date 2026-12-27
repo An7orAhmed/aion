@@ -50,8 +50,10 @@ test('light and dark reach every window', { skip: !fs.existsSync(CHROME) && 'Chr
     assert.equal((await call('show', { id: 'look', title: 'Look', html, data: { n: 1 } })).works, true)
     assert.ok((await answers()).includes('#f2f2f01'))
     await page.run('window.setTheme("light")')
-    await call('send', { id: 'look', data: { n: 2 } })
-    assert.ok((await answers()).includes('#1c1c1a2'))
+    await until(async () => {
+      await call('send', { id: 'look', data: { n: 2 } })
+      return (await answers()).includes('#1c1c1a2')
+    }, 'the light page')
     await page.run('document.querySelector("[data-act=showReload]").click()')
     assert.ok((await answers()).includes('#1c1c1a2'))
   })

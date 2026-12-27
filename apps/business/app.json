@@ -20,7 +20,8 @@
       "label": "Business",
       "icon": "store",
       "order": 20,
-      "when": "businessEnabled"
+      "when": "businessEnabled",
+      "badge": "/api/business/badge"
     }
   ],
   "styles": [

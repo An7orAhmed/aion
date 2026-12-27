@@ -3,6 +3,7 @@ import dns from 'node:dns/promises'
 import net from 'node:net'
 import path from 'node:path'
 import { DATA_DIR, readJson, atomicWrite, httpError } from '../../../core/files.js'
+import { ordersBadge } from '../../shell/shared/badges.js'
 import { askAI } from '../../ai-agents/server/askai.js'
 import { verifyDarazConnection, getDarazStatus } from './daraz.js'
 
@@ -86,6 +87,9 @@ async function getChannels() {
   for (const c of saved) if (!DEFAULT_CHANNELS.some(d => d.id === c.id)) merged.push(c)
   return merged
 }
+
+const toShip = sale => ['new', 'confirmed', 'packed'].includes(sale.status)
+const isOpenTicket = ticket => ticket.status !== 'resolved'
 
 async function getSupport() {
   const saved = await readCol('support', null)
@@ -207,8 +211,8 @@ function computeSummary(data, days = 30) {
   const unpaidInvoices = data.invoices.filter(i => i.status !== 'paid')
   const unpaidTotal = unpaidInvoices.reduce((s, i) => s + Math.max(0, num(i.total) - num(i.paidAmount)), 0)
   const lowStock = data.products.filter(p => p.active !== false && num(p.stock) <= num(p.lowStock, 5))
-  const openTickets = data.support.tickets.filter(t => t.status !== 'resolved')
-  const pendingShip = salesAll.filter(s => ['new', 'confirmed', 'packed'].includes(s.status))
+  const openTickets = data.support.tickets.filter(isOpenTicket)
+  const pendingShip = salesAll.filter(toShip)
   const scheduledPosts = data.marketing.posts.filter(p => p.status === 'scheduled')
   const daily = [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date))
 
@@ -242,6 +246,11 @@ function computeSummary(data, days = 30) {
     byChannel: Object.values(byChannel),
     daily
   }
+}
+
+export async function badge() {
+  const [sales, { tickets }] = await Promise.all([readCol('sales', []), getSupport()])
+  return { badge: ordersBadge({ ship: sales.filter(toShip).length, tickets: tickets.filter(isOpenTicket).length }) }
 }
 
 export async function getBusiness(days = 30) {

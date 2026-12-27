@@ -24,8 +24,10 @@ export function markRead(id) {
   if (!id || reads.has(id)) return
   reads.set(id, Date.now())
   saveReads()
+  dispatch({ type: 'seen', id })
   setTimeout(() => dispatch({ type: 'read', id }), CLEAR_MS)
 }
+export const isRead = id => reads.has(id)
 export const cleared = id => reads.has(id) && Date.now() - reads.get(id) >= CLEAR_MS
 
 export function subscribe(type, fn) {
@@ -71,7 +73,6 @@ export const setSystem = s => {
 }
 export const allRuns = () => [...runs.values()].sort((a, b) => b.createdAt - a.createdAt)
 export const getRunMeta = id => runs.get(id)
-export const activeCount = () => allRuns().filter(r => ACTIVE.has(r.status)).length
 
 function setOnline(on) {
   document.documentElement.dataset.live = on ? 'on' : 'off'

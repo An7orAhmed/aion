@@ -1,7 +1,9 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from '../../shell/ui/core.js'
 import { on, handlers, state, dot, agentName, wrapBtn, bindWrap } from '../../shell/ui/shared.js'
-import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead } from '../../shell/ui/live.js'
+import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead, isRead } from '../../shell/ui/live.js'
+import { badgeHtml, paintBadge } from '../../shell/ui/navbadge.js'
+import { gitBadge, procsBadge, runsBadge, tasksBadge } from '../../shell/shared/badges.js'
 import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect, modelSelect } from '../../ai-agents/ui/runs.js'
 import { bindSlashCommands } from '../../ai-agents/ui/slash.js'
 import { projectAgent, agentPrefs, saveAiPrefs } from '../../ai-agents/ui/aiprefs.js'
@@ -45,7 +47,22 @@ const busyBox = text => `<div class="pp-loading"><div class="spin"></div><span>$
 const procsOf = p => allProcs().filter(x => x.project === p.path)
 const latestFor = (p, cmdId) => procsOf(p).find(x => x.commandId === cmdId)
 
+function tabBadges(p) {
+  const { failed, running } = procsBadge(procsOf(p), isRead, allExternal().filter(x => x.project === p.path))
+  return { run: running, logs: failed, git: gitBadge(p.git), ai: runsBadge(allRuns().filter(r => r.project === p.path), isRead), tasks: tasksBadge(p.tasks) }
+}
+
+function paintTabBadges() {
+  for (const panel of $$('.ppanel[data-project]')) {
+    const p = hooks.getData?.()?.projects.find(x => x.path === panel.dataset.project)
+    if (!p) continue
+    const badges = tabBadges(p)
+    for (const tab of $$('.pp-tabs .tab', panel)) paintBadge(tab, badges[tab.dataset.tab])
+  }
+}
+
 function header(p) {
+  const badges = tabBadges(p)
   return `<div class="pp-head">
     ${typeBadge(p.types[0], 'lg')}
     <div class="col" style="flex:1;min-width:0"><b class="ellipsis" style="font-size:15px">${esc(p.name)}</b><span class="row pp-path"><span class="small muted ellipsis mono">${esc(p.path)}</span><button class="pp-copy" data-act="ppCopyPath" title="Copy path">${icon('copy')}</button></span></div>
@@ -55,7 +72,7 @@ function header(p) {
     ${dockWinBtns({ closeAct: 'homeClose' })}
   </div>
   ${subHtml(p)}
-  <div class="tabs pp-tabs">${tabsFor(p).map(([id, ic, label]) => `<button class="tab ${state.ui.panelTab === id ? 'on' : ''}" data-act="ppTab" data-tab="${id}" title="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</div>`
+  <div class="tabs pp-tabs">${tabsFor(p).map(([id, ic, label]) => `<button class="tab ${state.ui.panelTab === id ? 'on' : ''}" data-act="ppTab" data-tab="${id}" title="${label}">${icon(ic)}<span>${label}</span>${badgeHtml(badges[id])}</button>`).join('')}</div>`
 }
 
 function subHtml(p) {
@@ -513,6 +530,8 @@ async function tasksTab(p, body) {
   if (current !== p.path || state.ui.panelTab !== 'tasks') return
   const info = projects.find(x => x.path === p.path)
   const tasks = info?.tasks
+  p.tasks = tasks ? { done: tasks.done, total: tasks.total } : null
+  paintTabBadges()
   const multiTasks = (tasks?.files?.length || 0) > 1
   const taskRel = tasks ? (tasks.file.startsWith(`${p.path}/`) ? tasks.file.slice(p.path.length + 1) : tasks.file.split('/').pop()) : ''
   const taskTitle = tasks ? `${multiTasks ? 'Tasks' : esc(taskRel)} · ${tasks.done}/${tasks.total}` : 'Tasks'
@@ -724,6 +743,8 @@ async function gitTab(p, body) {
     return
   }
   lastGit = g
+  p.git = { ...p.git, branch: g.branch, changed: g.files.length, ahead: g.ahead, behind: g.behind, conflicts: g.conflicts.length }
+  paintTabBadges()
   const local = g.branches.filter(b => !b.remote)
   const remote = g.branches.filter(b => b.remote && !local.some(l => b.name.endsWith(`/${l.name}`)))
   const msg = state.ui.gitMsg?.[p.path] || ''
@@ -972,6 +993,7 @@ const editing = body => {
 
 function softRender(panel, p) {
   $('.pp-sub', panel).outerHTML = subHtml(p)
+  paintTabBadges()
   const body = $('#ppbody', panel)
   if (!['run', 'git'].includes(state.ui.panelTab) || editing(body)) return
   const scroll = body.scrollTop
@@ -1410,6 +1432,7 @@ function refreshRunLists() {
 subscribe('run.update', refreshRunLists)
 subscribe('run.delete', refreshRunLists)
 subscribe('hello', refreshRunLists)
+for (const event of ['hello', 'run.update', 'run.delete', 'proc.update', 'proc.delete', 'external', 'seen']) subscribe(event, paintTabBadges)
 
 
 document.addEventListener('keydown', e => {

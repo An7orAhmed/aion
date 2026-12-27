@@ -313,8 +313,9 @@ async function readGit(dir, hit) {
   const head = lines.find(l => l.startsWith('# branch.head '))?.slice(14) || null
   const ab = lines.find(l => l.startsWith('# branch.ab '))?.match(/\+(\d+) -(\d+)/)
   const changed = lines.filter(l => /^[12u?] /.test(l)).length
+  const conflicts = lines.filter(l => l.startsWith('u ')).length
   const [subject, time] = (log?.stdout.trim() || '').split('\x1f')
-  const value = { branch: head, ahead: Number(ab?.[1] || 0), behind: Number(ab?.[2] || 0), changed, last: subject ? { subject, time: Number(time) * 1000 } : null }
+  const value = { branch: head, ahead: Number(ab?.[1] || 0), behind: Number(ab?.[2] || 0), changed, conflicts, last: subject ? { subject, time: Number(time) * 1000 } : null }
   gitCache.set(dir, { at: Date.now(), value })
   return value
 }
