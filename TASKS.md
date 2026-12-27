@@ -604,6 +604,7 @@
 - [x] Layer dropdown: active layer, show and hide, silkscreen, `tests/pcb-page.test.js`
 - [ ] Compare with a measured board: thermal camera and TDR
 - [x] Crosstalk, hold time, EMC, vibration, humidity, `tests/pcb-surroundings.test.js`
+- [x] AI runs `validate` by itself and fixes what fails, `agents/validate.md`
 - [x] Hold DRC: choose the checks and set the surroundings
 - [x] Layer menu in one row per layer, an app opens with its newest styles after an update
 - [ ] Dialog for chip heat and class limits, today the CLI or the AI sets them

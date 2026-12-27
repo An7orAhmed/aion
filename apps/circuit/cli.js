@@ -597,7 +597,7 @@ const commands = {
     await fillDefs(design)
     if (flags.temps) design.environment = { ...design.environment, temps: numbers(flags.temps) }
     const out = validateBoard(design, flags.checks ? { checks: flags.checks.split(',') } : {})
-    console.log(flags.json ? JSON.stringify(out) : reportLines(out).join('\n'))
+    console.log(flags.json ? JSON.stringify(out) : [...reportLines(out), ...(out.result === 'passed' ? [] : ['next: fix this yourself and run validate again, see rules validate'])].join('\n'))
   },
   async check() {
     const { design } = await readDesign(args[0])

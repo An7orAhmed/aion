@@ -1,3 +1,3 @@
 - Schematic and PCB: `node "{{root}}/bin/design.js"`, run `rules` first
 - New circuit folder: `POST /api/circuit/projects` with `{"name", "parent", "kind"}`, kind is `sch`, `pcb`, `both` or `case`. It writes the empty design files and an `AGENTS.md` with the steps
-- After routing a board: `design.js validate <pcb>` checks impedance, timing, hold time, crosstalk, EMC, heat, vibration and humidity at several temperatures. Never send the user to KiCad for it
+- After routing a board: `design.js validate <pcb>` checks impedance, timing, hold time, crosstalk, EMC, heat, vibration and humidity at several temperatures. Run it without being asked, fix what fails yourself and run it again until it says `passed`, `design.js rules validate` tells how. Never send the user to KiCad for it
