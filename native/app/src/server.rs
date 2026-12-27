@@ -12,6 +12,7 @@ const START: Duration = Duration::from_secs(30);
 const STOP: Duration = Duration::from_secs(3);
 const STEP: Duration = Duration::from_millis(40);
 const WATCH: Duration = Duration::from_secs(2);
+const TAKE_OVER: Duration = Duration::from_secs(12);
 
 pub struct Server {
   pub port: u16,
@@ -57,12 +58,23 @@ impl Server {
   }
 
   pub fn watch(&self) {
+    let mut free_since = None;
     while !self.is_leaving.load(Ordering::Relaxed) {
       std::thread::sleep(WATCH);
-      if self.has_ended() && !self.is_leaving.load(Ordering::Relaxed) && self.look() == Port::Free {
+      if !self.is_free() {
+        free_since = None;
+        continue;
+      }
+      let since = *free_since.get_or_insert_with(Instant::now);
+      if (self.has_ended() || since.elapsed() >= TAKE_OVER) && !self.is_leaving.load(Ordering::Relaxed) {
         let _ = self.start();
+        free_since = None;
       }
     }
+  }
+
+  fn is_free(&self) -> bool {
+    TcpStream::connect_timeout(&SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)), ANSWER).is_err()
   }
 
   pub fn stop(&self) {

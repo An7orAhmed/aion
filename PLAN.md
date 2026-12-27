@@ -1,7 +1,7 @@
 # AION plan
 
 One local control panel for every AI coding agent on this Mac.
-Runs at `http://localhost:9999` as a launchd user service.
+Runs inside `AION.app` (Tauri 2), which serves `http://localhost:9999`. A launchd user service is optional.
 
 ## Stack
 - Node 26, no npm packages
@@ -75,7 +75,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/firmware/server/serial.js` `apps/firmware/ui/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
 | `apps/devices/server/adb.js` `apps/devices/ui/devices.js` `apps/devices/ui/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
 | `apps/devices/server/mirror.js` `apps/devices/ui/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
-| `native/app/` | Tauri 2 window for macOS. `server.rs` joins or starts AION, `notices.rs` system notifications, `page.js` the Notification bridge. Outside links open in the browser, popups are real windows, downloads go to Downloads. Page code may call only `notify` |
+| `native/app/` | Tauri 2 window for macOS. `server.rs` joins or starts AION and takes over when the other one is gone, `notices.rs` system notifications, `page.js` the Notification bridge. Outside links open in the browser, popups are real windows, downloads go to Downloads. Page code may call only `notify` |
 | `native/render/` `core/browser.js` | Page drawer in place of headless Chrome: hidden WebKit windows, JSON lines over stdin. Used by `network.read`, `network.shot`, PDF, Studio video and the page tests |
 | `apps/terminal/server/terminal.js` `apps/terminal/ui/terminal.js` `apps/terminal/ui/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. The act `termOpen` with `data-path` opens a tab in that folder. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
 | `apps/ai-agents/ui/runtray.js` | Chats in the taskbar: every running one stays, a finished one leaves when it is closed |

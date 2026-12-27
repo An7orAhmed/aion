@@ -39,32 +39,27 @@ What AION builds is test driven, proven, scalable, modular, secure, optimized an
 
 ## Requirements
 
-- macOS (Linux and Windows partly supported)
-- Node 26 or newer, no npm packages needed. The Mac app brings its own
-- Rust and Xcode tools, only to build the Mac app
+- macOS 13.3 or newer for the app
 - Any of Claude Code, Codex or Antigravity for AI chats
+- Rust, Xcode tools and Node 26, only to build the app
 
-## Run
+## Install
 
 ```sh
 git clone https://github.com/An7orAhmed/aion.git
 cd aion
-node server.js
+npm run app
 ```
 
-Then open `http://localhost:9999`.
+It builds `AION.app`, puts it in `/Applications` and brings its own Node. No npm packages, no Chrome.
 
-## Mac app
+- Closing the window keeps AION working, `Cmd + Q` stops it with its chats and commands
+- Schedules and phone access work while the app is open
+- Links open in your browser, downloads go to Downloads, notifications come from macOS
 
-```sh
-npm run app      # build AION.app and put it in /Applications
-npm run native   # only the small page drawer, for screenshots, PDF and video
-npm run app:check
-```
+## Update and add features
 
-A Tauri 2 window with the WebKit of macOS. It joins AION when the service runs, else it starts its own.
-
-Updates stay easy. The app runs AION live from this folder (`~/.aion/source`):
+The app runs AION live from the cloned folder, its place is in `~/.aion/source`. Without that folder it runs the copy inside the app.
 
 | Changed | Then |
 | --- | --- |
@@ -72,24 +67,30 @@ Updates stay easy. The app runs AION live from this folder (`~/.aion/source`):
 | `core`, `apps/*/server` | Settings, Restart AION |
 | `native` | `npm run app` |
 
-Without this folder it runs the copy inside the app.
+| Command | Does |
+| --- | --- |
+| `npm test` | all tests |
+| `npm run check` | app borders and tools |
+| `npm run app:check` | the built app: window, popups, downloads, start and stop |
+| `npm run native` | only the page drawer for screenshots, PDF and video |
 
-## Run as a service (macOS)
+## Without the app
 
 ```sh
-./service/install.sh     # install and start, runs at login
-./service/uninstall.sh   # remove
-launchctl kickstart -k gui/$(id -u)/local.aion   # restart after code changes
+node server.js               # then open http://localhost:9999
+./service/install.sh         # or as a macOS service, starts at login
+./service/uninstall.sh       # remove the service
 ```
 
-Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
+Linux and Windows are partly supported this way, without screenshots, PDF and video.
 
-Coming from Agent Hub, the old name? Run `./service/install.sh` once. It replaces the old service and moves `~/.agent-hub` to `~/.aion`.
+Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
 
 ## Structure
 
 ```
 core/            kernel: loader, http, files, jobs
+native/          Mac app: app (Tauri 2 window), render (WebKit page drawer)
 apps/<id>/       one folder per app, drop one in to add it
   app.json       name, what it does, nav, entry files
   server/ ui/ shared/ agents/ library/

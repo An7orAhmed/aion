@@ -90,8 +90,12 @@ async function attach() {
   is('storage', '1')
   const saved = await until(() => fs.readdirSync(path.join(home, 'Downloads')).includes('report.csv'), 3)
   check('download', saved, fs.readdirSync(path.join(home, 'Downloads')).join())
-  await end(child)
+  const { port } = server.address()
   server.close()
+  server.closeAllConnections()
+  check('takes over when the other AION is gone', await until(async () => (await (await fetch(`http://localhost:${port}/api/service`)).json()).managed, 30))
+  await end(child)
+  check('leaves nothing behind', await until(() => fetch(`http://localhost:${port}`).then(() => false, () => true), 5))
 }
 
 async function own() {
