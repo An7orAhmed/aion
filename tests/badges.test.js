@@ -89,6 +89,10 @@ test('badges in the page', { skip: !fs.existsSync(CHROME) && 'Chrome is missing'
     assert.equal(await tab('run'), null)
     assert.equal(await tab('files'), null)
   })
+  await t.test('content scrolls with a gap under the tabs', async () => {
+    const gap = await page.run('const at = name => document.querySelector(`#ppanel ${name}`).getBoundingClientRect(); return getComputedStyle(document.querySelector("#ppanel .pp-body")).paddingTop === "4px" && at(".pp-body").top - at(".pp-tabs").bottom')
+    assert.ok(gap >= 8 && gap <= 14, `${gap}`)
+  })
   await t.test('running and failed commands, seen in Logs', async () => {
     const { id } = await start('wait')
     await shows(() => tab('run'), ['1', 'live'], 'the running command')

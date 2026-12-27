@@ -80,10 +80,11 @@
 .pp-chips > .chip { flex: none; }
 .pp-apps { display: flex; gap: 4px; flex: none; }
 .pp-tabicon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
-.pp-tabs { margin: 0 16px; width: auto; }
+.pp-tabs { margin: 0 16px 10px; width: auto; }
 .pp-tabs .tab { display: inline-flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
 .pp-tabs .tab svg.i { width: 15px; height: 15px; }
 .pp-body { flex: 1; overflow: auto; padding: 14px 16px 24px; min-height: 0; display: flex; flex-direction: column; }
+.pp-tabs + .pp-body { padding-top: 4px; }
 .pp-section { margin-top: 16px; }
 .pp-section:first-child { margin-top: 0; }
 .pp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1fr); gap: 8px; margin-bottom: 16px; }
