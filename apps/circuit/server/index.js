@@ -1,5 +1,5 @@
 import { BIG_BODY } from '../../../core/http.js'
-import { designList, openDesign, saveDesign, versionList, duplicateVersion, switchVersion, deleteVersion, editVersion, openVersion, createCircuit, syncDesign, partDef, installKicad, importPartsFile, exportProject, openExport } from './project.js'
+import { designList, openDesign, saveDesign, validateBoardFile, versionList, duplicateVersion, switchVersion, deleteVersion, editVersion, openVersion, createCircuit, syncDesign, partDef, installKicad, importPartsFile, exportProject, openExport } from './project.js'
 import { listModels, readModel } from './models.js'
 import { searchParts, libraryStatus, sortCustomParts } from './library.js'
 import { searchLcsc, bestLcsc, lcscOffers } from './lcsc.js'
@@ -7,6 +7,7 @@ import { searchLcsc, bestLcsc, lcscOffers } from './lcsc.js'
 export function routes(route) {
   route('GET', '/api/circuit/files', ({ query }) => designList(query.get('project')))
   route('GET', '/api/circuit/design', ({ query }) => openDesign(query.get('project'), query.get('file'), query.get('stamp')))
+  route('GET', '/api/circuit/validate', ({ query }) => validateBoardFile(query.get('project'), query.get('file'), query.get('temps')))
   route('PUT', '/api/circuit/design', ({ body }) => saveDesign(body))
   route('GET', '/api/circuit/versions', ({ query }) => versionList(query.get('project')))
   route('POST', '/api/circuit/versions', ({ body }) => duplicateVersion(body))

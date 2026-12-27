@@ -33,12 +33,15 @@ import { diffSheets } from '../shared/diffsheet.js'
 import { landsOn } from '../shared/overlap.js'
 import { netLengths } from '../shared/lengths.js'
 import { classEditor } from './classeditor.js'
+import { SILK, openLayerMenu } from './layermenu.js'
 import { askDelete, askDuplicate, askRename, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
 const layerClass = layer => layer === 'B.Cu' ? 'back' : layer?.startsWith('In') ? `inner ${layer.split('.')[0].toLowerCase()}` : ''
-const nextLayer = (design, layer) => {
-  const layers = trackLayers(design)
+const nextLayer = (design, layer, hidden) => {
+  const all = trackLayers(design)
+  const shown = all.filter(name => !hidden.has(name))
+  const layers = shown.length > 1 ? shown : all
   return layers[(layers.indexOf(layer) + 1) % layers.length]
 }
 const HISTORY = 100
@@ -48,8 +51,8 @@ const UNIT_KEY = 'design-unit'
 const HOLD_MS = 450
 const ROUTE_LIMIT_MS = 60000
 const POLISH_LIMIT_MS = 20000
-const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Design rules check'] }
-const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Layout hints'] }
+const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Design rules, impedance, timing and heat'] }
+const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Hints and open points'] }
 const FOCUS_WIDTH = { sch: 90, pcb: 26 }
 const MAX_MARKS = 150
 const FOLLOW_KEY = 'design-follow-width'
@@ -361,7 +364,7 @@ function createView(host, project, file) {
     flipBend: false, freeAngle: false, snapPin: null, hoverInfo: '',
     draft: null, zoneDraft: null, zoneEdit: null, pending: null, marquee: null, ruler: null, cursor: [0, 0], raw: [0, 0], box: null,
     float: null, hoverId: '', inside: false, spacePan: false,
-    undo: [], redo: [], issues: [], hints: [], checks: false, stale: false, focus: null, hiddenLevels: new Set(), dirty: false, saving: false,
+    undo: [], redo: [], issues: [], hints: [], checks: false, stale: false, focus: null, hiddenLevels: new Set(), hiddenLayers: new Set(), dirty: false, saving: false,
     base: null, versions: [], diffHidden: new Set(), diffOpen: true, diffFocus: null
   }
 
@@ -377,7 +380,7 @@ function createView(host, project, file) {
       <button class="btn sm icon" data-do="dup" title="Duplicate (⌘D)">${icon('copy')}</button>
       <button class="btn sm icon" data-do="delete" title="Delete (Del)">${icon('trash')}</button>
       <span class="cv-sep"></span>
-      ${kind === 'pcb' ? '<button class="btn sm" data-do="layer" title="Active copper layer (F)"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><label class="cv-follow" title="New tracks take the width of the track or pad they start on"><input type="checkbox" data-follow>Follow</label><button class="btn sm" data-do="trackStyle"></button>' : ''}
+      ${kind === 'pcb' ? '<button class="btn sm" data-do="layer" title="Layers (F for the next one)" aria-haspopup="true"></button><button class="btn sm mono" data-do="width" title="Track width (W / Shift+W), hold to type"></button><label class="cv-follow" title="New tracks take the width of the track or pad they start on"><input type="checkbox" data-follow>Follow</label><button class="btn sm" data-do="trackStyle"></button>' : ''}
       <button class="btn sm mono" data-do="grid" title="Grid snap size, hold to type"></button>
       <span class="cv-sep"></span>
       ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
@@ -811,6 +814,9 @@ function createView(host, project, file) {
     const d = view.design
     if (kind === 'pcb' && !trackLayers(d).includes(view.layer)) view.layer = trackLayers(d)[0]
     if (!d) return
+    view.hiddenLayers.delete(view.layer)
+    const isShown = layer => !view.hiddenLayers.has(layer)
+    const hasSilk = kind === 'sch' || isShown(SILK)
     const g = view.grid
     const dotR = kind === 'sch' ? 0.12 : Math.max(0.04, g * 0.08)
     const out = [`<defs><pattern id="cvg-${uid}" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r="${dotR}" class="cv-dot"/></pattern></defs>`]
@@ -853,7 +859,7 @@ function createView(host, project, file) {
       out.push(`<path class="cv-substrate" d="${boardPath}"/><rect class="cv-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#cvg-${uid})"/>`)
       if (!isMoving()) shownPours = computeAllPours(d, bstate.pads, { step: 0.25 })
       for (const p of [...shownPours].sort((a, b) => (a.pour.layer === view.layer) - (b.pour.layer === view.layer))) {
-        if (!p.rings.length) continue
+        if (!p.rings.length || !isShown(p.pour.layer)) continue
         const pdim = p.pour.layer !== view.layer ? 'dim' : ''
         const nh = activeNet && p.pour.net === activeNet ? 'net-hl' : ''
         out.push(`<path class="cv-pour-fill ${layerClass(p.pour.layer)} ${pdim} ${nh}" fill-rule="evenodd" d="${ringsSvgPath(p.rings)}"/>`)
@@ -874,14 +880,16 @@ function createView(host, project, file) {
       const nh = activeNet && (item.net === activeNet || activeRoots?.has(bstate.groups.find(item.id))) ? 'net-hl' : ''
       return lineSvg(item, `cv-track ${layerClass(item.layer)} ${dim} ${nh}`, item.width, Math.max(item.width + 0.5, 0.9), true)
     }
-    for (const item of [...(d.tracks || [])].sort((a, b) => (a.layer === view.layer) - (b.layer === view.layer))) out.push(track(item))
+    for (const item of (d.tracks || []).filter(({ layer }) => isShown(layer)).sort((a, b) => (a.layer === view.layer) - (b.layer === view.layer))) out.push(track(item))
     for (const wire of d.wires || []) out.push(lineSvg(wire, `cv-wire ${activeWireIds.has(wire.id) ? 'net-hl' : ''}`, 0.25, 1.1))
     if (kind === 'sch') for (const [jx, jy] of junctionsOf(d.wires || [])) out.push(`<circle class="cv-junc" cx="${jx}" cy="${jy}" r="${JUNCTION_RADIUS}"/>`)
     const padNets = bstate ? new Map(bstate.pads.map(p => [p.key, p.net])) : null
     for (const part of d.parts) {
       const def = defOf(d, part)
-      const body = [...(def?.draw || []).map(shape => shapeSvg(part, shape))]
-      const pins = pinsOf(d, part)
+      const body = hasSilk ? (def?.draw || []).map(shape => shapeSvg(part, shape)) : []
+      const sideShown = kind === 'sch' || isShown(part.side === 'B' ? 'B.Cu' : 'F.Cu')
+      const pins = pinsOf(d, part).filter(pin => sideShown || pin.drill)
+      if (kind === 'pcb' && !pins.length && !(hasSilk && sideShown)) continue
       const mainPads = kind === 'pcb' ? primaryPads(pins) : null
       const showPinNames = kind === 'sch' && showsPinNames(pins)
       body.push(...pins.map(pin => {
@@ -897,7 +905,7 @@ function createView(host, project, file) {
       const [minX, minY, maxX, maxY] = box
       const hit = `<rect class="cv-hit" x="${round(minX)}" y="${round(minY)}" width="${round(maxX - minX)}" height="${round(maxY - minY)}"/>`
       const { size, ref: refOff, value: valOff } = partLabels(d, part, box)
-      const refEl = `<text class="cv-text cv-plabel" data-part="${part.id}" data-label="ref" data-ox="${refOff[0]}" data-oy="${refOff[1]}" x="${round(part.x + refOff[0])}" y="${round(part.y + refOff[1])}" font-size="${size}">${esc(kind === 'pcb' ? silkRef(part) : part.ref)}</text>`
+      const refEl = !hasSilk ? '' : `<text class="cv-text cv-plabel" data-part="${part.id}" data-label="ref" data-ox="${refOff[0]}" data-oy="${refOff[1]}" x="${round(part.x + refOff[0])}" y="${round(part.y + refOff[1])}" font-size="${size}">${esc(kind === 'pcb' ? silkRef(part) : part.ref)}</text>`
       const valEl = kind === 'sch' && part.value ? `<text class="cv-value cv-plabel" data-part="${part.id}" data-label="val" data-ox="${valOff[0]}" data-oy="${valOff[1]}" x="${round(part.x + valOff[0])}" y="${round(part.y + valOff[1])}" font-size="${size}">${esc(part.value)}</text>` : ''
       const sideDim = kind === 'pcb' && !pins.some(p => p.drill) && ((part.side === 'B') !== (view.layer === 'B.Cu')) ? 'dim' : ''
       out.push(`<g data-id="${part.id}" class="${classes(part, `cv-part ${part.side === 'B' ? 'back' : ''} ${sideDim}`)}">${hit}${body.join('')}${refEl}${valEl}${def ? '' : textSvg(part.x, part.y, '?', 3)}</g>`)
@@ -909,7 +917,7 @@ function createView(host, project, file) {
       }
     }
     for (const label of d.labels || []) out.push(`<g data-id="${label.id}" class="${classes(label, `cv-label ${activeNet && label.name === activeNet ? 'net-hl' : ''}`)}"><circle cx="${label.x}" cy="${label.y}" r="0.5"/>${textSvg(label.x, label.y - 0.7, label.name, LABEL_SIZE, 'cv-net')}</g>`)
-    for (const note of d.texts || []) out.push(`<text data-id="${note.id}" class="${classes(note, 'cv-note')}" x="${note.x}" y="${note.y}" font-size="${noteSize(d, note)}">${esc(note.text)}</text>`)
+    if (hasSilk) for (const note of d.texts || []) out.push(`<text data-id="${note.id}" class="${classes(note, 'cv-note')}" x="${note.x}" y="${note.y}" font-size="${noteSize(d, note)}">${esc(note.text)}</text>`)
     for (const via of d.vias || []) out.push(`<g data-id="${via.id}" class="${classes(via, 'cv-via')}"><circle cx="${via.x}" cy="${via.y}" r="${via.size / 2}"/><circle class="cv-drill" cx="${via.x}" cy="${via.y}" r="${via.drill / 2}"/></g>`)
     if (kind === 'pcb' && view.showRats) for (const line of bstate.ratsnest) out.push(`<path class="cv-rats ${activeNet && line.net === activeNet ? 'net-hl' : ''}" d="${pathData([[line.from.x, line.from.y], [line.to.x, line.to.y]])}"/>`)
     const diff = view.base ? getDiff(d) : null
@@ -921,7 +929,7 @@ function createView(host, project, file) {
       const next = points[(index + 1) % points.length]
       return `<circle class="cv-zmid" data-zedge="${index}" cx="${round((corner[0] + next[0]) / 2)}" cy="${round((corner[1] + next[1]) / 2)}" r="0.6"/><circle class="cv-zcorner" data-zcorner="${index}" cx="${corner[0]}" cy="${corner[1]}" r="0.8"/>`
     }).join('')
-    for (const zone of kind === 'pcb' ? zonesOf(d) : []) {
+    for (const zone of kind === 'pcb' ? zonesOf(d).filter(({ layer }) => isShown(layer)) : []) {
       const points = view.zoneEdit?.id === zone.id ? view.zoneEdit.points : zone.points
       const path = `${pathData(points)}Z`
       const handles = isOnly(zone.id) && view.tool === 'select' ? cornerHandles(points) : ''
@@ -971,7 +979,7 @@ function createView(host, project, file) {
     $$('[data-tool]', host).forEach(button => button.classList.toggle('primary', button.dataset.tool === view.tool))
     const layerButton = $('[data-do="layer"]', host)
     if (layerButton) {
-      layerButton.textContent = view.layer
+      layerButton.innerHTML = `${esc(view.layer)}${view.hiddenLayers.size ? `<small>−${view.hiddenLayers.size}</small>` : ''}${icon('chevronDown')}`
       layerButton.className = `btn sm ${layerClass(view.layer)}`
     }
     const widthButton = $('[data-do="width"]', host)
@@ -1404,7 +1412,7 @@ function createView(host, project, file) {
     const end = pts.at(-1)
     view.draft = pts
     if (pts.length > 1) finishDraft({ via: true })
-    view.layer = nextLayer(view.design, view.layer)
+    view.layer = nextLayer(view.design, view.layer, view.hiddenLayers)
     view.draft = [end]
     render()
   }
@@ -1976,8 +1984,8 @@ function createView(host, project, file) {
     Object.assign(view, { ...out.result, checks: true, stale: false })
     cachedMarks = null
     render()
-    const errors = view.issues.filter(issue => issue.level === 'error').length
-    if (!view.issues.length) toast(`${CHECK_NAMES[kind][0]} passed`)
+    const errors = issueList().filter(issue => issue.level === 'error').length
+    if (!view.issues.length && !errors) toast(`${CHECK_NAMES[kind][0]} passed`)
     else if (errors) toast(`${CHECK_NAMES[kind][0]}: ${errors} error${errors > 1 ? 's' : ''}`, 'bad')
   }
 
@@ -2001,14 +2009,33 @@ function createView(host, project, file) {
     },
     all: () => {
       const d = kind === 'sch' ? splitSheets(view.design).find(group => group.sheet === activeSheet()) : view.design
-      select([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || []), ...zonesOf(d)].map(item => item.id).concat(kind === 'pcb' ? OUTLINE : []))
+      select(visibleOnly([...d.parts, ...(d.labels || []), ...(d.wires || []), ...(d.tracks || []), ...(d.vias || []), ...(d.texts || []), ...zonesOf(d)].map(item => item.id).concat(kind === 'pcb' ? OUTLINE : [])))
     },
     help: showHelp,
     undo: () => step(view.undo, view.redo),
     redo: () => step(view.redo, view.undo),
     fit: () => fit(),
-    layer: () => {
-      view.layer = nextLayer(view.design, view.layer)
+    layer: event => openLayerMenu(event.target.closest('button'), {
+      layers: trackLayers(view.design),
+      tone: layerClass,
+      state: () => ({ active: view.layer, hidden: view.hiddenLayers }),
+      onPick: layer => {
+        view.layer = layer
+        render()
+      },
+      onToggle: layer => {
+        if (!view.hiddenLayers.delete(layer)) view.hiddenLayers.add(layer)
+        const gone = visibleOnly([...view.selected])
+        if (gone.length !== view.selected.size) select(gone)
+        render()
+      },
+      onAll: () => {
+        view.hiddenLayers.clear()
+        render()
+      }
+    }),
+    nextLayer: () => {
+      view.layer = nextLayer(view.design, view.layer, view.hiddenLayers)
       render()
     },
     width: event => {
@@ -2211,8 +2238,19 @@ function createView(host, project, file) {
   }, true)
 
   let drag = null
+  const visibleOnly = keys => {
+    if (kind !== 'pcb' || !view.hiddenLayers.size) return keys
+    const { tracks, parts, texts } = view.design
+    const isHidden = layer => view.hiddenLayers.has(layer)
+    const hidden = new Set([
+      ...[...tracks, ...zonesOf(view.design)].filter(({ layer }) => isHidden(layer)),
+      ...parts.filter(part => isHidden(part.side === 'B' ? 'B.Cu' : 'F.Cu') && !pinsOf(view.design, part).some(pin => pin.drill)),
+      ...(isHidden(SILK) ? texts : [])
+    ].map(({ id }) => id))
+    return keys.filter(key => !hidden.has(parseKey(key).id))
+  }
   const trackUnder = point => {
-    const hits = (view.design.tracks || []).map(track => ({ track, away: lineDistance(track.points, point) })).filter(({ track, away }) => away <= track.width / 2 + 0.1)
+    const hits = (view.design.tracks || []).filter(({ layer }) => !view.hiddenLayers.has(layer)).map(track => ({ track, away: lineDistance(track.points, point) })).filter(({ track, away }) => away <= track.width / 2 + 0.1)
     hits.sort((a, b) => (b.track.layer === view.layer) - (a.track.layer === view.layer) || a.away - b.away)
     return hits[0]?.track.id
   }
@@ -2425,7 +2463,7 @@ function createView(host, project, file) {
       if (!view.marquee) return mode === 'set' && view.selected.size ? select([]) : render()
       const [[x1, y1], [x2, y2]] = view.marquee
       view.marquee = null
-      const hits = rectSelect(view.design, [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], x2 < x1)
+      const hits = visibleOnly(rectSelect(view.design, [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)], x2 < x1))
       if (mode === 'add') return select([...view.selected, ...hits])
       if (mode === 'sub') {
         const drop = new Set(hits)
@@ -2653,7 +2691,7 @@ function createView(host, project, file) {
     if (key === 'b' && kind === 'pcb') return flip()
     if (key === 'h') return highlight()
     if (key === 'c' && kind === 'pcb' && !view.draft) return actions.trackStyle()
-    if ((key === 'f' || key === 'pageup' || key === 'pagedown') && kind === 'pcb') return actions.layer()
+    if ((key === 'f' || key === 'pageup' || key === 'pagedown') && kind === 'pcb') return actions.nextLayer()
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return setWidth(stepValue(TRACK_WIDTHS[unit], view.trackWidth, event.shiftKey ? -1 : 1))
     if (key === 'q') return toggleUnit()

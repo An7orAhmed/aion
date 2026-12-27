@@ -89,3 +89,17 @@ test('design rules', async () => {
   await assert.rejects(tools.design({ file: `${project}/none.ahpcb` }), /No file/)
   await assert.rejects(tools.design({ file: inHome('good/tests/a.test.js') }), /ahsch/)
 })
+test('a board passes only when the real world limits are known and met', async () => {
+  const project = inHome('board')
+  const pad = { name: 'pad', pads: [{ num: '1', x: 0, y: 0, w: 1, h: 1, shape: 'rect' }] }
+  const board = extra => ({
+    version: 1, kind: 'pcb', layers: 2, outline: { x: 0, y: 0, w: 40, h: 20 }, defs: { pad }, vias: [], texts: [], highlights: [], nets: { A: ['J1.1', 'J2.1'] },
+    parts: [['J1', 10], ['J2', 30]].map(([ref, x]) => ({ id: ref, ref, x, y: 10, side: 'F', rot: 0, value: '', footprint: 'pad' })),
+    tracks: [{ id: 't1', net: 'A', layer: 'F.Cu', width: 0.3, points: [[10, 10], [30, 10]] }], ...extra
+  })
+  const environment = { temps: [0, 50], air: 'open', altitude: 0, wind: 1 }
+  write(project, { 'open.ahpcb': JSON.stringify(board()), 'good.ahpcb': JSON.stringify(board({ environment })), 'hot.ahpcb': JSON.stringify(board({ environment, classes: { load: { nets: ['A'], current: 8 } } })) })
+  const results = await Promise.all(['open', 'good', 'hot'].map(name => tools.design({ file: `${project}/${name}.ahpcb` })))
+  assert.deepEqual(results.map(({ result }) => result), ['not checked', 'passed', 'failed'])
+  assert.ok(results[2].errors > 0)
+})

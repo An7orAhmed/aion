@@ -19,4 +19,4 @@ Over 40 parts, write one script per step (parts, schematic, placement, finish) s
 
 Limits of this tool
 - Up to 8 copper layers with `layers <pcb> 6`, through vias only
-- No length matching or controlled impedance. DDR and fast pairs need that review in KiCad, say so
+- `validate` covers impedance, delay, skew, heat and voltage drop. It does not cover crosstalk, EMC, hold time or eye diagrams, say so for DDR and links over 1 Gbit/s

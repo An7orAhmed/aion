@@ -59,7 +59,17 @@ Multilayer, for BGA and DDR
 - Fab rules get finer on their own: 0.1mm clearance and track, 0.45/0.2 via. `fab <pcb>` changes them
 - Pour solid GND on In1.Cu and on the layer before B.Cu: `pour <pcb> --layer In1.Cu,In4.Cu`
 - The router keeps signals off inner layers with a pour when it can
-- No length matching or impedance control, say so and review those in KiCad
+- `impedance <pcb> 50` gives the track width, `tune <pcb> <class>` makes lengths equal
+
+Real world limits, `validate` needs them. Set them on the schematic before routing, `sync` copies them
+- Numbers come from the datasheet or the user. Never invent a power, current or limit
+- `stackup <pcb>` shows the build. Set the real one of the fab with `--heights` and `--er` for controlled impedance
+- `class <sch> usb --nets "USB_D*" --diff 90 --skew 100 --rise 4`, `class <sch> rf --nets ANT --impedance 50`
+- `class <sch> spi --nets "SPI_*" --clock 20 --output 8 --setup 5`, `class <sch> bus --nets "D*" --rise 2 --skew 50`
+- `class <sch> 5v --nets 5V --current 2 --drop 0.1`
+- `heat <pcb> U1 --watts 0.8 --rth 35 --max 125 --min -40`, rth is junction to board. `--watts 0` for a part that stays cold
+- `env <pcb> --temps -20,25,60 --air open|fan|sealed --altitude 1500`: ask the user where the board will live
+- `validate <pcb>` runs every check at every temperature. `--temps` tries others without saving
 
 Copper quality, `check` warns on each of these
 - Only 0, 45 and 90 degree runs. Rows of parts must line up, a pad 0.1mm off makes a crooked track. Run `align` before routing

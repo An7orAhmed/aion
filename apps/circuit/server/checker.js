@@ -14,11 +14,11 @@ function startWorker() {
     for (const { reject } of pending.values()) reject(error)
     pending.clear()
   }
-  started.on('message', ({ id, issues, error }) => {
+  started.on('message', ({ id, result, error }) => {
     const { resolve, reject } = pending.get(id)
     pending.delete(id)
     if (error) reject(new Error(error))
-    else resolve(issues)
+    else resolve(result)
   })
   started.on('error', fail)
   started.on('exit', code => fail(new Error(`Check worker exited ${code}`)))
@@ -26,18 +26,20 @@ function startWorker() {
   return started
 }
 
-const runCheck = design => new Promise((resolve, reject) => {
+const runTask = (task, design) => new Promise((resolve, reject) => {
   worker ??= startWorker()
   const id = ++lastId
-  worker.postMessage({ id, design })
+  worker.postMessage({ id, task, design })
   pending.set(id, { resolve, reject })
 })
 
 export function checkDesign(stamp, design) {
   if (cache.has(stamp)) return cache.get(stamp)
-  const issues = runCheck(design)
+  const issues = runTask('check', design)
   if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value)
   cache.set(stamp, issues)
   issues.catch(() => cache.delete(stamp))
   return issues
 }
+
+export const validateDesign = design => runTask('validate', design)

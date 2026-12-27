@@ -598,6 +598,14 @@
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
 - [ ] YouTube: first real private upload with the user's own Google client
 
+## Board in the real world
+- [x] `validate`: impedance, pairs, delay, skew, clock budget, heat, track current, voltage drop, at every temperature setup
+- [x] `env`, `heat`, `stackup`, `impedance`, `tune`, no KiCad needed
+- [x] Layer dropdown: active layer, show and hide, silkscreen, `tests/pcb-page.test.js`
+- [ ] Compare with a measured board: thermal camera and TDR
+- [ ] Crosstalk, hold time, EMC
+- [ ] Dialog for temperatures and chip heat, today the CLI or the AI sets them
+
 ## Light and dark
 - [x] A switch reaches every open window, popped out windows and presenter pages at once, `tests/theme.test.js`
 

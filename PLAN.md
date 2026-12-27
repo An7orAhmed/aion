@@ -415,9 +415,20 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 📱 Project page | `apps/phone/server/projects.js` with a short action list, `ui/mobile/project.js` for the page. No discard, delete or new commands from the phone, secret files stay on the computer |
 | 📱 Phone | Files the phone page imports must stand in `FILES` of `apps/phone/server/lan.js` |
 
+## Phase 33: board in the real world
+
+| Area | How |
+|---|---|
+| 📡 Impedance | `fieldsolver.js` solves the cross section of a track in 2D, `crosssection.js` reads it from the board: planes, pours beside, pair partner. Checked against textbook formulas and published JLCPCB widths |
+| ⏱️ Timing | `paths.js` follows copper from pad to pad, `signals.js` checks delay, skew and clock budget. `tune.js` adds length |
+| 🌡️ Heat | `heat.js` solves every copper layer with vias, air, height and a closed box. `power.js` adds chips, track current and voltage drop |
+| 🧊 Setups | `environment.temps` on the board, every check runs at each temperature |
+| ✅ Verdict | `validate.js`: `passed`, `failed` or `not checked`. A missing number is never a pass. Used by the DRC button, `design.js validate`, `circuit.validate` and `safety.design` |
+| 👁️ Layers | `ui/layermenu.js`, the active layer is always visible |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 33 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 34 More apps | Schedule page, deploy, Keychain vault |
+| 34 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 35 More apps | Schedule page, deploy, Keychain vault |

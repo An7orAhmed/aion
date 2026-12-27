@@ -8,7 +8,7 @@ import { HOME, expand, tilde, httpError, atomicWrite } from '../../../core/files
 import { startJob } from '../../../core/jobs.js'
 import { knownProjects, pinProject } from '../../projects/server/workspace.js'
 import { broadcast } from '../../../core/ws.js'
-import { checkDesign } from './checker.js'
+import { checkDesign, validateDesign } from './checker.js'
 import { DESIGN_FILE, listDesigns, readDesign, writeDesign, fillDefs, syncFiles, emptyDesign } from './files.js'
 import { KICAD_REPOS, cloneDir, clearIndex, getPart } from './library.js'
 import { importParts } from './import.js'
@@ -74,6 +74,16 @@ export async function saveDesign({ project, file, design, stamp }) {
   const full = await designPath(project, file)
   const saved = await inOrder(path.dirname(full), () => writeDesign(full, design, stamp))
   return { ...saved, issues: await checkDesign(saved.stamp, design) }
+}
+
+export async function validateBoardFile(project, file, temps) {
+  if (!file?.endsWith('.ahpcb')) throw httpError(400, 'Pick a board, .ahpcb')
+  const { design } = await readDesign(await designPath(project, file))
+  await fillDefs(design)
+  if (temps) design.environment = { ...design.environment, temps: temps.split(',').map(Number) }
+  return validateDesign(design).catch(error => {
+    throw httpError(400, error.message)
+  })
 }
 
 export async function versionList(project) {

@@ -1,2 +1,3 @@
 - Schematic and PCB: `node "{{root}}/bin/design.js"`, run `rules` first
 - New circuit folder: `POST /api/circuit/projects` with `{"name", "parent", "kind"}`, kind is `sch`, `pcb`, `both` or `case`. It writes the empty design files and an `AGENTS.md` with the steps
+- After routing a board: `design.js validate <pcb>` checks impedance, signal timing, heat and voltage drop at several temperatures. Never send the user to KiCad for it

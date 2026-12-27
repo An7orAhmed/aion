@@ -56,7 +56,7 @@
   },
   "design": {
     "kind": "sense",
-    "does": "rule check of one schematic, board or case",
+    "does": "rule check of one schematic, board or case, a board also for impedance, timing and heat",
     "input": {
       "file": { "type": "path", "does": "File that ends in .ahsch, .ahpcb or .ahcase", "need": true }
     },

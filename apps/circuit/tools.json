@@ -14,6 +14,32 @@
       "project": "~/MyWork/Embedded/psu"
     }
   },
+  "validate": {
+    "kind": "sense",
+    "does": "checks a routed board for impedance, signal timing, heat and voltage drop at several temperatures",
+    "api": "GET /api/circuit/validate",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "file": {
+        "type": "text",
+        "does": "Board file name, .ahpcb",
+        "need": true
+      },
+      "temps": {
+        "type": "text",
+        "does": "Air temperatures in °C, like -20,25,60. Usual: the ones saved in the board"
+      }
+    },
+    "example": {
+      "project": "~/MyWork/Embedded/psu",
+      "file": "psu.ahpcb"
+    },
+    "words": "pcb signal integrity thermal temperature environment skew delay current simulate real"
+  },
   "parts": {
     "kind": "sense",
     "does": "finds symbols or footprints",

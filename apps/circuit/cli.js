@@ -30,6 +30,13 @@ import { partShapes } from './shared/parts3d.js'
 import { handCount, releaseHand } from './shared/hand.js'
 import { listModels } from './server/models.js'
 import { RULES } from './server/rules.js'
+import { AIR } from './shared/heat.js'
+import { environmentOf } from './shared/power.js'
+import { reportLines } from './shared/report.js'
+import { stackupOf, stackupProblem } from './shared/stackup.js'
+import { widthFor } from './shared/fieldsolver.js'
+import { tuneClass } from './shared/tune.js'
+import { validateBoard } from './shared/validate.js'
 import { PAPERS, addSheet, nearestSheet, removeSheet, sheetSize, splitSheets, updateSheet } from './shared/sheets.js'
 
 const HELP = `design <command>
@@ -67,12 +74,19 @@ const HELP = `design <command>
   highlight <file> <id or ref ...> --note text
   sync <sch> <pcb>
   class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--match mm] [--priority n] [--off]
+        limits for validate: [--impedance ohm] [--diff ohm] [--tolerance %] [--rise ns] [--skew ps] [--clock MHz --output ns --setup ns] [--current A] [--drop V]
   gap <pcb> [mm]
   fanout <pcb> [reach mm] [--width mm] [--gap mm] [--off]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
   polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry] [--all]
   check <file> [--passes 2]
+  validate <pcb> [--temps -20,25,60] [--json]    impedance, timing, heat and voltage drop in every temperature setup
+  env <pcb> [--temps -20,25,60] [--air ${AIR.join('|')}] [--altitude m] [--wind m/s]
+  heat <pcb> <ref> [--watts 0.5] [--rth 40] [--max 125] [--min -40] [--off]   rth is junction to board in °C/W
+  stackup <pcb> [--heights 0.18,1.065,0.18 --er 4.4,4.6,4.4] [--copper 0.035] [--inner 0.0152] [--off]
+  impedance <pcb> <ohm> [--diff --gap 0.15] [--layer F.Cu]   track width for an impedance
+  tune <pcb> <class>                             adds length to the short nets of a class
   review <file>
   clean <file> [--dry] [--all]
 --all also changes the tracks the user drew by hand. Use it only when the user asks`
@@ -81,6 +95,8 @@ const { values: flags, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     profile: { type: 'string' },
+    impedance: { type: 'string' }, diff: { type: 'string' }, tolerance: { type: 'string' }, rise: { type: 'string' }, skew: { type: 'string' }, clock: { type: 'string' }, output: { type: 'string' }, setup: { type: 'string' }, current: { type: 'string' }, drop: { type: 'string' },
+    temps: { type: 'string' }, air: { type: 'string' }, altitude: { type: 'string' }, wind: { type: 'string' }, watts: { type: 'string' }, rth: { type: 'string' }, max: { type: 'string' }, min: { type: 'string' }, heights: { type: 'string' }, er: { type: 'string' }, copper: { type: 'string' }, inner: { type: 'string' }, json: { type: 'boolean' },
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
     radius: { type: 'string' }, passes: { type: 'string' }, off: { type: 'boolean' }, dry: { type: 'boolean' }, nets: { type: 'string' }, shape: { type: 'string' }, size: { type: 'string' }, drill: { type: 'string' }, priority: { type: 'string' }, time: { type: 'string' },
@@ -92,6 +108,12 @@ const { values: flags, positionals } = parseArgs({
   strict: false
 })
 const [command, ...args] = positionals
+
+const numbers = text => String(text).split(',').map(Number)
+const given = (names, read = Number) => Object.fromEntries(names.filter(name => flags[name] !== undefined).map(name => [name, read(flags[name])]))
+const needBoard = design => {
+  if (design.kind !== 'pcb') throw new Error('This works on a board')
+}
 
 const point = text => {
   const [x, y] = String(text).split(',').map(Number)
@@ -129,6 +151,7 @@ async function edit(file, change) {
   console.log(message || 'ok')
 }
 
+const LIMITS = ['impedance', 'diff', 'tolerance', 'rise', 'skew', 'clock', 'output', 'setup', 'current', 'drop']
 const problemsIn = design => check(design).filter(issue => issue.level === 'error' || issue.text.startsWith('Unrouted')).length
 
 const commands = {
@@ -398,10 +421,10 @@ const commands = {
     }
     const rule = { ...design.classes[name] }
     if (flags.nets) rule.nets = flags.nets.split(',').map(net => net.trim()).filter(Boolean)
-    for (const key of ['width', 'clearance', 'isolation', 'match', 'priority']) {
+    for (const key of ['width', 'clearance', 'isolation', 'match', 'priority', ...LIMITS]) {
       if (flags[key] === undefined) continue
       const value = Number(flags[key])
-      if (!Number.isFinite(value) || (key !== 'priority' && value <= 0)) throw new Error(`Bad ${key} ${flags[key]}`)
+      if (!Number.isFinite(value) || (!['priority', 'output', 'setup'].includes(key) && value <= 0) || value < 0 && key !== 'priority') throw new Error(`Bad ${key} ${flags[key]}`)
       rule[key] = value
     }
     if (flags.side !== undefined) {
@@ -503,6 +526,61 @@ const commands = {
   async sync() {
     const result = await syncFiles(args[0], args[1])
     console.log(`added ${result.added}${result.missing.length ? `, no footprint: ${result.missing.join(' ')}` : ''}`)
+  },
+  env: () => edit(args[0], design => {
+    needBoard(design)
+    const next = { ...design.environment, ...given(['temps'], numbers), ...given(['air'], String), ...given(['altitude', 'wind']) }
+    const { isSet, ...full } = environmentOf({ environment: next })
+    if (Object.keys(next).length) design.environment = full
+    return `${isSet && design.environment ? '' : 'not set, usual values: '}${JSON.stringify(full)}`
+  }),
+  heat: () => edit(args[0], design => {
+    needBoard(design)
+    const part = design.parts.find(item => item.ref === args[1])
+    if (!part) throw new Error(`No part ${args[1]}`)
+    if (flags.off) delete part.heat
+    const next = given(['watts', 'rth', 'max', 'min'])
+    const bad = Object.entries(next).find(([key, value]) => !Number.isFinite(value) || (['watts', 'rth'].includes(key) && value < 0))
+    if (bad) throw new Error(`Bad ${bad[0]} ${flags[bad[0]]}`)
+    if (Object.keys(next).length) part.heat = { ...part.heat, ...next }
+    return `${part.ref} ${part.heat ? JSON.stringify(part.heat) : 'no heat numbers'}`
+  }),
+  stackup: () => edit(args[0], design => {
+    needBoard(design)
+    if (flags.off) delete design.stackup
+    const next = { ...design.stackup, ...given(['heights', 'er'], numbers), ...given(['copper', 'inner']) }
+    const problem = stackupProblem(Number(design.layers) || 2, next)
+    if (problem) throw new Error(problem)
+    if (Object.keys(next).length) design.stackup = next
+    const { layers, gaps, source, height } = stackupOf(design)
+    return [`${source}, ${height.toFixed(2)}mm`, ...layers.flatMap(({ name, t }, index) => [`${name} copper ${t}mm`, ...(gaps[index] && index < layers.length - 1 ? [`  board ${gaps[index].h}mm er ${gaps[index].er}`] : [])])].join('\n')
+  }),
+  async impedance() {
+    const { design } = await readDesign(args[0])
+    needBoard(design)
+    const ohms = Number(args[1])
+    const gap = Number(flags.gap)
+    const isPair = process.argv.includes('--diff')
+    if (!(ohms > 0) || (isPair && !(gap > 0))) throw new Error('Use impedance <pcb> 50, or impedance <pcb> 90 --gap 0.15 --diff')
+    const stackup = stackupOf(design)
+    const layer = flags.layer || 'F.Cu'
+    const index = stackup.layers.findIndex(({ name }) => name === layer)
+    if (index < 0 || stackup.layers.length < 2 || Number(design.layers) === 1) throw new Error(`Needs a ground plane next to the track, layers are ${trackLayers(design).join(', ')}`)
+    const side = gapIndex => stackup.gaps[gapIndex] ? { ...stackup.gaps[gapIndex], plane: true } : null
+    const [up, down] = [side(index - 1), side(index)]
+    const width = widthFor(ohms, { copper: stackup.layers[index].t, below: down || up, above: down ? up : null, mask: stackup.mask, ...(isPair && { pair: gap }) })
+    console.log(width ? `${width.toFixed(3)}mm for ${ohms}Ω on ${layer}, ground on the next layer, no pour closer than ${(3 * (down || up).h).toFixed(2)}mm beside it (${stackup.source})` : `No width from 0.05 to 8mm gives ${ohms}Ω on ${layer}`)
+  },
+  tune: () => edit(args[0], design => {
+    needBoard(design)
+    return tuneClass(design, args[1]).map(({ net, from, to, ok }) => `${net} ${from.toFixed(2)} to ${to.toFixed(2)}mm${ok ? '' : ', no room, move parts apart or route it again'}`).join('\n')
+  }),
+  async validate() {
+    const { design } = await readDesign(args[0])
+    await fillDefs(design)
+    if (flags.temps) design.environment = { ...design.environment, temps: numbers(flags.temps) }
+    const out = validateBoard(design)
+    console.log(flags.json ? JSON.stringify(out) : reportLines(out).join('\n'))
   },
   async check() {
     const { design } = await readDesign(args[0])
