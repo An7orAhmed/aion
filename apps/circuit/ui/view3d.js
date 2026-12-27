@@ -4,7 +4,7 @@ import { computeAllPours } from '../shared/pour.js'
 import { loadModels } from '../shared/models.js'
 import { BOARD_THICKNESS } from '../shared/mesh3d.js'
 import { MASKS, boardFrame, buildBoard, drawFace, faceColors, surfaceColors } from '../shared/board3d.js'
-import { buildParts, modelNames } from '../shared/parts3d.js'
+import { buildParts, modelNames, partKey, visibleParts } from '../shared/parts3d.js'
 import { createRenderer, cross, dot, packLabels, unit } from './gl3d.js'
 import { icon } from '../../shell/ui/icons.js'
 
@@ -19,6 +19,7 @@ const PRESETS = {
 const KEYS = { 1: 'iso', 2: 'top', 3: 'bottom', 4: 'side' }
 const MOVE_MS = 380
 const SPIN_SPEED = 0.0005
+const hiddenByBoard = new Map()
 
 const escapeHtml = text => String(text ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value))
@@ -40,11 +41,13 @@ function rayBox(origin, direction, { min, max }) {
   return enter <= leave ? enter : Infinity
 }
 
-export function createPcb3DView(host, { lead = '' } = {}) {
+export function createPcb3DView(host, { lead = '', board = '' } = {}) {
+  if (!hiddenByBoard.has(board)) hiddenByBoard.set(board, new Set())
+  const hidden = hiddenByBoard.get(board)
   const saved = localStorage.getItem('pcb-3d-mask')
   const state = { design: null, maskKey: MASKS[saved] ? saved : 'green', showParts: true, spinning: false, hover: -1, picked: -1, preset: 'iso' }
   const pose = { yaw: PRESETS.iso.yaw, pitch: PRESETS.iso.pitch, distance: 95, target: [0, 0, 0] }
-  const scene = { frame: null, pours: [], boxes: [], radius: 50, labels: null }
+  const scene = { frame: null, pours: [], built: null, boxes: [], shown: [], radius: 50, labels: null }
 
   host.innerHTML = `<div class="cv-pane cv-3d-pane">
     <div class="cv-bar">
@@ -53,6 +56,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
       <button class="btn sm icon" data-tool="fit" title="Fit (F)" aria-label="Fit">${icon('expand')}</button>
       <span class="cv-sep"></span>
       <button class="btn sm primary" data-tool="parts" title="Components (C)" aria-pressed="true">Components</button>
+      <button class="btn sm" data-tool="list" title="Show or hide parts (L)" aria-label="Show or hide parts" aria-expanded="false">${icon('list')}<span data-3d-count></span></button>
       <button class="btn sm icon" data-tool="spin" title="Spin (R)" aria-label="Spin" aria-pressed="false">${icon('rotateCw')}</button>
       <button class="btn sm icon" data-tool="photo" title="Save image" aria-label="Save image">${icon('camera')}</button>
       <span class="cv-sep"></span>
@@ -60,13 +64,23 @@ export function createPcb3DView(host, { lead = '' } = {}) {
       <span class="cv-grow"></span>
       <span class="mono small muted" data-3d-info></span>
     </div>
-    <div class="cv-3d-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D board"></canvas><div class="cv-3d-tip" hidden></div></div>
-    <div class="cv-foot"><span class="small muted">Drag: orbit · Right drag: pan · Wheel: zoom · Double click: focus</span><span class="cv-grow"></span><span class="mono small muted" data-3d-angle></span></div>
+    <div class="cv-3d-body"><div class="cv-3d-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D board"></canvas><div class="cv-3d-tip" hidden></div></div>
+      <aside class="cv-3d-parts" aria-label="Parts" hidden>
+        <div class="cv-3d-find"><input class="input" type="search" placeholder="Find" aria-label="Find parts" autocomplete="off" data-nodraft>
+          <button class="btn sm icon" data-every="show" title="Show all listed (Shift H)" aria-label="Show all listed">${icon('eye')}</button>
+          <button class="btn sm icon" data-every="hide" title="Hide all listed" aria-label="Hide all listed">${icon('eyeOff')}</button></div>
+        <div class="cv-3d-rows"></div>
+      </aside></div>
+    <div class="cv-foot"><span class="small muted">Drag: orbit · Right drag: pan · Wheel: zoom · Double click: focus · H: hide part</span><span class="cv-grow"></span><span class="mono small muted" data-3d-angle></span></div>
   </div>`
 
   const canvas = host.querySelector('.cv-3d-canvas')
   const stage = host.querySelector('.cv-3d-stage')
   const tip = host.querySelector('.cv-3d-tip')
+  const panel = host.querySelector('.cv-3d-parts')
+  const rowsEl = host.querySelector('.cv-3d-rows')
+  const findEl = panel.querySelector('input')
+  const countEl = host.querySelector('[data-3d-count]')
   const infoEl = host.querySelector('[data-3d-info]')
   const angleEl = host.querySelector('[data-3d-angle]')
   const tool = name => host.querySelector(`[data-tool="${name}"]`)
@@ -157,7 +171,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
   const fit = (angles = {}, instant) => {
     if (!scene.frame) return
     const wanted = { yaw: angles.yaw ?? pose.yaw, pitch: angles.pitch ?? pose.pitch }
-    goTo({ ...wanted, ...fitting(wanted, [boardBox(), ...(state.showParts ? scene.boxes : [])]) }, instant)
+    goTo({ ...wanted, ...fitting(wanted, [boardBox(), ...(state.showParts ? scene.shown : [])]) }, instant)
   }
 
   const setSpin = on => {
@@ -179,10 +193,73 @@ export function createPcb3DView(host, { lead = '' } = {}) {
 
   const toggleParts = () => {
     state.showParts = !state.showParts
+    panel.classList.toggle('off', !state.showParts)
     tool('parts').classList.toggle('primary', state.showParts)
     tool('parts').setAttribute('aria-pressed', state.showParts)
     choose(-1, -1)
     schedule()
+  }
+
+  const uploadParts = () => {
+    const { vertices, labels, boxes } = visibleParts(scene.built, hidden)
+    scene.shown = boxes
+    if (!renderer) return
+    renderer.setParts(vertices)
+    const packed = packLabels(labels)
+    renderer.setLabels(packed.vertices, packed.canvas)
+  }
+
+  const markRows = () => {
+    for (const row of rowsEl.children) {
+      const box = boxOf(+row.dataset.part)
+      const off = hidden.has(partKey(box.part))
+      const eye = row.querySelector('[data-eye]')
+      row.classList.toggle('off', off)
+      row.classList.toggle('on', box.index === state.picked)
+      eye.innerHTML = icon(off ? 'eyeOff' : 'eye')
+      eye.title = off ? 'Show' : 'Hide'
+      eye.setAttribute('aria-pressed', !off)
+    }
+    const count = scene.boxes.length - scene.shown.length
+    countEl.textContent = count ? `${count} hidden` : ''
+  }
+
+  const filterRows = () => {
+    const query = findEl.value.trim().toLowerCase()
+    for (const row of rowsEl.children) {
+      const { ref, value, footprint } = boxOf(+row.dataset.part).part
+      row.hidden = !(String(ref).toLowerCase().startsWith(query) || query.length > 1 && `${value} ${footprint}`.toLowerCase().includes(query))
+    }
+  }
+
+  const drawRows = () => {
+    const sorted = [...scene.boxes].sort((a, b) => String(a.part.ref).localeCompare(String(b.part.ref), undefined, { numeric: true }))
+    rowsEl.innerHTML = sorted.map(({ index, part: { ref, value } }) => `<div class="cv-3d-row" data-part="${index}"><button type="button" data-pick><b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span></button><button type="button" data-eye aria-label="Show ${escapeHtml(ref)}"></button></div>`).join('')
+    filterRows()
+    markRows()
+  }
+
+  const setVisible = (boxes, visible) => {
+    if (!boxes.length) return
+    for (const { part } of boxes) visible ? hidden.delete(partKey(part)) : hidden.add(partKey(part))
+    if (!state.showParts) toggleParts()
+    uploadParts()
+    const gone = index => index >= 0 && !scene.shown.some(box => box.index === index)
+    choose(gone(state.hover) ? -1 : state.hover, gone(state.picked) ? -1 : state.picked)
+    markRows()
+    schedule()
+  }
+
+  const toggleList = () => {
+    panel.hidden = !panel.hidden
+    tool('list').classList.toggle('primary', !panel.hidden)
+    tool('list').setAttribute('aria-expanded', !panel.hidden)
+  }
+
+  const boxOf = index => scene.boxes.find(box => box.index === index)
+  const hidePicked = () => {
+    const box = boxOf(state.picked >= 0 ? state.picked : state.hover)
+    if (box) setVisible([box], false)
   }
 
   const paintFaces = withSurface => {
@@ -198,14 +275,13 @@ export function createPcb3DView(host, { lead = '' } = {}) {
 
   const rebuildParts = () => {
     const { frame } = scene
-    const { vertices, labels, boxes } = buildParts(state.design, ([x, y]) => [x - frame.x - frame.w / 2, frame.y + frame.h / 2 - y])
+    scene.built = buildParts(state.design, ([x, y]) => [x - frame.x - frame.w / 2, frame.y + frame.h / 2 - y])
+    const { boxes } = scene.built
     scene.boxes = boxes
     const corners = [boardBox(), ...boxes].flatMap(box => [box.min, box.max])
     scene.radius = Math.max(...corners.map(([x, y, z]) => Math.hypot(x, y, z)), Math.hypot(frame.w, frame.h) / 2) + 1
-    if (!renderer) return
-    renderer.setParts(vertices)
-    const packed = packLabels(labels)
-    renderer.setLabels(packed.vertices, packed.canvas)
+    uploadParts()
+    drawRows()
   }
 
   const rebuild = () => {
@@ -223,11 +299,11 @@ export function createPcb3DView(host, { lead = '' } = {}) {
   }
 
   const showTip = () => {
-    const box = scene.boxes.find(item => item.index === (state.hover >= 0 ? state.hover : state.picked))
+    const box = boxOf(state.hover >= 0 ? state.hover : state.picked)
     tip.hidden = !box
     if (!box) return
     const { ref, value, footprint } = box.part
-    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small>`
+    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small>${box.index === state.picked ? `<button type="button" class="btn sm icon" title="Hide (H)" aria-label="Hide ${escapeHtml(ref)}">${icon('eyeOff')}</button>` : ''}`
   }
 
   const choose = (hover, picked = state.picked) => {
@@ -235,6 +311,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
     Object.assign(state, { hover, picked })
     canvas.style.cursor = hover >= 0 ? 'pointer' : ''
     showTip()
+    for (const row of rowsEl.children) row.classList.toggle('on', +row.dataset.part === picked)
     schedule()
   }
 
@@ -245,7 +322,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
     const { right, up, back, eye } = cameraOf()
     const ray = unit([0, 1, 2].map(k => right[k] * x + up[k] * y - back[k])).map(value => value || 1e-9)
     let best = { depth: rayBox(eye, ray, boardBox()) + 0.05, box: null }
-    for (const box of scene.boxes) {
+    for (const box of scene.shown) {
       const [min, max] = box.part.side === 'B' ? [box.min, [...box.max.slice(0, 2), -BOARD_THICKNESS / 2]] : [[...box.min.slice(0, 2), BOARD_THICKNESS / 2], box.max]
       const depth = rayBox(eye, ray, { min, max })
       if (depth < best.depth) best = { depth, box }
@@ -375,7 +452,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
     const rect = canvas.getBoundingClientRect()
     zoom(factor, rect.left + rect.width / 2, rect.top + rect.height / 2)
   }
-  const tools = { fit: () => fit(), parts: toggleParts, spin: () => setSpin(!state.spinning), photo: savePhoto }
+  const tools = { fit: () => fit(), parts: toggleParts, list: toggleList, spin: () => setSpin(!state.spinning), photo: savePhoto }
   const shortcuts = {
     ArrowLeft: () => nudge(-0.12, 0),
     ArrowRight: () => nudge(0.12, 0),
@@ -386,6 +463,8 @@ export function createPcb3DView(host, { lead = '' } = {}) {
     '-': () => zoomCenter(1.18),
     f: tools.fit,
     c: tools.parts,
+    l: tools.list,
+    h: event => event.shiftKey ? setVisible(scene.boxes, true) : hidePicked(),
     r: tools.spin,
     Escape: () => choose(-1, -1)
   }
@@ -395,8 +474,33 @@ export function createPcb3DView(host, { lead = '' } = {}) {
     if (!run) return
     event.preventDefault()
     event.stopPropagation()
-    run()
+    run(event)
   })
+
+  tip.addEventListener('click', event => { if (event.target.closest('button')) hidePicked() })
+  findEl.addEventListener('input', filterRows)
+  panel.addEventListener('keydown', event => {
+    event.stopPropagation()
+    if (event.key !== 'Escape') return
+    toggleList()
+    canvas.focus()
+  })
+  panel.addEventListener('click', event => {
+    const every = event.target.closest('[data-every]')
+    if (every) return setVisible([...rowsEl.children].filter(row => !row.hidden).map(row => boxOf(+row.dataset.part)), every.dataset.every === 'show')
+    const row = event.target.closest('[data-part]')
+    if (!row) return
+    const box = boxOf(+row.dataset.part)
+    const isHidden = hidden.has(partKey(box.part))
+    if (event.target.closest('[data-eye]')) return setVisible([box], isHidden)
+    if (isHidden || !state.showParts) setVisible([box], true)
+    choose(-1, box.index === state.picked ? -1 : box.index)
+  })
+  rowsEl.addEventListener('pointerover', event => {
+    const index = +(event.target.closest('[data-part]')?.dataset.part ?? -1)
+    choose(state.showParts && scene.shown.some(box => box.index === index) ? index : -1)
+  })
+  rowsEl.addEventListener('pointerleave', () => choose(-1))
 
   host.querySelector('.cv-bar').addEventListener('click', event => {
     const button = event.target.closest('[data-cam], [data-tool], [data-mask]')
@@ -444,7 +548,7 @@ export function createPcb3DView(host, { lead = '' } = {}) {
   return {
     update(design) {
       const first = !state.design
-      const pickedId = scene.boxes.find(box => box.index === state.picked)?.part.id
+      const pickedId = boxOf(state.picked)?.part.id
       state.design = design
       readAccent()
       resize()

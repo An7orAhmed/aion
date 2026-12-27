@@ -86,7 +86,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/kaggle/server/kaggle.js` `apps/kaggle/ui/kaggle.js` | Kaggle setup, projects, inputs, remote runs, quota |
 | `apps/kaggle/server/kaggle-mcp-headers.js` | Auth header helper for the Kaggle MCP server |
 | `apps/circuit/shared/` | Shared design model, nets, checks, built in parts (browser and Node) |
-| `apps/circuit/ui/view3d.js` | 3D board view: camera, input, picking. `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
+| `apps/circuit/ui/view3d.js` | 3D board view: camera, input, picking, parts list to show and hide each part (`visibleParts()`). `gl3d.js` WebGL2 renderer and shaders, `board3d.js` board faces, holes and edges, `parts3d.js` part shapes by footprint (`RECIPES`), `mesh3d.js` shape builder, `models.js` real meshes and how they fit a footprint |
 | `apps/circuit/server/` `bin/design.js` | Libraries, KiCad import, design files, agent CLI |
 | `apps/circuit/server/versions.js` `apps/circuit/ui/versions.js` | SCH and PCB versions. Files in the project folder are always the current version, the others are copies in `versions/V1.0.0/`, list in `versions/versions.json`. Duplicate saves the current one and moves on, switch saves then swaps the files |
 | `apps/circuit/shared/zones.js` | Copper zones: a pour with `points`, its settings and outline checks. `pour.js` fills it |

@@ -682,7 +682,7 @@ export function buildParts(design, toBoard) {
         if (!text || w <= 0 || h <= 0) return
         const upright = h > w * 1.3
         const target = frame.turn(x, y, upright ? -Math.PI / 2 : 0)
-        labels.push({ text, color, w: upright ? h : w, h: upright ? w : h, point: (px, py) => target.point(px, py, z) })
+        labels.push({ index, text, color, w: upright ? h : w, h: upright ? w : h, point: (px, py) => target.point(px, py, z) })
       }
       if (recipe) {
         recipe(builder, info, label)
@@ -699,7 +699,22 @@ export function buildParts(design, toBoard) {
         if (value > max[k]) max[k] = value
       }
     }
-    boxes.push({ index, part, min, max })
+    boxes.push({ index, part, min, max, first, end: vertices.length })
   })
   return { vertices, labels, boxes }
+}
+
+export const partKey = part => part.id ?? part.ref
+
+export function visibleParts({ vertices, labels, boxes }, hidden) {
+  const shown = boxes.filter(box => !hidden.has(partKey(box.part)))
+  if (shown.length === boxes.length) return { vertices, labels, boxes }
+  const kept = new Float32Array(shown.reduce((sum, { first, end }) => sum + end - first, 0))
+  let offset = 0
+  for (const { first, end } of shown) {
+    kept.set(vertices.slice(first, end), offset)
+    offset += end - first
+  }
+  const indexes = new Set(shown.map(box => box.index))
+  return { vertices: kept, labels: labels.filter(label => indexes.has(label.index)), boxes: shown }
 }

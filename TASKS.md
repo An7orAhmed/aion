@@ -256,6 +256,7 @@
 - [x] Realistic parts drawn from the footprint name (chips, SOT, SOIC, QFP, QFN, DIP, headers, terminals, capacitors, axial, TO-220, modules, switches), values printed on top
 - [x] USB-C and HDMI footprints get their mesh without a `model` field
 - [x] Smooth camera, fit, zoom at the pointer, pinch, spin, keys, hover and pick a part, save image
+- [x] Show or hide each part in 3D: list with search, H key, `tests/parts-3d.test.js`
 - [x] Silkscreen labels in 3D sit where the canvas puts them, back side text reads right
 - [x] Load WRL models from the part dialog
 - [ ] Load STEP models

@@ -2820,7 +2820,7 @@ pages.design = async main => {
   const shownCase = caseView
   if (location.hash.startsWith('#/design/')) setTaskbarStatus([...views, ...(caseView ? [caseView] : [])].map(view => view.statusEl))
   const current = views
-  const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d') }) : null
+  const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d'), board: `${project}/${pcb}` }) : null
   viewer3d = board3d
   const isOpen = () => current === views && location.hash.startsWith('#/design/')
   let stamp = ''
