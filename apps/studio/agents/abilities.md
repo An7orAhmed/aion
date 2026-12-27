@@ -1,6 +1,7 @@
 - Voice over, story or anything with feeling: `studio.voice`, Bangla and English in one script. `voice.speak` is only for plain reading
 - Script: `[excited] We did it! [pause 0.8] [scared] Wait... what was that?`. Tones are in `studio.tones`, own words work too. A tone stays until the next one. Break the text where the feeling changes, write numbers as words
-- Bangla takes about 4 seconds of work for 1 second of speech, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
+- Direct it like one person telling a story: keep a tone for several lines, change it only when the story turns, about one change in three lines or less. `neutral` and `calm` carry a guide, strong tones are for a few moments. Leave `[pause]` out unless a moment needs it, the gaps breathe on their own
+- Bangla takes 5 to 20 seconds of work for 1 second of speech, it speaks a line again when the pitch or pace does not fit the voice, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
 - A performance the user does not like: same script, another `take`. Never copy the voice of a real person
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name

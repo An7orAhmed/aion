@@ -47,11 +47,11 @@ async function voice({ script, out, take }) {
   const plan = out.replace(/\.\w+$/, '.json')
   needNew(out)
   needNew(plan)
-  const { wav, seconds, lines } = await perform({ script, take })
+  const { wav, lift, seconds, lines } = await perform({ script, take })
   return inTemp(async dir => {
     const [raw, ready, times] = [path.join(dir, 'raw.wav'), path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
     await fsp.writeFile(raw, wav)
-    await ffmpeg(['-i', raw, ...(typeOf(out) === 'wav' ? [] : ['-b:a', '192k']), ready])
+    await ffmpeg(['-i', raw, '-af', `volume=${lift.toFixed(1)}dB,alimiter=limit=0.84:level=0`, '-ar', '48000', ...(typeOf(out) === 'wav' ? [] : ['-b:a', '192k']), ready])
     await fsp.writeFile(times, JSON.stringify({ seconds, lines }, null, 2))
     await keep(ready, out)
     await keep(times, plan)

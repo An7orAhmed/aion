@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-const { readScript, TONES } = await import('../apps/studio/server/script.js')
-const { joinClips } = await import('../apps/studio/server/sound.js')
+const { readScript, styleOf, pitchOf, TONES, VOICES } = await import('../apps/studio/server/script.js')
+const { joinClips, liftOf } = await import('../apps/studio/server/sound.js')
 const { readWav, writeWav } = await import('../core/wav.js')
 const { tools: studio } = await import('../apps/studio/server/index.js')
 const LIBRARY = process.env.AION_TEST_VOICES
@@ -57,6 +57,55 @@ test('clips are joined with exact pauses', () => {
   const back = readWav(fs.readFileSync(file))
   assert.equal(back.rate, 48000)
   assert.equal(back.samples.length, samples.length)
+})
+
+test('gaps between lines breathe like a person', () => {
+  const rate = 48000
+  const samples = Float32Array.from({ length: rate }, (_, i) => 0.3 * Math.sin(i * 0.1))
+  const gapsOf = lines => {
+    const { times } = joinClips(lines.map(line => ({ samples, rate, voice: 'Aditi', scene: 0, tone: 'calm', before: null, ...line })))
+    return times.slice(1).map(({ start }, i) => start - times[i].end)
+  }
+  const [comma, stop, question, trail] = gapsOf([{ text: 'এক,' }, { text: 'দুই।' }, { text: 'তিন?' }, { text: 'চার...' }, { text: 'পাঁচ।' }])
+  assert.ok(comma < stop && stop < question && question < trail, `${[comma, stop, question, trail]}`)
+  const [same, scene, mood] = gapsOf([{ text: 'এক।' }, { text: 'দুই।' }, { text: 'তিন।', scene: 1 }, { text: 'চার।', scene: 1, tone: 'happy' }])
+  assert.ok(scene > same && mood > same)
+  for (const gap of [comma, stop, question, trail, scene, mood]) assert.ok(gap >= 0.15 && gap <= 1.2)
+})
+
+test('a line that came out too quiet moves closer to the others, a whisper stays quiet', () => {
+  const rate = 48000
+  const clip = (loud, tone) => ({ samples: Float32Array.from({ length: rate }, (_, i) => loud * Math.sin(i * 0.1)), rate, voice: 'Aditi', text: 'এক।', tone, scene: 0, before: 0.5 })
+  const loudness = (samples, { start, end }) => Math.max(...samples.slice(start * rate, end * rate))
+  const ratio = tone => {
+    const { samples, times } = joinClips([clip(0.4, 'calm'), clip(0.1, tone)])
+    return loudness(samples, times[1]) / loudness(samples, times[0])
+  }
+  assert.ok(ratio('calm') > 0.4 && ratio('calm') < 0.8, `${ratio('calm')}`)
+  near(ratio('whisper'), 0.25, 0.08)
+})
+
+test('a quiet voice is lifted to web loudness, a loud one is left alone', () => {
+  const hum = loud => Float32Array.from({ length: 48000 }, (_, i) => loud * Math.sin(i * 0.1))
+  near(liftOf(hum(0.1)), 6.5, 0.1)
+  assert.equal(liftOf(hum(0.5)), 0)
+  assert.equal(liftOf(hum(0.0001)), 14)
+  assert.equal(liftOf(new Float32Array(100)), 0)
+})
+
+test('every Bangla voice has a home pitch, tones move it only a little', () => {
+  for (const voice of VOICES.bn) {
+    const home = pitchOf({ voice, tone: 'neutral', language: 'bn' })
+    assert.ok(home > 80 && home < 400)
+    for (const tone of Object.keys(TONES).filter(name => name !== 'whisper')) {
+      const steps = 12 * Math.log2(pitchOf({ voice, tone, language: 'bn' }) / home)
+      assert.ok(Math.abs(steps) <= 4, `${tone} ${steps}`)
+    }
+  }
+  assert.equal(pitchOf({ voice: 'Aditi', tone: 'whisper', language: 'bn' }), null)
+  assert.equal(pitchOf({ voice: 'Aditi', tone: 'tired and proud', language: 'bn' }), null)
+  assert.equal(pitchOf({ voice: 'Ryan', tone: 'happy', language: 'en' }), null)
+  for (const tone of Object.keys(TONES)) assert.doesNotMatch(styleOf({ voice: 'Aditi', tone, language: 'bn' }), /monotone/)
 })
 
 test('says how to get a missing voice', { skip: Boolean(LIBRARY) }, async () => {

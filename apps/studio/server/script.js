@@ -3,18 +3,19 @@ export const VOICES = {
   bn: ['Arjun', 'Aditi', 'Tapan', 'Rashmi', 'Arnav', 'Riya']
 }
 export const TONES = {
-  neutral: { en: 'Speak naturally, like a friendly person in a conversation.', bn: 'speaks in a neutral, natural conversational tone at a moderate pace' },
-  happy: { en: 'Happy and warm, smiling while speaking.', bn: 'speaks in a happy, cheerful tone with an expressive voice at a moderate pace' },
-  excited: { en: 'Very excited and full of energy, fast, with a rising pitch.', bn: 'speaks in a very happy, excited tone with a high pitch, very expressive, at a fast pace' },
-  scared: { en: 'Terrified, voice shaking, breathing nervously, almost whispering.', bn: 'speaks with fear in a trembling, nervous, very expressive voice at a slightly fast pace' },
-  surprised: { en: 'Shocked and surprised, as if it cannot be true.', bn: 'speaks in a surprised tone with a high pitch and a very expressive voice' },
-  sad: { en: 'Sad and heavy hearted, slow and quiet, close to tears.', bn: 'speaks in a sad, low tone with an expressive voice at a slow pace' },
-  disappointed: { en: 'Disappointed, sighing, letting the voice fall at the end.', bn: 'speaks in a sad, disappointed tone with a low pitch at a slow pace' },
-  upset: { en: 'Upset and hurt, voice tense and close to breaking.', bn: 'speaks in an upset, angry and hurt tone with an expressive voice at a moderate pace' },
-  angry: { en: 'Angry and loud, sharp and forceful.', bn: 'speaks with anger in a loud, very expressive voice at a fast pace' },
-  calm: { en: 'Calm, soft and reassuring, slow and steady.', bn: 'speaks in a calm, soft, slightly monotone voice at a slow pace' },
+  neutral: { en: 'Speak naturally, like a friendly person in a conversation.', bn: 'speaks in a neutral, natural conversational tone at a moderate pace', steps: 0 },
+  happy: { en: 'Happy and warm, smiling while speaking.', bn: 'speaks in a happy, warm, conversational tone with an expressive voice at a moderate pace', steps: 3 },
+  excited: { en: 'Very excited and full of energy, fast, with a rising pitch.', bn: 'speaks in a very happy, excited tone with an expressive and animated voice at a slightly fast pace', steps: 4 },
+  scared: { en: 'Terrified, voice shaking, breathing nervously, almost whispering.', bn: 'speaks in a fearful, nervous tone with an expressive voice at a moderate pace', steps: 4 },
+  surprised: { en: 'Shocked and surprised, as if it cannot be true.', bn: 'speaks in a surprised tone with an expressive and animated voice at a moderate pace', steps: 4 },
+  sad: { en: 'Sad and heavy hearted, slow and quiet, close to tears.', bn: 'speaks in a sad, low tone with an expressive voice at a slightly slow pace', steps: -1 },
+  disappointed: { en: 'Disappointed, sighing, letting the voice fall at the end.', bn: 'speaks in a sad, disappointed tone with a low pitch and an expressive voice at a slightly slow pace', steps: -2 },
+  upset: { en: 'Upset and hurt, voice tense and close to breaking.', bn: 'speaks in an upset, hurt tone with an expressive voice at a moderate pace', steps: 1 },
+  angry: { en: 'Angry and loud, sharp and forceful.', bn: 'speaks in an angry tone with a loud, expressive voice at a slightly fast pace', steps: 3 },
+  calm: { en: 'Calm, soft and reassuring, slow and steady.', bn: 'speaks in a calm, soft, conversational tone at a slightly slow pace', steps: -1 },
   whisper: { en: 'Whispering very quietly, as if sharing a secret.', bn: 'speaks in a very quiet, whispering voice at a slow pace' }
 }
+const HOME_PITCH = { Arjun: 240, Aditi: 253, Tapan: 173, Rashmi: 337, Arnav: 148, Riya: 225 }
 const MAX_SCRIPT = 20000
 const MAX_LINES = 200
 const MAX_PAUSE = 10
@@ -84,4 +85,9 @@ export function styleOf({ tone, language, voice }) {
   const known = Object.hasOwn(TONES, tone) ? TONES[tone][language] : null
   if (language === 'en') return known || `Speak like this: ${tone}.`
   return `${voice} ${known || `speaks in a ${tone} tone with an expressive voice`}. The recording is of very high quality, with the voice sounding clear and very close up, without background noise.`
+}
+
+export function pitchOf({ tone, language, voice }) {
+  const steps = Object.hasOwn(TONES, tone) ? TONES[tone].steps : undefined
+  return language === 'bn' && steps !== undefined ? HOME_PITCH[voice] * 2 ** (steps / 12) : null
 }

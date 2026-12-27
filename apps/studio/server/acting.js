@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url'
 import { exists } from '../../../core/files.js'
 import { readWav, writeWav } from '../../../core/wav.js'
 import { DIR, ENGINES, isReady, placeOf, pythonOf, start } from './engines.js'
-import { TONES, VOICES, readScript, styleOf } from './script.js'
-import { joinClips } from './sound.js'
+import { TONES, VOICES, pitchOf, readScript, styleOf } from './script.js'
+import { joinClips, liftOf } from './sound.js'
 
 const CLIPS_DIR = path.join(DIR, 'clips')
 const KEEP_CLIPS_MS = 30 * 24 * 3600 * 1000
-const ENGINE_VERSION = 5
+const ENGINE_VERSION = 6
+const TRIES = 4
 const ACT_MS = 265 * 1000
 
 async function dropOldClips() {
@@ -22,7 +23,7 @@ async function dropOldClips() {
   }))
 }
 
-async function makeClips(language, lines, until) {
+async function makeClips(language, lines, until, tries) {
   const engine = ENGINES[language]
   const missing = [...new Map(lines.filter(({ clip }) => !exists(clip)).map(line => [line.clip, line])).values()]
   if (!missing.length) return
@@ -32,7 +33,7 @@ async function makeClips(language, lines, until) {
     const models = Object.fromEntries(Object.entries(engine.models).map(([key, { folder }]) => [key, placeOf(folder)]))
     const script = fileURLToPath(new URL(`../engine/${engine.script}`, import.meta.url))
     try {
-      await start(pythonOf(engine), ['-I', script], { until, offline: true, input: JSON.stringify({ ...models, lines: jobs.map(({ text, style, voice, seed, out }) => ({ text, style, voice, seed, out })) }) })
+      await start(pythonOf(engine), ['-I', script], { until, offline: true, input: JSON.stringify({ ...models, tries, lines: jobs.map(({ text, style, voice, seed, pitch, clip, out }) => ({ text, style, voice, seed, pitch, tried: clip.replace(/\.wav$/, '.try'), out })) }) })
     } finally {
       for (const { out, clip } of jobs) if (exists(out)) await fsp.rename(out, clip)
     }
@@ -48,17 +49,17 @@ export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS
     const style = styleOf(line)
     const revisions = Object.values(ENGINES[line.language].models).map(({ revision }) => revision)
     const key = crypto.createHash('sha256').update(JSON.stringify([ENGINE_VERSION, revisions, line.voice, style, line.text, take, salt])).digest('hex').slice(0, 32)
-    return { ...line, style, seed: take, clip: path.join(CLIPS_DIR, `${key}.wav`) }
+    return { ...line, style, pitch: pitchOf(line), seed: take, clip: path.join(CLIPS_DIR, `${key}.wav`) }
   })
   const languages = [...new Set(lines.map(({ language }) => language))]
   for (const language of languages) if (!await isReady(language)) throw new Error(`The ${ENGINES[language].name} voice is not ready. See studio.health, then studio.repair`)
   await fsp.mkdir(CLIPS_DIR, { recursive: true })
   const until = Date.now() + wait
-  for (const language of languages) await makeClips(language, lines.filter(line => line.language === language), until)
-  const { samples, rate, times } = joinClips(await Promise.all(lines.map(async ({ clip, before, voice }) => ({ ...readWav(await fsp.readFile(clip)), before, voice }))))
+  for (const language of languages) await makeClips(language, lines.filter(line => line.language === language), until, isFresh ? 1 : TRIES)
+  const { samples, rate, times } = joinClips(await Promise.all(lines.map(async ({ clip, before, voice, text, tone, scene }) => ({ ...readWav(await fsp.readFile(clip)), before, voice, text, tone, scene }))))
   if (isFresh) await Promise.all(lines.map(({ clip }) => fsp.rm(clip, { force: true })))
   await dropOldClips().catch(() => {})
-  return { wav: writeWav(samples, rate), seconds: samples.length / rate, lines: lines.map(({ text, tone, voice, language, scene }, i) => ({ text, tone, voice, language, scene, ...times[i] })) }
+  return { wav: writeWav(samples, rate), lift: liftOf(samples), seconds: samples.length / rate, lines: lines.map(({ text, tone, voice, language, scene }, i) => ({ text, tone, voice, language, scene, ...times[i] })) }
 }
 
 export async function tones() {

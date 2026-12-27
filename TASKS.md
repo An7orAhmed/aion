@@ -583,6 +583,7 @@
 
 ## Voice with emotion and video maker
 - [x] `studio.voice`: tones, exact pauses, voices, Bangla and English lines, times of every line
+- [x] `studio.voice`: Bangla lines checked for pitch and pace, natural gaps, even loudness
 - [x] `studio.video`: scenes start with their line, captions, points, pictures, clips, own animation
 - [x] Optional app Studio: switch in Settings, health check, own repair, tested with a broken copy
 - [ ] English voice heard and approved
@@ -622,6 +623,7 @@
 
 ## Tab windows
 - [x] Right click or ⌘ click a project tab: opens in its own window inside AION, `tests/tab-window.test.js`
+- [x] Project tabs: gap between the tab bar and scrolled content
 - [ ] Same for the tabs of the AI page
 
 ## Living AION bubble
