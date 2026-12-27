@@ -14,6 +14,9 @@ const KEEP_PARTS_MS = 7 * 24 * 3600 * 1000
 const FPS = 30
 const TAIL = 0.5
 const TABS = 3
+const STILL_AT = 0.6
+const TELL_MS = 1500
+const PAGE_READY = 'await document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))'
 const LIMIT_MS = 250 * 1000
 const MAX_SECONDS = 900
 const MAX_HTML = 2 * 1024 * 1024
@@ -89,7 +92,7 @@ async function clipFrames({ clip, frames }, { dir, width, height, ffmpeg }) {
   return i => fsp.readFile(path.join(dir, files[Math.min(i, files.length - 1)])).then(data => `data:image/jpeg;base64,${data.toString('base64')}`).then(data => ({ data, isLast: i >= files.length - 1 }))
 }
 
-async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLate }) {
+async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLate, onFrame }) {
   const page = await browser.openPage({ width, height })
   const ready = path.join(dir, `${scene.number}.mp4`)
   const film = scene.clip && await clipFrames(scene, { dir: path.join(dir, `clip${scene.number}`), width, height, ffmpeg })
@@ -103,7 +106,7 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
   })
   try {
     await page.write(scene.html)
-    await page.run('await document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))')
+    await page.run(PAGE_READY)
     let picture
     let shown
     let lit
@@ -121,6 +124,7 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
         picture = await page.shot()
         shown = caption
         lit = word
+        onFrame(scene, i, picture)
       }
       if (child.exitCode !== null) break
       if (!child.stdin.write(picture)) await Promise.race([once(child.stdin, 'drain'), ended])
@@ -129,6 +133,7 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
     const failed = await ended
     if (failed) throw new Error(failed.trim())
     await fsp.rename(ready, scene.part)
+    onFrame(scene, scene.frames, picture)
   } catch (error) {
     child.kill('SIGKILL')
     await ended
@@ -157,6 +162,39 @@ async function drawAll(scenes, options) {
   if (failed) throw failed
 }
 
+async function stillOf(scene, { browser, dir, width, height, ffmpeg }) {
+  const page = await browser.openPage({ width, height })
+  try {
+    const frame = Math.floor(scene.frames * STILL_AT)
+    const film = scene.clip && await clipFrames(scene, { dir: path.join(dir, `still${scene.number}`), width, height, ffmpeg })
+    await page.write(scene.html)
+    await page.run(PAGE_READY)
+    const time = frame / FPS
+    await page.run(`await aion.show(${JSON.stringify({ time, caption: scene.lines.find(({ start, end }) => time >= start && time < end)?.text || '', word: -1, frame: film && (await film(frame)).data })})`)
+    return await page.shot()
+  } catch (error) {
+    throw new Error(`Scene ${scene.number}: ${error.message}`)
+  } finally {
+    await page.close().catch(() => {})
+  }
+}
+
+async function drawStills(scenes, options, onStill) {
+  const browser = await openBrowser()
+  const left = [...scenes]
+  const worker = async () => {
+    while (left.length) {
+      const scene = left.shift()
+      await onStill(scene.number, await stillOf(scene, { ...options, browser }))
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: TABS }, worker))
+  } finally {
+    await browser.stop()
+  }
+}
+
 async function dropOldParts() {
   for (const name of await fsp.readdir(PARTS_DIR)) {
     const file = path.join(PARTS_DIR, name)
@@ -181,7 +219,7 @@ function mixSounds({ music, sounds, seconds }) {
 
 const withFullPaths = scene => scene && typeof scene === 'object' ? { ...scene, ...Object.fromEntries(FILES.filter(key => typeof scene[key] === 'string').map(key => [key, expand(scene[key])])) } : scene
 
-export async function makeFilm({ voice, scenes: given, size, look, captions, words = false, music }, { ready, dir, ffmpeg }) {
+async function prepare({ voice, scenes: given, size, look, captions, words = false, music }) {
   const [width, height] = size.split('x').map(Number)
   const scenes = given.map(withFullPaths)
   scenes.forEach(checkScene)
@@ -193,7 +231,49 @@ export async function makeFilm({ voice, scenes: given, size, look, captions, wor
   if (scenes.length !== wanted) throw new Error(`The voice has ${wanted} scenes, "scenes" has ${scenes.length}. Put [scene] into the voice script where the picture changes`)
   await fsp.mkdir(PARTS_DIR, { recursive: true })
   const planned = await planScenes({ scenes, plan, look, captions, words: captions && words, width, height })
-  await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg') })
+  return { scenes, plan, planned, heard, width, height }
+}
+
+const facesOf = (scenes, planned) => scenes.map(({ title }, i) => exists(planned[i].part) ? { title, state: 'ready', percent: 100 } : { title, state: 'waiting', percent: 0 })
+const readyClips = planned => Object.fromEntries(planned.filter(({ part }) => exists(part)).map(({ number, part }) => [`clip${number}`, part]))
+
+export async function previewFilm(film, { dir, ffmpeg, board }) {
+  const { scenes, plan, planned, width, height } = await prepare(film)
+  const faces = facesOf(scenes, planned)
+  const start = { step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces, percent: 0 }
+  board.tell(start, { voice: film.voice })
+  let ready = 0
+  await drawStills(planned, { dir, width, height, ffmpeg }, async (number, picture) => {
+    await board.picture(`scene${number}`, picture)
+    board.tell({ percent: Math.round(++ready / planned.length * 100), at: number })
+  })
+  board.tell({ text: 'How do they look?', percent: -1, ask: true, at: 1 })
+  return { scenes: scenes.length, seconds: Math.round(plan.seconds * 10) / 10 }
+}
+
+function followDrawing(board, planned, faces) {
+  const told = new Map()
+  const all = planned.reduce((sum, { frames }) => sum + frames, 0)
+  const drawn = new Map(planned.map(({ number, part, frames }) => [number, exists(part) ? frames : 0]))
+  return ({ number, frames, part }, frame, picture) => {
+    const isReady = frame >= frames
+    if (!isReady && Date.now() - (told.get(number) || 0) < TELL_MS) return
+    told.set(number, Date.now())
+    drawn.set(number, frame)
+    Object.assign(faces[number - 1], { state: isReady ? 'ready' : 'drawing', percent: Math.round(frame / frames * 100) })
+    const drawing = faces.findIndex(({ state }) => state === 'drawing') + 1
+    board.tell({ scenes: faces, at: drawing || number, percent: Math.round([...drawn.values()].reduce((sum, count) => sum + count, 0) / all * 100) }, isReady ? { [`clip${number}`]: part } : {})
+    if (!isReady) board.picture(`scene${number}`, picture).catch(() => {})
+  }
+}
+
+export async function makeFilm(film, { ready, dir, ffmpeg, board }) {
+  const { voice, music } = film
+  const { scenes, plan, planned, heard, width, height } = await prepare(film)
+  const faces = facesOf(scenes, planned)
+  board.tell({ step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces }, { voice, ...readyClips(planned) })
+  await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg'), onFrame: followDrawing(board, planned, faces) })
+  board.tell({ step: 'film', text: 'Joining picture and sound', percent: -1 })
   const list = path.join(dir, 'parts.txt')
   await fsp.writeFile(list, planned.map(({ part }) => `file '${part.replaceAll("'", "'\\''")}'\n`).join(''))
   const sounds = scenes.flatMap(({ sound }, i) => sound ? [{ file: sound, at: planned[i].from }] : [])

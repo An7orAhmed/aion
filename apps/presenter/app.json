@@ -8,6 +8,7 @@
     "ui/presenter.css"
   ],
   "uses": [
+    "ai-agents",
     "shell"
   ]
 }

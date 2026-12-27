@@ -1,9 +1,12 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { atomicWrite, httpError } from '../../../core/files.js'
-import { build, wrap } from './page.js'
+import { build, mediaAt, wrap } from './page.js'
 
 const ID = /^[a-z0-9][a-z0-9-]{0,40}$/
+const NAME = /^[a-zA-Z][a-zA-Z0-9]{0,40}$/
+const RUN = /^[a-z0-9]{6,40}$/
+const MAX_MEDIA = 300
 const KEPT = 30
 const MAX_REPLIES = 100
 const MAX_REPLY = 20000
@@ -13,20 +16,20 @@ const SEEN_MS = 6000
 const SIZE = { width: [240, 2400], height: [160, 1600] }
 
 const within = (value, [low, high]) => Math.round(Math.min(high, Math.max(low, value)))
-const publicShow = ({ id, title, version, width, height, at, isSeen }) => ({ id, title, version, width, height, at, isSeen })
+const publicShow = ({ id, title, version, width, height, at, isSeen, media = {} }) => ({ id, title, version, width, height, at, isSeen, media: Object.keys(media) })
 
-export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
+export function createShows({ dir, tell, isWatched, tellChat, seenMs = SEEN_MS }) {
   const shows = new Map()
   const waiting = new Set()
   let ready
   const fileOf = id => path.join(dir, `${id}.json`)
-  const live = show => Object.assign(show, { replies: [], errors: [], isSeen: false })
+  const live = show => Object.assign(show, { replies: [], errors: [], isSeen: false, readers: 0 })
   const load = () => ready ??= (async () => {
     const names = (await fsp.readdir(dir).catch(() => [])).filter(name => name.endsWith('.json'))
     const list = await Promise.all(names.map(name => fsp.readFile(path.join(dir, name), 'utf8').then(JSON.parse).catch(() => null)))
     list.filter(Boolean).sort((a, b) => a.at - b.at).forEach(show => shows.set(show.id, live(show)))
   })()
-  const save = ({ replies, errors, isSeen, ...show }) => atomicWrite(fileOf(show.id), JSON.stringify(show))
+  const save = ({ replies, errors, isSeen, readers, ...show }) => atomicWrite(fileOf(show.id), JSON.stringify(show))
   const get = async id => {
     await load()
     const show = shows.get(id)
@@ -51,14 +54,25 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
     return data
   }
 
-  async function show({ title, html, file, id, data = {}, files, width = 760, height = 520 }) {
+  const checkMedia = async (media = {}) => {
+    if (!media || typeof media !== 'object' || Array.isArray(media)) throw httpError(400, '"media" must be like {"clip": "~/Movies/a.mp4"}')
+    for (const [name, file] of Object.entries(media)) {
+      if (!NAME.test(name)) throw httpError(400, `The media name "${name}" is letters and numbers`)
+      await mediaAt(String(file))
+    }
+    return media
+  }
+
+  async function show({ title, html, file, id, data = {}, files, media, run, width = 760, height = 520 }) {
     await load()
     const name = id || `show-${Date.now().toString(36)}`
     if (!ID.test(name)) throw httpError(400, '"id" is small letters, numbers and -')
     checkData(data)
+    if (run !== undefined && !RUN.test(run)) throw httpError(400, 'Bad "run"')
+    await checkMedia(media)
     const page = await build({ html, file, files })
     const old = shows.get(name)
-    const made = live({ id: name, title: String(title).slice(0, 80), page, data, width: within(width, SIZE.width), height: within(height, SIZE.height), version: Math.max(Date.now(), (old?.version || 0) + 1), at: Date.now() })
+    const made = live({ id: name, title: String(title).slice(0, 80), page, data, media: media || {}, run, width: within(width, SIZE.width), height: within(height, SIZE.height), version: Math.max(Date.now(), (old?.version || 0) + 1), at: Date.now() })
     shows.delete(name)
     shows.set(name, made)
     await save(made)
@@ -74,19 +88,34 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
     return { id: name, works: made.isSeen && !made.errors.length, ...(problem ? { problem } : {}), errors: [...made.errors] }
   }
 
-  async function send({ id, data }) {
+  async function send({ id, data = {}, media, run, open }) {
     const show = await get(id)
     Object.assign(show.data, checkData(data))
     checkData(show.data)
-    tell({ act: 'data', id, data })
+    await checkMedia(media)
+    if (Object.keys({ ...show.media, ...media }).length > MAX_MEDIA) throw httpError(413, `A window holds up to ${MAX_MEDIA} media`)
+    show.media = { ...show.media, ...media }
+    if (run && RUN.test(run)) show.run = run
+    if (Object.keys(data).length) tell({ act: 'data', id, data })
+    if (open) tell({ act: 'open', show: publicShow(show) })
+    if (media) tell({ act: 'media', id, names: Object.keys(media) })
     await save(show)
-    return { id, sent: Object.keys(data) }
+    return { id, sent: [...Object.keys(data), ...Object.keys(media || {})] }
   }
 
   async function read({ id, wait = 0 }) {
     const show = await get(id)
-    if (Number(wait) > 0) await until(() => show.replies.length || shows.get(id) !== show, Math.min(Number(wait), MAX_WAIT_S) * 1000)
+    if (Number(wait) > 0) {
+      show.readers++
+      await until(() => show.replies.length || shows.get(id) !== show, Math.min(Number(wait), MAX_WAIT_S) * 1000)
+      show.readers--
+    }
     return { id, answers: show.replies.splice(0), errors: [...show.errors] }
+  }
+
+  const reachedChat = async (show, reply) => {
+    if (!tellChat || !show.run || show.readers || typeof reply?.say !== 'string' || !reply.say.trim()) return false
+    return tellChat(show.run, `[${show.title}] ${reply.say.trim()}`).then(() => true, () => false)
   }
 
   async function hear({ id, version, ready: isReady, error, reply }) {
@@ -96,6 +125,7 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
     if (isReady) show.isSeen = true
     if (reply !== undefined) {
       if (JSON.stringify(reply).length > MAX_REPLY) throw httpError(413, 'The answer is too long')
+      if (await reachedChat(show, reply)) return { ok: true, chat: true }
       show.replies.push({ at: new Date().toISOString(), value: reply })
       if (show.replies.length > MAX_REPLIES) show.replies.shift()
     }
@@ -123,7 +153,13 @@ export function createShows({ dir, tell, isWatched, seenMs = SEEN_MS }) {
     return [...shows.values()].reverse().map(publicShow)
   }
 
+  async function media(id, name) {
+    const { media: all = {} } = await get(id)
+    if (!Object.hasOwn(all, name)) throw httpError(404, `No media ${name}`)
+    return mediaAt(all[name])
+  }
+
   const meta = async id => publicShow(await get(id))
   const page = async (id, theme) => wrap(await get(id), theme)
-  return { show, send, read, hear, close, remove, list, meta, page }
+  return { show, send, read, hear, close, remove, list, meta, page, media }
 }

@@ -186,11 +186,11 @@ async function log(entry) {
   await fsp.appendFile(LOG_FILE, `${JSON.stringify(entry)}\n`, { mode: 0o600 })
 }
 
-async function perform(tool, input, by) {
+async function perform(tool, input, by, run) {
   const at = Date.now()
   const done = (ok, error) => log({ at, tool: tool.id, kind: tool.kind, by, ok, ms: Date.now() - at, input: safe(input), ...(error ? { error: clip(error) } : {}) }).catch(console.error)
   try {
-    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined }) : await runRoute(tool, input)
+    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined, context: { run } }) : await runRoute(tool, input)
     done(true)
     return trim(raw, tool, input)
   } catch (error) {
@@ -202,7 +202,7 @@ async function perform(tool, input, by) {
 const publicApproval = ({ id, tool, does, input, by, at, status, result, error }) => ({ id, tool, does, input, by, at, status, result, error })
 const announce = item => broadcast({ type: 'approval', approval: { ...forUser(item), result: undefined } })
 
-function askUser(tool, input, by) {
+function askUser(tool, input, by, run) {
   const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: tool.does, showAll: tool.showAll, input, by, at: Date.now(), status: 'waiting' }
   item.finished = new Promise(resolve => {
     item.finish = async allow => {
@@ -211,7 +211,7 @@ function askUser(tool, input, by) {
       announce(item)
       if (allow) {
         try {
-          item.result = await perform(tool, input, by)
+          item.result = await perform(tool, input, by, run)
           item.status = 'done'
         } catch (error) {
           item.error = error.message
@@ -252,9 +252,9 @@ export function decide(id, allow) {
   return { ok: true }
 }
 
-export async function runTool(id, input, { by = 'agent' } = {}) {
+export async function runTool(id, input, { by = 'agent', run } = {}) {
   const ready = await checkTool(id, input)
   const tool = (await allTools()).find(item => item.id === id)
-  if (tool.ask) return { approval: askUser(tool, ready, by).id }
-  return { result: await perform(tool, ready, by) }
+  if (tool.ask) return { approval: askUser(tool, ready, by, run).id }
+  return { result: await perform(tool, ready, by, run) }
 }

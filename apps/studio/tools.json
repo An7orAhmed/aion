@@ -25,6 +25,70 @@
     "words": "emotion emotional feeling happy sad angry fear voice over voiceover narration tts bangla bengali human natural story speech",
     "seconds": 285
   },
+  "preview": {
+    "kind": "act",
+    "does": "draws one picture of every scene in seconds and shows them in the live window, so the user can say what to change before the full video",
+    "input": {
+      "voice": {
+        "type": "path",
+        "does": "Sound file from studio.voice, with its .json next to it. [scene] in that script starts the next scene",
+        "need": true
+      },
+      "scenes": {
+        "type": "list",
+        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), or html",
+        "need": true
+      },
+      "size": {
+        "type": "choice",
+        "does": "Wide, tall for phones, or square",
+        "options": [
+          "1920x1080",
+          "1280x720",
+          "1080x1920",
+          "1080x1080",
+          "640x360"
+        ],
+        "default": "1920x1080"
+      },
+      "look": {
+        "type": "choice",
+        "does": "Colors",
+        "options": [
+          "dark",
+          "light"
+        ],
+        "default": "dark"
+      },
+      "captions": {
+        "type": "yes",
+        "does": "Show the spoken words",
+        "default": true
+      },
+      "words": {
+        "type": "yes",
+        "does": "Captions light up word by word, the time of a word is worked out from its length",
+        "default": false
+      }
+    },
+    "example": {
+      "voice": "~/Movies/AION/story.m4a",
+      "scenes": [
+        {
+          "title": "Meet AION"
+        },
+        {
+          "title": "What it does",
+          "points": [
+            "Design",
+            "Build"
+          ]
+        }
+      ]
+    },
+    "words": "storyboard draft check scenes before video show user",
+    "seconds": 285
+  },
   "video": {
     "kind": "act",
     "does": "makes a video with voice over: each scene starts exactly with its line in the voice of studio.voice",
@@ -97,6 +161,54 @@
     },
     "words": "create generate make video film explainer reel short voice over voiceover narration sync animation slides captions",
     "seconds": 285
+  },
+  "tell": {
+    "kind": "act",
+    "does": "says in the live window of a video what you do right now, with pictures of drafts",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "File name of the voice without its ending, like story. Same name, same window",
+        "need": true
+      },
+      "text": {
+        "type": "text",
+        "does": "A few words in the language of the user, like Drawing the doctor",
+        "need": true
+      },
+      "pictures": {
+        "type": "list",
+        "does": "Up to 4 picture files, the first one shows big",
+        "default": []
+      }
+    },
+    "example": {
+      "name": "story",
+      "text": "Drawing the doctor"
+    },
+    "words": "live progress status show user video window"
+  },
+  "feedback": {
+    "kind": "sense",
+    "does": "what the user wrote about a video in its live window, and if they said it looks good",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "File name of the voice without its ending, like story. Same name, same window",
+        "need": true
+      },
+      "wait": {
+        "type": "number",
+        "does": "Seconds to wait for the user, up to 90",
+        "default": 0
+      }
+    },
+    "example": {
+      "name": "story",
+      "wait": 60
+    },
+    "words": "answer opinion change approve user video window",
+    "seconds": 120
   },
   "tones": {
     "kind": "sense",

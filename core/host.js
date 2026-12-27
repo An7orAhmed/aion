@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import { fork } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { httpError } from './files.js'
+import { PORT } from './http.js'
 import { ENV_PATH, childEnv } from './platform.js'
 
 const WORKER = fileURLToPath(new URL('./host-worker.js', import.meta.url))
@@ -29,7 +30,7 @@ function rest(id, host) {
 function open(id, entry) {
   const file = fileURLToPath(new URL(`../apps/${id}/${entry}`, import.meta.url))
   if (!fs.existsSync(file)) throw httpError(500, `App ${id} has no ${entry}`)
-  const child = fork(WORKER, [file], { env: childEnv({ PATH: ENV_PATH }), execArgv: [`--max-old-space-size=${MEMORY_MB}`], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+  const child = fork(WORKER, [file], { env: childEnv({ PATH: ENV_PATH, AION_HOST_PORT: String(PORT) }), execArgv: [`--max-old-space-size=${MEMORY_MB}`], stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
   const host = { child, calls: new Map(), idle: null }
   child.on('message', ({ call, value, error }) => {
     const waiting = host.calls.get(call)
@@ -46,7 +47,7 @@ function open(id, entry) {
   return host
 }
 
-export function callHost(id, entry, name, input, { timeout = CALL_MS } = {}) {
+export function callHost(id, entry, name, input, { timeout = CALL_MS, context = {} } = {}) {
   const host = hosts.get(id) || open(id, entry)
   clearTimeout(host.idle)
   return new Promise((resolve, reject) => {
@@ -56,7 +57,7 @@ export function callHost(id, entry, name, input, { timeout = CALL_MS } = {}) {
       close(id, host, `${name} took longer than ${Math.round(timeout / 1000)} s`)
     }, timeout)
     host.calls.set(call, { resolve, reject, timer })
-    host.child.send({ call, name, input }, error => error && close(id, host, error.message))
+    host.child.send({ call, name, input, context }, error => error && close(id, host, error.message))
   })
 }
 

@@ -27,6 +27,22 @@ function load(frame, { id, version, title }) {
 const sendTheme = frame => frame.contentWindow.postMessage({ aionTheme: theme() }, '*')
 addEventListener('themechange', () => frames().forEach(sendTheme))
 
+async function sendMedia(frame, names) {
+  const { id, version } = frame.dataset
+  for (const name of names) {
+    const res = await fetch(`/api/presenter/media?id=${id}&name=${name}`)
+    if (!res.ok) continue
+    const blob = await res.blob()
+    if (!frame.isConnected || frame.dataset.version !== version) return
+    frame.contentWindow.postMessage({ aionMedia: { name, blob } }, '*')
+  }
+}
+
+const allMedia = async frame => {
+  const { media } = await api(`/api/presenter/meta?id=${encodeURIComponent(frame.dataset.id)}`)
+  await sendMedia(frame, media)
+}
+
 const makeFrame = () => {
   const frame = document.createElement('iframe')
   frame.className = 'show-frame'
@@ -71,11 +87,14 @@ addEventListener('message', ({ source, data }) => {
   const frame = frames().find(({ contentWindow }) => contentWindow === source)
   if (!frame || !data || typeof data !== 'object' || String(data.aion) !== frame.dataset.version) return
   const { ready, error, reply } = data
-  if (ready) sendTheme(frame)
+  if (ready) {
+    sendTheme(frame)
+    allMedia(frame).catch(problem => toast(problem.message, 'bad'))
+  }
   api('/api/presenter/hear', { method: 'POST', body: { id: frame.dataset.id, version: data.aion, ready, error, reply } }).catch(problem => toast(problem.message, 'bad'))
 })
 
-subscribe('presenter', ({ act, show, id = show?.id, data }) => {
+subscribe('presenter', ({ act, show, id = show?.id, data, names }) => {
   if (POPOUT) {
     if (!isOwnWindow || POPOUT.id !== id) return
     if (act === 'close' || act === 'delete') return window.close()
@@ -84,7 +103,9 @@ subscribe('presenter', ({ act, show, id = show?.id, data }) => {
       return load(frameOf(id), show)
     }
   } else if (act === 'show') return outside.has(id) || open(show)
+  if (act === 'open' && !POPOUT && !outside.has(id) && !findWindowByKey(keyOf(id))) open(show)
   if (act === 'data') frameOf(id)?.contentWindow.postMessage({ aionData: data }, '*')
+  if (act === 'media' && frameOf(id)) sendMedia(frameOf(id), names).catch(problem => toast(problem.message, 'bad'))
   if (act === 'close' || act === 'delete') closeFloatingWindow(findWindowByKey(keyOf(id))?.id, { force: true })
   if (act === 'delete') refreshList().catch(problem => toast(problem.message, 'bad'))
 })

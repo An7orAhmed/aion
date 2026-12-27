@@ -3,16 +3,19 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { exists, tilde } from '../../../core/files.js'
+import { exists, expand, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { perform, tones } from './acting.js'
+import { boardName, boardOf, withNotes } from './board.js'
 import { check, health, parts, progress, repair } from './health.js'
 import { newPlace } from './library.js'
-import { makeFilm } from './make.js'
+import { makeFilm, previewFilm } from './make.js'
 import { readScript } from './script.js'
 
 const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
+const MAX_LOOKS = 4
+const MAX_WAIT_S = 90
 const typeOf = file => path.extname(file).slice(1).toLowerCase()
 
 async function ffmpeg(args) {
@@ -41,13 +44,17 @@ async function keep(file, out) {
   await fsp.copyFile(file, out, fsp.constants.COPYFILE_EXCL)
 }
 
-async function voice({ script, out, take }) {
+async function voice({ script, out, take }, { run: chat } = {}) {
   out ||= await newPlace(readScript(script).lines[0].text, 'm4a')
   if (!['m4a', 'mp3', 'wav'].includes(typeOf(out))) throw new Error('"out" must end in .m4a or .mp3 or .wav')
   const plan = out.replace(/\.\w+$/, '.json')
   needNew(out)
   needNew(plan)
-  const { wav, lift, seconds, lines } = await perform({ script, take })
+  const board = boardOf(boardName(out), { run: chat })
+  let ready = 0
+  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, lines: all.map(({ text, tone, voice }) => ({ text, tone, voice })) })
+  const onClip = (i, clip) => board.tell({ percent: Math.round(++ready / board.state.lines.length * 100) }, { [`line${i + 1}`]: clip })
+  const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip }).catch(error => board.fail(error))
   return inTemp(async dir => {
     const [raw, ready, times] = [path.join(dir, 'raw.wav'), path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
     await fsp.writeFile(raw, wav)
@@ -55,22 +62,47 @@ async function voice({ script, out, take }) {
     await fsp.writeFile(times, JSON.stringify({ seconds, lines }, null, 2))
     await keep(ready, out)
     await keep(times, plan)
-    return { file: tilde(out), times: tilde(plan), seconds: Math.round(seconds * 10) / 10, lines: lines.length, note: 'Made by a machine, let the user listen. Another "take" gives another performance' }
+    board.tell({ text: 'How does it sound?', percent: -1, ask: true, lines }, { voice: out })
+    return withNotes(board, { file: tilde(out), times: tilde(plan), seconds: Math.round(seconds * 10) / 10, lines: lines.length, note: 'Made by a machine, let the user listen. Another "take" gives another performance' })
   })
 }
 
-async function video({ out, ...film }) {
+async function preview(film, { run: chat } = {}) {
+  const board = boardOf(boardName(film.voice), { run: chat })
+  return inTemp(async dir => {
+    const made = await previewFilm(film, { dir, ffmpeg, board }).catch(error => board.fail(error))
+    return withNotes(board, { ...made, note: 'The user sees one picture of every scene. Ask with studio.feedback before the full video' })
+  })
+}
+
+async function tell({ name, text, pictures = [] }, { run: chat } = {}) {
+  if (pictures.length > MAX_LOOKS) throw new Error(`Up to ${MAX_LOOKS} pictures`)
+  const board = boardOf(name, { run: chat })
+  board.tell({ step: board.state.step || 'plan', done: false, text, percent: -1 }, Object.fromEntries(pictures.map((file, i) => [`look${i + 1}`, expand(String(file))])))
+  return withNotes(board, { shown: text })
+}
+
+async function feedback({ name, wait }, { run: chat } = {}) {
+  const board = boardOf(name, { run: chat })
+  await board.flush()
+  const notes = await board.notes(Math.min(MAX_WAIT_S, Math.max(0, wait)))
+  return { feedback: notes, approved: notes.some(({ ok }) => ok), ...(notes.length ? {} : { note: 'Nothing yet' }) }
+}
+
+async function video({ out, ...film }, { run: chat } = {}) {
   out ||= await newPlace(path.parse(film.voice).name, 'mp4')
   if (typeOf(out) !== 'mp4') throw new Error('"out" must end in .mp4')
   needNew(out)
+  const board = boardOf(boardName(film.voice), { run: chat })
   return inTemp(async dir => {
     const ready = path.join(dir, 'ready.mp4')
-    const made = await makeFilm(film, { ready, dir, ffmpeg })
+    const made = await makeFilm(film, { ready, dir, ffmpeg, board }).catch(error => board.fail(error))
     await keep(ready, out)
     const credits = made['must be credited']
     if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
-    return { file: tilde(out), ...made }
+    board.tell({ step: 'film', done: true, text: 'Ready', ask: false }, { film: out })
+    return withNotes(board, { file: tilde(out), ...made })
   })
 }
 
-export const tools = { voice, video, tones, health, check, repair, parts, progress }
+export const tools = { voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }

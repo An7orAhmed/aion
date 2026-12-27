@@ -1,0 +1,123 @@
+import crypto from 'node:crypto'
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { DATA_DIR } from '../../../core/files.js'
+
+const PAGE = fileURLToPath(new URL('./board.html', import.meta.url))
+const PICTURES = path.join(DATA_DIR, 'cache', 'board')
+const PORT = process.env.AION_HOST_PORT
+const GAP_MS = 700
+const CALL_MS = 15000
+const SAME_WORK_MS = 6 * 3600 * 1000
+const PAUSE_MS = 2 * 60 * 1000
+const KEEP_MS = 7 * 24 * 3600 * 1000
+const SIZE = { width: 1040, height: 760 }
+const LATE = /too long for one call/
+const boards = new Map()
+
+export const boardName = file => path.parse(file).name
+const idOf = name => `studio-${crypto.createHash('sha1').update(name.normalize('NFC').toLowerCase()).digest('hex').slice(0, 12)}`
+const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
+
+async function hub(method, name, body, ms = CALL_MS) {
+  const query = method === 'GET' ? `?${new URLSearchParams(body)}` : ''
+  const res = await fetch(`http://localhost:${PORT}/api/presenter/${name}${query}`, { method, signal: AbortSignal.timeout(ms), headers: { 'content-type': 'application/json', 'x-aion': '1' }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }) })
+  const out = await res.json()
+  if (!res.ok) throw new Error(out.error)
+  return out
+}
+
+async function dropOldPictures() {
+  for (const name of await fsp.readdir(PICTURES).catch(() => [])) {
+    const file = path.join(PICTURES, name)
+    const stat = await fsp.stat(file).catch(() => null)
+    if (stat && Date.now() - stat.mtimeMs > KEEP_MS) await fsp.rm(file, { force: true })
+  }
+}
+
+function createBoard(name) {
+  const id = idOf(name)
+  const state = {}
+  const files = {}
+  let waiting = { data: {}, media: {} }
+  let run
+  let work
+  let timer
+  let toldAt = 0
+  let isThere = false
+  let shouldOpen = false
+
+  async function deliver() {
+    const { data, media } = waiting
+    waiting = { data: {}, media: {} }
+    const isOpening = shouldOpen
+    shouldOpen = false
+    isThere ||= await hub('GET', 'meta', { id }).then(({ at }) => Date.now() - at < SAME_WORK_MS, () => false)
+    if (!isThere) {
+      await hub('POST', 'show', { id, title: titleOf(name), html: await fsp.readFile(PAGE, 'utf8'), data: state, media: files, run, ...SIZE })
+      isThere = true
+    } else if (isOpening || Object.keys(data).length || Object.keys(media).length) await hub('POST', 'send', { id, data, media, run, open: isOpening })
+  }
+  const push = () => {
+    clearTimeout(timer)
+    timer = null
+    work = Promise.resolve(work).then(deliver).catch(error => {
+      isThere = false
+      console.error(`Studio window: ${error.message}`)
+    })
+    return work
+  }
+
+  return {
+    state,
+    start(chat) {
+      run = chat || run
+      shouldOpen ||= Date.now() - toldAt > PAUSE_MS
+    },
+    tell(data, media = {}) {
+      toldAt = Date.now()
+      Object.assign(state, data)
+      Object.assign(files, media)
+      Object.assign(waiting.data, data)
+      Object.assign(waiting.media, media)
+      timer ??= setTimeout(push, GAP_MS)
+    },
+    flush: push,
+    async picture(key, bytes) {
+      await fsp.mkdir(PICTURES, { recursive: true })
+      const file = path.join(PICTURES, `${id}-${key}.jpg`)
+      await fsp.writeFile(`${file}.part`, bytes)
+      await fsp.rename(`${file}.part`, file)
+      this.tell({}, { [key]: file })
+    },
+    async fail(error) {
+      this.tell({ text: LATE.test(error.message) ? 'Still working' : error.message })
+      await push()
+      throw error
+    },
+    async notes(wait = 0) {
+      const { answers } = await hub('GET', 'read', { id, wait }, (wait + 15) * 1000)
+      return answers.map(({ value }) => value).filter(value => value && typeof value.say === 'string').map(({ say, scene, line, ok }) => ({ say, ...(scene ? { scene } : {}), ...(line ? { line } : {}), ...(ok ? { ok } : {}) }))
+    }
+  }
+}
+
+const quiet = { state: {}, tell() {}, fail: async error => { throw error }, flush: async () => {}, picture: async () => {}, notes: async () => [] }
+
+export function boardOf(name, { run } = {}) {
+  if (!PORT) return quiet
+  if (!boards.has(name)) {
+    boards.set(name, createBoard(name))
+    dropOldPictures().catch(() => {})
+  }
+  const board = boards.get(name)
+  board.start(run)
+  return board
+}
+
+export async function withNotes(board, result) {
+  await board.flush()
+  const feedback = await board.notes().catch(() => [])
+  return feedback.length ? { ...result, feedback, 'feedback note': 'The user wrote this in the live window. Act on it before you go on' } : result
+}

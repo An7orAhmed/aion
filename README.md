@@ -16,6 +16,7 @@
 - **Circuit and enclosure**: draw the board, then build a 3D printable case around it. Guide the AI or edit by hand, export 3MF and STL.
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
 - **Presenter**: any agent shows you live pages in a window inside AION: charts, animations, mockups, choices to click.
+- **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
 - **Built in skills**: Engineering, Simulation, Lab, Signals, Chemistry, Science, Sources, Factory, Data, Documents, Research, Medical, Teaching, Memory, Network, Security, Safety, Schedule, Video, Voice, Money, Papers, Building, Site audit, Parts, Test bench and Images. All work inside AION, just ask. They start when used and sleep when idle.
 - **Safety**: save a point before a change, undo it with one yes, and one check that runs tests, types, lint, design rules and a secret scan.
 - **Undo for AI**: every message that can change files saves a point first, with an Undo button in the chat.

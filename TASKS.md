@@ -599,6 +599,10 @@
 - [x] Word by word captions: `words` in `studio.video`, times worked out from the word length
 - [ ] Word times measured from the voice
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
+- [x] Live window for every video: steps, lines to hear, scenes as they are drawn, notes per scene, `tests/studio-board.test.js`
+- [x] `studio.preview`: one picture of every scene before the full video, `studio.tell`, `studio.feedback`
+- [x] A note reaches the chat that makes the video, also when its turn is over
+- [ ] Live window on the phone page
 - [ ] YouTube: first real private upload with the user's own Google client
 
 ## Board in the real world

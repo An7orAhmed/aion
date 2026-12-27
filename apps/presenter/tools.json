@@ -10,6 +10,7 @@
       "id": { "type": "text", "does": "Same id replaces that window, like motor-demo" },
       "data": { "type": "object", "does": "Start values, in the page as aion.data", "default": {} },
       "files": { "type": "object", "does": "Name and path of pictures, scripts or data. {{name}} in the page becomes a data address" },
+      "media": { "type": "object", "does": "Name and path of videos, sounds or pictures, big ones too. In the page aion.data.<name> is the address, it comes a moment after the start" },
       "width": { "type": "number", "does": "Pixels", "default": 760 },
       "height": { "type": "number", "does": "Pixels", "default": 520 }
     },
@@ -22,7 +23,8 @@
     "api": "POST /api/presenter/send",
     "input": {
       "id": { "type": "text", "does": "Id from presenter.show", "need": true },
-      "data": { "type": "object", "does": "Values that change", "need": true }
+      "data": { "type": "object", "does": "Values that change", "default": {} },
+      "media": { "type": "object", "does": "Name and path of videos, sounds or pictures, big ones too. In the page aion.data.<name> is the address, it comes a moment after the start" }
     },
     "example": { "id": "hello", "data": { "count": 2 } },
     "words": "live update window presentation values stream"

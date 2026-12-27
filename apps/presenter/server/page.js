@@ -4,6 +4,7 @@ import { expand, httpError, isSecret } from '../../../core/files.js'
 import { PORT } from '../../../core/http.js'
 
 const MAX_BYTES = 20 * 1024 * 1024
+const MAX_MEDIA = 300 * 1024 * 1024
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', csv: 'text/csv', txt: 'text/plain', glb: 'model/gltf-binary', stl: 'model/stl', woff2: 'font/woff2', wasm: 'application/wasm' }
 const THEMES = {
   dark: 'color-scheme:dark;--bg:#0d0e11;--panel:#1b1d22;--line:#2b2e35;--text:#f2f2f0;--muted:#a09f98;--accent:#4b8ff0;--good:#34c477;--warn:#e6a817;--bad:#ef6b6b',
@@ -34,6 +35,17 @@ async function addressOf(file) {
   const type = typeOf(file)
   if (!type) throw httpError(400, `This type of file cannot be shown: ${file}`)
   return `data:${type};base64,${(await load(file)).toString('base64')}`
+}
+
+export async function mediaAt(file) {
+  const type = typeOf(file)
+  if (!type || !/^(image|audio|video)\//.test(type)) throw httpError(400, `"media" is a video, sound or picture, not ${file}`)
+  const real = await fsp.realpath(expand(file)).catch(() => null)
+  const stat = real && await fsp.stat(real)
+  if (!stat?.isFile()) throw httpError(404, `No file ${file}`)
+  if (isSecret(real)) throw httpError(403, 'Protected file')
+  if (stat.size > MAX_MEDIA) throw httpError(413, `${file} is above ${MAX_MEDIA / 1024 / 1024} MB`)
+  return { file: real, type, size: stat.size }
 }
 
 export async function build({ html, file, files = {} }) {
@@ -70,8 +82,12 @@ function bridge(first, version, themes) {
   addEventListener('message', event => {
     if (event.source !== parent) return
     if (Object.hasOwn(themes, event.data?.aionTheme)) document.getElementById('aion-theme').textContent = `:root{${themes[event.data.aionTheme]}}`
-    if (!event.data?.aionData) return
-    aion.data = { ...aion.data, ...event.data.aionData }
+    const { aionData, aionMedia } = event.data || {}
+    if (!aionData && !aionMedia) return
+    if (aionMedia) {
+      URL.revokeObjectURL(aion.data[aionMedia.name])
+      aion.data = { ...aion.data, [aionMedia.name]: URL.createObjectURL(aionMedia.blob) }
+    } else aion.data = { ...aion.data, ...aionData }
     listeners.forEach(work => {
       try {
         work(aion.data)

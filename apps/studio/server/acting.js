@@ -12,6 +12,7 @@ const CLIPS_DIR = path.join(DIR, 'clips')
 const KEEP_CLIPS_MS = 30 * 24 * 3600 * 1000
 const ENGINE_VERSION = 6
 const TRIES = 4
+const LOOK_MS = 1000
 const ACT_MS = 265 * 1000
 
 async function dropOldClips() {
@@ -23,7 +24,18 @@ async function dropOldClips() {
   }))
 }
 
-async function makeClips(language, lines, until, tries) {
+async function watchClips(jobs, onClip) {
+  for (const job of jobs.filter(({ isTold }) => !isTold)) {
+    if (!exists(job.out)) continue
+    job.isTold = true
+    await fsp.link(job.out, job.clip).catch(error => {
+      if (error.code !== 'EEXIST') throw error
+    })
+    onClip(job.clip)
+  }
+}
+
+async function makeClips(language, lines, until, tries, onClip) {
   const engine = ENGINES[language]
   const missing = [...new Map(lines.filter(({ clip }) => !exists(clip)).map(line => [line.clip, line])).values()]
   if (!missing.length) return
@@ -32,17 +44,23 @@ async function makeClips(language, lines, until, tries) {
     const jobs = missing.map((line, i) => ({ ...line, out: path.join(work, `${i}.wav`) }))
     const models = Object.fromEntries(Object.entries(engine.models).map(([key, { folder }]) => [key, placeOf(folder)]))
     const script = fileURLToPath(new URL(`../engine/${engine.script}`, import.meta.url))
+    const looking = setInterval(() => watchClips(jobs, onClip).catch(() => {}), LOOK_MS)
     try {
       await start(pythonOf(engine), ['-I', script], { until, offline: true, input: JSON.stringify({ ...models, tries, lines: jobs.map(({ text, style, voice, seed, pitch, clip, out }) => ({ text, style, voice, seed, pitch, tried: clip.replace(/\.wav$/, '.try'), out })) }) })
     } finally {
-      for (const { out, clip } of jobs) if (exists(out)) await fsp.rename(out, clip)
+      clearInterval(looking)
+      for (const { out, clip, isTold } of jobs) {
+        if (!exists(out)) continue
+        await fsp.rename(out, clip)
+        if (!isTold) onClip(clip)
+      }
     }
   } finally {
     await fsp.rm(work, { recursive: true, force: true })
   }
 }
 
-export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS }) {
+export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS, onStart = () => {}, onClip = () => {} }) {
   if (!(Number.isInteger(take) && take >= 1 && take <= 1000)) throw new Error('"take" is 1 to 1000')
   const salt = isFresh ? crypto.randomUUID() : ''
   const lines = readScript(script).lines.map(line => {
@@ -54,8 +72,11 @@ export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS
   const languages = [...new Set(lines.map(({ language }) => language))]
   for (const language of languages) if (!await isReady(language)) throw new Error(`The ${ENGINES[language].name} voice is not ready. See studio.health, then studio.repair`)
   await fsp.mkdir(CLIPS_DIR, { recursive: true })
+  const tell = clip => lines.forEach((line, i) => line.clip === clip && onClip(i, clip))
+  onStart(lines)
+  lines.forEach(({ clip }, i) => exists(clip) && onClip(i, clip))
   const until = Date.now() + wait
-  for (const language of languages) await makeClips(language, lines.filter(line => line.language === language), until, isFresh ? 1 : TRIES)
+  for (const language of languages) await makeClips(language, lines.filter(line => line.language === language), until, isFresh ? 1 : TRIES, tell)
   const { samples, rate, times } = joinClips(await Promise.all(lines.map(async ({ clip, before, voice, text, tone, scene }) => ({ ...readWav(await fsp.readFile(clip)), before, voice, text, tone, scene }))))
   if (isFresh) await Promise.all(lines.map(({ clip }) => fsp.rm(clip, { force: true })))
   await dropOldClips().catch(() => {})

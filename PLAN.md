@@ -52,6 +52,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `core/browser.js` | Drives the page drawer in `native/render`: `withPage` for one page, `openBrowser` for pages drawn frame by frame |
 | `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |
 | `apps/system/server/turnon.js` | Switching the Studio on: check, repair, check again, then on. Bangla is extra, it does not block English |
+| `apps/studio/server/board.js` `board.html` | Live window of a video in Presenter, by voice file name. Studio runs in its own process and talks to Presenter over HTTP with `AION_HOST_PORT`. No window never stops a video. `AION_RUN` in the agent's environment says which chat gets the notes |
 | `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
 | `apps/sounds/` | Free music and effects with license check, own effects |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |

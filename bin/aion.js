@@ -63,7 +63,7 @@ async function main() {
     const inputs = Object.entries(input).map(([key, { type, does, need, options, default: usual }]) => `  ${key}${need ? ' (needed)' : ''}: ${options ? options.join(' | ') : type}${usual !== undefined ? `, usual ${JSON.stringify(usual)}` : ''}. ${does}`)
     return console.log([line(tool), ...inputs, `Example: aion ${example}`].join('\n'))
   }
-  const { approval, result } = await call(`/api/tools/${command}`, { input: readInput(rest), by: process.env.AION_AGENT || 'agent' })
+  const { approval, result } = await call(`/api/tools/${command}`, { input: readInput(rest), by: process.env.AION_AGENT || 'agent', run: process.env.AION_RUN })
   if (!approval) return show(result)
   console.log('Waiting for the user to allow this in AION')
   return waitFor(approval)

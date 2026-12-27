@@ -1,0 +1,181 @@
+<style>
+body{padding:0;height:100vh;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;font-family:system-ui,"Kohinoor Bangla","Noto Sans Bengali",sans-serif}
+button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+#steps{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--muted)}
+#steps i{flex:1;height:2px;background:var(--line);border-radius:2px;max-width:70px}
+#steps span{display:flex;align-items:center;gap:6px}
+#steps span::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+#steps .done{color:var(--good)}#steps .done::before{background:currentColor}
+#steps .now{color:var(--accent)}#steps .now::before{background:currentColor;animation:beat 1.2s infinite}
+@keyframes beat{50%{opacity:.35}}
+#now{display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px;min-height:20px}
+#bar{flex:1;height:5px;border-radius:5px;background:var(--panel);overflow:hidden}#bar b{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+main.lone{grid-template-columns:1fr}main.lone #lines{display:none}
+#left{overflow:auto;padding:14px 16px;min-width:0}
+#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;max-height:52vh;margin:0 auto;display:grid;place-items:center}
+#stage[hidden]{display:none}
+#stage video,#stage img{width:100%;height:100%;object-fit:contain;display:block}
+#tag{position:absolute;left:10px;top:10px;padding:3px 9px;border-radius:20px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:600}
+#sound{width:100%;margin-top:10px}
+#scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-top:12px}
+.scene{padding:0;overflow:hidden;position:relative;display:block;aspect-ratio:16/9;border-width:2px}
+.scene img{width:100%;height:100%;object-fit:cover;display:block}
+.scene b{position:absolute;left:5px;top:5px;min-width:22px;padding:1px 6px;border-radius:12px;background:rgba(0,0,0,.65);color:#fff;font-size:12px}
+.scene em{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .4s}
+.scene.ready em{background:var(--good);width:100%!important}
+.scene.on,.line.on{border-color:var(--accent)}
+#lines{border-left:1px solid var(--line);overflow:auto;padding:10px}
+.line{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;padding:8px 10px;font-size:14px;background:none;border-color:transparent}
+.line.off{color:var(--muted)}
+.line svg{color:var(--accent)}.line.off svg{color:var(--muted);opacity:.5}
+footer{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel)}
+#sent{max-height:76px;overflow:auto;font-size:13px;color:var(--muted)}
+#sent div{display:flex;gap:6px;align-items:center;padding:2px 0}#sent svg{width:14px;height:14px;color:var(--good)}
+form{display:flex;gap:8px;align-items:center}
+#about{background:var(--bg);color:var(--accent);font-weight:600;white-space:nowrap}
+#say{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
+#send{background:var(--accent);color:#fff;border-color:var(--accent)}
+#fine{border-color:var(--good);color:var(--good);white-space:nowrap}#fine[hidden]{display:none}
+@media(max-width:720px){main{grid-template-columns:1fr;overflow:auto}#left,#lines{overflow:visible}#lines{border:0}}
+</style>
+<header><div id="steps"></div><div id="now"><span id="text"></span><div id="bar"><b></b></div></div></header>
+<main id="main"><div id="left"><div id="stage" hidden></div><audio id="sound" controls hidden></audio><div id="scenes"></div></div><div id="lines"></div></main>
+<footer><div id="sent"></div><form id="form">
+<button type="button" id="about" title="Whole video"></button><input id="say" maxlength="2000" autocomplete="off" placeholder="Feedback">
+<button id="send" aria-label="Send" title="Send"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+<button type="button" id="fine" hidden><svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>Looks good</button></form></footer>
+<script>
+const $ = id => document.getElementById(id)
+const STEPS = [['plan', 'Plan'], ['voice', 'Voice'], ['scenes', 'Scenes'], ['film', 'Film']]
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'
+const make = (tag, props = {}, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props)
+  el.append(...kids)
+  return el
+}
+let picked = null
+let shown = ''
+let lineSound
+
+const nameOf = () => !picked ? 'Whole video' : picked.scene ? `Scene ${picked.scene}` : `Line ${picked.line}`
+function pick(next) {
+  picked = next
+  draw(aion.data)
+}
+
+function stage(data) {
+  const number = picked?.scene || (data.film ? null : data.at)
+  const film = number ? data[`clip${number}`] : data.film
+  const address = film || (number ? data[`scene${number}`] : data.look1)
+  $('stage').hidden = !address
+  if (!address || address === shown) return
+  shown = address
+  if ($('stage').querySelector('video')) $('sound').pause()
+  const face = film ? make('video', { src: film, controls: true, playsInline: true, loop: Boolean(number) && !data.voice, autoplay: Boolean(number) }) : make('img', { src: address, alt: '' })
+  if (film && number) withVoice(face, number, data)
+  $('stage').replaceChildren(face, make('span', { id: 'tag', textContent: number ? `Scene ${number}` : data.film ? 'Film' : 'Look' }))
+}
+
+function withVoice(face, number, data) {
+  const sound = $('sound')
+  const first = data.lines?.find(({ scene }) => scene === number - 1)
+  if (!data.voice || !first) return
+  const start = number === 1 ? 0 : first.start
+  face.onplay = face.onseeked = () => {
+    sound.ontimeupdate = null
+    sound.currentTime = start + face.currentTime
+    if (!face.paused) sound.play().catch(() => {})
+  }
+  face.onpause = () => sound.pause()
+}
+
+function playLine(number, data) {
+  lineSound?.pause()
+  const line = data.lines[number - 1]
+  if (data.voice && line.end) {
+    const sound = $('sound')
+    sound.currentTime = line.start
+    sound.ontimeupdate = () => sound.currentTime >= line.end && (sound.pause(), sound.ontimeupdate = null)
+    return sound.play()
+  }
+  if (!data[`line${number}`]) return
+  lineSound = new Audio(data[`line${number}`])
+  lineSound.play()
+}
+
+function sceneFace(scene, i, data) {
+  const number = i + 1
+  const el = $('scenes').children[i] || $('scenes').appendChild(make('button', { onclick: () => pick(picked?.scene === number ? null : { scene: number }) }, make('img', { alt: '' }), make('b', { textContent: number }), make('em')))
+  el.className = `scene ${scene.state} ${picked?.scene === number ? 'on' : ''}`
+  el.title = scene.title || `Scene ${number}`
+  const picture = data[`scene${number}`]
+  if (picture && el.firstChild.src !== picture) el.firstChild.src = picture
+  el.firstChild.style.visibility = picture ? 'visible' : 'hidden'
+  el.lastChild.style.width = `${scene.percent || 0}%`
+}
+
+function lineFace(line, i, data) {
+  const number = i + 1
+  const el = $('lines').children[i] || $('lines').appendChild(make('button', {}, ''))
+  const isReady = Boolean(data[`line${number}`] || data.voice)
+  el.className = `line ${isReady ? '' : 'off'} ${picked?.line === number ? 'on' : ''}`
+  if (el.dataset.text !== line.text) {
+    el.dataset.text = line.text
+    el.innerHTML = PLAY
+    el.append(make('span', { textContent: line.text }))
+  }
+  el.title = [line.voice, line.tone].filter(Boolean).join(' · ')
+  el.onclick = () => {
+    pick({ line: number })
+    playLine(number, aion.data)
+  }
+}
+
+function draw(data) {
+  const at = data.done ? STEPS.length : STEPS.findIndex(([id]) => id === data.step)
+  $('steps').replaceChildren(...STEPS.flatMap(([, label], i) => [...(i ? [make('i')] : []), make('span', { textContent: label, className: i < at ? 'done' : i === at ? 'now' : '' })]))
+  $('text').textContent = data.text || ''
+  $('bar').style.visibility = data.percent >= 0 && !data.done ? 'visible' : 'hidden'
+  $('bar').firstChild.style.width = `${data.percent || 0}%`
+  const scenes = data.scenes || []
+  const lines = data.lines || []
+  while ($('scenes').children.length > scenes.length) $('scenes').lastChild.remove()
+  while ($('lines').children.length > lines.length) $('lines').lastChild.remove()
+  scenes.forEach((scene, i) => sceneFace(scene, i, data))
+  lines.forEach((line, i) => lineFace(line, i, data))
+  $('main').classList.toggle('lone', !lines.length)
+  const sound = $('sound')
+  sound.hidden = !data.voice || Boolean(data.film)
+  if (data.voice && sound.src !== data.voice) sound.src = data.voice
+  stage(data)
+  $('about').textContent = picked ? `${nameOf()} ✕` : nameOf()
+  $('fine').hidden = !data.ask
+}
+
+function note(say, ok) {
+  aion.reply({ say: ok ? say : picked ? `${nameOf()}: ${say}` : say, ...picked, ok })
+  const row = make('div')
+  row.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>'
+  row.append(ok ? say : `${nameOf()}: ${say}`)
+  $('sent').append(row)
+  row.scrollIntoView()
+}
+$('about').onclick = () => pick(null)
+$('form').onsubmit = event => {
+  event.preventDefault()
+  const say = $('say').value.trim()
+  if (!say) return $('say').focus()
+  note(say)
+  $('say').value = ''
+}
+$('fine').onclick = () => {
+  aion.data.ask = false
+  note('Looks good, go on', true)
+  draw(aion.data)
+}
+aion.on(draw)
+</script>

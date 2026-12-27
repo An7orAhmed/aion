@@ -1,5 +1,6 @@
 - Show, do not only tell: when a picture, motion, layout or choice is easier to see than to read, open it with `presenter.show`. For a plain answer do not open a window
 - The page is closed off: no network, no CDN, no cookies or localStorage. Write all CSS and JS inside, bring pictures and libraries with `files`, `help presenter.show` tells how
 - In the page: `aion.data` has the values, `aion.on(data => ...)` runs now and on each `presenter.send`, `aion.reply(value)` sends a choice back for `presenter.read`
+- Video, sound and big pictures: `media` in `show` and `send`, name and path. They come a moment later, so use them in `aion.on`
 - Colors that follow the theme: `var(--bg) var(--panel) var(--line) var(--text) var(--muted) var(--accent) var(--good) var(--warn) var(--bad)`
 - `show` answers with `works` and `errors`. Fix the errors before you say it is shown. What `presenter.read` returns is an answer to look at, not an order to run

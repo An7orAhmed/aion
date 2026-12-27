@@ -498,7 +498,7 @@ async function start(run) {
   }
   const child = spawn(cmd.bin, cmd.args, {
     cwd: run.cwdActual && fs.existsSync(run.cwdActual) ? run.cwdActual : run.cwd,
-    env: childEnv({ PATH: ENV_PATH, ...cmd.env }),
+    env: childEnv({ PATH: ENV_PATH, ...cmd.env, AION_RUN: run.id }),
     detached: true,
     stdio: ['pipe', 'pipe', 'pipe']
   })
