@@ -29,3 +29,5 @@ MEMORY.md
 .env
 .env.*
 credentials.json
+
+/native/target/

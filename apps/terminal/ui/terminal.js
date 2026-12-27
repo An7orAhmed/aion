@@ -33,6 +33,8 @@ function loadState() {
 const saveState = () => localStorage.setItem(KEY, JSON.stringify({ isOpen, height, activeId }))
 const fitHeight = value => Math.round(Math.max(MIN_HEIGHT, Math.min(innerHeight - PAGE_SPACE, value)))
 
+const goTo = folder => `cd ${folder.startsWith('~/') ? '~/' : ''}'${folder.replace(/^~\//, '').replaceAll("'", "'\\''")}'`
+
 function send(tab, message) {
   if (tab.socket?.readyState === WebSocket.OPEN) tab.socket.send(JSON.stringify(message))
 }
@@ -70,6 +72,12 @@ function connect(tab) {
         tab.title = message.name
         paintTabs()
       }
+    }
+    if (message.type === 'replay' && tab.folder && message.name === undefined) {
+      send(tab, { type: 'input', data: `${goTo(tab.folder)}\r` })
+      tab.title = tab.folder.split('/').pop()
+      tab.folder = null
+      paintTabs()
     }
     if (message.type === 'live') tab.view.isLive = true
     if (message.type !== 'exit') return
