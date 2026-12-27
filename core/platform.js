@@ -7,7 +7,7 @@ import { HOME, expand, tilde } from './files.js'
 
 const run = promisify(execFile)
 export const SEARCH_PATH = ['~/.local/bin', '/opt/homebrew/bin', '/usr/local/bin', '~/.bun/bin', '~/.npm-global/bin', '~/.cargo/bin', '/usr/bin'].map(expand)
-export const ENV_PATH = [...new Set([...SEARCH_PATH, ...(process.env.PATH || '').split(':')])].join(':')
+export const ENV_PATH = [...new Set([...SEARCH_PATH, ...(process.env.PATH || '').split(':'), path.dirname(process.execPath)])].join(':')
 
 export const IS_WIN = process.platform === 'win32'
 

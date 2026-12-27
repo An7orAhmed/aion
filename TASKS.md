@@ -642,6 +642,16 @@
 - [ ] Tried on a real iPhone and Android phone
 - [ ] HTTPS, files and voice from the phone
 
+## Mac app (Tauri 2)
+- [x] Window that joins the running AION or starts its own with the Node inside the app
+- [x] Runs live from the source folder, a Tauri build only for changes in `native`
+- [x] Headless Chrome dropped: tools, PDF, video and page tests draw with WebKit
+- [x] Service runs at normal priority, `Background` made AION and all it starts about 4 times slower
+- [ ] Move layouts and drafts from the browser into the app
+- [ ] Core in Rust, app by app
+- [ ] Signed and notarized build for other Macs
+- [ ] Page drawer for Linux and Windows
+
 ## Next: small models
 - [ ] Step runner, model scores, model pick by task
 

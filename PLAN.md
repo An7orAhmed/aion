@@ -49,7 +49,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/ai-agents/server/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
 | `apps/ai-agents/server/identity.js` | AION name, persona and the live app list, built for every message from `app.json` and `abilities.md`. Tool order (built in, installed, offer install) is in `agents/projects.md` |
 | `core/wav.js` | Read and write WAV files |
-| `core/browser.js` | Headless Chrome: one shot runs, and `openBrowser` for pages drawn frame by frame |
+| `core/browser.js` | Drives the page drawer in `native/render`: `withPage` for one page, `openBrowser` for pages drawn frame by frame |
 | `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |
 | `apps/system/server/turnon.js` | Switching the Studio on: check, repair, check again, then on. Bangla is extra, it does not block English |
 | `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
@@ -75,6 +75,8 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/firmware/server/serial.js` `apps/firmware/ui/uart.js` | Native serial sessions (stty plus tty streams, PowerShell bridge on Windows) and the UART tab |
 | `apps/devices/server/adb.js` `apps/devices/ui/devices.js` `apps/devices/ui/qr.js` | Find ADB (saved path, PATH, SDK folders, login shell), devices, pair by QR or code, connect by IP, USB to Wi-Fi. Devices tab in Flutter and Android projects. ADB is never bundled |
 | `apps/devices/server/mirror.js` `apps/devices/ui/mirror.js` | Phone screen in an in app floating window, mouse and keyboard control: `screenrecord` H.264 over `/ws/mirror`, WebCodecs in the browser, touch and keys through `adb shell input`, screenshots as fallback |
+| `native/app/` | Tauri 2 window for macOS. `server.rs` joins or starts AION, `notices.rs` system notifications, `page.js` the Notification bridge. Outside links open in the browser, popups are real windows, downloads go to Downloads. Page code may call only `notify` |
+| `native/render/` `core/browser.js` | Page drawer in place of headless Chrome: hidden WebKit windows, JSON lines over stdin. Used by `network.read`, `network.shot`, PDF, Studio video and the page tests |
 | `apps/terminal/server/terminal.js` `apps/terminal/ui/terminal.js` `apps/terminal/ui/` | System terminal under the taskbar. Terminal tabs, each a shell on the server shared by all browser tabs over `/ws/terminal?id=`, PTY from the system `script` tool, size through `stty`, history replayed on reload. The act `termOpen` with `data-path` opens a tab in that folder. `screen.js` is the VT parser, `view.js` draws and reads keys. macOS and Linux |
 | `apps/ai-agents/ui/runtray.js` | Chats in the taskbar: every running one stays, a finished one leaves when it is closed |
 | `apps/ai-agents/ui/chathead.js` `companion.js` `apps/ai-agents/shared/companion.js` | AION bubble on Home. `shared/companion.js` holds the words, news order, moods and small talk without DOM, `shared/face.js` the face, `ui/companion.js` the face, bubble and timing. All from live page data, no AI call. Memory in the browser under `aion.companion` |
@@ -343,7 +345,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | ↩️ Undo | `safety.undo` asks the user, saves the state of now first, then brings files back. A file that was ignored or too large at one of the two points stays |
 | ✅ Check | `safety.check` runs what the project has: `test`, `typecheck`, `check`, `lint` scripts, node, pytest, cargo, go, dart, PlatformIO, design rules, secrets. `passed` needs at least one real test or design rule. 250 s in total |
 | 📐 Design | `safety.design` runs the `check` of `bin/design.js` or `bin/case.js` on one file |
-| 🔎 Reach | `files.search`, `network.read`, `network.shot`, `engineering.calc`, `engineering.solve`. `core/browser.js` runs the installed Chrome for pages and PDF |
+| 🔎 Reach | `files.search`, `network.read`, `network.shot`, `engineering.calc`, `engineering.solve`. `core/browser.js` draws pages and PDF with WebKit |
 | 🧭 Tool search | `findTools()` drops common words, weighs rare words more, and also shows apps without tools, like Painter |
 
 ## Phase 26: undo per run, time, video
@@ -363,7 +365,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 💾 Keep | `apps/shell/ui/keep.js`: `createKeep(key)` writes to `localStorage` at once, above 500 kB or when it is full to IndexedDB. `read()` is direct, `readBig()` comes later |
 | 🖌️ Painter | Drawing, paper and name stay after close, reload and Attach. Only Clear empties it |
 | 📓 Notepad | Text not saved yet is kept per note and saved at the next start. A note changed elsewhere meanwhile becomes a second note. Project notes are kept per file until Save or Discard |
-| 🧪 Test | `tests/keep.test.js` drives a real Chrome over DevTools with `tests/browser.js` |
+| 🧪 Test | `tests/keep.test.js` drives a real WebKit page with `tests/browser.js` |
 
 ## Phase 28: work people pay for
 

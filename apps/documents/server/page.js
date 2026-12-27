@@ -76,7 +76,7 @@ export function markdownHtml(source) {
 
 const STYLE = `@page{size:A4;margin:18mm}body{font:15px/1.6 -apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;color:#1a1a1a;max-width:760px;margin:32px auto;padding:0 20px}
 h1{font-size:26px;line-height:1.25;margin:0 0 14px}h2{font-size:19px;margin:28px 0 8px}h3{font-size:16px;margin:20px 0 6px}h1,h2,h3{break-after:avoid}
-table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #d9d9d6;padding:6px 10px;text-align:left;vertical-align:top}th{background:#f4f4f2}tr,pre,img{break-inside:avoid}
+table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border-bottom:1px solid #d9d9d6;padding:6px 10px;text-align:left;vertical-align:top}th{background:#f4f4f2}tr,pre,img{break-inside:avoid}
 pre,code{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f4f4f2;border-radius:6px}pre{padding:12px;white-space:pre-wrap}code{padding:1px 5px}
 blockquote{margin:14px 0;padding:0 16px;border-left:3px solid #c9c9c4;color:#4e4d49}img{max-width:100%}hr{border:0;border-top:1px solid #d9d9d6;margin:24px 0}a{color:#2468d8}
 @media print{body{margin:0;max-width:none;padding:0}}`

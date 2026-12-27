@@ -32,13 +32,27 @@ fn center() -> Option<Retained<UNUserNotificationCenter>> {
 }
 
 pub fn listen(app: &AppHandle) {
+  safely(|| attach(app));
+}
+
+fn attach(app: &AppHandle) {
   let Some(center) = center() else { return };
   let clicks: Retained<Clicks> = unsafe { msg_send![super(Clicks::alloc().set_ivars(app.clone())), init] };
   center.setDelegate(Some(ProtocolObject::from_ref(&*clicks)));
   std::mem::forget(clicks);
 }
 
-pub fn show(id: &str, title: &str, body: &str) {
+fn safely(work: impl FnOnce()) {
+  if let Err(error) = objc2::exception::catch(std::panic::AssertUnwindSafe(work)) {
+    eprintln!("Notification: {error:?}");
+  }
+}
+
+pub fn show(app: &AppHandle, id: String, title: String, body: String) {
+  let _ = app.run_on_main_thread(move || safely(|| send(&id, &title, &body)));
+}
+
+fn send(id: &str, title: &str, body: &str) {
   let Some(center) = center() else { return };
   let content = UNMutableNotificationContent::new();
   content.setTitle(&NSString::from_str(title));

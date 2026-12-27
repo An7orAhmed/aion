@@ -18,9 +18,9 @@ const MAIN: &str = "main";
 static POPUPS: AtomicUsize = AtomicUsize::new(0);
 
 #[tauri::command]
-fn notify(id: String, title: String, body: String) {
+fn notify(app: AppHandle, id: String, title: String, body: String) {
   #[cfg(target_os = "macos")]
-  notices::show(&id, &title, &body);
+  notices::show(&app, id, title, body);
 }
 
 pub fn show(window: &WebviewWindow) {
@@ -97,7 +97,7 @@ fn prepare<'a>(builder: Builder<'a>, app: &AppHandle, label: String, port: u16) 
         DownloadEvent::Finished { path, success, .. } => {
           let name = path.as_deref().and_then(Path::file_name).unwrap_or_default().to_string_lossy().to_string();
           let title = if success { "Saved to Downloads" } else { "Download failed" };
-          notify("download".into(), title.into(), name);
+          notify(view.app_handle().clone(), "download".into(), title.into(), name);
         }
         _ => {}
       }
@@ -140,7 +140,27 @@ fn open_main(app: &AppHandle, server: Arc<Server>) -> tauri::Result<()> {
   Ok(())
 }
 
+fn quit_on_signal(app: AppHandle, signals: libc::sigset_t) {
+  std::thread::spawn(move || {
+    let mut signal = 0;
+    unsafe { libc::sigwait(&signals, &mut signal) };
+    app.exit(0);
+  });
+}
+
+fn hold_signals() -> libc::sigset_t {
+  unsafe {
+    let mut signals = std::mem::zeroed();
+    libc::sigemptyset(&mut signals);
+    libc::sigaddset(&mut signals, libc::SIGTERM);
+    libc::sigaddset(&mut signals, libc::SIGINT);
+    libc::pthread_sigmask(libc::SIG_BLOCK, &signals, std::ptr::null_mut());
+    signals
+  }
+}
+
 fn main() {
+  let signals = hold_signals();
   let remember = tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).with_filter(|label| label == MAIN);
   let app = tauri::Builder::default()
     .plugin(remember.build())
@@ -162,8 +182,9 @@ fn main() {
         }
       }
     })
-    .setup(|app| {
+    .setup(move |app| {
       let handle = app.handle().clone();
+      quit_on_signal(handle.clone(), signals);
       let server = Arc::new(Server::new(source(&handle)?));
       app.manage(server.clone());
       #[cfg(target_os = "macos")]

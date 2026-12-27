@@ -40,7 +40,8 @@ What AION builds is test driven, proven, scalable, modular, secure, optimized an
 ## Requirements
 
 - macOS (Linux and Windows partly supported)
-- Node 26 or newer, no npm packages needed
+- Node 26 or newer, no npm packages needed. The Mac app brings its own
+- Rust and Xcode tools, only to build the Mac app
 - Any of Claude Code, Codex or Antigravity for AI chats
 
 ## Run
@@ -52,6 +53,26 @@ node server.js
 ```
 
 Then open `http://localhost:9999`.
+
+## Mac app
+
+```sh
+npm run app      # build AION.app and put it in /Applications
+npm run native   # only the small page drawer, for screenshots, PDF and video
+npm run app:check
+```
+
+A Tauri 2 window with the WebKit of macOS. It joins AION when the service runs, else it starts its own.
+
+Updates stay easy. The app runs AION live from this folder (`~/.aion/source`):
+
+| Changed | Then |
+| --- | --- |
+| `apps/*/ui` | Reload, `Cmd + R` |
+| `core`, `apps/*/server` | Settings, Restart AION |
+| `native` | `npm run app` |
+
+Without this folder it runs the copy inside the app.
 
 ## Run as a service (macOS)
 

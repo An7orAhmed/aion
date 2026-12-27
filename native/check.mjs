@@ -114,7 +114,20 @@ async function own() {
   } else await end(child)
 }
 
+async function live() {
+  const folder = path.join(home, 'work')
+  fs.mkdirSync(folder)
+  fs.mkdirSync(path.join(home, '.aion'), { recursive: true })
+  fs.writeFileSync(path.join(folder, 'server.js'), "require('node:http').createServer((req, res) => res.end('<title>AION from the folder')).listen(process.env.PORT, '127.0.0.1')")
+  fs.writeFileSync(path.join(home, '.aion/source'), `${folder}\n`)
+  const port = await freePort()
+  const child = open(port)
+  check('runs live from the source folder', await until(async () => (await (await fetch(`http://localhost:${port}`)).text()).includes('from the folder'), 15))
+  await end(child)
+}
+
 await attach()
 await own()
+await live()
 fs.rmSync(home, { recursive: true, force: true })
 process.exit(results.every(Boolean) ? 0 : 1)
