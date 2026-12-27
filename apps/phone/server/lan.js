@@ -18,7 +18,7 @@ const RETRY_MS = 5000
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 const FILES = new Map([
   ['/', 'phone/ui/mobile/index.html'],
-  ...['phone/ui/mobile/app.js', 'phone/ui/mobile/text.js', 'phone/ui/mobile/mobile.css', 'shell/ui/icons.js', 'shell/ui/brands.js', 'shell/ui/favicon.svg', 'ai-agents/shared/companion.js', 'ai-agents/shared/limits.js', 'ai-agents/shared/face.js'].map(file => [`/apps/${file}`, file])
+  ...['phone/ui/mobile/app.js', 'phone/ui/mobile/text.js', 'phone/ui/mobile/project.js', 'phone/ui/mobile/mobile.css', 'shell/ui/icons.js', 'shell/ui/brands.js', 'shell/ui/favicon.svg', 'ai-agents/shared/companion.js', 'ai-agents/shared/limits.js', 'ai-agents/shared/face.js'].map(file => [`/apps/${file}`, file])
 ])
 const HEADERS = {
   'cache-control': 'no-store',
@@ -54,12 +54,20 @@ async function readBody(req) {
   }
 }
 
+function decode(text) {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    throw httpError(400, 'Bad address')
+  }
+}
+
 export function phoneHandler({ access, api, hosts }) {
   const answer = async (req, res) => {
     if (!isNear(req.socket.remoteAddress)) throw httpError(403, 'Only for the local network')
     const host = req.headers.host || ''
     if (!hosts().has(host)) throw httpError(421, 'Bad host')
-    const { pathname } = new URL(req.url, `http://${host}`)
+    const { pathname, searchParams: query } = new URL(req.url, `http://${host}`)
     if (!pathname.startsWith('/api/')) {
       const file = req.method === 'GET' && FILES.get(pathname)
       if (!file) throw httpError(404, 'Not found')
@@ -78,10 +86,12 @@ export function phoneHandler({ access, api, hosts }) {
       return send(device, { 'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${DEVICE_MS / 1000}` })
     }
     if (!await access.check(cookieOf(req))) throw httpError(401, 'Pair this phone first')
-    const [, , area, id = '', step = ''] = pathname.split('/')
-    const work = api[`${req.method} ${[area, id && ':id', step].filter(Boolean).join('/')}`]
+    const [, , area, name = '', step = ''] = pathname.split('/')
+    const id = decode(name)
+    const place = `${req.method} ${[area, id && ':id', step].filter(Boolean).join('/')}`
+    const work = Object.hasOwn(api, place) && api[place]
     if (!work) throw httpError(404, 'Not found')
-    return send(await work({ id, body: isPost ? await readBody(req) : {} }))
+    return send(await work({ id, query, body: isPost ? await readBody(req) : {} }))
   }
   return (req, res) => answer(req, res).catch(error => {
     if (!error.status) console.error('Phone', error)

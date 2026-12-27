@@ -1,6 +1,7 @@
 import { eventNews, greeting, moodOf, newsOf, smallTalk } from '../../../ai-agents/shared/companion.js'
 import { MOUTHS, faceHtml } from '../../../ai-agents/shared/face.js'
 import { icon } from '../../../shell/ui/icons.js'
+import { createProject } from './project.js'
 import { esc, richText } from './text.js'
 
 const FAST_MS = 2000
@@ -15,7 +16,7 @@ const $ = selector => view.querySelector(selector)
 const visible = window.visualViewport
 const fullSize = { width: 0, height: 0 }
 
-const state = { tab: 'chat', chats: [], projects: [], open: null, chat: null, target: '', find: '', online: true, isSending: false, waiting: '' }
+const state = { tab: 'chat', chats: [], projects: [], open: null, chat: null, target: '', find: '', online: true, isSending: false, waiting: '', isPicking: false }
 let timer = 0
 let noteTimer = 0
 let shownSign = ''
@@ -62,7 +63,7 @@ const world = () => ({ now: Date.now(), runs: state.chats, projects: state.proje
 const newsHtml = () => newsOf(world()).filter(item => item.act).slice(0, 3).map(({ icon: glyph, text, act }) => `<button class="news" ${act.type === 'run' ? `data-open="${esc(act.id)}"` : `data-project="${esc(act.id)}"`}>${icon(glyph)}<span>${esc(text)}</span></button>`).join('')
 
 const tabsHtml = () => `<nav>${[['chat', 'msg', 'Chat'], ['projects', 'folder', 'Projects']].map(([id, glyph, label]) => `<button data-tab="${id}" class="${state.tab === id ? 'on' : ''}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</button>`).join('')}</nav>`
-const composerHtml = hint => `<form class="composer"><textarea rows="1" placeholder="${hint}" aria-label="Message" enterkeyhint="send"></textarea><button class="send" aria-label="Send">${icon('send')}</button></form>`
+const composerHtml = hint => `<form class="composer"><textarea rows="1" placeholder="${esc(hint)}" aria-label="Message" enterkeyhint="send"></textarea><button class="send" aria-label="Send">${icon('send')}</button></form>`
 
 function homeHtml() {
   return `<section class="page chat"><div class="scroll">
@@ -70,12 +71,13 @@ function homeHtml() {
       <div id="chats"></div>
     </div>
     <div id="pick"></div>
-    <button class="target" data-tab="projects" id="target"></button>
+    <button class="target" data-target id="target"></button>
     ${composerHtml('Ask or give a task')}</section>${tabsHtml()}`
 }
 const threadHtml = () => `<section class="page chat"><header><button data-back aria-label="Back">${icon('left')}</button><span class="grow"><b id="title"></b><small id="place"></small></span><button id="stop" data-stop hidden>${icon('stop')}Stop</button></header>
     <div class="scroll" id="thread"></div><div id="asks"></div>${composerHtml('Reply')}</section>${tabsHtml()}`
-const projectsHtml = () => `<section class="page"><header><input type="search" id="find" placeholder="Find project" aria-label="Find project" value="${esc(state.find)}"></header><div class="scroll" id="projects"></div></section>${tabsHtml()}`
+const project = createProject({ api, find: $, setHtml, fail: goOn, tell, composerHtml, chatsOf: path => state.chats.filter(chat => chat.project === path).map(chatRow).join('') })
+const projectsHtml = () => `<section class="page"><header>${state.isPicking ? `<button data-back aria-label="Back">${icon('left')}</button>` : ''}<input type="search" id="find" placeholder="Find project" aria-label="Find project" value="${esc(state.find)}"></header><div class="scroll" id="projects"></div></section>${tabsHtml()}`
 
 function setHtml(selector, html) {
   const el = $(selector)
@@ -112,16 +114,18 @@ function paintThread() {
 function paintProjects() {
   const find = state.find.toLowerCase()
   const list = state.projects.filter(({ name, path }) => `${name} ${path}`.toLowerCase().includes(find))
-  setHtml('#projects', list.map(projectRow).join('') || `<p class="empty">${state.projects.length ? 'No match' : 'No projects yet'}</p>`)
+  const any = state.isPicking && !find ? `<button class="row" data-project=""><span class="glyph">${icon('sparkles')}</span><span class="grow"><b>Auto pick project</b></span></button><button class="row" data-project="${PC}"><span class="glyph">${icon('laptop')}</span><span class="grow"><b>My PC</b></span></button>` : ''
+  setHtml('#projects', any + list.map(projectRow).join('') || `<p class="empty">${state.projects.length ? 'No match' : 'No projects yet'}</p>`)
 }
 
 function paint() {
-  const screen = state.tab === 'projects' ? 'projects' : state.open ? 'thread' : 'home'
+  const screen = state.tab === 'projects' ? project.path() ? 'project' : 'projects' : state.open ? 'thread' : 'home'
   if (screen !== shownSign) {
     shownSign = screen
-    view.innerHTML = { projects: projectsHtml, thread: threadHtml, home: homeHtml }[screen]()
+    view.innerHTML = { projects: projectsHtml, project: () => project.html() + tabsHtml(), thread: threadHtml, home: homeHtml }[screen]()
   }
   if (screen === 'projects') paintProjects()
+  else if (screen === 'project') project.paint()
   else if (screen === 'thread') paintThread()
   else paintHome()
 }
@@ -147,7 +151,7 @@ async function refresh() {
   clearTimeout(timer)
   const { open } = state
   try {
-    const [home, chat] = await Promise.all([api('home'), open ? api(`chats/${open}`) : null])
+    const [home, chat] = await Promise.all([api('home'), open && state.tab === 'chat' ? api(`chats/${open}`) : null, state.tab === 'projects' && project.load()])
     if (state.chats.length) {
       const before = new Map(state.chats.map(item => [item.id, item]))
       const news = home.chats.filter(item => item.id !== open).map(item => eventNews(before.get(item.id), item)).find(Boolean)
@@ -163,12 +167,12 @@ async function refresh() {
     if (shownSign && shownSign !== 'pair') paint()
   }
   clearTimeout(timer)
-  if (!document.hidden) timer = setTimeout(refresh, state.chats.some(chat => ACTIVE.has(chat.status)) ? FAST_MS : SLOW_MS)
+  if (!document.hidden) timer = setTimeout(refresh, state.chats.some(chat => ACTIVE.has(chat.status)) || (state.tab === 'projects' && project.isLive()) ? FAST_MS : SLOW_MS)
 }
 
 function openChat(id) {
-  if (state.open !== id) shownSign = ''
-  Object.assign(state, { tab: 'chat', open: id, chat: null })
+  shownSign = ''
+  Object.assign(state, { from: state.tab === 'projects' && project.path(), tab: 'chat', open: id, chat: null })
   paint()
   return refresh()
 }
@@ -209,14 +213,16 @@ async function send(form) {
   const field = form.querySelector('textarea')
   const text = field.value.trim()
   if (!text || state.isSending) return
-  const { open } = state
-  if (!open && chatLocally(text)) return (field.value = '')
+  const place = state.tab === 'projects' && project.path()
+  const open = !place && state.open
+  if (!open && !place && chatLocally(text)) return (field.value = '')
   state.isSending = true
   form.classList.add('busy')
-  const isSent = open ? await act(`chats/${open}/reply`, { text }) : await start(text, state.target)
+  const isSent = open ? await act(`chats/${open}/reply`, { text }) : await start(text, place || state.target)
   state.isSending = false
   form.classList.remove('busy')
   if (!isSent) return
+  if (place) project.sent()
   field.value = ''
   grow(field)
   if (open) {
@@ -255,17 +261,32 @@ function fitKeyboard() {
 view.addEventListener('click', event => {
   const el = event.target.closest('button')
   if (!el) return
-  const { tab, open, project, pick, option, allow } = el.dataset
+  if (state.tab === 'projects' && project.click(el)) return
+  const { tab, open, project: place, pick, option, allow } = el.dataset
   if (tab) {
     if (tab === 'chat' && state.tab === 'chat') state.open = null
+    if (tab === 'projects' && state.tab === 'projects') project.close()
+    Object.assign(state, { isPicking: false, from: '' })
     state.tab = tab
+    paint()
+    return tab === 'projects' ? refresh() : undefined
+  }
+  if ('target' in el.dataset) {
+    project.close()
+    Object.assign(state, { tab: 'projects', isPicking: true })
     return paint()
   }
   if (open) return openChat(open)
-  if (project) {
-    Object.assign(state, { tab: 'chat', open: null, target: state.target === project && state.tab === 'projects' ? '' : project })
-    paint()
-    return $('textarea').focus()
+  if (place !== undefined) {
+    if (state.isPicking) {
+      Object.assign(state, { tab: 'chat', open: null, target: place, isPicking: false })
+      paint()
+      return $('textarea').focus()
+    }
+    shownSign = ''
+    state.tab = 'projects'
+    project.open(place, nameOf(place))
+    return paint()
   }
   if (pick) return start(state.waiting, pick)
   if (option !== undefined) {
@@ -275,8 +296,11 @@ view.addEventListener('click', event => {
   }
   if (allow !== undefined) return answer(el.closest('.ask'), { allow: Boolean(allow) })
   if ('back' in el.dataset) {
-    state.open = null
-    return paint()
+    shownSign = ''
+    const isFromProjects = state.tab === 'projects' && !state.isPicking
+    Object.assign(state, { open: null, tab: state.from || isFromProjects ? 'projects' : 'chat', from: '', isPicking: false })
+    paint()
+    return state.tab === 'projects' ? refresh() : undefined
   }
   if ('stop' in el.dataset) return act(`chats/${state.open}/stop`, {}).then(refresh)
 })
@@ -284,6 +308,7 @@ view.addEventListener('submit', async event => {
   event.preventDefault()
   const form = event.target
   if (form.matches('.composer')) return send(form)
+  if (form.matches('.commit')) return
   if (form.matches('.ask')) {
     const answers = [...form.querySelectorAll('fieldset')].map(group => [...[...group.querySelectorAll('.option.on')].map(option => option.dataset.option), group.querySelector('input').value.trim()].filter(Boolean))
     return answers.some(list => list.length) ? answer(form, { answers }) : tell('Pick an answer')
@@ -297,7 +322,9 @@ view.addEventListener('submit', async event => {
     pairScreen(error.message)
   }
 })
+view.addEventListener('change', ({ target }) => state.tab === 'projects' && project.change(target))
 view.addEventListener('input', ({ target }) => {
+  if (state.tab === 'projects') project.input(target)
   if (target.matches('textarea')) grow(target)
   if (target.id === 'find') {
     state.find = target.value

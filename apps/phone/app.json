@@ -1,8 +1,8 @@
 {
   "name": "Phone",
-  "does": "opens AION on a phone in the same network at aion.local, with chats and projects only, for paired phones",
+  "does": "opens AION on a phone in the same network at aion.local, with chats and projects (run, git, files to read, tasks), for paired phones",
   "order": 101,
   "server": "server/index.js",
   "styles": ["ui/phone.css"],
-  "uses": ["ai-agents", "devices", "projects", "shell"]
+  "uses": ["ai-agents", "devices", "files", "git", "projects", "shell"]
 }

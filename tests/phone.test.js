@@ -148,9 +148,16 @@ test('AION on a phone in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is m
     await page.run('document.querySelector("nav [data-tab=projects]").click()')
     assert.match(await text('#projects'), /garden/)
   })
+  await t.test('the chat page picks a project and goes back to it', async () => {
+    await page.run('document.querySelector("nav [data-tab=chat]").click(); document.querySelector("#target").click(); document.querySelector("[data-project$=garden]").click()')
+    assert.match(await text('#target'), /garden/)
+    await page.run('document.querySelector("#target").click(); document.querySelector("[data-project=\'\']").click()')
+    assert.match(await text('#target'), /Auto/)
+    await page.run('document.querySelector("nav [data-tab=projects]").click()')
+  })
   await t.test('a tap on a project starts the chat there and shows the answer', async () => {
     await page.run('document.querySelector("[data-project$=garden]").click()')
-    assert.match(await text('#target'), /garden/)
+    assert.match(await text('header'), /garden/)
     await page.run('document.querySelector("textarea").value = "Water it"; document.querySelector(".composer").requestSubmit()')
     await until(() => page.run('return document.querySelector("#thread .msg:not(.mine) b")?.textContent === "phone"'), 'the answer')
     const [run] = await (await fetch(`${aion.url}/api/runs`)).json()

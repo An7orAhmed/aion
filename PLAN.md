@@ -411,6 +411,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🍃 Fresh start | `handoff.js`: `shortHandoff` takes the first request, files changed and latest messages from the run log, `fullHandoff` serves a change of AI and edited messages. `/fresh` drops the session, the summary goes with the next message |
 | 🔋 AI limits | `shared/limits.js` finds the tightest limit per AI used in the last 7 days, told at 10% and at 0 |
 | ⏰ Plans | `GET /api/schedule/brief` gives title, time and state to the bubble. Quotas and plans are read every 5 minutes at most, only while the user is there |
+| 📱 Project page | `apps/phone/server/projects.js` with a short action list, `ui/mobile/project.js` for the page. No discard, delete or new commands from the phone, secret files stay on the computer |
 | 📱 Phone | Files the phone page imports must stand in `FILES` of `apps/phone/server/lan.js` |
 
 ## Next phases

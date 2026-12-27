@@ -1,25 +1,14 @@
 import { routeChat } from '../../ai-agents/server/chatroute.js'
 import { answerRun, createRun, getRun, listRuns, reply, stopRun } from '../../ai-agents/server/runs.js'
-import { workspace } from '../../projects/server/workspace.js'
 import { httpError } from '../../../core/files.js'
 import { getSettings } from '../../../core/settings.js'
+import { projectList } from './projects.js'
 
 const PC = '~'
 const MAX_CHATS = 40
-const PROJECTS_MS = 15 * 1000
 const SHOWN = new Set(['user', 'text', 'answer', 'error'])
-let cached = { at: 0, list: null }
 
 const briefRun = ({ id, title, project, agent, status, createdAt, startedAt, turnStartedAt, endedAt, asks }) => ({ id, title, project, agent, status, createdAt, startedAt, turnStartedAt, endedAt, asks: asks || [] })
-
-function projects() {
-  if (!cached.list || Date.now() - cached.at > PROJECTS_MS) {
-    const list = workspace().then(found => found.projects.map(({ path, name, types, git, last }) => ({ path, name, types, last, git: git ? { branch: git.branch, changed: git.changed, ahead: git.ahead } : null })))
-    list.catch(() => (cached = { at: 0, list: null }))
-    cached = { at: Date.now(), list }
-  }
-  return cached.list
-}
 
 export function messagesOf(events) {
   const list = []
@@ -41,7 +30,7 @@ async function openChat(id) {
 async function startChat({ project, text }) {
   const prompt = String(text || '').trim()
   if (!prompt) throw httpError(400, 'Write a message')
-  const known = await projects()
+  const known = await projectList()
   let place = String(project || '')
   if (!place) {
     const found = await routeChat({ prompt, projects: known })
@@ -55,7 +44,7 @@ async function startChat({ project, text }) {
 }
 
 export const phoneApi = {
-  'GET home': async () => ({ chats: listRuns().slice(0, MAX_CHATS).map(briefRun), projects: await projects() }),
+  'GET home': async () => ({ chats: listRuns().slice(0, MAX_CHATS).map(briefRun), projects: await projectList() }),
   'POST chats': ({ body }) => startChat(body),
   'GET chats/:id': ({ id }) => openChat(id),
   'POST chats/:id/reply': async ({ id, body }) => briefRun(await reply(id, body.text)),

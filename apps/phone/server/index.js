@@ -3,11 +3,12 @@ import { DATA_DIR, httpError } from '../../../core/files.js'
 import { createAccess } from './access.js'
 import { phoneApi } from './chats.js'
 import { createLan } from './lan.js'
+import { projectApi } from './projects.js'
 
 const PORTS = process.env.PHONE_PORT ? [Number(process.env.PHONE_PORT)] : [80, 9998]
 
 const access = createAccess({ file: path.join(DATA_DIR, 'phone.json') })
-const lan = createLan({ access, api: phoneApi, ports: PORTS })
+const lan = createLan({ access, api: { ...phoneApi, ...projectApi }, ports: PORTS })
 const status = async () => ({ ...await access.status(), ...lan.status() })
 
 async function setOn({ on }) {
