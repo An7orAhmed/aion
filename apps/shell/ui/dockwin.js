@@ -1481,10 +1481,25 @@ function ensureClockTimer() {
   }, 1000)
 }
 
+let isTaskbarHeld = false
+let isTaskbarStale = false
+
+if (!POPOUT) {
+  const release = () => setTimeout(() => {
+    isTaskbarHeld = false
+    if (isTaskbarStale) renderTaskbar()
+  })
+  for (const type of ['pointerdown', 'mousedown']) document.addEventListener(type, ({ target }) => (isTaskbarHeld = Boolean(target.closest?.('#taskbar'))), true)
+  for (const type of ['pointerup', 'mouseup', 'pointercancel', 'dragend']) document.addEventListener(type, () => isTaskbarHeld && release(), true)
+  addEventListener('blur', () => isTaskbarHeld && release())
+}
+
 export function renderTaskbar() {
   if (POPOUT) return
   const bar = $('#taskbar')
   if (!bar) return
+  isTaskbarStale = isTaskbarHeld
+  if (isTaskbarHeld) return
 
   const winList = [...wins.values()].filter(r => r.el.isConnected)
   const popList = [...popouts.values()].filter(p => p.win && !p.win.closed)

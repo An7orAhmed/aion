@@ -55,6 +55,19 @@ test('app center in the page', { skip: NO_BROWSER, timeout: 60000 }, async t => 
     await page.drag([900, 200], [900, 200])
     await isClosed()
   })
+  await t.test('a redraw under a held button does not eat the click', async () => {
+    const spot = await page.run('const b = document.querySelector("[data-act=appCenter]").getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]')
+    await page.run(`
+      const { addTaskbarEnd, renderTaskbar } = await import('/apps/shell/ui/dockwin.js')
+      let count = 0
+      addTaskbarEnd(() => '<i class="redraw-probe" data-count="' + count + '"></i>')
+      setTimeout(() => { count = 1; renderTaskbar() }, 100)`)
+    await page.press(spot, 300)
+    await until(isOpen, 'the app center')
+    await until(() => page.run('return document.querySelector(".redraw-probe").dataset.count === "1"'), 'the late redraw')
+    await press('[data-act=appCenter]')
+    await isClosed()
+  })
   await t.test('presenter opens once, as a window', async () => {
     for (let i = 0; i < 2; i++) {
       await open()
