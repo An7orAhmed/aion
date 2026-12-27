@@ -1,0 +1,4 @@
+- Order: `deploy.check`, build and tests, then `deploy.vercel` or `deploy.compare` and `deploy.server`
+- `deploy.vercel` makes a preview. Use `live=yes` only when the user asks for the real site
+- `clean=yes` deletes files on the server that are not in the folder. Show the user the list of `deploy.compare` first
+- It uses the SSH key and the Vercel login of this computer, never ask for a password

@@ -13,7 +13,7 @@ Runs inside `AION.app` (Tauri 2), which serves `http://localhost:9999`. A launch
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), money, papers, building, audit, parts, bench, images |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), money, papers, building, audit, parts, bench, images, vault, deploy, iot, api, bytes, radio, workshop, places, mac (macOS only), control |
 | `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
 | `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
@@ -434,9 +434,25 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | ✅ Verdict | `validate.js`: `passed`, `failed` or `not checked`. A missing number is never a pass. Used by the DRC button, `design.js validate`, `circuit.validate` and `safety.design` |
 | 👁️ Layers | `ui/layermenu.js`, the active layer is always visible |
 
+## Phase 34: more hands
+
+| App | How |
+|---|---|
+| 🔐 Vault | `keychain.js` stores through `security -i`, so a value is never in a command line. `vault.js` binds a secret to its hosts, needs TLS outside the local network and hides it in every output. Other apps call `secretFor()` |
+| 🧪 API tester | `[[NAME]]` is a vault secret, `[[name]]` a value kept by an earlier step. No redirects are followed, so a key stays with its host |
+| 🚀 Deploy | rsync over SSH and the Vercel CLI. `clean` counts the files to delete first. Both ask |
+| 📡 IoT | Own MQTT 3.1.1 client, Modbus TCP and mDNS search, one socket per network address |
+| 🧮 Bytes, Radio, Workshop | Plain formulas, tested against published values |
+| 🌦️ Places | Open-Meteo, exchangerate-api and OSRM, no key. Rates are kept until the next daily update |
+| 🖱️ Mac | `"os": ["darwin"]` in `app.json` hides an app on other systems. `native/mac` is a small Swift helper: `serve` holds the mouse and the extra dim and ends with AION, the rest are single calls. `tweaks.js` keeps the old value and brings it back. A new display size goes back after 15 s without Keep |
+| 🪟 Control | Server asks all windows, the last used one answers. `shared/risk.js` sorts every press: free, ask, always ask. Unknown buttons ask. The question takes only real clicks, and approvals, passwords and chats are invisible to the agent |
+| ✅ Checks | `core/expect.js`: `dig` and `fits`, used by Schedule and API tester |
+
+Vorssaint gave the idea for the Mac page. It is GPL, no code was taken.
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 34 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 35 More apps | Schedule page, deploy, Keychain vault |
+| 35 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 36 More apps | Schedule page |

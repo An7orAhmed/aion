@@ -1,0 +1,3 @@
+- Never ask the user to write a key in the chat. `vault.add` opens a window where the user types it, you only get the name
+- Bind it to its hosts: `vault.add name=SHOP_KEY hosts=api.shop.com`, then write `[[SHOP_KEY]]` in `api` tools, or `secret=SHOP_KEY` in `iot` tools
+- A command that needs a key: `vault.run`, the key is an environment variable and is hidden in the output. The user allows each run

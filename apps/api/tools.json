@@ -1,0 +1,108 @@
+{
+  "get": {
+    "kind": "sense",
+    "does": "reads from a web API, shows status, time and JSON",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "The link",
+        "need": true
+      },
+      "headers": {
+        "type": "object",
+        "does": "Headers",
+        "default": {}
+      },
+      "pick": {
+        "type": "text",
+        "does": "Only this part, like items.0.name"
+      },
+      "all": {
+        "type": "yes",
+        "does": "Show the headers too",
+        "default": false
+      }
+    },
+    "example": {
+      "url": "https://api.github.com/repos/nodejs/node",
+      "pick": "stargazers_count"
+    },
+    "words": "http rest request json endpoint fetch curl"
+  },
+  "send": {
+    "kind": "act",
+    "does": "sends to a web API with POST, PUT, PATCH or DELETE",
+    "input": {
+      "url": {
+        "type": "text",
+        "does": "The link",
+        "need": true
+      },
+      "method": {
+        "type": "choice",
+        "does": "Method",
+        "options": [
+          "POST",
+          "PUT",
+          "PATCH",
+          "DELETE"
+        ],
+        "default": "POST"
+      },
+      "headers": {
+        "type": "object",
+        "does": "Headers",
+        "default": {}
+      },
+      "body": {
+        "type": "text",
+        "does": "JSON or text"
+      },
+      "pick": {
+        "type": "text",
+        "does": "Only this part, like items.0.name"
+      },
+      "all": {
+        "type": "yes",
+        "does": "Show the headers too",
+        "default": false
+      }
+    },
+    "example": {
+      "url": "http://localhost:3000/api/items",
+      "body": "{\"name\":\"Lamp\"}"
+    },
+    "words": "http rest request json endpoint webhook curl post"
+  },
+  "test": {
+    "kind": "act",
+    "does": "runs a list of API steps and says passed or failed",
+    "input": {
+      "base": {
+        "type": "text",
+        "does": "Start of every link, like http://localhost:3000/api"
+      },
+      "steps": {
+        "type": "object",
+        "does": "List of steps: name, method, url, headers, body, expect, keep"
+      },
+      "file": {
+        "type": "path",
+        "does": "Or a JSON file with that list"
+      }
+    },
+    "example": {
+      "base": "http://localhost:3000/api",
+      "steps": [
+        {
+          "url": "/items",
+          "expect": {
+            "status": 200
+          }
+        }
+      ]
+    },
+    "words": "http rest integration check postman endpoint",
+    "seconds": 280
+  }
+}

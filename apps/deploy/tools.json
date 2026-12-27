@@ -1,0 +1,120 @@
+{
+  "check": {
+    "kind": "sense",
+    "does": "is a project ready to go online: git, build script, open .env files, Vercel link",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Project folder",
+        "need": true
+      }
+    },
+    "example": {
+      "folder": "~/MyWork/demo"
+    },
+    "words": "publish hosting online ready launch"
+  },
+  "compare": {
+    "kind": "sense",
+    "does": "what would be sent to a server and deleted there, changes nothing",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Folder to send, like dist",
+        "need": true
+      },
+      "to": {
+        "type": "text",
+        "does": "me@example.com:/var/www/site",
+        "need": true
+      },
+      "clean": {
+        "type": "yes",
+        "does": "Also delete what is not in the folder",
+        "default": false
+      }
+    },
+    "example": {
+      "folder": "~/MyWork/demo/dist",
+      "to": "me@example.com:/var/www/demo"
+    },
+    "words": "rsync ssh dry run upload",
+    "seconds": 110
+  },
+  "server": {
+    "kind": "act",
+    "does": "sends a folder to a server over SSH, without .env, keys, .git and node_modules",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Folder to send, like dist",
+        "need": true
+      },
+      "to": {
+        "type": "text",
+        "does": "me@example.com:/var/www/site",
+        "need": true
+      },
+      "clean": {
+        "type": "yes",
+        "does": "Also delete what is not in the folder",
+        "default": false
+      },
+      "most": {
+        "type": "number",
+        "does": "Most files it may delete",
+        "default": 20
+      },
+      "url": {
+        "type": "text",
+        "does": "Site to look at after it"
+      }
+    },
+    "example": {
+      "folder": "~/MyWork/demo/dist",
+      "to": "me@example.com:/var/www/demo"
+    },
+    "words": "rsync ssh upload publish vps hosting",
+    "ask": true,
+    "seconds": 295
+  },
+  "vercel": {
+    "kind": "act",
+    "does": "puts a project online with Vercel, as a preview or live",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Project folder",
+        "need": true
+      },
+      "live": {
+        "type": "yes",
+        "does": "yes for the real site, no for a preview",
+        "default": false
+      },
+      "create": {
+        "type": "yes",
+        "does": "Make a new Vercel project when there is none",
+        "default": false
+      }
+    },
+    "example": {
+      "folder": "~/MyWork/demo"
+    },
+    "words": "publish hosting online nextjs website preview production",
+    "ask": true,
+    "seconds": 295
+  },
+  "list": {
+    "kind": "sense",
+    "does": "what was put online from here, newest first",
+    "input": {
+      "folder": {
+        "type": "path",
+        "does": "Only this project"
+      }
+    },
+    "example": {},
+    "words": "history releases"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Mac",
+  "does": "mouse wheel and buttons, brightness and size of displays, stay awake, and hidden settings of Dock, Finder, keyboard and screenshots",
+  "os": [
+    "darwin"
+  ],
+  "order": 128,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "mac",
+      "label": "Mac",
+      "icon": "sliders",
+      "order": 45
+    }
+  ],
+  "styles": [
+    "ui/mac.css"
+  ],
+  "uses": [
+    "shell"
+  ]
+}

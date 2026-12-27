@@ -18,8 +18,10 @@ if [[ ! -x "$CACHE/$NAME/bin/node" ]]; then
   tar -xzf "$CACHE/$NAME.tar.gz" -C "$CACHE" "$NAME/bin/node"
 fi
 cargo build --release --manifest-path "$HERE/Cargo.toml" -p aion-render
+"$HERE/mac/build.sh"
 cp "$CACHE/$NAME/bin/node" "$BIN/node-$TRIPLE"
 cp "$HERE/target/release/aion-render" "$BIN/aion-render-$TRIPLE"
+cp "$HERE/target/release/aion-mac" "$BIN/aion-mac-$TRIPLE"
 cd "$HERE/app"
 npx --yes @tauri-apps/cli@2.13.1 build --bundles app
 echo "$HERE/target/release/bundle/macos/AION.app"

@@ -1,3 +1,4 @@
+import { dig, fits } from '../../../core/expect.js'
 import { httpError } from '../../../core/files.js'
 import { createStore } from '../../../core/store.js'
 import { nextRun, readEvery, readWhen } from './when.js'
@@ -7,17 +8,6 @@ const KEEP_RUNS = 50
 const LATE_MS = 5 * 60 * 1000
 const MAX_TEXT = 500
 
-const dig = (value, place) => {
-  let at = value
-  for (const key of place.split('.')) at = at?.[key]
-  return at
-}
-const fits = (value, wanted) => {
-  const limit = /^([<>]=?)\s*(-?\d+(?:\.\d+)?)$/.exec(String(wanted))
-  if (!limit) return String(value) === String(wanted)
-  const [number, edge] = [typeof value === 'number' ? value : parseFloat(value), Number(limit[2])]
-  return { '>': number > edge, '<': number < edge, '>=': number >= edge, '<=': number <= edge }[limit[1]]
-}
 const local = at => new Date(at).toLocaleString('sv').slice(0, 16)
 const clip = (value, size) => {
   const text = typeof value === 'string' ? value : JSON.stringify(value) ?? ''

@@ -1,0 +1,123 @@
+{
+  "look": {
+    "kind": "sense",
+    "does": "mouse settings, stay awake and all Mac tweaks with their state",
+    "api": "GET /api/mac",
+    "words": "macos dock finder keyboard screenshot settings tweak"
+  },
+  "displays": {
+    "kind": "sense",
+    "does": "displays with brightness, contrast, volume, size and possible sizes",
+    "api": "GET /api/mac/displays",
+    "words": "monitor screen resolution brightness"
+  },
+  "mouse": {
+    "kind": "act",
+    "does": "changes how the mouse works, the trackpad stays as it is",
+    "api": "POST /api/mac/mouse",
+    "input": {
+      "reverse": {
+        "type": "yes",
+        "does": "Reverse the wheel"
+      },
+      "reverseSideways": {
+        "type": "yes",
+        "does": "Reverse sideways scrolling"
+      },
+      "smooth": {
+        "type": "yes",
+        "does": "Smooth wheel"
+      },
+      "lines": {
+        "type": "number",
+        "does": "Lines per wheel step, 0 for the way of macOS"
+      },
+      "sideButtons": {
+        "type": "yes",
+        "does": "Side buttons go back and forward"
+      },
+      "clickGap": {
+        "type": "number",
+        "does": "Ignore a second click within these milliseconds, up to 80, 0 is off"
+      }
+    },
+    "example": {
+      "reverse": "yes",
+      "lines": 3
+    },
+    "words": "scroll wheel direction smooth natural button"
+  },
+  "display": {
+    "kind": "act",
+    "does": "sets brightness, extra dim, contrast, volume or size of one display. A new size goes back in 15 seconds if the user does not press Keep",
+    "api": "POST /api/mac/display",
+    "input": {
+      "id": {
+        "type": "number",
+        "does": "Id from mac.displays",
+        "need": true
+      },
+      "what": {
+        "type": "choice",
+        "does": "What to set",
+        "options": [
+          "brightness",
+          "dim",
+          "contrast",
+          "volume",
+          "mode"
+        ],
+        "need": true
+      },
+      "value": {
+        "type": "number",
+        "does": "0 to 100, dim up to 80, or the id of a mode",
+        "need": true
+      }
+    },
+    "example": {
+      "id": 1,
+      "what": "brightness",
+      "value": 60
+    },
+    "words": "monitor screen resolution darker brighter light"
+  },
+  "tweak": {
+    "kind": "act",
+    "does": "switches one Mac tweak on or off, off brings back what was there before",
+    "api": "POST /api/mac/tweak",
+    "input": {
+      "id": {
+        "type": "text",
+        "does": "Id from mac.look",
+        "need": true
+      },
+      "on": {
+        "type": "yes",
+        "does": "yes or no",
+        "need": true
+      }
+    },
+    "example": {
+      "id": "hidden",
+      "on": "yes"
+    },
+    "words": "macos dock finder hidden files keyboard repeat screenshot jpg autohide"
+  },
+  "awake": {
+    "kind": "act",
+    "does": "keeps the Mac awake for some minutes, 0 ends it",
+    "api": "POST /api/mac/awake",
+    "input": {
+      "minutes": {
+        "type": "number",
+        "does": "Up to 1440",
+        "need": true
+      }
+    },
+    "example": {
+      "minutes": 60
+    },
+    "words": "sleep caffeine caffeinate amphetamine lid"
+  }
+}

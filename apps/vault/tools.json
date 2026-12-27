@@ -1,0 +1,85 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "names of the saved secrets and where they may go, never the values",
+    "input": {},
+    "example": {},
+    "words": "password key token credentials secret"
+  },
+  "add": {
+    "kind": "act",
+    "does": "asks the user to type a secret in a window and saves it in the keychain, or replaces it",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Capital letters, like SHOP_API_KEY",
+        "need": true
+      },
+      "hosts": {
+        "type": "list",
+        "does": "Only these hosts get it, like api.shop.com or *.shop.com",
+        "default": []
+      },
+      "note": {
+        "type": "text",
+        "does": "What it is for"
+      }
+    },
+    "example": {
+      "name": "SHOP_API_KEY",
+      "hosts": [
+        "api.shop.com"
+      ]
+    },
+    "words": "password key token credentials save store",
+    "seconds": 280
+  },
+  "remove": {
+    "kind": "act",
+    "does": "deletes a secret from the keychain",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Its name",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "SHOP_API_KEY"
+    },
+    "words": "password key token delete",
+    "ask": true
+  },
+  "run": {
+    "kind": "act",
+    "does": "runs a command with secrets as environment variables, hides them in the output",
+    "input": {
+      "command": {
+        "type": "text",
+        "does": "The command",
+        "need": true
+      },
+      "secrets": {
+        "type": "list",
+        "does": "Names of the secrets",
+        "need": true
+      },
+      "folder": {
+        "type": "path",
+        "does": "Where to run it",
+        "need": true
+      }
+    },
+    "example": {
+      "command": "npm publish",
+      "secrets": [
+        "NPM_TOKEN"
+      ],
+      "folder": "~/MyWork/demo"
+    },
+    "words": "password key token env environment shell",
+    "ask": true,
+    "showAll": true,
+    "seconds": 280
+  }
+}

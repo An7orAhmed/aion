@@ -1,0 +1,6 @@
+.ctl-ask { position: fixed; left: 50%; bottom: 64px; z-index: 2000; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 18px; max-width: min(560px, calc(100vw - 24px)); padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel); color: var(--text); box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+.ctl-what { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13.5px; }
+.ctl-what svg.i { width: 20px; height: 20px; flex: none; color: var(--accent); }
+.ctl-what span { overflow-wrap: anywhere; }
+.ctl-buttons { display: flex; gap: 8px; }
+.ctl-target { outline: 3px solid var(--accent) !important; outline-offset: 3px; }

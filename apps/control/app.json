@@ -1,0 +1,14 @@
+{
+  "name": "Control",
+  "does": "looks at the AION window of the user and works in it: opens pages, projects, chats and files, presses buttons and fills fields",
+  "order": 12,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/control.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "shell"
+  ]
+}

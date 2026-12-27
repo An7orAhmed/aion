@@ -1,0 +1,7 @@
+{
+  "name": "Radio",
+  "does": "antenna length, range, LoRa airtime, matching parts and dBm",
+  "order": 73,
+  "host": "process",
+  "server": "server/index.js"
+}

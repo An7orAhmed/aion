@@ -1,0 +1,249 @@
+{
+  "gcode": {
+    "kind": "sense",
+    "does": "size, layers, time, filament and fit of a G-code file",
+    "input": {
+      "file": {
+        "type": "path",
+        "does": "G-code file",
+        "need": true
+      },
+      "bed": {
+        "type": "numbers",
+        "does": "Machine size: width, depth, height in mm"
+      },
+      "filament": {
+        "type": "number",
+        "does": "Filament diameter in mm",
+        "default": 1.75
+      },
+      "density": {
+        "type": "number",
+        "does": "g per cm³, PLA 1.24, PETG 1.27, ABS 1.04",
+        "default": 1.24
+      }
+    },
+    "example": {
+      "file": "~/Downloads/case.gcode",
+      "bed": [
+        220,
+        220,
+        250
+      ]
+    },
+    "words": "3d print printer cnc milling laser slicer time filament"
+  },
+  "print": {
+    "kind": "sense",
+    "does": "cost and price of a 3D print",
+    "input": {
+      "grams": {
+        "type": "number",
+        "does": "Filament used",
+        "need": true
+      },
+      "hours": {
+        "type": "number",
+        "does": "Print time",
+        "need": true
+      },
+      "spool": {
+        "type": "number",
+        "does": "Price of 1 kg filament",
+        "need": true
+      },
+      "watts": {
+        "type": "number",
+        "does": "Power of the printer",
+        "default": 120
+      },
+      "power": {
+        "type": "number",
+        "does": "Price of 1 kWh",
+        "default": 0
+      },
+      "machine": {
+        "type": "number",
+        "does": "Machine cost per hour",
+        "default": 0
+      },
+      "fails": {
+        "type": "number",
+        "does": "Failed prints in percent",
+        "default": 5
+      },
+      "markup": {
+        "type": "number",
+        "does": "Added to the cost in percent",
+        "default": 50
+      }
+    },
+    "example": {
+      "grams": 80,
+      "hours": 5,
+      "spool": 1500
+    },
+    "words": "3d printing price quote filament cost"
+  },
+  "cut": {
+    "kind": "sense",
+    "does": "spindle speed and feed for milling",
+    "input": {
+      "tool": {
+        "type": "number",
+        "does": "Tool diameter in mm",
+        "need": true
+      },
+      "teeth": {
+        "type": "number",
+        "does": "Cutting edges",
+        "default": 2
+      },
+      "material": {
+        "type": "choice",
+        "does": "Material",
+        "options": [
+          "aluminium",
+          "steel",
+          "stainless",
+          "brass",
+          "plastic",
+          "wood",
+          "fr4"
+        ],
+        "need": true
+      },
+      "depth": {
+        "type": "number",
+        "does": "Depth of cut in mm",
+        "default": 1
+      },
+      "width": {
+        "type": "number",
+        "does": "Width of cut in mm",
+        "need": true
+      },
+      "most": {
+        "type": "number",
+        "does": "Fastest spindle speed",
+        "default": 24000
+      }
+    },
+    "example": {
+      "tool": 6,
+      "material": "aluminium",
+      "width": 3
+    },
+    "words": "cnc router milling feeds speeds rpm chip load"
+  },
+  "screw": {
+    "kind": "sense",
+    "does": "drill, hole and torque for a metric screw",
+    "input": {
+      "size": {
+        "type": "text",
+        "does": "Like M3",
+        "need": true
+      }
+    },
+    "example": {
+      "size": "M3"
+    },
+    "words": "bolt tap thread hole clearance torque metric"
+  },
+  "weight": {
+    "kind": "sense",
+    "does": "weight and price of a sheet, rod or pipe",
+    "input": {
+      "shape": {
+        "type": "choice",
+        "does": "Shape",
+        "options": [
+          "sheet",
+          "rod",
+          "pipe"
+        ],
+        "need": true
+      },
+      "size": {
+        "type": "numbers",
+        "does": "mm. Sheet: length, width, thickness. Rod: diameter, length. Pipe: outer diameter, wall, length",
+        "need": true
+      },
+      "metal": {
+        "type": "choice",
+        "does": "Material",
+        "options": [
+          "steel",
+          "stainless",
+          "aluminium",
+          "brass",
+          "copper",
+          "titanium",
+          "acrylic",
+          "abs",
+          "pla",
+          "petg"
+        ],
+        "default": "steel"
+      },
+      "count": {
+        "type": "number",
+        "does": "Pieces",
+        "default": 1
+      },
+      "price": {
+        "type": "number",
+        "does": "Price of 1 kg"
+      }
+    },
+    "example": {
+      "shape": "sheet",
+      "size": [
+        1000,
+        500,
+        2
+      ]
+    },
+    "words": "metal steel aluminium mass kg bar tube plate"
+  },
+  "bend": {
+    "kind": "sense",
+    "does": "flat length of a bent sheet",
+    "input": {
+      "thickness": {
+        "type": "number",
+        "does": "mm",
+        "need": true
+      },
+      "radius": {
+        "type": "number",
+        "does": "Inner radius in mm",
+        "need": true
+      },
+      "angle": {
+        "type": "number",
+        "does": "How far it turns, degrees",
+        "default": 90
+      },
+      "k": {
+        "type": "number",
+        "does": "K factor",
+        "default": 0.44
+      },
+      "sides": {
+        "type": "numbers",
+        "does": "Two sides to the outer corner in mm"
+      }
+    },
+    "example": {
+      "thickness": 2,
+      "radius": 2,
+      "sides": [
+        50,
+        30
+      ]
+    },
+    "words": "sheet metal bending allowance deduction enclosure bracket"
+  }
+}

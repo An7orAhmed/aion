@@ -1,0 +1,7 @@
+{
+  "name": "Places",
+  "does": "weather, air quality, currency rates and road distance",
+  "order": 55,
+  "host": "process",
+  "server": "server/index.js"
+}

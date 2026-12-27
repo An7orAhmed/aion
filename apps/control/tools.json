@@ -1,0 +1,91 @@
+{
+  "look": {
+    "kind": "sense",
+    "does": "what is on the AION screen now: page, open windows, and every button and field",
+    "api": "POST /api/control/look",
+    "input": {
+      "find": {
+        "type": "text",
+        "does": "Only what has these words"
+      },
+      "text": {
+        "type": "yes",
+        "does": "Also the text on the page",
+        "default": false
+      }
+    },
+    "example": {
+      "find": "theme"
+    },
+    "words": "screen see ui button page window aion settings"
+  },
+  "open": {
+    "kind": "act",
+    "does": "opens a page, project, chat or file in the AION window",
+    "api": "POST /api/control/open",
+    "input": {
+      "page": {
+        "type": "text",
+        "does": "Like home, overview, settings/appearance, backups, business, mac"
+      },
+      "project": {
+        "type": "project",
+        "does": "Project folder"
+      },
+      "tab": {
+        "type": "text",
+        "does": "Tab of the project, like run, files, logs, ai or tasks"
+      },
+      "chat": {
+        "type": "text",
+        "does": "Id from ai-agents.runs"
+      },
+      "file": {
+        "type": "path",
+        "does": "File to show"
+      }
+    },
+    "example": {
+      "page": "settings/appearance"
+    },
+    "words": "go show navigate screen page tab aion ui"
+  },
+  "press": {
+    "kind": "act",
+    "does": "presses a button, link or switch in the AION window. AION asks the user by itself when it can change something",
+    "api": "POST /api/control/press",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from control.look, or the exact label",
+        "need": true
+      }
+    },
+    "example": {
+      "target": "Midnight"
+    },
+    "words": "click button switch toggle theme setting aion ui"
+  },
+  "write": {
+    "kind": "act",
+    "does": "fills a field or picks a choice in the AION window",
+    "api": "POST /api/control/write",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from control.look, or the exact label",
+        "need": true
+      },
+      "text": {
+        "type": "text",
+        "does": "Text, or the name of the choice",
+        "need": true
+      }
+    },
+    "example": {
+      "target": "Search",
+      "text": "relay"
+    },
+    "words": "type fill select field form aion ui"
+  }
+}

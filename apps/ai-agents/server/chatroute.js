@@ -41,7 +41,7 @@ Request:
 """${prompt.slice(0, 4000)}"""
 
 Reply with JSON only: {"pick": [project numbers], "general": true or false}.
-Pick one number when the request clearly belongs to one project. Pick several when it could be any of them. Use an empty pick and general true when the request is about the computer or a general question, not a project.`
+Pick one number when the request clearly belongs to one project. Pick several when it could be any of them. Use an empty pick and general true when the request is about the computer, about the AION window itself (its pages, theme, settings, opening something) or a general question, not a project.`
   const out = await askAI(ask, { timeout: 60000, task: 'commit' }).catch(() => '')
   return parsePick(out, projects.length)
 }

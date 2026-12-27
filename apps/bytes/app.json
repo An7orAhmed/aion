@@ -1,0 +1,7 @@
+{
+  "name": "Bytes",
+  "does": "hex, base64, checksums and CRC, binary frames, register bits, timestamps and JWT",
+  "order": 73,
+  "host": "process",
+  "server": "server/index.js"
+}

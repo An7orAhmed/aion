@@ -1,0 +1,1 @@
+- Allowed frequencies and power are set by each country. Look them up and say so before a product sends

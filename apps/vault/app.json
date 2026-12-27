@@ -1,0 +1,7 @@
+{
+  "name": "Vault",
+  "does": "keeps passwords and API keys in the macOS keychain, the AI uses them without seeing them",
+  "order": 53,
+  "host": "process",
+  "server": "server/index.js"
+}

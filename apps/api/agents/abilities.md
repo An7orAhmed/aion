@@ -1,0 +1,3 @@
+- Keys: `[[NAME]]` in link, header or body comes from the vault, only for its hosts
+- Test an API you built: write the steps in `api-tests.json` in the project and run `api.test file=...`
+- Step: `{"name":"make","method":"POST","url":"/items","body":{"price":15},"expect":{"status":201,"body.id":">0"},"keep":{"id":"body.id"}}`, the next step can use `[[id]]`

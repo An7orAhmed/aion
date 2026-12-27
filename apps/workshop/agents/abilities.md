@@ -1,0 +1,1 @@
+- Milling and bending numbers are start values. Say that a test piece comes first, with eye protection

@@ -1,0 +1,7 @@
+{
+  "name": "Workshop",
+  "does": "checks G-code, price of a 3D print, milling speeds, screw holes, metal weight and sheet bending",
+  "order": 85,
+  "host": "process",
+  "server": "server/index.js"
+}

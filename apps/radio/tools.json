@@ -1,0 +1,209 @@
+{
+  "antenna": {
+    "kind": "sense",
+    "does": "wire and track length for a frequency",
+    "input": {
+      "mhz": {
+        "type": "number",
+        "does": "Frequency in MHz",
+        "need": true
+      },
+      "speed": {
+        "type": "number",
+        "does": "Speed factor, 0.95 for wire, about 0.6 for a track on FR4",
+        "default": 0.95
+      }
+    },
+    "example": {
+      "mhz": 868
+    },
+    "words": "quarter wave dipole monopole length rf"
+  },
+  "link": {
+    "kind": "sense",
+    "does": "signal at a distance, spare and longest range in free air",
+    "input": {
+      "mhz": {
+        "type": "number",
+        "does": "Frequency in MHz",
+        "need": true
+      },
+      "km": {
+        "type": "number",
+        "does": "Distance in km",
+        "need": true
+      },
+      "power": {
+        "type": "number",
+        "does": "Sending power in dBm",
+        "default": 14
+      },
+      "sendGain": {
+        "type": "number",
+        "does": "Antenna gain at the sender in dBi",
+        "default": 2
+      },
+      "receiveGain": {
+        "type": "number",
+        "does": "Antenna gain at the receiver in dBi",
+        "default": 2
+      },
+      "losses": {
+        "type": "number",
+        "does": "Cables and connectors in dB",
+        "default": 1
+      },
+      "sensitivity": {
+        "type": "number",
+        "does": "Weakest signal the receiver reads in dBm",
+        "need": true
+      },
+      "spare": {
+        "type": "number",
+        "does": "Wanted spare in dB",
+        "default": 15
+      }
+    },
+    "example": {
+      "mhz": 868,
+      "km": 2,
+      "sensitivity": -124
+    },
+    "words": "range link budget path loss wifi lora rf distance"
+  },
+  "lora": {
+    "kind": "sense",
+    "does": "LoRa airtime, speed, sensitivity and messages per hour",
+    "input": {
+      "bytes": {
+        "type": "number",
+        "does": "Payload size",
+        "need": true
+      },
+      "spread": {
+        "type": "number",
+        "does": "Spreading factor 7 to 12",
+        "default": 7
+      },
+      "bandwidth": {
+        "type": "number",
+        "does": "kHz",
+        "default": 125
+      },
+      "coding": {
+        "type": "number",
+        "does": "5 to 8, for 4/5 to 4/8",
+        "default": 5
+      },
+      "preamble": {
+        "type": "number",
+        "does": "Symbols",
+        "default": 8
+      },
+      "header": {
+        "type": "yes",
+        "does": "Explicit header",
+        "default": true
+      },
+      "duty": {
+        "type": "number",
+        "does": "Largest airtime in percent",
+        "default": 1
+      }
+    },
+    "example": {
+      "bytes": 20,
+      "spread": 9
+    },
+    "words": "lorawan airtime duty cycle spreading factor sx1276 sx1262"
+  },
+  "match": {
+    "kind": "sense",
+    "does": "coil and capacitor that match an antenna or chip",
+    "input": {
+      "mhz": {
+        "type": "number",
+        "does": "Frequency in MHz",
+        "need": true
+      },
+      "source": {
+        "type": "number",
+        "does": "Wanted ohms",
+        "default": 50
+      },
+      "load": {
+        "type": "numbers",
+        "does": "Load as resistance, reactance",
+        "need": true
+      }
+    },
+    "example": {
+      "mhz": 868,
+      "load": [
+        35,
+        -45
+      ]
+    },
+    "words": "impedance matching network inductor capacitor antenna"
+  },
+  "power": {
+    "kind": "sense",
+    "does": "dBm, watts and volts",
+    "input": {
+      "value": {
+        "type": "number",
+        "does": "The value",
+        "need": true
+      },
+      "unit": {
+        "type": "choice",
+        "does": "Its unit",
+        "options": [
+          "dBm",
+          "W",
+          "mW",
+          "Vrms",
+          "Vpp",
+          "dBuV"
+        ],
+        "default": "dBm"
+      },
+      "ohm": {
+        "type": "number",
+        "does": "Resistance",
+        "default": 50
+      }
+    },
+    "example": {
+      "value": 20,
+      "unit": "dBm"
+    },
+    "words": "decibel milliwatt convert rf level"
+  },
+  "reflect": {
+    "kind": "sense",
+    "does": "SWR, return loss and lost power",
+    "input": {
+      "value": {
+        "type": "number",
+        "does": "The value",
+        "need": true
+      },
+      "unit": {
+        "type": "choice",
+        "does": "What it is",
+        "options": [
+          "swr",
+          "return loss",
+          "gamma"
+        ],
+        "default": "swr"
+      }
+    },
+    "example": {
+      "value": 2,
+      "unit": "swr"
+    },
+    "words": "vswr standing wave s11 antenna reflection"
+  }
+}

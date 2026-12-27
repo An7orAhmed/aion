@@ -1,0 +1,87 @@
+{
+  "weather": {
+    "kind": "sense",
+    "does": "weather now and for the next days",
+    "input": {
+      "place": {
+        "type": "text",
+        "does": "Town, or latitude,longitude",
+        "need": true
+      },
+      "days": {
+        "type": "number",
+        "does": "1 to 16",
+        "default": 3
+      }
+    },
+    "example": {
+      "place": "Dhaka"
+    },
+    "words": "forecast rain temperature sunrise sunset wind today tomorrow"
+  },
+  "air": {
+    "kind": "sense",
+    "does": "air quality now",
+    "input": {
+      "place": {
+        "type": "text",
+        "does": "Town, or latitude,longitude",
+        "need": true
+      }
+    },
+    "example": {
+      "place": "Dhaka"
+    },
+    "words": "pollution aqi pm2.5 smog dust"
+  },
+  "currency": {
+    "kind": "sense",
+    "does": "changes money to other currencies with the rate of today",
+    "input": {
+      "amount": {
+        "type": "number",
+        "does": "Amount",
+        "default": 1
+      },
+      "from": {
+        "type": "text",
+        "does": "Like USD",
+        "need": true
+      },
+      "to": {
+        "type": "list",
+        "does": "Like BDT, EUR",
+        "need": true
+      }
+    },
+    "example": {
+      "amount": 100,
+      "from": "USD",
+      "to": [
+        "BDT"
+      ]
+    },
+    "words": "exchange rate dollar taka euro convert money"
+  },
+  "distance": {
+    "kind": "sense",
+    "does": "distance and driving time between two places",
+    "input": {
+      "from": {
+        "type": "text",
+        "does": "Town, or latitude,longitude",
+        "need": true
+      },
+      "to": {
+        "type": "text",
+        "does": "Town, or latitude,longitude",
+        "need": true
+      }
+    },
+    "example": {
+      "from": "Dhaka",
+      "to": "Chattogram"
+    },
+    "words": "route road drive travel km delivery map"
+  }
+}

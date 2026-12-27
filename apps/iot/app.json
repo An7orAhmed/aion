@@ -1,0 +1,11 @@
+{
+  "name": "IoT",
+  "does": "talks to smart devices and machines: MQTT, Modbus TCP, and finds devices in the local network",
+  "order": 95,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "bytes",
+    "vault"
+  ]
+}

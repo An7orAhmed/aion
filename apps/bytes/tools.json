@@ -1,0 +1,195 @@
+{
+  "convert": {
+    "kind": "sense",
+    "does": "one value as text, hex, base64, link text and numbers",
+    "input": {
+      "data": {
+        "type": "text",
+        "does": "The value",
+        "need": true
+      },
+      "from": {
+        "type": "choice",
+        "does": "How the data is written",
+        "options": [
+          "text",
+          "hex",
+          "base64",
+          "numbers"
+        ],
+        "default": "text"
+      }
+    },
+    "example": {
+      "data": "Hello",
+      "from": "text"
+    },
+    "words": "encode decode ascii utf8 base64 url"
+  },
+  "crc": {
+    "kind": "sense",
+    "does": "checksum of bytes, also in frame order",
+    "input": {
+      "data": {
+        "type": "text",
+        "does": "The bytes",
+        "need": true
+      },
+      "from": {
+        "type": "choice",
+        "does": "How the data is written",
+        "options": [
+          "text",
+          "hex",
+          "base64",
+          "numbers"
+        ],
+        "default": "hex"
+      },
+      "kind": {
+        "type": "choice",
+        "does": "Which one",
+        "options": [
+          "crc8",
+          "crc8-maxim",
+          "crc16-modbus",
+          "crc16-ccitt",
+          "crc16-xmodem",
+          "crc16-kermit",
+          "crc16-arc",
+          "crc32",
+          "crc32-c",
+          "crc32-mpeg",
+          "sum8",
+          "xor8"
+        ],
+        "default": "crc16-modbus"
+      }
+    },
+    "example": {
+      "data": "01 03 00 00 00 0A"
+    },
+    "words": "checksum modbus protocol frame firmware"
+  },
+  "unpack": {
+    "kind": "sense",
+    "does": "reads values out of a binary frame",
+    "input": {
+      "data": {
+        "type": "text",
+        "does": "The bytes",
+        "need": true
+      },
+      "from": {
+        "type": "choice",
+        "does": "How the data is written",
+        "options": [
+          "text",
+          "hex",
+          "base64",
+          "numbers"
+        ],
+        "default": "hex"
+      },
+      "fields": {
+        "type": "text",
+        "does": "Like id:u8 temp:i16be/100 name:text8",
+        "need": true
+      }
+    },
+    "example": {
+      "data": "07 FB 2E",
+      "fields": "id:u8 temp:i16be/100"
+    },
+    "words": "struct decode packet protocol binary parse firmware payload lora"
+  },
+  "pack": {
+    "kind": "sense",
+    "does": "makes a binary frame from values, also as a C array",
+    "input": {
+      "fields": {
+        "type": "text",
+        "does": "Like id:u8 temp:i16be/100 name:text8",
+        "need": true
+      },
+      "values": {
+        "type": "object",
+        "does": "Name and value",
+        "need": true
+      }
+    },
+    "example": {
+      "fields": "id:u8 temp:i16be/100",
+      "values": {
+        "id": 7,
+        "temp": -12.34
+      }
+    },
+    "words": "struct encode packet protocol binary firmware payload"
+  },
+  "bits": {
+    "kind": "sense",
+    "does": "fields inside a register value, and the new value after a change",
+    "input": {
+      "value": {
+        "type": "text",
+        "does": "Like 0x1A2B",
+        "need": true
+      },
+      "fields": {
+        "type": "object",
+        "does": "Name and bits, like 3 or 7:4",
+        "need": true
+      },
+      "set": {
+        "type": "object",
+        "does": "Fields to change"
+      }
+    },
+    "example": {
+      "value": "0x1A2B",
+      "fields": {
+        "EN": "0",
+        "MODE": "3:1"
+      },
+      "set": {
+        "MODE": 2
+      }
+    },
+    "words": "register mask datasheet microcontroller flag bitfield"
+  },
+  "time": {
+    "kind": "sense",
+    "does": "changes a Unix time to a date and back",
+    "input": {
+      "value": {
+        "type": "text",
+        "does": "1700000000 or 2026-12-31T10:00:00Z",
+        "need": true
+      },
+      "zone": {
+        "type": "text",
+        "does": "Like Asia/Dhaka"
+      }
+    },
+    "example": {
+      "value": "1700000000"
+    },
+    "words": "epoch timestamp date unix"
+  },
+  "token": {
+    "kind": "sense",
+    "does": "reads what is inside a JWT, does not check the signature",
+    "input": {
+      "token": {
+        "type": "text",
+        "does": "The JWT",
+        "need": true
+      }
+    },
+    "example": {
+      "token": "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0."
+    },
+    "words": "jwt decode claims login expiry"
+  }
+}

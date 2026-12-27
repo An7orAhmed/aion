@@ -17,7 +17,10 @@
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
 - **Presenter**: any agent shows you live pages in a window inside AION: charts, animations, mockups, choices to click.
 - **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
-- **Built in skills**: Engineering, Simulation, Lab, Signals, Chemistry, Science, Sources, Factory, Data, Documents, Research, Medical, Teaching, Memory, Network, Security, Safety, Schedule, Video, Voice, Money, Papers, Building, Site audit, Parts, Test bench and Images. All work inside AION, just ask. They start when used and sleep when idle.
+- **AION works in its own window**: say "dark theme", "open my shop project" or "show backups" in the chat bubble. Anything that can change something shows a question first.
+- **Mac page**: mouse wheel and side buttons, brightness and size of displays, stay awake, hidden settings of Dock, Finder, keyboard and screenshots. Only on a Mac.
+- **Vault**: keys in the macOS keychain. The AI uses them only for the hosts you allow and never sees them.
+- **Built in skills**: Deploy, IoT, API tester, Bytes, Radio, Workshop, Places, Engineering, Simulation, Lab, Signals, Chemistry, Science, Sources, Factory, Data, Documents, Research, Medical, Teaching, Memory, Network, Security, Safety, Schedule, Video, Voice, Money, Papers, Building, Site audit, Parts, Test bench and Images. All work inside AION, just ask. They start when used and sleep when idle.
 - **Safety**: save a point before a change, undo it with one yes, and one check that runs tests, types, lint, design rules and a secret scan.
 - **Undo for AI**: every message that can change files saves a point first, with an Undo button in the chat.
 - **Schedule**: reminders, any tool later or again and again, and a note when a watched site goes down or comes back.
@@ -73,7 +76,7 @@ The app runs AION live from the cloned folder, its place is in `~/.aion/source`.
 | `npm test` | all tests |
 | `npm run check` | app borders and tools |
 | `npm run app:check` | the built app: window, popups, downloads, start and stop |
-| `npm run native` | only the page drawer for screenshots, PDF and video |
+| `npm run native` | only the page drawer and the Mac helper |
 
 ## Without the app
 
@@ -91,7 +94,7 @@ Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
 
 ```
 core/            kernel: loader, http, files, jobs
-native/          Mac app: app (Tauri 2 window), render (WebKit page drawer)
+native/          Mac app: app (Tauri 2 window), render (WebKit page drawer), mac (mouse and displays)
 apps/<id>/       one folder per app, drop one in to add it
   app.json       name, what it does, nav, entry files
   server/ ui/ shared/ agents/ library/

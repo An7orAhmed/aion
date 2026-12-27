@@ -666,5 +666,12 @@
 - [x] PDF join and pages
 - [ ] Schedule page in the UI
 
-## Next: more apps
-- [ ] Deploy, Keychain vault
+## More apps
+- [x] Vault, Deploy, IoT, API tester, Bytes, Radio, Workshop, Places
+- [x] Mac page and tools, `tests/mac.test.js`
+- [x] AION works in its own window, `tests/control.test.js`
+- [ ] Mouse part with a real mouse, after Accessibility is allowed
+- [ ] Brightness, contrast and volume of a real external monitor
+- [ ] One real deploy with Vercel and to a server
+- [ ] Modbus with a real device
+- [ ] Vault on Linux and Windows

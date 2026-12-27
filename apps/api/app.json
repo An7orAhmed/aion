@@ -1,0 +1,11 @@
+{
+  "name": "API tester",
+  "does": "calls web APIs, checks the answers and runs whole test lists, with keys from the vault",
+  "order": 123,
+  "host": "process",
+  "server": "server/index.js",
+  "uses": [
+    "network",
+    "vault"
+  ]
+}

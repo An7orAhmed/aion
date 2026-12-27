@@ -1,0 +1,223 @@
+{
+  "find": {
+    "kind": "sense",
+    "does": "devices that announce themselves in the local network, like ESP boards, printers and speakers",
+    "input": {
+      "seconds": {
+        "type": "number",
+        "does": "How long to look",
+        "default": 4
+      },
+      "service": {
+        "type": "text",
+        "does": "Only this kind, like mqtt or http"
+      }
+    },
+    "example": {},
+    "words": "mdns bonjour discover scan smart home esp32 esp8266 local",
+    "seconds": 100
+  },
+  "listen": {
+    "kind": "sense",
+    "does": "messages of an MQTT topic for some seconds",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Broker, like 192.168.1.10",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "1883, or 8883 when encrypted"
+      },
+      "encrypted": {
+        "type": "yes",
+        "does": "TLS connection",
+        "default": false
+      },
+      "user": {
+        "type": "text",
+        "does": "User name"
+      },
+      "secret": {
+        "type": "text",
+        "does": "Name of the password in the vault"
+      },
+      "topic": {
+        "type": "text",
+        "does": "Topic, # shows all",
+        "default": "#"
+      },
+      "seconds": {
+        "type": "number",
+        "does": "How long, up to 90",
+        "default": 10
+      },
+      "limit": {
+        "type": "number",
+        "does": "Stop after this many",
+        "default": 50
+      }
+    },
+    "example": {
+      "host": "192.168.1.10",
+      "topic": "home/#"
+    },
+    "words": "mqtt subscribe broker mosquitto sensor smart home",
+    "seconds": 115
+  },
+  "send": {
+    "kind": "act",
+    "does": "sends one MQTT message",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Broker, like 192.168.1.10",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "1883, or 8883 when encrypted"
+      },
+      "encrypted": {
+        "type": "yes",
+        "does": "TLS connection",
+        "default": false
+      },
+      "user": {
+        "type": "text",
+        "does": "User name"
+      },
+      "secret": {
+        "type": "text",
+        "does": "Name of the password in the vault"
+      },
+      "topic": {
+        "type": "text",
+        "does": "Topic",
+        "need": true
+      },
+      "message": {
+        "type": "text",
+        "does": "The message",
+        "default": ""
+      },
+      "sure": {
+        "type": "yes",
+        "does": "Wait until the broker confirms it",
+        "default": true
+      },
+      "retain": {
+        "type": "yes",
+        "does": "The broker keeps it for new listeners",
+        "default": false
+      }
+    },
+    "example": {
+      "host": "192.168.1.10",
+      "topic": "home/lamp/set",
+      "message": "on"
+    },
+    "words": "mqtt publish broker command smart home"
+  },
+  "modbus": {
+    "kind": "sense",
+    "does": "reads registers or bits of a Modbus TCP device",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Address of the device",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "Port",
+        "default": 502
+      },
+      "unit": {
+        "type": "number",
+        "does": "Unit id",
+        "default": 1
+      },
+      "kind": {
+        "type": "choice",
+        "does": "What to read",
+        "options": [
+          "holding",
+          "input",
+          "coils",
+          "discrete"
+        ],
+        "default": "holding"
+      },
+      "address": {
+        "type": "number",
+        "does": "First address, counted from 0",
+        "need": true
+      },
+      "count": {
+        "type": "number",
+        "does": "How many",
+        "default": 1
+      },
+      "fields": {
+        "type": "text",
+        "does": "Meaning of the registers, like temp:i16be/10 power:u32be"
+      }
+    },
+    "example": {
+      "host": "192.168.1.20",
+      "address": 0,
+      "count": 2,
+      "fields": "temp:i16be/10 hum:u16be/10"
+    },
+    "words": "plc machine meter industrial register inverter"
+  },
+  "modbus-write": {
+    "kind": "act",
+    "does": "writes one register or coil of a Modbus TCP device",
+    "input": {
+      "host": {
+        "type": "text",
+        "does": "Address of the device",
+        "need": true
+      },
+      "port": {
+        "type": "number",
+        "does": "Port",
+        "default": 502
+      },
+      "unit": {
+        "type": "number",
+        "does": "Unit id",
+        "default": 1
+      },
+      "kind": {
+        "type": "choice",
+        "does": "What to write",
+        "options": [
+          "holding",
+          "coils"
+        ],
+        "default": "holding"
+      },
+      "address": {
+        "type": "number",
+        "does": "Address, counted from 0",
+        "need": true
+      },
+      "value": {
+        "type": "number",
+        "does": "0 to 65535, or 0 and 1 for a coil",
+        "need": true
+      }
+    },
+    "example": {
+      "host": "192.168.1.20",
+      "address": 5,
+      "value": 100
+    },
+    "words": "plc machine industrial register relay",
+    "ask": true
+  }
+}

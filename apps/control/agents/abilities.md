@@ -1,0 +1,4 @@
+- The user wants something in AION itself, like another theme, a page, a setting or a project: do it here, do not explain where to click
+- A tool of the app itself comes first, like `git.push` or `projects.run`. Use the window when there is none, or when the user wants to see it
+- Order: `control.open`, `control.look find=...`, `control.press`, then look again
+- The call waits while the user is asked. After a no, stop. Approvals, passwords and other chats are not visible here, the user answers them

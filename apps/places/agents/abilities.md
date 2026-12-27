@@ -1,0 +1,2 @@
+- Send only a town or area to these services, never the home address of the user
+- Name the source and the time of the numbers

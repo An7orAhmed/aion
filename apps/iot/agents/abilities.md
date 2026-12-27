@@ -1,0 +1,3 @@
+- Test firmware that uses MQTT: `iot.listen` on its topic, `iot.send` a command, then listen again
+- `fields` of `iot.modbus` turns registers into values, like `temp:i16be/10 power:u32be`
+- `iot.modbus-write` can move a real machine. Read first, say what will happen
