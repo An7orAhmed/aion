@@ -38,9 +38,9 @@ const openPads = new Map()
 
 function readPrefs() {
   try {
-    return { view: 'split', side: true, last: '', ...JSON.parse(localStorage.getItem(PREFS_KEY)) }
+    return { view: 'split', side: true, last: '', lastAt: 0, ...JSON.parse(localStorage.getItem(PREFS_KEY)) }
   } catch {
-    return { view: 'split', side: true, last: '' }
+    return { view: 'split', side: true, last: '', lastAt: 0 }
   }
 }
 
@@ -342,6 +342,8 @@ function createLibrary() {
   function showDraft() {
     const [id, draft] = Object.entries(drafts).sort(([, a], [, b]) => b.at - a.at)[0] || []
     if (!id || !note.isNew || pad.text()) return
+    const { last, lastAt } = readPrefs()
+    if (id !== last && draft.at < lastAt) return
     note = { id, saved: null, mtime: draft.mtime, isNew: !draft.mtime }
     pad.setText(draft.content)
     pad.setState('Editing')
@@ -390,7 +392,7 @@ function createLibrary() {
         notes = [out, ...notes.filter(({ id }) => id !== out.id)]
         paintList()
         if (note !== target) return
-        savePrefs({ last: target.id })
+        savePrefs({ last: target.id, lastAt: Date.now() })
         if (!isDirty()) pad.setState('Saved')
       } catch (error) {
         if (target.saved === content) target.saved = before
@@ -428,7 +430,7 @@ function createLibrary() {
     if (turn !== opening) return
     save()
     show({ id, saved: content, mtime }, content)
-    savePrefs({ last: id })
+    savePrefs({ last: id, lastAt: Date.now() })
   }
 
   async function remove() {
