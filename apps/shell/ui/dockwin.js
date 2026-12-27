@@ -1282,6 +1282,16 @@ function redockLiveDrawer(popId, closeIt = false) {
   renderTaskbar()
 }
 
+function copyLook(page) {
+  for (const { name, value } of document.documentElement.attributes) {
+    if (name.startsWith('data-') || name === 'style') page.documentElement.setAttribute(name, value)
+  }
+}
+
+addEventListener('themechange', () => {
+  for (const { win, isLive } of popouts.values()) if (isLive && !win.closed) copyLook(win.document)
+})
+
 function popoutLiveDrawer(box, handlers) {
   const meta = inferMeta(box)
   const onClose = wins.get(box.dataset.winId)?.onClose || ($('#layer')?.contains(box) ? takeLayerCloseHandler() : null)
@@ -1290,15 +1300,12 @@ function popoutLiveDrawer(box, handlers) {
     toast('Pop-up blocked — allow pop-ups for this site', 'bad')
     return false
   }
-  const root = document.documentElement
   const d = win.document
   d.open()
   d.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(meta.title)} · AION</title><link rel="icon" href="${location.origin}/favicon.svg" type="image/svg+xml">${$$('link[rel="stylesheet"]').map(link => `<link rel="stylesheet" href="${esc(link.href)}">`).join('')}</head><body class="popout-mode popout-live"></body></html>`)
   d.close()
 
-  for (const attr of root.attributes) {
-    if (attr.name.startsWith('data-') || attr.name === 'style') d.documentElement.setAttribute(attr.name, attr.value)
-  }
+  copyLook(d)
 
   const ov = box.previousElementSibling
   if (ov?.classList.contains('overlay')) ov.remove()

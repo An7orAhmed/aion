@@ -13,10 +13,7 @@ const outside = new Set()
 const isOwnWindow = POPOUT?.kind === 'show'
 const keyOf = id => `show:${id}`
 
-function theme() {
-  const [red, green, blue] = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number)
-  return red * 0.3 + green * 0.6 + blue * 0.1 > 128 ? 'light' : 'dark'
-}
+const theme = () => getComputedStyle(document.documentElement).colorScheme === 'light' ? 'light' : 'dark'
 
 const frames = () => [...document.querySelectorAll('.show-frame')]
 const frameOf = id => frames().find(({ dataset }) => dataset.id === id)
@@ -26,6 +23,9 @@ function load(frame, { id, version, title }) {
   frame.title = title
   frame.src = `/api/presenter/page?id=${id}&theme=${theme()}&v=${version}`
 }
+
+const sendTheme = frame => frame.contentWindow.postMessage({ aionTheme: theme() }, '*')
+addEventListener('themechange', () => frames().forEach(sendTheme))
 
 const makeFrame = () => {
   const frame = document.createElement('iframe')
@@ -71,6 +71,7 @@ addEventListener('message', ({ source, data }) => {
   const frame = frames().find(({ contentWindow }) => contentWindow === source)
   if (!frame || !data || typeof data !== 'object' || String(data.aion) !== frame.dataset.version) return
   const { ready, error, reply } = data
+  if (ready) sendTheme(frame)
   api('/api/presenter/hear', { method: 'POST', body: { id: frame.dataset.id, version: data.aion, ready, error, reply } }).catch(problem => toast(problem.message, 'bad'))
 })
 
@@ -116,7 +117,9 @@ if (!POPOUT) api('/api/presenter').then(list => list.filter(({ isSeen, at }) => 
 
 on('showReload', el => {
   const frame = $('.show-frame', el.closest('.show-drawer'))
-  frame.src = frame.getAttribute('src')
+  const address = new URL(frame.src)
+  address.searchParams.set('theme', theme())
+  frame.src = address
 })
 on('showOpen', el => openById(el.dataset.id))
 on('showDelete', async ({ dataset: { id, title } }) => {

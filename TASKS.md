@@ -597,6 +597,9 @@
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
 - [ ] YouTube: first real private upload with the user's own Google client
 
+## Light and dark
+- [x] A switch reaches every open window, popped out windows and presenter pages at once, `tests/theme.test.js`
+
 ## Living AION bubble
 - [x] Face with moods, eyes follow the mouse, sleeps when nobody is there
 - [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours

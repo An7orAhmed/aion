@@ -878,9 +878,12 @@ on('homeMedia', async el => {
 on('homeRestoreRun', el => toggleRun(el.dataset.id))
 on('homeDropRun', el => dropRun(el.dataset.id))
 on('homeZoom', el => canvas?.zoomBy(Number(el.dataset.z)))
-on('homeTheme', el => {
+addEventListener('themechange', () => {
+  const button = $('[data-act="homeTheme"]')
+  if (button) button.outerHTML = themeToggleHtml()
+})
+on('homeTheme', () => {
   setTheme(nextModeTheme()[0])
-  el.outerHTML = themeToggleHtml()
   $('[data-act="homeTheme"]')?.focus()
 })
 on('homeFit', () => data && canvas?.fit(bbox()))

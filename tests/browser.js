@@ -39,7 +39,7 @@ export async function startAion(port) {
 
 export async function startBrowser() {
   const profile = inHome('chrome')
-  const child = spawn(CHROME, ['--headless=new', '--use-mock-keychain', '--no-first-run', '--disable-extensions', '--window-size=1200,800', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' })
+  const child = spawn(CHROME, ['--headless=new', '--use-mock-keychain', '--no-first-run', '--disable-extensions', '--disable-popup-blocking', '--window-size=1200,800', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' })
   const port = await until(() => fs.readFileSync(`${profile}/DevToolsActivePort`, 'utf8').split('\n')[0], 'Chrome')
   const [target] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(({ type }) => type === 'page')
   const socket = new WebSocket(target.webSocketDebuggerUrl)

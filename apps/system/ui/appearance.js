@@ -104,6 +104,7 @@ export function applyAccent(theme = currentTheme()) {
     root.style.removeProperty('--accent-fg')
   }
   root.style.setProperty('--hud', savedAccent('jarvis') || THEME_DEFAULTS.jarvis)
+  dispatchEvent(new Event('themechange'))
 }
 
 const modeOf = theme => isLightTheme(theme) ? 'light' : 'dark'
@@ -112,10 +113,21 @@ const rememberTheme = theme => localStorage.setItem(`theme.${modeOf(theme)}`, th
 export function setTheme(name) {
   rememberTheme(currentTheme())
   rememberTheme(name)
-  root.dataset.theme = name
   localStorage.setItem('theme', name)
+  applyTheme(name)
+}
+
+const LOOK_KEYS = new Set(['theme', 'themeAccents', 'hud'])
+const systemLight = matchMedia('(prefers-color-scheme: light)')
+const wantedTheme = () => localStorage.getItem('theme') || (systemLight.matches ? 'light' : 'dark')
+
+export function applyTheme(name = wantedTheme()) {
+  root.dataset.theme = name
   applyAccent(name)
 }
+
+addEventListener('storage', ({ key }) => (key === null || LOOK_KEYS.has(key)) && applyTheme())
+systemLight.addEventListener('change', () => localStorage.getItem('theme') || applyTheme())
 
 export function nextModeTheme() {
   const mode = isLightTheme(currentTheme()) ? 'dark' : 'light'

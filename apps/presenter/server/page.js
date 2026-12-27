@@ -50,7 +50,7 @@ export async function build({ html, file, files = {} }) {
   return page
 }
 
-function bridge(first, version) {
+function bridge(first, version, themes) {
   const listeners = []
   const errors = []
   const post = message => parent.postMessage({ aion: version, ...message }, '*')
@@ -68,7 +68,9 @@ function bridge(first, version) {
   addEventListener('unhandledrejection', event => fail(event.reason?.message || event.reason))
   addEventListener('securitypolicyviolation', event => fail(`Blocked: ${event.blockedURI || event.violatedDirective}. The page has no network`))
   addEventListener('message', event => {
-    if (event.source !== parent || !event.data?.aionData) return
+    if (event.source !== parent) return
+    if (Object.hasOwn(themes, event.data?.aionTheme)) document.getElementById('aion-theme').textContent = `:root{${themes[event.data.aionTheme]}}`
+    if (!event.data?.aionData) return
     aion.data = { ...aion.data, ...event.data.aionData }
     listeners.forEach(work => {
       try {
@@ -83,7 +85,7 @@ function bridge(first, version) {
 
 export function wrap({ title, page, data, version }, theme) {
   const values = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '')
-  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>:root{${THEMES[theme] || THEMES.dark}}${BASE}</style><script>(${bridge})(${values},${version})</script>`
+  const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style id="aion-theme">:root{${THEMES[theme] || THEMES.dark}}</style><style>${BASE}</style><script>(${bridge})(${values},${version},${JSON.stringify(THEMES)})</script>`
   if (!/<(html|head|body)[\s>]/i.test(page)) return `<!doctype html><html lang="en"><head>${head}</head><body>${page}</body></html>`
   const spot = /<head(\s[^>]*)?>/i.exec(page) || /<html(\s[^>]*)?>/i.exec(page)
   if (!spot) return `<!doctype html>${head}${page}`

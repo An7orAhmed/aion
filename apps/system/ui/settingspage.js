@@ -375,15 +375,13 @@ on('prefToggle', el => {
 })
 on('pickTheme', el => {
   setTheme(el.dataset.theme)
-  rerender()
 })
+addEventListener('themechange', () => $('[data-act="pickTheme"]') && rerender())
 on('pickAccent', el => {
   setAccent(el.dataset.color)
-  rerender()
 })
 on('resetAccent', () => {
   setAccent('')
-  rerender()
 })
 on('prefTest', () => tung(true))
 on('prefAsk', async () => {
