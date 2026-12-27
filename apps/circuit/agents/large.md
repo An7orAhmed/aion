@@ -19,4 +19,4 @@ Over 40 parts, write one script per step (parts, schematic, placement, finish) s
 
 Limits of this tool
 - Up to 8 copper layers with `layers <pcb> 6`, through vias only
-- `validate` covers impedance, delay, skew, heat and voltage drop. It does not cover crosstalk, EMC, hold time or eye diagrams, say so for DDR and links over 1 Gbit/s
+- `validate` does not cover eye diagrams, radiation from cables and the case, ESD or shock, say so for DDR and links over 1 Gbit/s

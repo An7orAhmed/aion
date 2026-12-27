@@ -69,6 +69,11 @@ Real world limits, `validate` needs them. Set them on the schematic before routi
 - `class <sch> 5v --nets 5V --current 2 --drop 0.1`
 - `heat <pcb> U1 --watts 0.8 --rth 35 --max 125 --min -40`, rth is junction to board. `--watts 0` for a part that stays cold
 - `env <pcb> --temps -20,25,60 --air open|fan|sealed --altitude 1500`: ask the user where the board will live
+- Same line for the place: `--humidity 60 --coated yes|no`, `--psd 0.04` in g²/Hz or `--sine 5` in g, both 0 when it stands still, `--mount holes|edges`
+- Hold time: `--hold 1 --output-min 2` in ns on the clock class. Crosstalk: `--rise` in ns on every fast class, `--noise 5` for a stricter limit in %
+- EMC: `--clock 50 --rise 1 --swing 3.3` on the clock class. It checks the board alone, cables and the case need a lab
+- Humidity: `--voltage 325` on classes above 30 V, the peak value. `weight <pcb> T1 40` in grams for heavy parts
+- `validate <pcb> --checks heat,emc` runs only these. Before you say done run all of them
 - `validate <pcb>` runs every check at every temperature. `--temps` tries others without saving
 
 Copper quality, `check` warns on each of these

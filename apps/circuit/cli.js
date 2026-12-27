@@ -36,7 +36,8 @@ import { reportLines } from './shared/report.js'
 import { stackupOf, stackupProblem } from './shared/stackup.js'
 import { widthFor } from './shared/fieldsolver.js'
 import { tuneClass } from './shared/tune.js'
-import { validateBoard } from './shared/validate.js'
+import { CHECK_IDS, validateBoard } from './shared/validate.js'
+import { MOUNTS } from './shared/vibration.js'
 import { PAPERS, addSheet, nearestSheet, removeSheet, sheetSize, splitSheets, updateSheet } from './shared/sheets.js'
 
 const HELP = `design <command>
@@ -75,15 +76,19 @@ const HELP = `design <command>
   sync <sch> <pcb>
   class <file> <name> --nets 5V,MOTOR_* [--width mm] [--clearance mm] [--isolation mm] [--side name] [--match mm] [--priority n] [--off]
         limits for validate: [--impedance ohm] [--diff ohm] [--tolerance %] [--rise ns] [--skew ps] [--clock MHz --output ns --setup ns] [--current A] [--drop V]
+        [--hold ns --output-min ns] [--swing V] [--noise %] [--voltage V, the peak]
   gap <pcb> [mm]
   fanout <pcb> [reach mm] [--width mm] [--gap mm] [--off]
   style <pcb> [curved|straight|mixed] [--nets USB_*,5V] [--radius mm] [--dry]
   align <pcb> [--limit 0.3] [--dry]
   polish <pcb> [--rounds 3] [--time seconds] [--wide GND=1.6,1 ...] [--dry] [--all]
   check <file> [--passes 2]
-  validate <pcb> [--temps -20,25,60] [--json]    impedance, timing, heat and voltage drop in every temperature setup
+  validate <pcb> [--temps -20,25,60] [--checks heat,emc] [--json]
+        ${CHECK_IDS.join(', ')} in every temperature setup
   env <pcb> [--temps -20,25,60] [--air ${AIR.join('|')}] [--altitude m] [--wind m/s]
+        [--humidity %] [--coated yes|no] [--psd g²/Hz] [--sine g] [--mount ${MOUNTS.join('|')}]   0 g for a place that stands still
   heat <pcb> <ref> [--watts 0.5] [--rth 40] [--max 125] [--min -40] [--off]   rth is junction to board in °C/W
+  weight <pcb> <ref> <grams>                     for vibration
   stackup <pcb> [--heights 0.18,1.065,0.18 --er 4.4,4.6,4.4] [--copper 0.035] [--inner 0.0152] [--off]
   impedance <pcb> <ohm> [--diff --gap 0.15] [--layer F.Cu]   track width for an impedance
   tune <pcb> <class>                             adds length to the short nets of a class
@@ -96,6 +101,8 @@ const { values: flags, positionals } = parseArgs({
   options: {
     profile: { type: 'string' },
     impedance: { type: 'string' }, diff: { type: 'string' }, tolerance: { type: 'string' }, rise: { type: 'string' }, skew: { type: 'string' }, clock: { type: 'string' }, output: { type: 'string' }, setup: { type: 'string' }, current: { type: 'string' }, drop: { type: 'string' },
+    hold: { type: 'string' }, 'output-min': { type: 'string' }, swing: { type: 'string' }, noise: { type: 'string' }, voltage: { type: 'string' }, checks: { type: 'string' },
+    humidity: { type: 'string' }, coated: { type: 'string' }, psd: { type: 'string' }, sine: { type: 'string' }, mount: { type: 'string' },
     temps: { type: 'string' }, air: { type: 'string' }, altitude: { type: 'string' }, wind: { type: 'string' }, watts: { type: 'string' }, rth: { type: 'string' }, max: { type: 'string' }, min: { type: 'string' }, heights: { type: 'string' }, er: { type: 'string' }, copper: { type: 'string' }, inner: { type: 'string' }, json: { type: 'boolean' },
     footprint: { type: 'string' }, at: { type: 'string' }, ref: { type: 'string' }, value: { type: 'string' }, rot: { type: 'string' }, side: { type: 'string' },
     net: { type: 'string' }, via: { type: 'string', multiple: true }, layer: { type: 'string' }, width: { type: 'string' }, clearance: { type: 'string' },
@@ -151,7 +158,8 @@ async function edit(file, change) {
   console.log(message || 'ok')
 }
 
-const LIMITS = ['impedance', 'diff', 'tolerance', 'rise', 'skew', 'clock', 'output', 'setup', 'current', 'drop']
+const LIMITS = ['impedance', 'diff', 'tolerance', 'rise', 'skew', 'clock', 'output', 'setup', 'current', 'drop', 'hold', 'output-min', 'swing', 'noise', 'voltage']
+const ANY_SIGN = ['priority', 'hold', 'output-min']
 const problemsIn = design => check(design).filter(issue => issue.level === 'error' || issue.text.startsWith('Unrouted')).length
 
 const commands = {
@@ -424,7 +432,7 @@ const commands = {
     for (const key of ['width', 'clearance', 'isolation', 'match', 'priority', ...LIMITS]) {
       if (flags[key] === undefined) continue
       const value = Number(flags[key])
-      if (!Number.isFinite(value) || (!['priority', 'output', 'setup'].includes(key) && value <= 0) || value < 0 && key !== 'priority') throw new Error(`Bad ${key} ${flags[key]}`)
+      if (!Number.isFinite(value) || (!ANY_SIGN.includes(key) && (value < 0 || (value === 0 && !['output', 'setup'].includes(key))))) throw new Error(`Bad ${key} ${flags[key]}`)
       rule[key] = value
     }
     if (flags.side !== undefined) {
@@ -529,7 +537,8 @@ const commands = {
   },
   env: () => edit(args[0], design => {
     needBoard(design)
-    const next = { ...design.environment, ...given(['temps'], numbers), ...given(['air'], String), ...given(['altitude', 'wind']) }
+    if (flags.coated !== undefined && !['yes', 'no'].includes(flags.coated)) throw new Error('Use --coated yes or no')
+    const next = { ...design.environment, ...given(['temps'], numbers), ...given(['air', 'mount'], String), ...given(['altitude', 'wind', 'humidity', 'psd', 'sine']), ...given(['coated'], value => value === 'yes') }
     const { isSet, ...full } = environmentOf({ environment: next })
     if (Object.keys(next).length) design.environment = full
     return `${isSet && design.environment ? '' : 'not set, usual values: '}${JSON.stringify(full)}`
@@ -544,6 +553,14 @@ const commands = {
     if (bad) throw new Error(`Bad ${bad[0]} ${flags[bad[0]]}`)
     if (Object.keys(next).length) part.heat = { ...part.heat, ...next }
     return `${part.ref} ${part.heat ? JSON.stringify(part.heat) : 'no heat numbers'}`
+  }),
+  weight: () => edit(args[0], design => {
+    needBoard(design)
+    const [part, grams] = [design.parts.find(item => item.ref === args[1]), Number(args[2])]
+    if (!part) throw new Error(`No part ${args[1]}`)
+    if (!(grams > 0)) throw new Error('Give the weight in grams, above 0')
+    part.grams = grams
+    return `${part.ref} ${grams}g`
   }),
   stackup: () => edit(args[0], design => {
     needBoard(design)
@@ -579,7 +596,7 @@ const commands = {
     const { design } = await readDesign(args[0])
     await fillDefs(design)
     if (flags.temps) design.environment = { ...design.environment, temps: numbers(flags.temps) }
-    const out = validateBoard(design)
+    const out = validateBoard(design, flags.checks ? { checks: flags.checks.split(',') } : {})
     console.log(flags.json ? JSON.stringify(out) : reportLines(out).join('\n'))
   },
   async check() {

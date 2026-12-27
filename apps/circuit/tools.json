@@ -16,7 +16,7 @@
   },
   "validate": {
     "kind": "sense",
-    "does": "checks a routed board for impedance, signal timing, heat and voltage drop at several temperatures",
+    "does": "checks a routed board for impedance, timing, hold time, crosstalk, EMC, heat, vibration and humidity at several temperatures",
     "api": "GET /api/circuit/validate",
     "input": {
       "project": {
@@ -32,13 +32,17 @@
       "temps": {
         "type": "text",
         "does": "Air temperatures in °C, like -20,25,60. Usual: the ones saved in the board"
+      },
+      "checks": {
+        "type": "text",
+        "does": "Only these: impedance,timing,hold,crosstalk,emc,heat,vibration,humidity. Usual: all"
       }
     },
     "example": {
       "project": "~/MyWork/Embedded/psu",
       "file": "psu.ahpcb"
     },
-    "words": "pcb signal integrity thermal temperature environment skew delay current simulate real"
+    "words": "pcb signal integrity emi noise shake moisture creepage thermal temperature environment skew delay current simulate real"
   },
   "parts": {
     "kind": "sense",

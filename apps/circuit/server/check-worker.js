@@ -4,9 +4,9 @@ import { validateBoard } from '../shared/validate.js'
 
 const TASKS = { check, validate: validateBoard }
 
-parentPort.on('message', ({ id, task, design }) => {
+parentPort.on('message', ({ id, task, design, options }) => {
   try {
-    parentPort.postMessage({ id, result: TASKS[task](design) })
+    parentPort.postMessage({ id, result: TASKS[task](design, options) })
   } catch (error) {
     parentPort.postMessage({ id, error: error.message })
   }

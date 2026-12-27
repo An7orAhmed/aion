@@ -33,6 +33,7 @@ import { diffSheets } from '../shared/diffsheet.js'
 import { landsOn } from '../shared/overlap.js'
 import { netLengths } from '../shared/lengths.js'
 import { classEditor } from './classeditor.js'
+import { CHECK_COUNT, openCheckDialog, savedChecks } from './checkdialog.js'
 import { SILK, openLayerMenu } from './layermenu.js'
 import { askDelete, askDuplicate, askRename, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
@@ -51,7 +52,7 @@ const UNIT_KEY = 'design-unit'
 const HOLD_MS = 450
 const ROUTE_LIMIT_MS = 60000
 const POLISH_LIMIT_MS = 20000
-const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Design rules, impedance, timing and heat'] }
+const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Rules, signals, noise, heat, vibration and humidity, hold to choose'] }
 const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Hints and open points'] }
 const FOCUS_WIDTH = { sch: 90, pcb: 26 }
 const MAX_MARKS = 150
@@ -103,7 +104,7 @@ const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire', 'Select connected wire'], ['Double-click track', 'Start a track with its width'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['P', 'Pad, hold the button for a custom size (PCB)'], ['Drag zone or board edge', 'Move, dots reshape, right click for settings'], ['Alt + drag board corner', 'Move one corner freely'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
-  ['Checks', [['K', 'Run ERC or DRC'], ['[ ]', 'Previous, next issue']]],
+  ['Checks', [['K', 'Run ERC or DRC'], ['Shift+K · hold DRC', 'Choose the checks (PCB)'], ['[ ]', 'Previous, next issue']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -385,7 +386,7 @@ function createView(host, project, file) {
       <span class="cv-sep"></span>
       ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
       <button class="btn sm icon" data-do="clean" title="Tidy up" aria-haspopup="menu">${icon('broom')}</button>
-      <button class="btn sm cv-check" data-do="check" title="${CHECK_NAMES[kind][1]} (K)">${icon('check')}${CHECK_NAMES[kind][0]}</button>
+      <button class="btn sm cv-check" data-do="check" title="${CHECK_NAMES[kind][1]} (K)"${kind === 'pcb' ? ' aria-haspopup="dialog"' : ''}>${icon('check')}${CHECK_NAMES[kind][0]}</button>
       <span class="cv-grow"></span>
       ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">Update PCB</span></button>` : ''}
       <button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>
@@ -767,6 +768,7 @@ function createView(host, project, file) {
       return count ? `<button type="button" class="chip ${tone} ${view.hiddenLevels.has(level) ? 'off' : ''}" data-level="${level}" title="${title}" aria-pressed="${!view.hiddenLevels.has(level)}">${icon(ic)}${count}</button>` : ''
     }).join('')
     const html = `<div class="cv-checks-head"><b>${CHECK_NAMES[kind][0]}</b>${levelChips}<span class="cv-grow"></span>
+      ${kind === 'pcb' ? `<button type="button" class="btn sm mono" data-do="checks" title="Choose the checks (Shift+K)">${view.picked}/${CHECK_COUNT}</button>` : ''}
       <button type="button" class="btn sm icon" data-issuestep="-1" title="Previous ([)" aria-label="Previous">${icon('chevronUp')}</button>
       <button type="button" class="btn sm icon" data-issuestep="1" title="Next (])" aria-label="Next">${icon('chevronDown')}</button>
       <button type="button" class="btn sm icon ${view.stale ? 'primary' : ''}" data-do="check" title="Check again (K)" aria-label="Check again">${icon('refresh')}</button>
@@ -1919,7 +1921,7 @@ function createView(host, project, file) {
     view.grid = value
     render()
   })
-  const holds = { width: typeWidth, grid: typeGrid, pad: () => askPad() }
+  const holds = { width: typeWidth, grid: typeGrid, pad: () => askPad(), ...(kind === 'pcb' && { check: () => askChecks() }) }
 
   const cycleStyle = () => {
     const nets = selectedNets()
@@ -1979,15 +1981,29 @@ function createView(host, project, file) {
   }
 
   const runCheck = async () => {
-    const out = await inBackground('check')
+    const checks = kind === 'pcb' ? savedChecks() : undefined
+    const out = await inBackground('check', { checks })
     if (!out) return
-    Object.assign(view, { ...out.result, checks: true, stale: false })
+    const states = out.result.states && Object.fromEntries(Object.entries(out.result.states).filter(([, state]) => state !== 'skipped'))
+    const picked = Object.values(states || {})
+    Object.assign(view, { ...out.result, states: { ...(!view.stale && view.states), ...states }, picked: picked.length, checks: true, stale: false })
     cachedMarks = null
     render()
     const errors = issueList().filter(issue => issue.level === 'error').length
-    if (!view.issues.length && !errors) toast(`${CHECK_NAMES[kind][0]} passed`)
+    const open = picked.filter(state => state === 'not checked').length
+    if (!view.issues.length && !errors) toast(open ? `${CHECK_NAMES[kind][0]}: ${open} need numbers` : `${CHECK_NAMES[kind][0]} passed${kind === 'pcb' && picked.length < CHECK_COUNT ? `, ${picked.length} of ${CHECK_COUNT} checks` : ''}`, open ? 'warn' : undefined)
     else if (errors) toast(`${CHECK_NAMES[kind][0]}: ${errors} error${errors > 1 ? 's' : ''}`, 'bad')
   }
+
+  const askChecks = () => openCheckDialog({
+    states: view.stale ? {} : view.states || {},
+    environment: view.design.environment,
+    onRun: environment => {
+      if (environment && JSON.stringify(environment) !== JSON.stringify(view.design.environment)) change(design => { design.environment = environment })
+      stopJob()
+      setTimeout(runCheck)
+    }
+  })
 
   const setKept = (ids, on) => change(design => {
     if (!on) return releaseHand(design, ids)
@@ -2184,6 +2200,7 @@ function createView(host, project, file) {
       render()
     },
     check: () => runCheck(),
+    checks: () => askChecks(),
     mine: () => select([...view.design.tracks, ...view.design.vias].filter(item => item.hand).map(item => item.id)),
     sync: async () => {
       const result = await run(api('/api/circuit/sync', { method: 'POST', body: { project, sch: file } })).catch(() => null)
@@ -2226,6 +2243,7 @@ function createView(host, project, file) {
     if (!type || event.button !== 0 || !view.design) return
     holdTimer = setTimeout(() => {
       held = true
+      addEventListener('pointerup', () => setTimeout(() => { held = false }), { once: true })
       activate(view)
       type()
     }, HOLD_MS)
@@ -2695,7 +2713,7 @@ function createView(host, project, file) {
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return setWidth(stepValue(TRACK_WIDTHS[unit], view.trackWidth, event.shiftKey ? -1 : 1))
     if (key === 'q') return toggleUnit()
-    if (key === 'k') return runCheck()
+    if (key === 'k') return event.shiftKey && kind === 'pcb' ? askChecks() : runCheck()
     if (key === '[' || key === ']') return view.checks ? stepIssue(key === ']' ? 1 : -1) : false
     const tool = KEYS[key]
     if (!TOOLS[kind].some(([id]) => id === tool)) return false

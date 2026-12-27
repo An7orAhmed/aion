@@ -12,7 +12,7 @@ import { tools } from '../apps/engineering/server/index.js'
 
 const PAD = { name: 'pad', pads: [{ num: '1', x: 0, y: 0, w: 1, h: 1, shape: 'rect' }] }
 const CHIP = { name: 'chip', pads: [{ num: '1', x: 0, y: 0, w: 5, h: 5, shape: 'rect' }] }
-const ENV = { temps: [-20, 25, 60], air: 'open' }
+const ENV = { temps: [-20, 25, 60], air: 'open', humidity: 50, coated: true, psd: 0 }
 
 function boardWith(nets, { layers = 4, w = 80, h = 40, pours = ['In1.Cu', 'In2.Cu'], classes = {}, environment = ENV } = {}) {
   const pcb = { ...emptyDesign('pcb'), layers, classes, environment, outline: { x: 0, y: 0, w, h }, defs: { pad: PAD, chip: CHIP }, nets: { GND: [] } }

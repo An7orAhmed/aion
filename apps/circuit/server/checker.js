@@ -26,10 +26,10 @@ function startWorker() {
   return started
 }
 
-const runTask = (task, design) => new Promise((resolve, reject) => {
+const runTask = (task, design, options) => new Promise((resolve, reject) => {
   worker ??= startWorker()
   const id = ++lastId
-  worker.postMessage({ id, task, design })
+  worker.postMessage({ id, task, design, options })
   pending.set(id, { resolve, reject })
 })
 
@@ -42,4 +42,4 @@ export function checkDesign(stamp, design) {
   return issues
 }
 
-export const validateDesign = design => runTask('validate', design)
+export const validateDesign = (design, options) => runTask('validate', design, options)

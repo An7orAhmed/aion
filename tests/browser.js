@@ -81,11 +81,17 @@ export async function startBrowser() {
     await mouse('mouseMoved', to)
     await mouse('mouseReleased', to)
   }
+  const press = async ([x, y], ms) => {
+    const mouse = (kind, buttons) => send('Input.dispatchMouseEvent', { type: kind, x, y, button: 'left', buttons, clickCount: 1 })
+    await mouse('mousePressed', 1)
+    await pause(ms)
+    await mouse('mouseReleased', 0)
+  }
   const stop = () => new Promise(resolve => {
     child.once('exit', resolve)
     child.kill()
   })
   const shot = async () => Buffer.from((await send('Page.captureScreenshot')).data, 'base64')
   const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
-  return { run, go, type, drag, shot, resize, dialogs, stop }
+  return { run, go, type, drag, press, shot, resize, dialogs, stop }
 }

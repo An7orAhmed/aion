@@ -603,8 +603,10 @@
 - [x] `env`, `heat`, `stackup`, `impedance`, `tune`, no KiCad needed
 - [x] Layer dropdown: active layer, show and hide, silkscreen, `tests/pcb-page.test.js`
 - [ ] Compare with a measured board: thermal camera and TDR
-- [ ] Crosstalk, hold time, EMC
-- [ ] Dialog for temperatures and chip heat, today the CLI or the AI sets them
+- [x] Crosstalk, hold time, EMC, vibration, humidity, `tests/pcb-surroundings.test.js`
+- [x] Hold DRC: choose the checks and set the surroundings
+- [x] Layer menu in one row per layer, an app opens with its newest styles after an update
+- [ ] Dialog for chip heat and class limits, today the CLI or the AI sets them
 
 ## Light and dark
 - [x] A switch reaches every open window, popped out windows and presenter pages at once, `tests/theme.test.js`

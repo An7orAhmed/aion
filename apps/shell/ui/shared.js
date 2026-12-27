@@ -297,9 +297,23 @@ export const pages = {}
 
 const loads = new Map()
 
+const freshStyle = old => new Promise(done => {
+  const link = old.cloneNode()
+  link.href = `${old.getAttribute('href').split('?')[0]}?at=${Date.now()}`
+  link.onload = () => {
+    old.remove()
+    done()
+  }
+  link.onerror = () => {
+    link.remove()
+    done()
+  }
+  old.after(link)
+})
+
 export function loadApp({ id, ui }) {
   if (!ui) return Promise.resolve()
-  if (!loads.has(id)) loads.set(id, import(`/apps/${id}/${ui}`).catch(error => {
+  if (!loads.has(id)) loads.set(id, Promise.all($$(`link[rel="stylesheet"][href^="/apps/${id}/"]`).map(freshStyle)).then(() => import(`/apps/${id}/${ui}`)).catch(error => {
     loads.delete(id)
     throw error
   }))

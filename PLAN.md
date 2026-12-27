@@ -422,6 +422,11 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 📡 Impedance | `fieldsolver.js` solves the cross section of a track in 2D, `crosssection.js` reads it from the board: planes, pours beside, pair partner. Checked against textbook formulas and published JLCPCB widths |
 | ⏱️ Timing | `paths.js` follows copper from pad to pad, `signals.js` checks delay, skew and clock budget. `tune.js` adds length |
 | 🌡️ Heat | `heat.js` solves every copper layer with vias, air, height and a closed box. `power.js` adds chips, track current and voltage drop |
+| 🔀 Crosstalk | `crosstalk.js` solves both modes of neighbour tracks with `coupling`, checked against Cohn's exact formula. Unknown edges count as 1 ns and are never a pass |
+| 📶 EMC | `emc.js`: loop field of every clock against class B at 3 m, ground under fast tracks, board edge, ground vias |
+| 📳 Vibration | `vibration.js`: first plate frequency from outline, holes and weights, movement against Steinberg's limit |
+| 💧 Humidity | `humidity.js`: dew point, spacing by voltage from IPC-2221, wet boards from IEC 60664-1 |
+| 🎛️ Choice | Hold DRC or Shift+K: `ui/checkdialog.js`. The choice stays in the browser, `safety.design` always runs all |
 | 🧊 Setups | `environment.temps` on the board, every check runs at each temperature |
 | ✅ Verdict | `validate.js`: `passed`, `failed` or `not checked`. A missing number is never a pass. Used by the DRC button, `design.js validate`, `circuit.validate` and `safety.design` |
 | 👁️ Layers | `ui/layermenu.js`, the active layer is always visible |

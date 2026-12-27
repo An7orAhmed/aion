@@ -76,12 +76,12 @@ export async function saveDesign({ project, file, design, stamp }) {
   return { ...saved, issues: await checkDesign(saved.stamp, design) }
 }
 
-export async function validateBoardFile(project, file, temps) {
+export async function validateBoardFile(project, file, temps, checks) {
   if (!file?.endsWith('.ahpcb')) throw httpError(400, 'Pick a board, .ahpcb')
   const { design } = await readDesign(await designPath(project, file))
   await fillDefs(design)
   if (temps) design.environment = { ...design.environment, temps: temps.split(',').map(Number) }
-  return validateDesign(design).catch(error => {
+  return validateDesign(design, checks ? { checks: checks.split(',') } : {}).catch(error => {
     throw httpError(400, error.message)
   })
 }

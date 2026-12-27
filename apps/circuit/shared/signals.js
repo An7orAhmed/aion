@@ -9,13 +9,13 @@ const SAMPLE = 1
 const PAIR_REACH = 1.5
 const LIGHT_PS = 3.33564
 const HARMLESS = 0.1
-const FAST = /(^|_)(usb|clk|sck|sclk|mclk|ant|rf|eth|rmii|ddr|dqs|mipi|hdmi|lvds|pcie)(_|\d|$)/i
-const LIMITS = ['impedance', 'diff', 'rise', 'skew', 'clock']
+export const FAST = /(^|_)(usb|clk|sck|sclk|mclk|ant|rf|eth|rmii|ddr|dqs|mipi|hdmi|lvds|pcie)(_|\d|$)/i
+export const LIMITS = ['impedance', 'diff', 'rise', 'skew', 'clock']
 const TAIL = /(_?)(DP|DM|P|N|\+|-)$/i
 
-const show = value => Math.round(value * 100) / 100
-const spot = ([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`
-const lengthOf = ({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1])
+export const show = value => Math.round(value * 100) / 100
+export const spot = ([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`
+export const lengthOf = ({ from, to }) => Math.hypot(to[0] - from[0], to[1] - from[1])
 
 export function pairsOf(nets) {
   const groups = new Map()
@@ -27,7 +27,7 @@ export function pairsOf(nets) {
   return { pairs, single: nets.filter(net => !pairs.flat().includes(net)) }
 }
 
-function samplesOf(segments) {
+export function samplesOf(segments) {
   const samples = []
   for (const segment of segments) {
     const length = lengthOf(segment)
@@ -113,37 +113,55 @@ function skewIssue(name, delays, limit, celsius) {
   return { apart, issue: apart > limit ? { level: 'error', text: `Skew ${name}: ${last.net} ${show(last.ps)}ps, ${first.net} ${show(first.ps)}ps, ${show(apart)}ps apart at ${celsius}°C, limit ${limit}ps, run tune`, nets: [first.net, last.net] } : null }
 }
 
-export function checkSignals(pcb, pads, space, temps) {
-  const [impedance, timing, issues, missing] = [[], [], [], []]
+export function signalSpace(pcb, pads, space, temps) {
   const routed = [...new Set((pcb.tracks || []).map(track => track.net).filter(Boolean))]
-  const idsOf = nets => (pcb.tracks || []).filter(track => nets.includes(track.net)).map(track => track.id)
-  const groups = new Map()
+  const [groups, graphs, delays] = [new Map(), new Map(), new Map()]
   for (const net of routed) {
     const rule = classOf(pcb, net)
     if (rule && LIMITS.some(key => rule[key] > 0)) groups.set(rule.name, { rule, nets: [...(groups.get(rule.name)?.nets || []), net] })
   }
-  const graphs = new Map()
-  space.graph = net => {
-    if (!graphs.has(net)) graphs.set(net, netGraph(pcb, net, pads, space.stackup.layers.map(({ name }) => name)))
-    return graphs.get(net)
+  const full = {
+    ...space, routed, temps, groups: [...groups.values()],
+    idsOf: nets => (pcb.tracks || []).filter(track => nets.includes(track.net)).map(track => track.id),
+    graph: net => {
+      if (!graphs.has(net)) graphs.set(net, netGraph(pcb, net, pads, space.stackup.layers.map(({ name }) => name)))
+      return graphs.get(net)
+    },
+    delay: (net, celsius) => {
+      const key = `${celsius} ${net}`
+      if (!delays.has(key)) delays.set(key, delayOf(full, net, celsius))
+      return delays.get(key)
+    }
   }
-  const unlimited = routed.filter(net => FAST.test(net) && !LIMITS.some(key => classOf(pcb, net)?.[key] > 0))
+  return full
+}
+
+const unlimitedFast = (pcb, { routed }, keys) => routed.filter(net => FAST.test(net) && !keys.some(key => classOf(pcb, net)?.[key] > 0))
+
+export function checkImpedance(pcb, space) {
+  const [impedance, issues, missing] = [[], [], []]
+  const unlimited = unlimitedFast(pcb, space, LIMITS)
   if (unlimited.length) missing.push(`Fast nets without a limit: ${unlimited.join(' ')}. Set --impedance, --diff, --rise, --skew or --clock on their class`)
-  const hot = Math.max(...temps)
-  for (const { rule, nets } of groups.values()) {
-    const { pairs, single } = pairsOf(nets)
+  const add = found => found && impedance.push(found.row) && issues.push(...found.issues)
+  for (const { rule, nets } of space.groups) {
     if (rule.diff > 0) {
+      const { pairs, single } = pairsOf(nets)
       if (single.length) missing.push(`No partner for the pair of ${single.join(' ')}`)
-      for (const [one, other] of pairs) for (const [net, partner] of [[one, other], [other, one]]) {
-        const found = impedanceOf(space, net, rule, space.graph(partner).segments, temps)
-        if (found) impedance.push(found.row) && issues.push(...found.issues)
-      }
+      for (const [one, other] of pairs) for (const [net, partner] of [[one, other], [other, one]]) add(impedanceOf(space, net, rule, space.graph(partner).segments, space.temps))
     }
-    if (rule.impedance > 0) for (const net of nets) {
-      const found = impedanceOf(space, net, rule, null, temps)
-      if (found) impedance.push(found.row) && issues.push(...found.issues)
-    }
-    const setups = temps.map(celsius => ({ celsius, delays: nets.map(net => delayOf(space, net, celsius)) }))
+    if (rule.impedance > 0) for (const net of nets) add(impedanceOf(space, net, rule, null, space.temps))
+  }
+  if (space.stackup.source === 'guess' && impedance.length) missing.push('Impedance needs the real stackup of the fab. Use stackup <pcb>')
+  return { rows: impedance, issues, missing }
+}
+
+export function checkTiming(pcb, space) {
+  const [timing, issues, missing] = [[], [], []]
+  const { temps, idsOf } = space
+  const hot = Math.max(...temps)
+  for (const { rule, nets } of space.groups) {
+    const { pairs } = pairsOf(nets)
+    const setups = temps.map(celsius => ({ celsius, delays: nets.map(net => space.delay(net, celsius)) }))
     const { delays } = setups.find(({ celsius }) => celsius === hot)
     const open = delays.filter(({ isOpen }) => isOpen).map(({ net }) => net)
     if (open.length) missing.push(`Path of ${open.join(' ')} is not all tracks, its delay is not complete`)
@@ -166,5 +184,35 @@ export function checkSignals(pcb, pads, space, temps) {
     timing.push({ class: rule.name, clock: `${rule.clock}MHz`, slowest: slowest.net, 'margin ps': show(margin) })
     if (margin < period * 0.1) issues.push({ level: margin < 0 ? 'error' : 'warn', text: `Timing ${rule.name}: ${show(margin)}ps left of ${show(period)}ps at ${hot}°C, ${slowest.net} is the slowest`, ids: idsOf([slowest.net]) })
   }
-  return { impedance, timing, issues, missing }
+  return { rows: timing, issues, missing }
+}
+
+const CLOCK_NET = /(^|_)(\w*clk|sck|sclk|scl|clock)\w*$/i
+const HOLD_SPARE = 100
+export const clocksOf = nets => nets.filter(net => CLOCK_NET.test(net))
+
+export function checkHold(pcb, space) {
+  const [rows, issues, missing] = [[], [], []]
+  for (const { rule, nets } of space.groups) {
+    if (!(rule.clock > 0)) continue
+    if (!Number.isFinite(rule.hold) || !Number.isFinite(rule['output-min'])) {
+      missing.push(`Class ${rule.name} has a clock but no --hold and --output-min in ns from the datasheet`)
+      continue
+    }
+    const clocks = clocksOf(nets)
+    const setups = space.temps.map(celsius => {
+      const known = list => list.map(net => space.delay(net, celsius)).filter(({ ps }) => ps !== undefined).sort((a, b) => a.ps - b.ps)
+      const data = known(nets.filter(net => !clocks.includes(net)))
+      const late = known(clocks.length ? clocks : nets).at(-1)
+      return data.length && late ? { celsius, data: data[0], late, margin: (rule['output-min'] - rule.hold) * 1000 + data[0].ps - late.ps } : null
+    }).filter(Boolean)
+    if (!setups.length) {
+      missing.push(`Hold time ${rule.name} needs a clock track and a data track in the class`)
+      continue
+    }
+    const { celsius, data, late, margin } = setups.reduce((bad, setup) => setup.margin < bad.margin ? setup : bad)
+    rows.push({ class: rule.name, data: data.net, clock: late.net, 'margin ps': Object.fromEntries(setups.map(setup => [`${setup.celsius}°C`, show(setup.margin)])) })
+    if (margin < HOLD_SPARE) issues.push({ level: margin < 0 ? 'error' : 'warn', text: `Hold ${rule.name}: ${show(margin)}ps left at ${celsius}°C, ${data.net} arrives too early after ${late.net}, make ${data.net} longer or ${late.net} shorter`, ids: space.idsOf([data.net, late.net]) })
+  }
+  return { rows, issues, missing }
 }

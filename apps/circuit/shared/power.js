@@ -1,6 +1,7 @@
 import { AIR, ENVIRONMENT, boardHeat, copperOhms, trackRise, viaOhms } from './heat.js'
 import { classOf, isGround, isPower } from './netclass.js'
 import { longestPath, netGraph } from './paths.js'
+import { MOUNTS } from './vibration.js'
 
 const CHIP = /^(U|IC|Q|VR|MOD|M)\d/i
 const BOARD_LIMIT = 130
@@ -20,11 +21,15 @@ export function environmentOf(pcb) {
   return { ...own, temps: [...new Set(own.temps)].sort((a, b) => a - b), isSet: Boolean(pcb.environment) }
 }
 
-export function environmentProblem({ temps, air, altitude, wind }) {
+export function environmentProblem({ temps, air, altitude, wind, humidity, psd, sine, mount }) {
   if (!Array.isArray(temps) || !temps.length || temps.length > 8 || !temps.every(value => Number.isFinite(value) && value >= -60 && value <= 150)) return 'Give 1 to 8 temperatures from -60 to 150, like -20,25,60'
   if (!AIR.includes(air)) return `Air is ${AIR.join(', ')}`
   if (!(altitude >= 0 && altitude <= 9000)) return 'Altitude is 0 to 9000 m'
   if (!(wind > 0 && wind <= 20)) return 'Wind is above 0 to 20 m/s'
+  if (humidity !== undefined && !(humidity >= 0 && humidity <= 100)) return 'Humidity is 0 to 100 %'
+  if (psd !== undefined && !(psd >= 0 && psd <= 10)) return 'Random vibration is 0 to 10 g²/Hz'
+  if (sine !== undefined && !(sine >= 0 && sine <= 100)) return 'Sine vibration is 0 to 100 g'
+  if (mount !== undefined && !MOUNTS.includes(mount)) return `Mount is ${MOUNTS.join(', ')}`
   return ''
 }
 
@@ -96,7 +101,7 @@ export function checkPower(pcb, pads, { stackup, pours }, environment) {
   }
   return {
     issues, missing,
-    heat: setups.map(({ celsius, heat, parts, rails: list }) => ({
+    rows: setups.map(({ celsius, heat, parts, rails: list }) => ({
       air: celsius, ...(environment.air === 'sealed' && { 'inside box': show(heat.ambient) }), watts: Math.round(heat.power * 1000) / 1000, board: show(heat.max), at: heat.at.map(show),
       parts: Object.fromEntries(parts.map(part => [part.ref, show(part.chip)])),
       rails: Object.fromEntries(list.map(({ net, worst, volts }) => [net, { ...(worst && { rise: show(worst.rise) }), ...(volts !== null && { mV: Math.round(volts * 1e4) / 10 }) }]))

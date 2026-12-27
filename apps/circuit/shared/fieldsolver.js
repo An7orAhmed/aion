@@ -4,6 +4,7 @@ const GROWTH = 1.3
 const BOX = 12
 const MAX_ROUNDS = 1500
 const TOLERANCE = 1e-7
+const ROUGH = 1e-4
 const FIXED = 0.97
 const EDGE = 2e-6
 
@@ -35,18 +36,18 @@ function axis(marks, fine, farStep) {
   return Float64Array.from(lines)
 }
 
-function geometryOf({ width, copper, below, above, left, right, pair, mask }) {
+function geometryOf({ width, copper, below, above, left, right, pair, guard, isEven, isRough, mask }) {
   const base = below.h
   const top = base + copper
-  const traces = pair ? [[-pair / 2 - width, -pair / 2, 0.5], [pair / 2, pair / 2 + width, -0.5]] : [[-width / 2, width / 2, 1]]
+  const traces = pair ? [[-pair / 2 - width, -pair / 2, 0.5], [pair / 2, pair / 2 + width, isEven ? 0.5 : -0.5]] : [[-width / 2, width / 2, 1]]
   const [first, last] = [traces[0][0], traces.at(-1)[1]]
   const reach = BOX * Math.max(width, copper, below.plane ? below.h : 0, above?.plane ? above.h : 0, left || 0, right || 0, pair || 0, below.plane || above?.plane ? 0 : below.h)
   const cover = above ? null : mask
   const yLow = below.plane ? 0 : -reach
   const yHigh = above ? top + above.h + (above.plane ? 0 : reach) : top + reach
-  const grounds = [...(left ? [[first - left - reach, first - left]] : []), ...(right ? [[last + right, last + right + reach]] : [])]
+  const grounds = [...(left ? [[first - left - reach, first - left]] : []), ...(right ? [[last + right, last + right + reach]] : []), ...(pair && guard && guard * 2 < pair ? [[guard - pair / 2, pair / 2 - guard]] : [])]
   const [xLow, xHigh] = [first - (left || 0) - reach, last + (right || 0) + reach]
-  const fine = Math.min(copper / 4, width / 16, below.h / 12, ...[left, right, pair].filter(Boolean).map(gap => gap / 10), ...(above ? [above.h / 12] : []))
+  const fine = (isRough ? 2 : 1) * Math.min(copper / 4, width / 16, below.h / 12, ...[left, right, pair, guard].filter(Boolean).map(gap => gap / 10), ...(above ? [above.h / 12] : []))
   const xs = axis([xLow, xHigh, ...traces.flatMap(([a, b]) => cover ? [a - cover.t, a, b, b + cover.t] : [a, b]), ...grounds.flatMap(([a, b]) => [a, b]).filter(x => x > xLow && x < xHigh)], fine, { low: Infinity, high: Infinity })
   const ys = axis([yLow, ...(below.plane ? [] : [0]), base, ...(cover ? [base + cover.t, top + cover.t] : []), top, ...(above ? [top + above.h] : []), yHigh], fine, { low: below.plane ? fine * 2 : Infinity, high: above?.plane ? fine * 2 : Infinity })
   const material = (x, y) => {
@@ -65,7 +66,7 @@ function geometryOf({ width, copper, below, above, left, right, pair, mask }) {
   return { xs, ys, material, conductor }
 }
 
-function capacitance({ xs, ys, material, conductor }, isAir) {
+function capacitance({ xs, ys, material, conductor }, isAir, tolerance) {
   const [cols, rows] = [xs.length, ys.length]
   const total = cols * rows
   const [east, north, diagonal, volts, free] = [new Float64Array(total), new Float64Array(total), new Float64Array(total), new Float64Array(total), new Uint8Array(total)]
@@ -117,7 +118,7 @@ function capacitance({ xs, ys, material, conductor }, isAir) {
   precondition()
   step.set(smooth)
   let power = dot(residual, smooth)
-  const goal = power * TOLERANCE ** 2
+  const goal = power * tolerance ** 2
   let round = 0
   while (power > goal && power > 0) {
     if (++round > MAX_ROUNDS) throw new Error('The field solver did not settle')
@@ -149,7 +150,7 @@ export function solveLine(line) {
   if (known) return known
   if (!(line.width > 0 && line.copper > 0 && line.below?.h > 0)) throw new Error('A line needs width, copper and height')
   const geometry = geometryOf(line)
-  const [filled, air] = [capacitance(geometry, false), capacitance(geometry, true)]
+  const [filled, air] = [false, true].map(isAir => capacitance(geometry, isAir, line.isRough ? ROUGH : TOLERANCE))
   const er = filled / air
   const result = { ohms: 1 / (LIGHT * Math.sqrt(filled * air)), er, psPerMm: Math.sqrt(er) / LIGHT * 1e9 }
   if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value)
@@ -165,4 +166,10 @@ export function widthFor(ohms, line, [low, high] = [0.05, 8]) {
     else high = middle
   }
   return (low + high) / 2
+}
+
+export function coupling(line) {
+  const [odd, even] = [solveLine(line), solveLine({ ...line, isEven: true })]
+  const [oddOhms, evenOhms] = [odd.ohms / 2, even.ohms / 2]
+  return { odd: oddOhms, even: evenOhms, near: (evenOhms - oddOhms) / (evenOhms + oddOhms) / 2, farPs: even.psPerMm - odd.psPerMm, psPerMm: (even.psPerMm + odd.psPerMm) / 2 }
 }

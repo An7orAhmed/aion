@@ -7,7 +7,7 @@ import { searchLcsc, bestLcsc, lcscOffers } from './lcsc.js'
 export function routes(route) {
   route('GET', '/api/circuit/files', ({ query }) => designList(query.get('project')))
   route('GET', '/api/circuit/design', ({ query }) => openDesign(query.get('project'), query.get('file'), query.get('stamp')))
-  route('GET', '/api/circuit/validate', ({ query }) => validateBoardFile(query.get('project'), query.get('file'), query.get('temps')))
+  route('GET', '/api/circuit/validate', ({ query }) => validateBoardFile(query.get('project'), query.get('file'), query.get('temps'), query.get('checks')))
   route('PUT', '/api/circuit/design', ({ body }) => saveDesign(body))
   route('GET', '/api/circuit/versions', ({ query }) => versionList(query.get('project')))
   route('POST', '/api/circuit/versions', ({ body }) => duplicateVersion(body))

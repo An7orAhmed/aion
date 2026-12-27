@@ -17,7 +17,7 @@ export function openLayerMenu(anchor, { layers, state, tone, onPick, onToggle, o
     const isCopper = name !== SILK
     return `<div class="cv-layer ${isShown ? '' : 'off'}">
       <button type="button" class="ctx-item ${name === active ? 'on' : ''}" data-pick="${esc(name)}" ${isCopper ? `aria-pressed="${name === active}" title="Work on ${esc(name)}"` : 'tabindex="-1" title="Names and part outlines"'}><i class="cv-layer-dot ${isCopper ? tone(name) : 'silk'}"></i><span>${esc(name)}</span></button>
-      <button type="button" class="ctx-item cv-layer-eye" data-eye="${esc(name)}" aria-pressed="${isShown}" ${name === active ? 'disabled' : ''} title="${name === active ? 'The active layer stays visible' : isShown ? 'Hide' : 'Show'}" aria-label="Show ${esc(name)}">${icon('eye')}</button></div>`
+      <button type="button" class="ctx-item cv-layer-eye" data-eye="${esc(name)}" aria-pressed="${isShown}" ${name === active ? 'disabled' : ''} title="${name === active ? 'The active layer stays visible' : isShown ? 'Hide' : 'Show'}" aria-label="Show ${esc(name)}">${icon(isShown ? 'eye' : 'eyeOff')}</button></div>`
   }
   const draw = () => {
     const now = state()
