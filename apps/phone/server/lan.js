@@ -18,7 +18,7 @@ const RETRY_MS = 5000
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 const FILES = new Map([
   ['/', 'phone/ui/mobile/index.html'],
-  ...['phone/ui/mobile/app.js', 'phone/ui/mobile/text.js', 'phone/ui/mobile/mobile.css', 'shell/ui/icons.js', 'shell/ui/brands.js', 'shell/ui/favicon.svg', 'ai-agents/shared/companion.js', 'ai-agents/shared/face.js'].map(file => [`/apps/${file}`, file])
+  ...['phone/ui/mobile/app.js', 'phone/ui/mobile/text.js', 'phone/ui/mobile/mobile.css', 'shell/ui/icons.js', 'shell/ui/brands.js', 'shell/ui/favicon.svg', 'ai-agents/shared/companion.js', 'ai-agents/shared/limits.js', 'ai-agents/shared/face.js'].map(file => [`/apps/${file}`, file])
 ])
 const HEADERS = {
   'cache-control': 'no-store',

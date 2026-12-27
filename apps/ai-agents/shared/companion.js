@@ -1,7 +1,10 @@
+import { lowLimits } from './limits.js'
+
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
 const REPEAT_MS = 4 * HOUR
 const BREAK_MS = 2 * HOUR
+const REMIND_MS = HOUR
 const MANY_CHANGES = 10
 const LOW_BATTERY = 0.2
 const LOW_DISK = 0.08
@@ -56,6 +59,17 @@ function systemNews(system) {
   return news
 }
 
+const limitNews = (runs, quotas, now) => lowLimits(runs, quotas, now).map(item => ({ ...item, icon: 'gauge', mood: 'worried' }))
+
+function planNews(plans, now) {
+  const broken = plans.filter(({ state }) => state === false)
+  const soon = plans.filter(({ kind, next }) => kind === 'reminder' && next > now && next - now <= REMIND_MS).sort((a, b) => a.next - b.next)
+  return [
+    ...broken.map(({ id, title }) => ({ key: `plan:${id}`, icon: 'alert', mood: 'worried', text: `“${clip(title)}” has a problem` })),
+    ...soon.map(({ id, title, next }) => ({ key: `remind:${id}:${next}`, icon: 'clock', mood: 'calm', text: `In ${Math.ceil((next - now) / MIN)} min: ${clip(title)}` }))
+  ]
+}
+
 function restNews(now, sessionStart) {
   if (new Date(now).getHours() < 5) return [{ key: 'late', icon: 'moon', mood: 'sleepy', text: 'It is late. Rest soon?' }]
   if (now - sessionStart >= BREAK_MS) return [{ key: 'break', icon: 'coffee', mood: 'calm', text: `${count(Math.floor((now - sessionStart) / HOUR), 'hour')} in. Short break?` }]
@@ -72,10 +86,12 @@ function gitNews(projects) {
   return news
 }
 
-export function newsOf({ now, runs, projects, system, since, sessionStart }) {
+export function newsOf({ now, runs, projects, system, since, sessionStart, quotas = {}, plans = [] }) {
   return [
     ...runs.filter(run => run.asks?.length).map(askNews),
     ...runs.filter(run => run.status === 'failed' && run.endedAt >= since).map(failNews),
+    ...planNews(plans, now),
+    ...limitNews(runs, quotas, now),
     ...systemNews(system),
     ...workNews(runs.filter(run => isActive(run) && !run.asks?.length), now),
     ...restNews(now, sessionStart),

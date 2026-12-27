@@ -73,3 +73,38 @@ test('the face follows what matters most', () => {
   assert.equal(face({ isIdle: true }), 'sleepy')
   assert.equal(face({ online: false, runs: [run()] }), 'offline')
 })
+
+const limits = (remaining, resetAt = at(16)) => ({ claude: { buckets: [{ window: '5h', remaining, resetAt }, { window: 'weekly', remaining: 60, resetAt: at(14) + 90 * HOUR }] } })
+const limitNews = part => newsOf(world({ runs: [run({ agent: 'claude', status: 'done' })], ...part }))
+
+test('a low AI limit is told, and again when it is used up', () => {
+  const [low] = limitNews({ quotas: limits(8) })
+  assert.deepEqual([low.key, low.text], ['limit:claude:5h:low', 'Claude has 8% left, back at 16:00'])
+  assert.deepEqual(limitNews({ quotas: limits(0) }).map(({ key, text }) => [key, text]), [['limit:claude:5h:out', 'Claude limit is used up, back at 16:00']])
+  assert.match(limitNews({ quotas: limits(0, at(14) + 50 * HOUR) })[0].text, /back on Wednesday$/)
+})
+
+test('a limit that is fine, reset, unknown or of an AI not in use stays silent', () => {
+  for (const quotas of [limits(11), limits(0, at(13)), limits(null), { claude: null }, {}]) assert.deepEqual(limitNews({ quotas }), [])
+  assert.deepEqual(newsOf(world({ quotas: limits(0) })), [])
+  assert.deepEqual(limitNews({ quotas: limits(0), runs: [run({ agent: 'claude', status: 'done', createdAt: at(14) - 8 * 24 * HOUR })] }), [])
+})
+
+test('Antigravity counts only the limit of the model in use', () => {
+  const quotas = { antigravity: { groups: [{ match: 'gemini', buckets: [{ window: 'weekly', remaining: 90 }] }, { match: '3p', buckets: [{ window: 'weekly', remaining: 0 }] }] } }
+  const told = model => newsOf(world({ quotas, runs: [run({ agent: 'antigravity', status: 'done', model })] })).length
+  assert.deepEqual([told('gemini-pro'), told('claude-sonnet')], [0, 1])
+})
+
+test('a planned check with a problem and a close reminder are told', () => {
+  const plans = [
+    { id: 's1', kind: 'tool', title: 'network.site example.com', state: false, next: at(15) },
+    { id: 's2', kind: 'tool', title: 'network.site good.com', state: true, next: at(15) },
+    { id: 's3', kind: 'reminder', title: 'Call the PCB shop', state: null, next: at(14) + 20 * MIN },
+    { id: 's4', kind: 'reminder', title: 'Tomorrow', state: null, next: at(14) + 20 * HOUR }
+  ]
+  assert.deepEqual(newsOf(world({ plans })).map(({ key, text }) => [key, text]), [
+    ['plan:s1', '“network.site example.com” has a problem'],
+    [`remind:s3:${at(14) + 20 * MIN}`, 'In 20 min: Call the PCB shop']
+  ])
+})

@@ -24,6 +24,8 @@ const clip = (value, size) => {
   return text.length > size ? `${text.slice(0, size)}…` : text
 }
 
+const nameOf = (tool, input) => `${tool} ${clip(Object.values(input)[0] ?? '', 60)}`.trim()
+
 export function createSchedule({ file, now = Date.now, tell, runTool, checkTool }) {
   const store = createStore(file)
   let ticking = null
@@ -92,7 +94,7 @@ export function createSchedule({ file, now = Date.now, tell, runTool, checkTool 
       saved.runs = [{ at, ok, text }, ...saved.runs].slice(0, KEEP_RUNS)
       return old
     })
-    const name = `${item.tool} ${clip(Object.values(item.input)[0] ?? '', 60)}`.trim()
+    const name = nameOf(item.tool, item.input)
     if (ok === false && before !== false) await tell({ key: `schedule:${item.id}:${at}`, kind: 'bad', title: `${name}: problem`, body: text })
     if (ok === true && before === false) await tell({ key: `schedule:${item.id}:${at}`, kind: 'ok', title: `${name}: good again`, body: item.tool })
     if (ok === true && !item.repeat) await tell({ key: `schedule:${item.id}:${at}`, kind: 'ok', title: `${name}: done`, body: text })
@@ -105,6 +107,7 @@ export function createSchedule({ file, now = Date.now, tell, runTool, checkTool 
 
   const find = (list, id) => list.find(item => item.id === id) || (() => { throw httpError(404, `No schedule ${id}`) })()
   const list = async () => (await store.load()).map(({ id, kind, text, tool: name, input, next, every, state }) => ({ id, what: kind === 'reminder' ? text : `${name} ${clip(input, 120)}`, next: next ? local(next) : 'done', ...(every ? { every } : {}), ...(state === null ? {} : { state: state ? 'good' : 'problem' }) }))
+  const brief = async () => (await store.load()).filter(({ next }) => next).map(({ id, kind, text, tool: name, input, next, state }) => ({ id, kind, title: text || nameOf(name, input), next, state }))
   const results = async ({ id }) => {
     const { good, bad, runs } = find(await store.load(), id)
     return { id, good: good + bad ? `${Math.round(good / (good + bad) * 1000) / 10} %` : 'no result yet', count: good + bad, runs: runs.map(run => ({ ...run, at: local(run.at) })) }
@@ -113,5 +116,5 @@ export function createSchedule({ file, now = Date.now, tell, runTool, checkTool 
     items.splice(items.indexOf(find(items, id)), 1)
     return { removed: id }
   })
-  return { remind, tool, tick, list, results, remove }
+  return { remind, tool, tick, list, brief, results, remove }
 }

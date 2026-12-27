@@ -404,10 +404,18 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | ⬆️ Upload | `send.js` sends 8 MB parts and asks YouTube where it stopped. `uploads.js` keeps the list, a restart makes it paused |
 | 🧪 Test | `tests/fake-google.js` stands in for Google and is stricter than a mock: it checks PKCE, positions and sizes |
 
+## Phase 32: fresh chats and more news
+
+| Area | How |
+|---|---|
+| 🍃 Fresh start | `handoff.js`: `shortHandoff` takes the first request, files changed and latest messages from the run log, `fullHandoff` serves a change of AI and edited messages. `/fresh` drops the session, the summary goes with the next message |
+| 🔋 AI limits | `shared/limits.js` finds the tightest limit per AI used in the last 7 days, told at 10% and at 0 |
+| ⏰ Plans | `GET /api/schedule/brief` gives title, time and state to the bubble. Quotas and plans are read every 5 minutes at most, only while the user is there |
+| 📱 Phone | Files the phone page imports must stand in `FILES` of `apps/phone/server/lan.js` |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 25 Safe work, part two | Chat limits with a short handoff. Done: `runcheck.js` checks after a run that changed files, one at a time, `overBudget` stops new messages |
-| 32 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 33 Small models | Step runner, score per model on own test tasks, model pick by task |
 | 34 More apps | Schedule page, deploy, Keychain vault |

@@ -5,6 +5,7 @@ import { subscribe, getRunMeta, ACTIVE, markRead } from '../../shell/ui/live.js'
 import { md } from '../../shell/ui/md.js'
 import { askPrompt } from '../../shell/ui/editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
+import { limitBuckets } from '../shared/limits.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
 import { bindSlashCommands } from './slash.js'
 import { dockWinBtns, syncPopupBtns, focusWindowByKey, renderTaskbar, updateWindowMeta } from '../../shell/ui/dockwin.js'
@@ -86,20 +87,9 @@ function resetIn(ts) {
   return `resets in ${Math.floor(h / 24)}d ${h % 24}h`
 }
 
-function quotaBuckets(agent, model, data) {
-  if (!data) return { buckets: [], group: '' }
-  if (agent === 'antigravity') {
-    const groups = data.groups || []
-    const want = /claude|gpt|o[134]/i.test(model || '') ? '3p' : 'gemini'
-    const g = groups.find(x => x.match === want) || groups[0]
-    return { buckets: g?.buckets || [], group: g?.name || '' }
-  }
-  return { buckets: data.buckets || [], group: '' }
-}
-
 function usageStripInner(agent, model) {
   const has = quotaCache.has(agent)
-  const { buckets, group } = quotaBuckets(agent, model, quotaCache.get(agent))
+  const { buckets, group } = limitBuckets(agent, model, quotaCache.get(agent))
   const refreshBtn = `<button type="button" class="ru-ref" data-act="quotaRefresh" data-agent="${esc(agent)}" title="Refresh ${esc(agentName(agent))} limits">${icon('refresh')}</button>`
   if (!has) return `<span class="ru-empty">Limits…</span>${refreshBtn}`
   if (!buckets.length) {
@@ -365,15 +355,19 @@ function cacheChip(r) {
 }
 
 const BIG_CHAT = 200000
+const COLD_CHAT = 50000
 const compactBtn = (c, id) => id && c.tokens >= BIG_CHAT ? `<button type="button" class="btn sm" data-act="runCompact" data-id="${id}" title="Summarize the chat so each reply re-reads less">${icon('layers')}Compact</button>` : ''
 
-function cacheWarn(c, id) {
+const freshBtn = (c, id) => id && (c.tokens >= BIG_CHAT || (cacheLeft(c) <= 0 && c.tokens >= COLD_CHAT)) ? `<button type="button" class="btn sm" data-act="runFresh" data-id="${id}" title="New session with a short summary, costs nothing">${icon('leaf')}Fresh start</button>` : ''
+const sizeBtns = (c, id) => `${freshBtn(c, id)}${compactBtn(c, id)}`
+
+export function cacheWarn(c, id) {
   if (!c) return ''
   const left = cacheLeft(c)
   const big = c.tokens >= BIG_CHAT
-  if (left > 60000 || (left > 0 && keptTill(c))) return big ? `${icon('layers')}<span>Big chat · <b>${fmt(c.tokens)}</b> re-read each reply</span>${compactBtn(c, id)}` : ''
-  if (left > 0) return `${icon('timer')}<span>Cache expires in <b>${clock(left)}</b>, reply now to keep it warm</span>${compactBtn(c, id)}`
-  return `${icon('alert')}<span>Cache expired · next reply burns <b>${burnText(c)}</b>${c.warm != null ? ` <span class="muted">(warm ${usd(c.warm)})</span>` : ''}</span>${compactBtn(c, id)}`
+  if (left > 60000 || (left > 0 && keptTill(c))) return big ? `${icon('layers')}<span>Big chat · <b>${fmt(c.tokens)}</b> re-read each reply</span>${sizeBtns(c, id)}` : ''
+  if (left > 0) return `${icon('timer')}<span>Cache expires in <b>${clock(left)}</b>, reply now to keep it warm</span>${sizeBtns(c, id)}`
+  return `${icon('alert')}<span>Cache expired · next reply burns <b>${burnText(c)}</b>${c.warm != null ? ` <span class="muted">(warm ${usd(c.warm)})</span>` : ''}</span>${sizeBtns(c, id)}`
 }
 
 const cacheWarnHtml = r => `<div class="cache-warn" data-cachewarn="${r.id}">${cacheWarn(cacheOf(r), r.id)}</div>`
@@ -731,6 +725,7 @@ on('msgEdit', el => {
   ta.setSelectionRange(ta.value.length, ta.value.length)
 })
 on('runCompact', el => run(api(`/api/runs/${el.dataset.id}/reply`, { method: 'POST', body: { text: '/compact' } }), 'Compacting'))
+on('runFresh', el => run(api(`/api/runs/${el.dataset.id}/reply`, { method: 'POST', body: { text: '/fresh' } }), 'Fresh start ready'))
 on('runUndo', el => run(api('/api/tools/safety.undo', { method: 'POST', body: { input: { project: el.dataset.project, point: el.dataset.point }, by: 'you' } })))
 on('runStop', el => run(api(`/api/runs/${el.dataset.id}/stop`, { method: 'POST' }), 'Stopping'))
 on('runDelete', async el => {

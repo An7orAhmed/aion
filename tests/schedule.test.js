@@ -86,3 +86,15 @@ test('limits compare numbers, bad input is refused', async () => {
   await assert.rejects(schedule.tool({ tool: 'network.site', input: {} }), /"at" or "every"/)
   await assert.rejects(schedule.remind({ text: ' ', at: '9:00' }), /text/)
 })
+test('the brief names plans for the bubble with their time and state', async () => {
+  const { clock, schedule } = setup('brief', [{ result: { up: false } }])
+  await schedule.remind({ text: 'Call the shop', at: 'in 40 minutes' })
+  await schedule.tool({ tool: 'network.site', input: { url: 'example.com' }, every: '10 minutes', expect: { up: true } })
+  await schedule.tool({ tool: 'network.site', input: { url: 'once.com' }, at: 'in 5 minutes' })
+  clock.now += 11 * MIN
+  await schedule.tick()
+  assert.deepEqual((await schedule.brief()).map(({ id, ...item }) => item), [
+    { kind: 'reminder', title: 'Call the shop', next: now + 40 * MIN, state: null },
+    { kind: 'tool', title: 'network.site example.com', next: now + 20 * MIN, state: false }
+  ])
+})

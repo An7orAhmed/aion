@@ -578,7 +578,7 @@
 - [x] Check after every AI run that changed files, without the agent, switch in Settings. Only for runs that may start commands by themselves
 - [ ] Try the check on real Flutter, Rust, Go, Python and PlatformIO projects
 - [x] Budget stop: no new messages above the limit, switch in Budgets
-- [ ] Chat limits with a short handoff
+- [x] Chat limits with a short handoff: Fresh start button and `/fresh`, 8000 characters at most, no AI cost
 
 ## Voice with emotion and video maker
 - [x] `studio.voice`: tones, exact pauses, voices, Bangla and English lines, times of every line
@@ -601,7 +601,7 @@
 - [x] Face with moods, eyes follow the mouse, sleeps when nobody is there
 - [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours
 - [x] Small talk answered in the page, switch for updates
-- [ ] News from Schedule and AI limits
+- [x] News from Schedule and AI limits: limit at 10% or less, planned check with a problem, reminder within the hour
 
 ## Phone
 - [x] `http://aion.local` in the same Wi-Fi, pairing with QR or code, remove a phone in Settings

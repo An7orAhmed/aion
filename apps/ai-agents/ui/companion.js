@@ -1,8 +1,9 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc } from '../../shell/ui/core.js'
+import { $, api, esc } from '../../shell/ui/core.js'
 import { handlers } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getSystem, ACTIVE } from '../../shell/ui/live.js'
 import { awayNews, eventNews, greeting, isFresh, moodOf, newsOf, nextNews, smallTalk } from '../shared/companion.js'
+import { runsInUse } from '../shared/limits.js'
 import { MOUTHS } from '../shared/face.js'
 import { openRunDrawer } from './runs.js'
 
@@ -14,6 +15,7 @@ const CHAT_GAP_MS = 12 * 60 * 1000
 const HELLO_WAIT_MS = 1200
 const SHOW_MS = 9000
 const ASK_SHOW_MS = 30000
+const OUTSIDE_MS = 5 * 60 * 1000
 const REACT_MS = 6000
 const KEEP_SAID_MS = 24 * 60 * 60 * 1000
 const LOOK_PX = 3
@@ -40,6 +42,8 @@ let helloTimer = 0
 let lookFrame = 0
 let shown = null
 let rows = []
+let outsideAt = 0
+const outside = { quotas: {}, plans: [] }
 
 function save() {
   const now = Date.now()
@@ -53,7 +57,7 @@ const isHere = () => Boolean(root?.isConnected) && !document.hidden
 const isOpen = () => root.classList.contains('open')
 const endSentence = text => /[?!]$/.test(text) ? text : `${text}.`
 const turn = () => Math.floor(Date.now() / 60000)
-const world = (since = memory.sessionStart) => ({ now: Date.now(), runs: allRuns(), projects: getProjects(), system: getSystem(), since, sessionStart: memory.sessionStart })
+const world = (since = memory.sessionStart) => ({ now: Date.now(), runs: allRuns(), projects: getProjects(), system: getSystem(), since, sessionStart: memory.sessionStart, ...outside })
 const mood = () => moodOf({ online, runs: allRuns(), isIdle: Date.now() - lastMove > IDLE_MS })
 
 export const companionHtml = () => `<div class="ch-bubble" role="status" aria-live="polite" hidden></div>`
@@ -118,6 +122,23 @@ function act(item) {
   return handlers.chatHeadOpen?.({ dataset: {} })
 }
 
+async function loadQuota(agent) {
+  const data = await api(`/api/quotas?agent=${agent}`).catch(() => null)
+  if (data) outside.quotas[agent] = data[agent]
+}
+
+async function loadPlans() {
+  outside.plans = await api('/api/schedule/brief').catch(() => outside.plans)
+}
+
+function loadOutside() {
+  const now = Date.now()
+  if (now - outsideAt < OUTSIDE_MS) return
+  outsideAt = now
+  loadPlans()
+  for (const { agent } of runsInUse(allRuns(), now)) loadQuota(agent)
+}
+
 function arrive() {
   if (!isHere()) return
   const now = Date.now()
@@ -138,6 +159,7 @@ function arrive() {
 
 function arriveSoon() {
   clearTimeout(helloTimer)
+  if (isHere()) loadOutside()
   helloTimer = setTimeout(arrive, HELLO_WAIT_MS)
 }
 
@@ -146,6 +168,7 @@ function beat() {
   paintFace()
   const now = Date.now()
   if (now - lastMove > IDLE_MS) return
+  loadOutside()
   if (now - memory.lastSeen >= AWAY_MS) return arrive()
   memory.lastSeen = now
   save()
@@ -259,6 +282,8 @@ subscribe('run.delete', ({ id }) => {
   known.delete(id)
   paintFace()
 })
+subscribe('schedule', loadPlans)
+subscribe('changed', ({ topic, agent }) => topic === 'quotas' && agent in outside.quotas && loadQuota(agent))
 subscribe('connection', message => {
   online = message.online
   paintFace()

@@ -57,6 +57,16 @@ test('AION bubble in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missi
     assert.deepEqual(await (await fetch(`${aion.url}/api/runs`)).json(), [])
     assert.equal(await isOpen(), true)
   })
+  await t.test('knows a reminder', async () => {
+    await fetch(`${aion.url}/api/schedule/remind`, { method: 'POST', headers: { 'x-aion': '1', 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Call the PCB shop', at: 'in 20 minutes' }) })
+    await reload()
+    await until(() => page.run('return Boolean(document.querySelector(".ch-fab"))'), 'the bubble')
+    await page.run('document.querySelector(".ch-fab").click()')
+    await until(async () => {
+      await ask("what's going on?")
+      return /Call the PCB shop/.test(await text('.ch-talk'))
+    }, 'the reminder in the bubble')
+  })
   await t.test('stays quiet when updates are off, also after a reload', async () => {
     await page.run('document.querySelector(".ch-quiet").click()')
     await keep({ lastSeen: 1 })

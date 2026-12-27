@@ -7,6 +7,7 @@ const HUB_COMMANDS = [
   { name: 'status', desc: 'Show model, mode, tokens, cost and session info', source: 'hub', instant: true },
   { name: 'stop', desc: 'Stop the current running turn', source: 'hub', instant: true },
   { name: 'clear', desc: 'Start a fresh session in this chat', source: 'hub', instant: true },
+  { name: 'fresh', desc: 'New session with a short summary of this chat', source: 'hub', instant: true },
   { name: 'model', args: '<model>', desc: 'Switch model for the next turn (or default)', source: 'hub' },
   { name: 'effort', args: '<level>', desc: 'Set think level for the next turn', source: 'hub' },
   { name: 'permission', args: '<mode>', desc: 'Change permission mode for the next turn', source: 'hub' }

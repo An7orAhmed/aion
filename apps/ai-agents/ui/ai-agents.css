@@ -66,6 +66,7 @@
 .cache-warn:empty { display: none; }
 .cache-warn svg.i { width: 14px; height: 14px; flex: none; }
 .cache-warn .btn { margin-left: auto; height: 24px; padding: 0 8px; font-size: 12px; color: var(--text); }
+.cache-warn .btn + .btn { margin-left: 0; }
 .run-asks:empty { display: none; }
 .run-asks { display: grid; gap: 8px; padding: 10px 10px 0; max-height: 50%; overflow: auto; }
 .ask-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--warn); border-radius: 12px; background: var(--panel-2); }

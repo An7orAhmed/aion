@@ -21,6 +21,7 @@ let timer
 
 export function routes(route) {
   route('GET', '/api/schedule', () => schedule.list())
+  route('GET', '/api/schedule/brief', () => schedule.brief())
   route('GET', '/api/schedule/results', ({ query }) => schedule.results({ id: query.get('id') }))
   route('GET', '/api/schedule/time', ({ query }) => timeIn(query.get('place'), Date.now()))
   route('POST', '/api/schedule/remind', ({ body }) => schedule.remind(body))

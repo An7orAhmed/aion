@@ -20,6 +20,7 @@ import { personaKey, runPersona, withPersona } from './identity.js'
 import { pointBefore } from './runpoint.js'
 import { checkAfter } from './runcheck.js'
 import { overBudget } from './insights.js'
+import { AGENT_NAMES, fullHandoff, shortHandoff } from './handoff.js'
 import { CODEX_POLICY, appServerArgs, rpcClient, codexInput, changeText, makeWorktree } from './codexapp.js'
 
 const RUNS_DIR = path.join(DATA_DIR, 'runs')
@@ -112,6 +113,17 @@ function emit(run, event) {
   const e = { ...event, ...(event.kind === 'text' ? { agent: run.agent } : {}), t: Date.now() }
   fs.appendFile(eventsFile(run.id), `${JSON.stringify(e)}\n`, () => {})
   broadcast({ type: 'run.event', id: run.id, event: e })
+}
+
+async function readEvents(id) {
+  const raw = await fsp.readFile(eventsFile(id), 'utf8').catch(() => '')
+  return raw.split('\n').filter(Boolean).map(l => {
+    try {
+      return JSON.parse(l)
+    } catch {
+      return null
+    }
+  }).filter(Boolean)
 }
 
 function addUsage(run, tokens, cost) {
@@ -661,6 +673,16 @@ export async function createRun(body) {
   return publicRun(run)
 }
 
+async function startFresh(run) {
+  if (ACTIVE.has(run.status)) throw httpError(409, 'Wait for the turn to end')
+  const handoff = shortHandoff(await readEvents(run.id), run.agent)
+  if (ACTIVE.has(run.status)) throw httpError(409, 'Wait for the turn to end')
+  if (!handoff) throw httpError(409, 'Nothing to carry over yet')
+  emit(run, { kind: 'status', text: 'Fresh start · a short summary goes with your next message' })
+  update(run, { sessionId: null, resumed: false, context: null, cleared: true, handoff })
+  return publicRun(run)
+}
+
 function handleHubCommand(run, prompt) {
   const m = /^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/.exec(prompt)
   if (!m) return null
@@ -685,12 +707,14 @@ function handleHubCommand(run, prompt) {
     emit(run, { kind: 'status', text: parts.join(' · ') })
     return publicRun(run)
   }
+  if (cmd === 'fresh') return startFresh(run)
   if (cmd === 'clear') {
     if (ACTIVE.has(run.status)) throw httpError(409, 'Stop the run before clearing the session')
     run.sessionId = null
     run.resumed = false
     run.context = null
     run.cleared = true
+    run.handoff = null
     emit(run, { kind: 'status', text: 'Session cleared · next message starts fresh' })
     update(run, {})
     return publicRun(run)
@@ -806,14 +830,7 @@ const PAGE_EVENTS = 600
 export async function getRun(id, before) {
   const run = runs.get(id)
   if (!run) throw httpError(404, 'Run not found')
-  const raw = await fsp.readFile(eventsFile(id), 'utf8').catch(() => '')
-  const all = raw.split('\n').filter(Boolean).map(l => {
-    try {
-      return JSON.parse(l)
-    } catch {
-      return null
-    }
-  }).filter(Boolean)
+  const all = await readEvents(id)
   const cut = Number.parseInt(before, 10)
   const end = cut >= 0 && cut < all.length ? cut : all.length
   let from = end
@@ -825,51 +842,6 @@ export async function getRun(id, before) {
   return { run: publicRun(run), events: all.slice(from, end), from }
 }
 
-const AGENT_NAMES = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
-const HANDOFF_CHARS = 60000
-
-function transcriptLine(e, from) {
-  if (e.kind === 'user') return `User: ${e.text}${e.files?.length ? `\n(attached: ${e.files.map(f => f.path).join(', ')})` : ''}`
-  if (e.kind === 'text') return `${AGENT_NAMES[e.agent || from]}: ${e.text}`
-  if (e.kind === 'tool') return `  [${e.name}] ${clip(e.text, 200)}`
-  if (e.kind === 'error') return `  [error] ${clip(e.text, 300)}`
-  return ''
-}
-
-async function buildHandoff(run, from, list = null) {
-  let events = list
-  if (!events) {
-    const raw = await fsp.readFile(eventsFile(run.id), 'utf8').catch(() => '')
-    events = raw.split('\n').filter(Boolean).map(l => {
-      try {
-        return JSON.parse(l)
-      } catch {
-        return null
-      }
-    }).filter(Boolean)
-  }
-  const lines = []
-  for (const ev of events) {
-    const line = transcriptLine(ev, from)
-    if (line) lines.push(line)
-  }
-  if (!lines.length) return null
-  const first = lines.shift()
-  const tail = []
-  let size = first.length
-  for (let i = lines.length - 1; i >= 0 && size + lines[i].length < HANDOFF_CHARS; i--) {
-    tail.unshift(lines[i])
-    size += lines[i].length + 1
-  }
-  const skipped = lines.length - tail.length
-  const body = [first, ...(skipped ? [`  [${skipped} older lines left out]`] : []), ...tail].join('\n')
-  const sameAgent = from === run.agent
-  const intro = sameAgent
-    ? 'Continue this chat from the earlier messages below, oldest first. The user edited and resent their next message. Lines in [brackets] are tool steps already run. The working folder may already have earlier changes, so check files before editing.'
-    : `You are taking over this chat from ${AGENT_NAMES[from]}. The chat so far is below, oldest first. Lines in [brackets] are tool steps it ran. The working folder already has its changes, so check files before you edit. Do not redo finished work.`
-  return `${intro}\n\n<previous_chat>\n${body}\n</previous_chat>\n\nNew message from the user:\n`
-}
-
 export async function editAndResend(id, { t, text }) {
   const run = runs.get(id)
   if (!run) throw httpError(404, 'Run not found')
@@ -878,14 +850,7 @@ export async function editAndResend(id, { t, text }) {
   if (!prompt) throw httpError(400, 'Write a message')
   if (prompt.length > 100000) throw httpError(400, 'Message is too long')
   await checkBudget()
-  const raw = await fsp.readFile(eventsFile(id), 'utf8').catch(() => '')
-  const all = raw.split('\n').filter(Boolean).map(l => {
-    try {
-      return JSON.parse(l)
-    } catch {
-      return null
-    }
-  }).filter(Boolean)
+  const all = await readEvents(id)
   const targetT = Number(t)
   let idx = -1
   if (Number.isFinite(targetT)) {
@@ -909,7 +874,7 @@ export async function editAndResend(id, { t, text }) {
   const kept = all.slice(0, idx)
   await fsp.mkdir(RUNS_DIR, { recursive: true })
   await fsp.writeFile(eventsFile(id), kept.length ? `${kept.map(e => JSON.stringify(e)).join('\n')}\n` : '')
-  const handoff = kept.length ? await buildHandoff(run, run.agent, kept) : null
+  const handoff = fullHandoff(kept, run.agent, run.agent)
   const nextEvent = { kind: 'user', text: clip(prompt, 20000), ...(orig.files?.length ? { files: orig.files } : {}), t: Date.now() }
   await fsp.appendFile(eventsFile(id), `${JSON.stringify(nextEvent)}\n`)
   run.sessionId = null
@@ -941,7 +906,7 @@ export async function configureRun(id, body) {
   if (switching) {
     const { providers } = await listProviders()
     const provider = providers.find(p => p.id === body.providerId && p.agent === agent) || providers.find(p => p.agent === agent && p.builtin && !p.local)
-    const handoff = await buildHandoff(run, run.agent)
+    const handoff = fullHandoff(await readEvents(id), run.agent, agent)
     Object.assign(patch, {
       agent,
       providerId: provider.id,
