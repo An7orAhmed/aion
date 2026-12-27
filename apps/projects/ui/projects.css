@@ -79,6 +79,7 @@
 .pp-chips::-webkit-scrollbar { display: none; }
 .pp-chips > .chip { flex: none; }
 .pp-apps { display: flex; gap: 4px; flex: none; }
+.pp-tabicon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
 .pp-tabs { margin: 0 16px; width: auto; }
 .pp-tabs .tab { display: inline-flex; align-items: center; gap: 6px; flex: 1; justify-content: center; }
 .pp-tabs .tab svg.i { width: 15px; height: 15px; }

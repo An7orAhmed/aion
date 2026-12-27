@@ -620,6 +620,10 @@
 - [x] Project tabs: Run, Git, Logs, AI, Tasks, `tests/badges.test.js`
 - [ ] Phone width: taskbar covers the top of the bottom menu
 
+## Tab windows
+- [x] Right click or ⌘ click a project tab: opens in its own window inside AION, `tests/tab-window.test.js`
+- [ ] Same for the tabs of the AI page
+
 ## Living AION bubble
 - [x] Face with moods, eyes follow the mouse, sleeps when nobody is there
 - [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours

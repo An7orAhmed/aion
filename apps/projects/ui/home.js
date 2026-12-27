@@ -4,7 +4,7 @@ import { on, state, dot, agentOf, pages } from '../../shell/ui/shared.js'
 import { typeBadge } from '../../shell/ui/types.js'
 import { createCanvas } from '../../shell/ui/canvas.js'
 import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from '../../shell/ui/live.js'
-import { renderPanel, panelOn, webPref } from './projectpanel.js'
+import { focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
 import { mountChatHead } from '../../ai-agents/ui/chathead.js'
@@ -550,10 +550,9 @@ function openPanel(path, tab, { forceDock = false } = {}) {
   const p = data?.projects.find(x => x.path === path)
   if (!p && path !== null) return
   const key = path ? `project:${path}` : 'machine'
-  if (!forceDock && focusWindowByKey(key)) return
+  if (!forceDock && (focusTab(path, tab) || focusWindowByKey(key))) return
   minimizeRun()
   if (p && hidden(p.path)) reveal(p.path)
-  if (tab) state.ui.panelTab = tab
   const dockedPanel = $('#ppanel')
   const stage = $('#win-stage')
   const inWinMode = !forceDock && stage && hasFloatingWindows() && (!dockedPanel || dockedPanel.hidden)
@@ -561,7 +560,7 @@ function openPanel(path, tab, { forceDock = false } = {}) {
     const winEl = document.createElement('aside')
     winEl.className = 'ppanel'
     stage.append(winEl)
-    renderPanel(winEl, p, { reload: load })
+    renderPanel(winEl, p, { reload: load, tab })
     setPopup(winEl, true)
     render()
     return
@@ -569,7 +568,7 @@ function openPanel(path, tab, { forceDock = false } = {}) {
   state.ui.homeSel = path
   dockedPanel.hidden = false
   $('.home').classList.add('with-panel')
-  renderPanel(dockedPanel, p, { reload: load })
+  renderPanel(dockedPanel, p, { reload: load, tab })
   render()
   if (innerWidth < 900 && canvas) {
     const pos = p ? positions[p.path] : { x: 0, y: 0 }
@@ -579,9 +578,10 @@ function openPanel(path, tab, { forceDock = false } = {}) {
 
 addEventListener('dock:redock', e => {
   if (e.detail?.kind !== 'project') return
-  if (onHome()) openPanel(e.detail.project ?? null, null, { forceDock: true })
+  if (onHome()) openPanel(e.detail.project ?? null, e.detail.tab, { forceDock: true })
   else {
     state.ui.homeSel = e.detail.project ?? '__pc__'
+    state.ui.homeTab = e.detail.tab
     location.hash = '#/home'
   }
 })
@@ -614,7 +614,12 @@ async function load() {
   if (layout(w.projects)) render()
   if (state.ui.homeSel) {
     const p = w.projects.find(x => x.path === state.ui.homeSel)
-    if (p && !$('#ppanel').hidden) renderPanel($('#ppanel'), p, { reload: load, soft: true })
+    const panel = $('#ppanel')
+    if (p && panel && !panel.hidden) renderPanel(panel, p, { reload: load, soft: true })
+  }
+  for (const panel of $$('#win-stage .ppanel[data-project]')) {
+    const p = w.projects.find(x => x.path === panel.dataset.project)
+    if (p) renderPanel(panel, p, { reload: load, soft: true })
   }
   return w
 }
@@ -749,7 +754,9 @@ pages.home = async main => {
     Object.assign(canvas.view, restore, { x: restore.x + vp.clientWidth / 2 })
     canvas.apply()
   } else canvas.fit(bbox())
-  if (state.ui.homeSel) openPanel(state.ui.homeSel)
+  const { homeSel, homeTab } = state.ui
+  state.ui.homeTab = null
+  if (homeSel) openPanel(homeSel, homeTab)
 }
 
 const onHome = () => Boolean($('.home'))

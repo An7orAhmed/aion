@@ -266,8 +266,10 @@ export function devicesTab(body, onChange) {
   return refresh()
 }
 
-export function leaveDevices() {
-  if (!view) return
+export const holdsDevices = body => view?.body === body
+
+export function leaveDevices(body = view?.body) {
+  if (!view || (view.body.isConnected && !holdsDevices(body))) return
   clearTimeout(view.timer)
   if (['waiting', 'pairing'].includes(view.pair?.status)) api('/api/adb/qr', { method: 'DELETE' }).catch(() => {})
   view = null

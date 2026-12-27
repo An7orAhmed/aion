@@ -139,7 +139,7 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 - `apps/shell/shared/badges.js`: badge rules, what counts and its color. `apps/shell/ui/navbadge.js` draws them: an app with loaded UI calls `addNavBadge`, a demand app gives a `badge` route in its `nav`
 - `apps/shell/ui/canvas.js`: pan, zoom, pinch, node drag, fit
 - `apps/projects/ui/home.js`: nodes, edges, satellites, search, layout saved per browser
-- `apps/projects/ui/projectpanel.js`: side panel tabs: Run, Files, Logs, AI, Tasks
+- `apps/projects/ui/projectpanel.js`: side panel tabs: Run, Files, Logs, AI, Tasks. The open tab is in `data-tab` of each panel, a tab window has `data-solo`
 
 ## Phase 4: polish
 - `apps/ai-agents/server/catalog.js`: popular MCP servers, live MCP Registry search (registry.modelcontextprotocol.io), plugin marketplaces with install and uninstall through `claude plugin`

@@ -23,7 +23,7 @@ const tracked = el => el.isConnected
 function scopeOf(el) {
   const run = el.closest('[data-run]')?.dataset.run || el.closest('.run-reply')?.dataset.id
   if (run) return `run:${run}`
-  const panel = el.closest('#ppanel')
+  const panel = el.closest('.ppanel[data-project]')
   if (panel) return `project:${panel.dataset.project || 'pc'}`
   const layer = el.closest('[role="dialog"]')
   if (layer) return `layer:${layer.getAttribute('aria-label') || ''}`

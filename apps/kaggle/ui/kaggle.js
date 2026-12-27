@@ -173,7 +173,7 @@ function projectHtml(info) {
 export async function kaggleTab(project, body) {
   if (!body.querySelector('[data-kg]')) body.innerHTML = loading()
   const info = await api(`/api/kaggle/project?project=${encodeURIComponent(project.path)}`).catch(error => ({ error: error.message }))
-  if (!body.isConnected || !$('.pp-tabs .tab.on[data-tab="kaggle"]')) return
+  if (!body.isConnected || body.closest('.ppanel')?.dataset.tab !== 'kaggle') return
   if (info.error) return (body.innerHTML = empty('alert', info.error))
   const reload = () => kaggleTab(project, body)
   if (!info.account) return bindSetup(body, info, reload)

@@ -46,6 +46,8 @@ function visible() {
   return M.items.filter(keep).sort((a, b) => (b.dir - a.dir) || (p.desc ? -cmp(a, b) : cmp(a, b)))
 }
 
+export const holdsMedia = host => M.host === host
+
 export async function mountMedia(host, { project, path = '', full = false }) {
   if (M.project !== project) {
     M.sel.clear()

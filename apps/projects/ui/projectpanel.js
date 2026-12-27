@@ -11,13 +11,14 @@ import { typeBadge, fileIcon } from '../../shell/ui/types.js'
 import { createEditor, askPrompt, detectLang } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
 import { attachButton, attachList, bindAttach } from '../../ai-agents/ui/attach.js'
-import { uartTab, leaveUart, FIRMWARE } from '../../firmware/ui/uart.js'
-import { adbTargets, devicesTab, leaveDevices, loadAdbTargets } from '../../devices/ui/devices.js'
+import { uartTab, holdsUart, leaveUart, FIRMWARE } from '../../firmware/ui/uart.js'
+import { adbTargets, devicesTab, holdsDevices, leaveDevices, loadAdbTargets } from '../../devices/ui/devices.js'
 import { openDiffView, openResolver } from '../../git/ui/diffview.js'
-import { mountMedia, mediaPathFor } from '../../files/ui/media.js'
+import { mountMedia, holdsMedia, mediaPathFor } from '../../files/ui/media.js'
 import { fileList } from '../../files/ui/fileops.js'
 import { askGitCredentials } from '../../git/ui/gitauth.js'
-import { dockWinBtns, ensurePopupHandles } from '../../shell/ui/dockwin.js'
+import { POPOUT, closeFloatingWindow, dockWinBtns, ensurePopupHandles, findWindowByKey, focusWindow, focusWindowByKey, setPopup } from '../../shell/ui/dockwin.js'
+import { openPopMenu } from '../../shell/ui/popmenu.js'
 
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const UART_TAB = ['uart', 'cable', 'UART']
@@ -36,11 +37,36 @@ let devicesCache = null
 let serialCache = null
 let serialAt = 0
 let adbAt = 0
-let fileEditor = null
+const gitStates = new Map()
+const shownProcs = new Map()
+const HOLDERS = { media: holdsMedia, uart: holdsUart, devices: holdsDevices }
 const aiFiles = new Map()
 
 export const panelOn = h => {
   hooks = h
+}
+
+const rootPanel = () => activePanel?.isConnected ? activePanel : $('#ppanel')
+const panelsOf = (path, tab) => $$('.ppanel[data-project]').filter(panel => !panel.hidden && panel.dataset.project === path && panel.dataset.tab === tab)
+const tabKey = (path, tab) => `tab:${path}:${tab}`
+const tabWindow = (path, tab) => findWindowByKey(tabKey(path, tab))?.el
+
+function isShown(p, tab, el) {
+  const panel = el.closest('.ppanel')
+  return el.isConnected && panel?.dataset.project === p.path && panel.dataset.tab === tab
+}
+
+function setActive(panel) {
+  activePanel = panel
+  current = panel.dataset.project || null
+  if (panel.dataset.tab) state.ui.panelTab = panel.dataset.tab
+}
+
+function activate(panel) {
+  setActive(panel)
+  const p = project()
+  const holds = HOLDERS[panel.dataset.tab]
+  if (p && holds && !holds($('.pp-body', panel))) renderBody(p, panel)
 }
 
 const busyBox = text => `<div class="pp-loading"><div class="spin"></div><span>${esc(text)}</span></div>`
@@ -61,7 +87,16 @@ function paintTabBadges() {
   }
 }
 
-function header(p) {
+function windowHeader(p, [, ic, label]) {
+  return `<div class="pp-head">
+    <span class="pp-tabicon">${icon(ic)}</span>
+    <div class="col" style="flex:1;min-width:0"><b class="ellipsis" style="font-size:15px">${esc(label)}</b><span class="small muted ellipsis" title="${esc(p.path)}">${esc(p.name)}</span></div>
+    <span class="pp-headacts"></span>
+    ${dockWinBtns({ closeAct: 'homeClose' })}
+  </div>`
+}
+
+function header(p, openTab) {
   const badges = tabBadges(p)
   return `<div class="pp-head">
     ${typeBadge(p.types[0], 'lg')}
@@ -72,7 +107,7 @@ function header(p) {
     ${dockWinBtns({ closeAct: 'homeClose' })}
   </div>
   ${subHtml(p)}
-  <div class="tabs pp-tabs">${tabsFor(p).map(([id, ic, label]) => `<button class="tab ${state.ui.panelTab === id ? 'on' : ''}" data-act="ppTab" data-tab="${id}" title="${label}">${icon(ic)}<span>${label}</span>${badgeHtml(badges[id])}</button>`).join('')}</div>`
+  <div class="tabs pp-tabs">${tabsFor(p).map(([id, ic, label]) => `<button class="tab ${openTab === id ? 'on' : ''}" data-act="ppTab" data-tab="${id}" title="${label}">${icon(ic)}<span>${label}</span>${badgeHtml(badges[id])}</button>`).join('')}</div>`
 }
 
 function subHtml(p) {
@@ -213,7 +248,7 @@ const fileRow = e => e.up
 async function showDir(p, rel, list) {
   list.innerHTML = loading()
   const out = await api(`/api/fs/list?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
-  if (current !== p.path || state.ui.panelTab !== 'files' || !list.isConnected) return
+  if (!isShown(p, 'files', list)) return
   if (out.error) return (list.innerHTML = empty('alert', out.error))
   const up = rel ? [{ up: true, path: rel.split('/').slice(0, -1).join('/') }] : []
   fileList(list, {
@@ -230,7 +265,7 @@ async function showDir(p, rel, list) {
 const treeOpen = new Map()
 const treeCache = new Map()
 const treeSeed = new Map()
-const isFull = (panel = activePanel || $('#ppanel')) => Boolean(panel?.matches?.('.full, .dw-maximized'))
+const isFull = (panel = rootPanel()) => Boolean(panel?.matches?.('.full, .dw-maximized'))
 
 function fileMain(body) {
   if (!$('.pp-filewrap', body)) body.innerHTML = '<div class="pp-filewrap"><aside class="pp-tree" id="pptree"></aside><div class="pp-filemain"></div></div>'
@@ -241,12 +276,12 @@ function fullNav() {
   return state.ui.fileOpen?.[current] ? `<button class="btn sm" data-act="ppBackToFile">${icon('left')}Back</button>` : ''
 }
 
-function placeActs(panel = activePanel || $('#ppanel')) {
+function placeActs(panel = rootPanel()) {
   const slot = $('.pp-headacts', panel)
   const acts = $('.pp-fileacts', panel)
   const bar = $('.pp-filebar', panel)
   if (!slot) return
-  if (!acts || !bar) return (slot.innerHTML = isFull(panel) && state.ui.panelTab !== 'files' ? fullNav() : '')
+  if (!acts || !bar) return (slot.innerHTML = isFull(panel) && !panel.dataset.solo && panel.dataset.tab !== 'files' ? fullNav() : '')
   const target = isFull(panel) ? slot : bar
   if (acts.parentElement !== target) target.append(acts)
 }
@@ -272,7 +307,7 @@ async function treeHtml(p, dir, depth, open, active) {
   return rows.join('')
 }
 
-async function renderTree(p, panel = activePanel || $('#ppanel')) {
+async function renderTree(p, panel = rootPanel()) {
   const el = $('.pp-tree', panel || document)
   const active = state.ui.fileOpen?.[p.path]
   if (!el || !isFull(panel) || !active) return
@@ -314,12 +349,12 @@ function bindPreview(main, input) {
 }
 
 async function fileView(p, rel, body, crumbHtml) {
-  const panel = body.closest('.ppanel') || activePanel || $('#ppanel')
+  const panel = body.closest('.ppanel')
   const main = fileMain(body)
   main.innerHTML = crumbHtml + loading()
   renderTree(p, panel)
   const f = await api(`/api/fs/read?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}`).catch(e => ({ error: e.message }))
-  if (current !== p.path || state.ui.panelTab !== 'files' || state.ui.fileOpen?.[p.path] !== rel || !main.isConnected) return
+  if (!isShown(p, 'files', main) || state.ui.fileOpen?.[p.path] !== rel) return
   const acts = `<span class="pp-fileacts">${f.content != null ? `${isMarkdown(rel) ? previewBtn() : ''}${wrapBtn()}<button class="btn sm" data-act="ppAskFile" data-path="${esc(rel)}">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn sm primary" id="ppsave" disabled>${icon('save')}Save</button>` : ''}</span>`
   const bar = `<div class="row pp-filebar"><button class="btn sm pp-back" data-act="ppFileClose">${icon('left')}Back</button>${crumbHtml}${f.size != null ? `<span class="chip">${bytes(f.size)}</span><span class="chip">${ago(f.mtime)}</span>` : ''}<span class="sp" style="flex:1"></span>${acts}</div>`
   const show = html => {
@@ -332,7 +367,7 @@ async function fileView(p, rel, body, crumbHtml) {
   main.innerHTML = bar + '<div class="pp-editor"></div><div class="pp-mdview md" hidden></div>'
   const save = $('#ppsave', main)
   const ask = $('[data-act="ppAskFile"]', main)
-  fileEditor = createEditor($('.pp-editor', main), {
+  const fileEditor = panel.fileEditor = createEditor($('.pp-editor', main), {
     value: f.content,
     path: rel,
     onSelect: sel => {
@@ -362,24 +397,24 @@ async function fileView(p, rel, body, crumbHtml) {
 }
 
 function onFullChange(e) {
-  const panel = e?.currentTarget || activePanel || $('#ppanel')
+  const panel = e.currentTarget
   placeActs(panel)
-  const p = project()
-  if (p && state.ui.panelTab === 'files') renderTree(p, panel)
+  const p = projectAt(panel.dataset.project)
+  if (p && panel.dataset.tab === 'files') renderTree(p, panel)
 }
 
-const fileDirty = () => {
-  const save = $('#ppsave', activePanel || $('#ppanel') || document)
+const fileDirty = (panel = rootPanel()) => {
+  const save = panel && $('#ppsave', panel)
   return save?.isConnected && !save.disabled
 }
 
-const leaveFile = async () => !fileDirty() || confirmBox('Discard changes', 'You have unsaved changes.', 'Discard')
+const leaveFile = async panel => !fileDirty(panel) || confirmBox('Discard changes', 'You have unsaved changes.', 'Discard')
 
 async function logsTab(p, body) {
   const procs = procsOf(p)
   if (!procs.length) return (body.innerHTML = empty('terminal', 'Nothing has run yet'))
-  const sel = procs.find(x => x.id === state.ui.panelProc) || procs[0]
-  state.ui.panelProc = sel.id
+  const sel = procs.find(x => x.id === state.ui.panelProc) || procs.find(x => x.id === shownProcs.get(p.path)) || procs[0]
+  shownProcs.set(p.path, sel.id)
   const running = sel.status === 'running'
   if (!running) markRead(sel.id)
   body.innerHTML = `<div class="chips" style="margin-bottom:8px">${procs.slice(0, 10).map(x => `<button class="chip ${x.id === sel.id ? 'on' : ''}" data-act="ppShowLog" data-proc="${x.id}">${x.status === 'running' ? '<span class="live-dot"></span>' : ''}${esc(x.label)} · ${esc(x.status)}</button>`).join('')}</div>
@@ -441,7 +476,7 @@ function projectSessionsHtml(p, sessions) {
 
 async function aiTab(p, body) {
   const opts = aiOptsCache || await getAiOpts()
-  if (current !== p.path || state.ui.panelTab !== 'ai') return
+  if (!isShown(p, 'ai', body)) return
   const agent = projectAgent(p.path)
   const saved = agentPrefs(p.path, agent)
   const providers = opts?.providers.filter(x => x.agent === agent) || []
@@ -470,7 +505,7 @@ async function aiTab(p, body) {
     <div class="pp-section" id="ppsessions"></div>`
   api(`/api/sessions?project=${encodeURIComponent(p.path)}`).then(sessions => {
     const box = $('#ppsessions', body)
-    if (!box || current !== p.path || state.ui.panelTab !== 'ai') return
+    if (!box || !isShown(p, 'ai', body)) return
     box.innerHTML = projectSessionsHtml(p, sessions)
   }).catch(() => {})
   const form = $('#ppai', body)
@@ -518,7 +553,7 @@ async function aiTab(p, body) {
     state.ui.ppDraft = { ...state.ui.ppDraft, [p.path]: '' }
     files.clear()
     ta.value = ''
-    renderBody(p)
+    redraw(p, 'ai')
     openRunDrawer(out[0].id)
   })
   ta.focus()
@@ -527,7 +562,7 @@ async function aiTab(p, body) {
 async function tasksTab(p, body) {
   body.innerHTML = busyBox('Loading')
   const [projects, tracker] = await Promise.all([api('/api/projects'), api('/api/tracker')])
-  if (current !== p.path || state.ui.panelTab !== 'tasks') return
+  if (!isShown(p, 'tasks', body)) return
   const info = projects.find(x => x.path === p.path)
   const tasks = info?.tasks
   p.tasks = tasks ? { done: tasks.done, total: tasks.total } : null
@@ -564,14 +599,13 @@ async function tasksTab(p, body) {
   body.replaceChildren(view)
 }
 
-function renderBody(p, panel = activePanel) {
-  const root = panel || activePanel || $('#ppanel')
-  const body = root ? $('.pp-body', root) : $('#ppbody')
+function renderBody(p, panel) {
+  const body = $('.pp-body', panel)
   if (!body) return
-  const slot = root ? $('.pp-headacts', root) : $('#ppheadacts')
+  const slot = $('.pp-headacts', panel)
   if (slot) slot.innerHTML = ''
-  placeActs(root)
-  const tab = state.ui.panelTab
+  placeActs(panel)
+  const { tab } = panel.dataset
   if (tab === 'run') {
     body.innerHTML = runTab(p)
     bindRun(p, body)
@@ -582,10 +616,10 @@ function renderBody(p, panel = activePanel) {
   if (tab === 'devices') devicesTab(body, () => {
     devicesCache = null
   })
-  else leaveDevices()
+  else leaveDevices(body)
   if (tab === 'uart') uartTab(p, body)
-  else leaveUart()
-  if (tab === 'kaggle') import('../../kaggle/ui/kaggle.js').then(({ kaggleTab }) => body.isConnected && state.ui.panelTab === 'kaggle' && kaggleTab(p, body))
+  else leaveUart(body)
+  if (tab === 'kaggle') import('../../kaggle/ui/kaggle.js').then(({ kaggleTab }) => isShown(p, 'kaggle', body) && kaggleTab(p, body))
   if (tab === 'media') mountMedia(body, { project: p.path, path: mediaPathFor(p.path) })
   if (tab === 'files') filesTab(p, body)
   if (tab === 'logs') logsTab(p, body)
@@ -595,10 +629,12 @@ function renderBody(p, panel = activePanel) {
   if (tab === 'git') gitTab(p, body)
 }
 
+const redraw = (p, tab) => panelsOf(p.path, tab).forEach(panel => renderBody(p, panel))
+
 async function loadDevices(p) {
   devicesCache = await api('/api/flutter/devices').catch(() => [])
   state.ui.flutterDevice ||= (devicesCache.find(d => d.platform === 'darwin') || devicesCache.find(d => /web/.test(d.platform)) || devicesCache[0])?.id || null
-  if (current === p.path && state.ui.panelTab === 'run') renderBody(p)
+  redraw(p, 'run')
 }
 
 async function loadAdb(p) {
@@ -607,7 +643,7 @@ async function loadAdb(p) {
   const before = JSON.stringify(adbTargets())
   const list = await loadAdbTargets()
   if (state.ui.adbDevice && !list.some(d => d.serial === state.ui.adbDevice)) state.ui.adbDevice = ''
-  if (JSON.stringify(list) !== before && current === p.path && state.ui.panelTab === 'run') renderBody(p)
+  if (JSON.stringify(list) !== before) redraw(p, 'run')
 }
 
 async function loadSerial(p, force) {
@@ -617,7 +653,7 @@ async function loadSerial(p, force) {
   const same = JSON.stringify(list) === JSON.stringify(serialCache)
   serialCache = list
   if (state.ui.serialPort && !list.some(d => d.id === state.ui.serialPort)) state.ui.serialPort = ''
-  if (!same && current === p.path && state.ui.panelTab === 'run') renderBody(p)
+  if (!same) redraw(p, 'run')
 }
 
 function bindRun(p, body) {
@@ -661,7 +697,7 @@ function bindRun(p, body) {
     p.commands = [...builtIn, ...custom]
     if (body.contains(document.activeElement)) document.activeElement.blur()
     const scroll = body.scrollTop
-    renderBody(p)
+    redraw(p, 'run')
     body.scrollTop = scroll
     refresh()
   })
@@ -716,7 +752,7 @@ function remotesModal(p, g) {
     const out = await run(api('/api/git/remote-add', { method: 'POST', body: { project: p.path, name: form.name.value, url: form.url.value } }), 'Remote added').catch(() => null)
     if (!out) return
     closeLayer()
-    renderBody(p)
+    redraw(p, 'git')
   }
   form.addEventListener('submit', e => {
     e.preventDefault()
@@ -729,7 +765,7 @@ function remotesModal(p, g) {
 async function gitTab(p, body) {
   if (!body.querySelector('.gitwrap')) body.innerHTML = busyBox('Loading')
   const g = await api(`/api/git?project=${encodeURIComponent(p.path)}`).catch(e => ({ error: e.message }))
-  if (current !== p.path || state.ui.panelTab !== 'git') return
+  if (!isShown(p, 'git', body)) return
   if (g.error) return (body.innerHTML = empty('alert', g.error))
   if (!g.repo) {
     body.innerHTML = gitInitHtml(g)
@@ -742,7 +778,7 @@ async function gitTab(p, body) {
     })
     return
   }
-  lastGit = g
+  gitStates.set(p.path, g)
   p.git = { ...p.git, branch: g.branch, changed: g.files.length, ahead: g.ahead, behind: g.behind, conflicts: g.conflicts.length }
   paintTabBadges()
   const local = g.branches.filter(b => !b.remote)
@@ -819,11 +855,11 @@ async function gitTab(p, body) {
     if (out) refresh()
   })
   const sel = state.ui.gitDiff
-  if (sel && [...g.staged, ...g.changes].some(f => f.path === sel.path)) showDiff(p, sel.path, sel.staged)
+  if (sel?.project === p.path && [...g.staged, ...g.changes].some(f => f.path === sel.path)) showDiff(p, sel.path, sel.staged, body)
 }
 
-async function showDiff(p, file, staged) {
-  const el = document.getElementById('gdiff')
+async function showDiff(p, file, staged, root) {
+  const el = $('#gdiff', root)
   if (!el) return
   el.innerHTML = `<div class="pp-section"><div class="pp-title row"><span class="mono ellipsis" style="text-transform:none;letter-spacing:0">${esc(file)}</span><span class="sp" style="flex:1"></span><button class="btn sm icon" data-act="ppDiffView" data-file="${esc(file)}" title="Open in diff viewer">${icon('expand')}</button><button class="btn sm icon" data-act="ppGitDiffClose" title="Close">${icon('x')}</button></div>${loading()}</div>`
   const d = await api(`/api/git/diff?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(file)}&staged=${staged ? 1 : 0}`).catch(e => ({ diff: '', error: e.message }))
@@ -836,7 +872,7 @@ async function showDiff(p, file, staged) {
 async function diskTab(p, body) {
   body.innerHTML = busyBox('Measuring project')
   const d = await api(`/api/workspace/disk?project=${encodeURIComponent(p.path)}`).catch(e => ({ error: e.message }))
-  if (current !== p.path || state.ui.panelTab !== 'disk') return
+  if (!isShown(p, 'disk', body)) return
   if (d.error) return (body.innerHTML = empty('alert', d.error))
   body.innerHTML = `
     <div class="kpis" style="grid-template-columns:repeat(2,1fr)">
@@ -966,36 +1002,78 @@ function laptopPanel(panel) {
     </div>`
 }
 
-export function renderPanel(panel, p, { reload, soft = false } = {}) {
+const specialTab = p => ['media', 'kaggle'].findLast(type => p.types.includes(type))
+
+function pickTab(panel, p, wanted) {
+  const tabs = tabsFor(p).map(([id]) => id)
+  if (panel.dataset.solo) return tabs.includes(wanted) ? wanted : tabs[0]
+  const free = tabs.filter(id => !tabWindow(p.path, id))
+  if (free.includes(wanted)) return wanted
+  return free[0] || (tabs.includes(wanted) ? wanted : tabs[0])
+}
+
+export function renderPanel(panel, p, { reload, soft = false, tab } = {}) {
   reloadFn = reload
+  const isSame = Boolean(p) && panel.dataset.project === p.path && Boolean($('.pp-body', panel))
+  if (soft && isSame) return softRender(panel, p)
   panel.dataset.project = p?.path || ''
-  activePanel = panel
   if (!panel.fullBound) {
     panel.addEventListener('fullchange', onFullChange)
-    panel.addEventListener('pointerdown', () => {
-      activePanel = panel
-      if (panel.dataset.project) current = panel.dataset.project
-    }, true)
+    for (const type of ['pointerdown', 'focusin', 'click']) panel.addEventListener(type, () => activate(panel), true)
     panel.fullBound = true
   }
   if (!p) {
-    current = null
+    delete panel.dataset.tab
+    setActive(panel)
     laptopPanel(panel)
     ensurePopupHandles(panel)
     return
   }
-  state.ui.panelTab ||= 'run'
-  if (current !== p.path) panel.classList.remove('full')
-  if (current !== p.path && p.types.includes('media')) state.ui.panelTab = 'media'
-  if (current !== p.path && p.types.includes('kaggle')) state.ui.panelTab = 'kaggle'
-  const tabs = tabsFor(p).map(t => t[0])
-  if (!tabs.includes(state.ui.panelTab)) state.ui.panelTab = tabs[0]
-  const same = current === p.path && $('.pp-body', panel)
-  current = p.path
-  if (soft && same) return softRender(panel, p)
-  panel.innerHTML = `<div class="dock-grip"></div>${header(p)}<div class="pp-body" id="ppbody"></div>`
+  if (!isSame) panel.classList.remove('full')
+  const wanted = tab || (isSame && panel.dataset.tab) || (current !== p.path && specialTab(p)) || state.ui.panelTab || 'run'
+  panel.dataset.tab = pickTab(panel, p, wanted)
+  setActive(panel)
+  const info = tabsFor(p).find(([id]) => id === panel.dataset.tab)
+  if (panel.dataset.solo) Object.assign(panel.dataset, { winIcon: info[1], winTitle: `${info[2]} · ${p.name}` })
+  panel.innerHTML = `<div class="dock-grip"></div>${panel.dataset.solo ? windowHeader(p, info) : header(p, info[0])}<div class="pp-body" id="ppbody"></div>`
   ensurePopupHandles(panel)
   renderBody(p, panel)
+}
+
+async function openTabWindow(p, tab) {
+  if (focusTab(p.path, tab)) return
+  const sources = panelsOf(p.path, tab)
+  for (const panel of sources) if (!await leaveFile(panel)) return
+  const panel = document.createElement('aside')
+  panel.className = 'ppanel'
+  panel.dataset.solo = '1'
+  $('#win-stage').append(panel)
+  renderPanel(panel, p, { reload: reloadFn, tab })
+  setPopup(panel, true, { onClose: () => !fileDirty(panel) || window.confirm('Discard changes?') })
+  for (const source of sources) renderPanel(source, p, { reload: reloadFn })
+  setActive(panel)
+  focusWindow(panel)
+}
+
+export function focusTab(path, tab) {
+  const panel = tabWindow(path, tab)
+  if (!panel) return false
+  const p = projectAt(path)
+  if (p && tab === 'logs') renderBody(p, panel)
+  setActive(panel)
+  return focusWindowByKey(tabKey(path, tab))
+}
+
+async function showTab(p, tab) {
+  const from = [rootPanel(), ...$$('.ppanel')].find(({ hidden, dataset }) => !hidden && dataset.project === p.path)
+  if (!from) return
+  const panel = tabWindow(p.path, tab) || (from.dataset.solo ? panelsOf(p.path, tab)[0] : from)
+  if (!panel) return openTabWindow(p, tab)
+  panel.dataset.tab = tab
+  setActive(panel)
+  $$('.pp-tabs .tab', panel).forEach(button => button.classList.toggle('on', button.dataset.tab === tab))
+  renderBody(p, panel)
+  if (panel !== from) focusWindow(panel)
 }
 
 const editing = body => {
@@ -1004,16 +1082,18 @@ const editing = body => {
 }
 
 function softRender(panel, p) {
-  $('.pp-sub', panel).outerHTML = subHtml(p)
+  const sub = $('.pp-sub', panel)
+  if (sub) sub.outerHTML = subHtml(p)
   paintTabBadges()
   const body = $('#ppbody', panel)
-  if (!['run', 'git'].includes(state.ui.panelTab) || editing(body)) return
+  if (!['run', 'git'].includes(panel.dataset.tab) || editing(body)) return
   const scroll = body.scrollTop
-  renderBody(p)
+  renderBody(p, panel)
   body.scrollTop = scroll
 }
 
-const project = () => hooks.getData()?.projects.find(x => x.path === current)
+const projectAt = path => hooks.getData()?.projects.find(x => x.path === path)
+const project = () => projectAt(current)
 
 async function autoScan(el) {
   el.innerHTML = busyBox('Scanning your home folder')
@@ -1093,17 +1173,16 @@ async function gitBusy(el, label, fn) {
   return out
 }
 
-let lastGit = null
-
 on('ppGitRemotes', () => {
   const p = project()
-  if (p && lastGit) remotesModal(p, lastGit)
+  const git = p && gitStates.get(p.path)
+  if (git) remotesModal(p, git)
 })
 on('ppRemoteDel', async el => {
   const p = project()
   if (!p || !await confirmBox('Remove remote', `Remove ${el.dataset.name}? Your commits stay, only the link is removed.`, 'Remove')) return
   const out = await run(api('/api/git/remote-remove', { method: 'POST', body: { project: p.path, name: el.dataset.name } }), 'Remote removed').catch(() => null)
-  if (out) renderBody(p)
+  if (out) redraw(p, 'git')
 })
 on('ppRemoteEdit', el => {
   const p = project()
@@ -1113,7 +1192,7 @@ on('ppRemoteEdit', el => {
     const out = await run(api('/api/git/remote-url', { method: 'POST', body: { project: p.path, name: el.dataset.name, url: $('#remurl', m).value } }), 'URL updated').catch(() => null)
     if (!out) return
     closeLayer()
-    renderBody(p)
+    redraw(p, 'git')
   })
 })
 
@@ -1149,7 +1228,7 @@ on('ppGit', async el => {
   const p = project()
   const { op, path: file } = el.dataset
   if (op === 'discard-all') {
-    const count = (lastGit?.files || []).length
+    const count = (gitStates.get(p.path)?.files || []).length
     if (!await confirmBox('Discard all changes', `Throw away all changes in ${count} file${count === 1 ? '' : 's'}, staged and new files too? This cannot be undone.`, 'Discard all')) return
   }
   if (op === 'discard' && !await confirmBox('Discard changes', `Throw away all changes in ${file}? This cannot be undone.`, 'Discard')) return
@@ -1158,19 +1237,21 @@ on('ppGit', async el => {
   const out = await gitBusy(el, '', () => GIT_REMOTE_OPS.has(op) ? gitRemoteAction(op, payload, GIT_DONE[op]) : run(api(`/api/git/${op}`, { method: 'POST', body: payload }), GIT_DONE[op]))
   if (out?.output && ['push', 'pull', 'fetch'].includes(op)) toast(out.output.split('\n').pop())
   if ((op === 'discard' && state.ui.gitDiff?.path === file) || op === 'discard-all') state.ui.gitDiff = null
-  renderBody(p)
+  redraw(p, 'git')
   if (['init', 'pull', 'pull-rebase', 'unstash', 'discard', 'discard-all'].includes(op)) refresh()
 })
 on('ppGitDiff', el => {
   const p = project()
-  state.ui.gitDiff = { path: el.dataset.path, staged: el.dataset.staged === '1' }
-  $$('.gfile').forEach(f => f.classList.toggle('on', f === el))
-  showDiff(p, el.dataset.path, el.dataset.staged === '1')
+  state.ui.gitDiff = { project: p.path, path: el.dataset.path, staged: el.dataset.staged === '1' }
+  const panel = el.closest('.ppanel')
+  $$('.gfile', panel).forEach(f => f.classList.toggle('on', f === el))
+  showDiff(p, el.dataset.path, el.dataset.staged === '1', panel)
 })
-on('ppGitDiffClose', () => {
+on('ppGitDiffClose', button => {
+  const panel = button.closest('.ppanel')
   state.ui.gitDiff = null
-  $$('.gfile').forEach(f => f.classList.remove('on'))
-  const el = document.getElementById('gdiff')
+  $$('.gfile', panel).forEach(f => f.classList.remove('on'))
+  const el = $('#gdiff', panel)
   if (el) el.innerHTML = ''
 })
 on('ppCopyPath', async el => {
@@ -1193,7 +1274,7 @@ on('ppDiffView', el => {
 on('ppResolve', el => {
   const p = project()
   if (!p) return
-  openResolver(p.path, el.dataset.path, { onDone: () => renderBody(p) })
+  openResolver(p.path, el.dataset.path, { onDone: () => redraw(p, 'git') })
 })
 on('ppMergeOp', async el => {
   const p = project()
@@ -1201,7 +1282,7 @@ on('ppMergeOp', async el => {
   if (op === 'abort' && !await confirmBox('Abort', 'Stop and go back to how things were before? Your conflict fixes are lost.', 'Abort')) return
   const out = await gitBusy(el, '', () => run(api(`/api/git/merge/${op}`, { method: 'POST', body: { project: p.path } }), op === 'abort' ? 'Aborted' : 'Continued'))
   if (out?.state) toast(`Still ${out.state.op}, more steps left`)
-  renderBody(p)
+  redraw(p, 'git')
   refresh()
 })
 on('ppGitMerge', async () => {
@@ -1221,34 +1302,36 @@ on('ppGitMerge', async () => {
     if (!out) return
     closeLayer()
     toast(out.conflicts ? 'Conflicts to resolve' : 'Merged', out.conflicts ? 'bad' : 'ok')
-    renderBody(p)
+    redraw(p, 'git')
     refresh()
   }
 })
 on('ppGitAi', async el => {
+  const panel = el.closest('.ppanel')
   const p = project()
   const out = await gitBusy(el, 'Writing', () => run(api('/api/git/message', { method: 'POST', body: { project: p.path } })))
   if (!out) return
-  const ta = document.getElementById('gmsg')
+  const ta = $('#gmsg', panel)
   if (ta) ta.value = out.message
   state.ui.gitMsg = { ...state.ui.gitMsg, [p.path]: out.message }
 })
 on('ppGitCommit', async el => {
+  const panel = el.closest('.ppanel')
   const p = project()
-  const message = document.getElementById('gmsg')?.value.trim()
+  const message = $('#gmsg', panel)?.value.trim()
   if (!message) return toast('Write a commit message', 'bad')
-  const all = document.getElementById('gall')?.checked
+  const all = $('#gall', panel)?.checked
   const done = await gitBusy(el, 'Committing', () => run(api('/api/git/commit', { method: 'POST', body: { project: p.path, message, all } }), 'Committed'))
   if (!done) return
   state.ui.gitMsg = { ...state.ui.gitMsg, [p.path]: '' }
-  const ta = document.getElementById('gmsg')
+  const ta = $('#gmsg', panel)
   if (ta) ta.value = ''
   state.ui.gitDiff = null
   if (el.dataset.push === '1') {
     const pushed = await gitBusy(el, 'Pushing', () => gitRemoteAction('push', { project: p.path }, 'Pushed'))
     if (pushed?.output) toast(pushed.output)
   }
-  renderBody(p)
+  redraw(p, 'git')
   refresh()
 })
 on('ppGitBranch', () => {
@@ -1263,7 +1346,7 @@ on('ppGitBranch', () => {
     const out = await run(api('/api/git/branch', { method: 'POST', body: { project: p.path, name } }), `On ${name}`).catch(() => null)
     if (!out) return
     closeLayer()
-    renderBody(p)
+    redraw(p, 'git')
     refresh()
   }
 })
@@ -1277,19 +1360,29 @@ on('ppGitDelBranch', async () => {
     const out = await run(api('/api/git/delete-branch', { method: 'POST', body: { project: p.path, name: $('#dbname', m).value, force: $('#dbforce', m).checked } }), 'Branch deleted').catch(() => null)
     if (!out) return
     closeLayer()
-    renderBody(p)
+    redraw(p, 'git')
   }
 })
 
-on('ppTab', el => {
-  const root = el.closest('.ppanel') || activePanel || $('#ppanel')
-  activePanel = root
-  if (root?.dataset.project) current = root.dataset.project
-  state.ui.panelTab = el.dataset.tab
-  $$('.pp-tabs .tab', root).forEach(t => t.classList.toggle('on', t === el))
-  const p = project()
-  if (p) renderBody(p, root)
+on('ppTab', (el, event) => {
+  const root = el.closest('.ppanel')
+  const p = projectAt(root.dataset.project)
+  if (!p) return
+  const { tab } = el.dataset
+  if (!POPOUT && (event?.metaKey || event?.ctrlKey)) return openTabWindow(p, tab)
+  if (focusTab(p.path, tab)) return
+  setActive(root)
+  return showTab(p, tab)
 })
+
+document.addEventListener('contextmenu', event => {
+  const el = event.target.closest('.pp-tabs .tab')
+  if (!el || POPOUT) return
+  event.preventDefault()
+  const p = projectAt(el.closest('.ppanel').dataset.project)
+  if (p) openPopMenu(event, [{ icon: 'winPopup', label: 'Open in new window', run: () => openTabWindow(p, el.dataset.tab) }])
+}, true)
+
 on('ppStart', async el => {
   const p = project()
   const cmd = p?.commands.find(c => c.id === el.dataset.cmd)
@@ -1298,55 +1391,49 @@ on('ppStart', async el => {
   const out = await run(api('/api/procs', { method: 'POST', body: { project: p.path, commandId: cmd.id, device: cmd.device ? state.ui.flutterDevice : cmd.adb ? state.ui.adbDevice || null : null, serial: cmd.serial ? state.ui.serialPort || null : null, port: web.port ?? null, lan: Boolean(web.lan) } }), `${cmd.label} started`).catch(() => null)
   if (!out) return
   state.ui.panelProc = out.id
-  if (!cmd.long) {
-    state.ui.panelTab = 'logs'
-    $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === 'logs'))
-  }
-  renderBody(p)
+  if (!cmd.long) return showTab(p, 'logs')
+  redraw(p, 'run')
+  redraw(p, 'logs')
 })
 on('ppStop', el => run(api(`/api/procs/${el.dataset.proc}/stop`, { method: 'POST' }), 'Stopping'))
 on('ppInput', el => run(api(`/api/procs/${el.dataset.proc}/input`, { method: 'POST', body: { text: el.dataset.text } }), el.dataset.text === 'r' ? 'Hot reload' : 'Hot restart'))
 on('ppShowLog', el => {
   state.ui.panelProc = el.dataset.proc
-  state.ui.panelTab = 'logs'
-  $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === 'logs'))
   const p = project()
-  if (p) renderBody(p)
+  if (p) return showTab(p, 'logs')
 })
 on('ppProcDel', async el => {
   await run(api(`/api/procs/${el.dataset.proc}`, { method: 'DELETE' }))
   state.ui.panelProc = null
   const p = project()
-  if (p) renderBody(p)
+  if (p) redraw(p, 'logs')
 })
 on('ppDir', async el => {
   const p = project()
   if (!p || !await leaveFile()) return
   state.ui.filesPath = { ...state.ui.filesPath, [p.path]: el.dataset.path }
   state.ui.filesQ = { ...state.ui.filesQ, [p.path]: '' }
-  const fq = document.getElementById('ppfq')
-  if (fq) fq.value = ''
+  const search = $('#ppfq', rootPanel())
+  if (search) search.value = ''
   state.ui.fileOpen = { ...state.ui.fileOpen, [p.path]: null }
-  renderBody(p)
+  redraw(p, 'files')
 })
 on('ppFile', async el => {
   const p = project()
   if (!p || state.ui.fileOpen?.[p.path] === el.dataset.path || !await leaveFile()) return
   state.ui.fileOpen = { ...state.ui.fileOpen, [p.path]: el.dataset.path }
-  renderBody(p)
+  redraw(p, 'files')
 })
 on('ppBackToFile', () => {
   const p = project()
   if (!p) return
-  state.ui.panelTab = 'files'
-  $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === 'files'))
-  renderBody(p)
+  return showTab(p, 'files')
 })
 on('ppFileClose', async () => {
   const p = project()
   if (!p || !await leaveFile()) return
   state.ui.fileOpen = { ...state.ui.fileOpen, [p.path]: null }
-  renderBody(p)
+  redraw(p, 'files')
 })
 on('ppTreeDir', el => {
   const p = project()
@@ -1366,13 +1453,12 @@ on('ppTreeRefresh', () => {
 })
 on('ppAskFile', el => {
   const p = project()
+  const { fileEditor } = el.closest('.ppanel')
   const sel = fileEditor?.input.isConnected ? fileEditor.selection() : null
   const prev = (state.ui.ppDraft?.[p.path] || '').trimEnd()
   const ask = askPrompt(el.dataset.path, sel)
   state.ui.ppDraft = { ...state.ui.ppDraft, [p.path]: prev ? `${prev}\n\n${ask}` : ask }
-  state.ui.panelTab = 'ai'
-  $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === 'ai'))
-  renderBody(p)
+  return showTab(p, 'ai')
 })
 on('ppMore', () => {
   const p = project()
@@ -1380,17 +1466,18 @@ on('ppMore', () => {
 })
 on('ppOpenApp', el => run(api('/api/workspace/open', { method: 'POST', body: { project: el.dataset.path || current, app: el.dataset.app } })))
 on('ppCmdDel', async el => {
+  const panel = el.closest('.ppanel')
   const label = el.dataset.label
   const out = await run(api('/api/workspace/command', { method: 'DELETE', body: { project: current, label } }), 'Removed').catch(() => null)
   if (!out) return
   const p = project()
-  const body = $('#ppbody')
+  const body = $('.pp-body', panel)
   if (p) {
     const builtIn = p.commands.filter(c => !c.custom)
     const custom = p.commands.filter(c => c.custom && c.label !== label).map((c, i) => ({ ...c, id: `custom:${i}` }))
     p.commands = [...builtIn, ...custom]
     const scroll = body?.scrollTop || 0
-    renderBody(p)
+    redraw(p, 'run')
     if (body) body.scrollTop = scroll
   }
   refresh()
@@ -1398,36 +1485,34 @@ on('ppCmdDel', async el => {
 on('ppTask', async el => {
   await run(api('/api/projects/task', { method: 'POST', body: { project: current, file: el.dataset.file, line: Number(el.dataset.line), done: el.dataset.done !== 'true' } }))
   const p = project()
-  if (p) renderBody(p)
+  if (p) redraw(p, 'tasks')
 })
 on('ppDocFollow', async el => {
   await run(api('/api/projects/followup', { method: 'POST', body: { project: current, file: el.dataset.file, line: Number(el.dataset.line), done: true } }))
   const p = project()
-  if (p) renderBody(p)
+  if (p) redraw(p, 'tasks')
 })
 on('ppFollow', async el => {
   await run(api('/api/tracker/toggle', { method: 'POST', body: { file: el.dataset.file, line: Number(el.dataset.line), done: true } }))
   const p = project()
-  if (p) renderBody(p)
+  if (p) redraw(p, 'tasks')
 })
 
 subscribe('proc.log', ({ id, lines }) => {
-  const term = document.getElementById('term')
-  if (!term || term.dataset.proc !== id) return
-  const stick = term.scrollTop + term.clientHeight >= term.scrollHeight - 30
-  term.textContent += `\n${lines.join('\n')}`
-  if (term.textContent.length > 400000) term.textContent = term.textContent.slice(-300000)
-  if (stick) term.scrollTop = term.scrollHeight
+  for (const term of $$('#term').filter(({ dataset }) => dataset.proc === id)) {
+    const stick = term.scrollTop + term.clientHeight >= term.scrollHeight - 30
+    term.textContent += `\n${lines.join('\n')}`
+    if (term.textContent.length > 400000) term.textContent = term.textContent.slice(-300000)
+    if (stick) term.scrollTop = term.scrollHeight
+  }
 })
 
 subscribe('proc.update', ({ proc }) => {
-  const p = project()
-  if (!p || proc.project !== p.path) return
-  const tab = state.ui.panelTab
-  if (tab === 'run') renderBody(p)
-  if (tab === 'logs') {
-    const term = document.getElementById('term')
-    if (!term || term.dataset.proc !== proc.id || proc.status !== 'running' || !$('#ppstdin')) renderBody(p)
+  const p = projectAt(proc.project)
+  if (!p) return
+  redraw(p, 'run')
+  for (const panel of panelsOf(p.path, 'logs')) {
+    if ($('#term', panel)?.dataset.proc !== proc.id || proc.status !== 'running' || !$('#ppstdin', panel)) renderBody(p, panel)
   }
 })
 
@@ -1436,9 +1521,10 @@ function refreshRunLists() {
   if (agents) agents.innerHTML = activeRunsHtml()
   const chats = document.getElementById('pppcchats')
   if (chats) chats.innerHTML = pcChatsHtml()
-  const list = document.getElementById('pprunlist')
-  const p = project()
-  if (list && p) list.innerHTML = projectRunsHtml(p)
+  for (const list of $$('#pprunlist')) {
+    const p = projectAt(list.closest('.ppanel')?.dataset.project)
+    if (p) list.innerHTML = projectRunsHtml(p)
+  }
 }
 
 subscribe('run.update', refreshRunLists)
@@ -1447,19 +1533,18 @@ subscribe('hello', refreshRunLists)
 for (const event of ['hello', 'run.update', 'run.delete', 'proc.update', 'proc.delete', 'external', 'seen']) subscribe(event, paintTabBadges)
 
 
-document.addEventListener('keydown', e => {
+document.addEventListener('keydown', async e => {
   if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'p' || e.shiftKey) return
-  const panel = document.getElementById('ppanel')
+  const panel = rootPanel()
   const p = project()
   if (!panel || panel.hidden || !p) return
   e.preventDefault()
-  state.ui.panelTab = 'files'
+  if (!await leaveFile(tabWindow(p.path, 'files') || panel)) return
   state.ui.fileOpen = { ...state.ui.fileOpen, [p.path]: null }
-  $$('.pp-tabs .tab').forEach(t => t.classList.toggle('on', t.dataset.tab === 'files'))
-  renderBody(p)
-  const fq = document.getElementById('ppfq')
-  fq?.focus()
-  fq?.select()
+  await showTab(p, 'files')
+  const search = $('#ppfq', rootPanel())
+  search?.focus()
+  search?.select()
 })
 
 on('ppDeleteFolder', el => {
@@ -1491,6 +1576,7 @@ on('ppDeleteFolder', el => {
       return
     }
     closeLayer()
+    $$('#win-stage .ppanel').filter(({ dataset }) => dataset.project === p.path).forEach(panel => closeFloatingWindow(panel, { force: true }))
     hooks.close()
     await refresh()
   }

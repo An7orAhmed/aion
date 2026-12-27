@@ -158,6 +158,7 @@ function inferMeta(el) {
   }
   if (el.id === 'ppanel' || el.classList.contains('ppanel')) {
     const proj = el.dataset.project || ''
+    if (el.dataset.solo) return { kind: 'project', key: `tab:${proj}:${el.dataset.tab}`, title: el.dataset.winTitle, sub: proj, iconName: el.dataset.winIcon, isPanel: false }
     const title = $('.pp-head b', el)?.textContent?.trim() || (proj ? proj.split('/').pop() : 'My PC')
     return {
       kind: proj ? 'project' : 'machine',
@@ -802,7 +803,7 @@ export function setPopup(el, on, { onClose: customOnClose } = {}) {
     } else if (el.classList.contains('ppanel') && stage?.contains(el)) {
       const detail = el.classList.contains('biz-panel')
         ? { kind: 'business', node: el.dataset.node || '' }
-        : { kind: 'project', project: el.dataset.project || null }
+        : { kind: 'project', project: el.dataset.project || null, tab: el.dataset.tab }
       closeFloatingWindow(el.dataset.winId, { force: true })
       window.dispatchEvent(new CustomEvent('dock:redock', { detail }))
       return
@@ -1363,7 +1364,7 @@ export function popoutDock(box, { state, handlers, closeSource } = {}) {
     if (box.dataset.node) params = new URLSearchParams({ popout: 'business', node: box.dataset.node })
   } else if (box.id === 'ppanel' || box.classList.contains('ppanel')) {
     params = box.dataset.project
-      ? new URLSearchParams({ popout: 'project', path: box.dataset.project, tab: state?.ui?.panelTab || 'run' })
+      ? new URLSearchParams({ popout: 'project', path: box.dataset.project, tab: box.dataset.tab || 'run' })
       : new URLSearchParams({ popout: 'machine' })
   } else if (box.classList.contains('run-drawer') && box.dataset.run) {
     params = new URLSearchParams({ popout: 'run', id: box.dataset.run })

@@ -346,6 +346,9 @@ export async function uartTab(p, body) {
   repaintTerm()
 }
 
-export function leaveUart() {
+export const holdsUart = body => view?.body === body
+
+export function leaveUart(body) {
+  if (view?.body.isConnected && !holdsUart(body)) return
   view = null
 }
