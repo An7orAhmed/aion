@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
-test('AION bubble in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 60000 }, async t => {
+test('AION bubble in the page', { skip: NO_BROWSER, timeout: 60000 }, async t => {
   const fake = inHome('.local/bin/claude')
   fs.mkdirSync(path.dirname(fake), { recursive: true })
   fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 })

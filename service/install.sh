@@ -39,7 +39,7 @@ cat > "$PLIST" <<EOF
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>5</integer>
-  <key>ProcessType</key><string>Background</string>
+  <key>ProcessType</key><string>Interactive</string>
   <key>StandardOutPath</key><string>$LOG_DIR/out.log</string>
   <key>StandardErrorPath</key><string>$LOG_DIR/error.log</string>
 </dict>

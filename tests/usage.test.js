@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { busyShare, cpuMeter, macMemoryUsed } from '../apps/projects/server/usage.js'
 
 const core = (busy, idle) => ({ times: { user: busy, nice: 0, sys: 0, irq: 0, idle } })
@@ -55,7 +55,7 @@ test('Mac memory is app, wired and compressed memory', () => {
   assert.equal(macMemoryUsed(''), null)
 })
 
-test('usage in the page', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 90000 }, async t => {
+test('usage in the page', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   const [aion, page] = await Promise.all([startAion(), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop()]))
   const values = selector => page.run(`return [...document.querySelectorAll(${JSON.stringify(selector)})].map(el => el.textContent.trim())`)

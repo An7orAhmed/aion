@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
-test('project folders open in the built in terminal', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 180000 }, async t => {
+test('project folders open in the built in terminal', { skip: NO_BROWSER, timeout: 180000 }, async t => {
   const folder = inHome("Work/my garden's")
   fs.mkdirSync(folder, { recursive: true })
   fs.writeFileSync(`${folder}/package.json`, '{"name":"garden"}')

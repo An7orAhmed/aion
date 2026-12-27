@@ -103,7 +103,7 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
   })
   try {
     await page.write(scene.html)
-    await page.run('document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))')
+    await page.run('await document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))')
     let picture
     let shown
     let lit
@@ -113,11 +113,11 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
       const line = scene.lines.find(({ start, end }) => time >= start - 0.02 && time < end + 0.15)
       const caption = line?.text || ''
       const word = line && scene.words ? wordAt(line, time) : -1
-      const isMoving = !picture || caption !== shown || word !== lit || film && !film.done || await page.run(`aion.moving(${Math.max(0, time - 1 / FPS)})`)
+      const isMoving = !picture || caption !== shown || word !== lit || film && !film.done || await page.run(`return aion.moving(${Math.max(0, time - 1 / FPS)})`)
       if (isMoving) {
         const frame = film && await film(i)
         if (frame?.isLast) film.done = true
-        await page.run(`aion.show(${JSON.stringify({ time, caption, word, frame: frame?.data })})`)
+        await page.run(`await aion.show(${JSON.stringify({ time, caption, word, frame: frame?.data })})`)
         picture = await page.shot()
         shown = caption
         lit = word

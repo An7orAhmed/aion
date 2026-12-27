@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AION",
+  "version": "0.1.0",
+  "identifier": "local.aion.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "windows": [],
+    "security": { "csp": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "capabilities": ["main"] }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "category": "DeveloperTool",
+    "icon": ["icons/icon.icns", "icons/icon.png"],
+    "externalBin": ["bin/node", "bin/aion-render"],
+    "resources": {
+      "../../server.js": "server/server.js",
+      "../../package.json": "server/package.json",
+      "../../core": "server/core",
+      "../../bin": "server/bin",
+      "../../apps": "server/apps"
+    },
+    "macOS": { "minimumSystemVersion": "13.3", "signingIdentity": "-", "entitlements": "Entitlements.plist" }
+  }
+}

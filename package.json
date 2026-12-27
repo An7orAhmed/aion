@@ -1,6 +1,8 @@
 {
   "type": "module",
   "scripts": {
+    "app": "./native/build.sh && ./native/install.sh",
+    "native": "cargo build --release --manifest-path native/Cargo.toml -p aion-render",
     "start": "node server.js",
     "test": "node --test --test-concurrency=4 tests/",
     "check": "node bin/check.js"

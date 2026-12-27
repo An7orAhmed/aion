@@ -31,3 +31,5 @@ MEMORY.md
 credentials.json
 
 /native/target/
+/native/app/bin/
+/native/app/gen/

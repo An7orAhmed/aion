@@ -2,10 +2,9 @@ import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { atomicWrite, backup, exists, expand, isSecret, tilde } from '../../../core/files.js'
-import { runBrowser } from '../../../core/browser.js'
+import { withPage } from '../../../core/browser.js'
 import { which } from '../../../core/platform.js'
 import { makeSheet, readSheets, readSlides, readWord } from './office.js'
 import { markdownHtml, pageHtml } from './page.js'
@@ -14,6 +13,7 @@ const run = promisify(execFile)
 const MAX_BYTES = 200 * 1024 * 1024
 const MAX_SCANNED = 20
 const MIN_TEXT = 40
+const SCREEN = { width: 1000, height: 1400 }
 const MAX_PAGES = 200
 const IMAGE = /\.(png|jpe?g|tiff?|bmp|webp|gif)$/i
 const HINTS = { pdfinfo: 'brew install poppler', pdfunite: 'brew install poppler', pdfseparate: 'brew install poppler', pdftotext: 'brew install poppler', pdftoppm: 'brew install poppler', tesseract: 'brew install tesseract' }
@@ -90,9 +90,12 @@ async function save(out, content) {
 }
 
 export const pdfOf = html => inTemp(async dir => {
-  const [source, target] = [path.join(dir, 'page.html'), path.join(dir, 'page.pdf')]
-  await fsp.writeFile(source, html)
-  await runBrowser(['--no-pdf-header-footer', `--print-to-pdf=${target}`, pathToFileURL(source).href], { makes: target })
+  const target = path.join(dir, 'page.pdf')
+  await withPage(SCREEN, async page => {
+    await page.write(html)
+    await page.settle()
+    await page.pdf(target)
+  })
   return fsp.readFile(target)
 })
 

@@ -4,9 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 const { WORKS_DIR } = await import('../core/data.js')
-const skip = (!fs.existsSync(CHROME) || spawnSync('ffmpeg', ['-version']).error) && 'needs Chrome and ffmpeg'
+const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
 

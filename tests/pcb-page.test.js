@@ -2,8 +2,8 @@ import { inHome } from './home.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test, { after } from 'node:test'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
-const skip = !fs.existsSync(CHROME) && 'needs Chrome'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
+const skip = NO_BROWSER
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
 

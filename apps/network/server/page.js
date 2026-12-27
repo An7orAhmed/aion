@@ -1,13 +1,13 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { runBrowser } from '../../../core/browser.js'
+import { withPage } from '../../../core/browser.js'
 import { exists, tilde } from '../../../core/files.js'
 import { AGENT } from '../../../core/web.js'
 
 const WAIT_MS = 20000
 const MAX_BYTES = 5 * 1024 * 1024
 const MIN_TEXT = 200
-const DRAW_MS = 5000
+const SCREEN = { width: 1280, height: 900 }
 const SIZE = [200, 4000]
 const TEXT_TYPE = /^(text\/|application\/(json|xml|xhtml\+xml|rss\+xml|atom\+xml|javascript))/i
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', reg: '®', trade: '™', hellip: '…', ndash: '–', mdash: '—', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', euro: '€', pound: '£', deg: '°', micro: 'µ', plusmn: '±', times: '×', middot: '·', bull: '•', laquo: '«', raquo: '»' }
@@ -68,8 +68,16 @@ async function download(url) {
   return { html: decoder.decode(Buffer.concat(chunks)), address: res.url, isHtml: /html/i.test(type), isCut: size > MAX_BYTES }
 }
 
+const drawn = (url, size, work) => withPage(size, async page => {
+  await page.go(url.href).catch(error => {
+    throw new Error(`Cannot open ${url.host}: ${error.message}`)
+  })
+  await page.settle()
+  return work(page)
+})
+
 export async function readPage({ url, render, from, size }) {
-  const { html, address, isHtml, isCut } = render ? { html: await runBrowser([`--virtual-time-budget=${DRAW_MS}`, '--dump-dom', url.href]), address: url.href, isHtml: true } : await download(url)
+  const { html, address, isHtml, isCut } = render ? { ...await drawn(url, SCREEN, page => page.run('return { html: document.documentElement.outerHTML, address: location.href }')), isHtml: true } : await download(url)
   const text = isHtml ? pageText(html, address) : html
   const title = isHtml ? plain(html.match(/<title[^>]*>([\s\S]*?)<\/title/i)?.[1] || '') : ''
   const start = Math.max(0, from)
@@ -91,7 +99,7 @@ export async function shotPage({ url, out, width, height }) {
   if (exists(out)) throw new Error('"out" is there already, give another name')
   const [wide, high] = [width, height].map(side => Math.min(SIZE[1], Math.max(SIZE[0], Math.round(side))))
   await fsp.mkdir(path.dirname(out), { recursive: true })
-  await runBrowser(['--hide-scrollbars', '--force-device-scale-factor=1', `--virtual-time-budget=${DRAW_MS}`, `--window-size=${wide},${high}`, `--screenshot=${out}`, url.href], { makes: out })
-  const head = await fsp.readFile(out)
-  return { file: tilde(out), width: head.readUInt32BE(16), height: head.readUInt32BE(20) }
+  const picture = await drawn(url, { width: wide, height: high }, page => page.shot({ type: 'png' }))
+  await fsp.writeFile(out, picture, { flag: 'wx' })
+  return { file: tilde(out), width: picture.readUInt32BE(16), height: picture.readUInt32BE(20) }
 }

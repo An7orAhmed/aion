@@ -83,7 +83,11 @@ function bridge(first, version, themes) {
   addEventListener('load', () => setTimeout(() => post({ ready: true }), 50))
 }
 
-export function wrap({ title, page, data, version }, theme) {
+const INLINE_SCRIPT = /<script(\s+type=(["']?)(?:text|application)\/javascript\2)?\s*>([\s\S]*?)<\/script\s*>/gi
+const withReadableErrors = page => page.replace(INLINE_SCRIPT, (all, type, quote, code) => code.trim() ? `<script src="data:text/javascript;charset=utf-8;base64,${Buffer.from(code).toString('base64')}"></script>` : all)
+
+export function wrap({ title, page: given, data, version }, theme) {
+  const page = withReadableErrors(given)
   const values = JSON.stringify(data).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '')
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style id="aion-theme">:root{${THEMES[theme] || THEMES.dark}}</style><style>${BASE}</style><script>(${bridge})(${values},${version},${JSON.stringify(THEMES)})</script>`
   if (!/<(html|head|body)[\s>]/i.test(page)) return `<!doctype html><html lang="en"><head>${head}</head><body>${page}</body></html>`

@@ -9,7 +9,7 @@ import { scanCleaner, runCleaner } from './cleaner.js'
 import { studioState, switchStudio } from './studio.js'
 
 const SERVICE_LABEL = 'local.aion'
-const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL
+const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL || process.env.AION_SHELL === '1'
 
 export function routes(route) {
   route('GET', '/api/file', ({ query }) => readText(query.get('path') || ''))
@@ -20,7 +20,7 @@ export function routes(route) {
   route('POST', '/api/studio', ({ body }) => switchStudio(body))
   route('GET', '/api/service', () => ({ managed: managed(), pid: process.pid, startedAt: Date.now() - process.uptime() * 1000, node: process.version, port: PORT }))
   route('POST', '/api/service/restart', () => {
-    if (!managed()) throw httpError(400, 'Not running as the background service')
+    if (!managed()) throw httpError(400, 'Only for the AION app or the background service')
     setTimeout(() => process.kill(process.pid, 'SIGTERM'), 300)
     return { ok: true, pid: process.pid }
   })

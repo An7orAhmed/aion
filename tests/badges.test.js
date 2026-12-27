@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { countText, gitBadge, ordersBadge, procsBadge, runsBadge, tasksBadge, uploadsBadge } from '../apps/shell/shared/badges.js'
 
 const NOW = Date.now()
@@ -47,7 +47,7 @@ test('badge rules', async t => {
   })
 })
 
-test('badges in the page', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 90000 }, async t => {
+test('badges in the page', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   const write = (name, text, options) => {
     fs.mkdirSync(path.dirname(inHome(name)), { recursive: true })
     fs.writeFileSync(inHome(name), text, options)

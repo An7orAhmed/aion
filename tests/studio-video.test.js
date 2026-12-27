@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { CHROME } from './browser.js'
+import { NO_BROWSER } from './browser.js'
 const { tools } = await import('../apps/studio/server/index.js')
 const { tools: video } = await import('../apps/video/server/index.js')
-const skip = (!fs.existsSync(CHROME) || spawnSync('ffmpeg', ['-version']).error) && 'needs Chrome and ffmpeg'
+const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 
 const voice = inHome('talk.wav')
 const line = (text, scene, start, end) => ({ text, scene, start, end, language: 'en', tone: 'happy' })

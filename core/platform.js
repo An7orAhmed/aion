@@ -12,7 +12,7 @@ export const ENV_PATH = [...new Set([...SEARCH_PATH, ...(process.env.PATH || '')
 export const IS_WIN = process.platform === 'win32'
 
 export function childEnv(extra = {}) {
-  const { PORT, ...rest } = process.env
+  const { PORT, AION_SHELL, ...rest } = process.env
   return { ...rest, ...extra }
 }
 export const IS_MAC = process.platform === 'darwin'

@@ -102,7 +102,7 @@ const PARTS = [
   { id: 'mac', name: 'Apple chip', need: true, check: async () => IS_MAC && process.arch === 'arm64' ? null : 'needs a Mac with an Apple chip', repair: async () => { throw new Error('needs a Mac with an Apple chip') } },
   program('ffmpeg', 'ffmpeg', ['ffmpeg', 'ffprobe'], ['ffmpeg']),
   program('uv', 'uv', ['uv'], ['uv']),
-  { id: 'browser', name: 'Browser', need: true, check: () => findBrowser().then(() => null, () => 'no Chrome, Edge or Chromium'), repair: () => brew(['install', '--cask', 'google-chrome']) },
+  { id: 'browser', name: 'Page drawer', need: true, check: () => findBrowser().then(() => null, error => error.message), repair: async () => { await findBrowser() } },
   ...voiceParts('en'),
   ...voiceParts('bn')
 ]

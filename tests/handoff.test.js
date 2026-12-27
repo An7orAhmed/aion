@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { shortHandoff, SHORT_CHARS } from '../apps/ai-agents/server/handoff.js'
 
 const user = text => ({ kind: 'user', text })
@@ -81,7 +81,7 @@ test('a fresh start in a real chat', { timeout: 90000 }, async t => {
     await send('alone')
     assert.equal(seen().at(-1).text, 'alone')
   })
-  await t.test('the button shows on a big chat and works', { skip: !fs.existsSync(CHROME) && 'Chrome is missing' }, async t => {
+  await t.test('the button shows on a big chat and works', { skip: NO_BROWSER }, async t => {
     const page = await startBrowser()
     t.after(() => page.stop())
     await page.go(`${aion.url}/#/home`)

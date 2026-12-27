@@ -4,9 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
-test('project tabs as windows', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 240000 }, async t => {
+test('project tabs as windows', { skip: NO_BROWSER, timeout: 240000 }, async t => {
   const write = (name, text) => {
     fs.mkdirSync(path.dirname(inHome(name)), { recursive: true })
     fs.writeFileSync(inHome(name), text)

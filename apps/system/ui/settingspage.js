@@ -89,7 +89,7 @@ async function loadGeneral() {
   const fact = (ic, value, label) => `<div class="st-tile">${icon(ic)}<b>${value}</b><span>${label}</span></div>`
   el.innerHTML = `${head('pulse', 'Service', `<span class="chip ${s.managed ? 'ok' : 'warn'}">${icon(s.managed ? 'check' : 'alert')}${s.managed ? 'Background' : 'Manual'}</span>`)}
     <div class="st-tiles set-facts">${fact('clock', ago2(Date.now() - s.startedAt), 'Uptime')}${fact('globe', s.port, 'Port')}${fact('cpu', s.pid, 'Process')}${fact('code', esc(s.node.replace(/^v/, '')), 'Node')}</div>
-    ${row('refresh', 'Restart AION', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the background service"'}>${icon('power')}Restart</button>`)}`
+    ${row('refresh', 'Restart AION', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the app or the background service"'}>${icon('power')}Restart</button>`)}`
   $('#pageset').innerHTML = `${head('grid', 'Pages')}
     ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
 }
@@ -161,7 +161,7 @@ on('svcRestart', async el => {
     await new Promise(r => setTimeout(r, 1000))
     const now = await api('/api/service').catch(() => null)
     if (now && now.pid !== before.pid) return location.reload()
-    if (Date.now() - started > 60000) return toast('Service did not come back, check launchctl', 'bad')
+    if (Date.now() - started > 60000) return toast('AION did not come back, see ~/.aion/logs', 'bad')
   }
 })
 

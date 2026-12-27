@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
-test('a folder goes from the Files tab to the canvas', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 60000 }, async t => {
+test('a folder goes from the Files tab to the canvas', { skip: NO_BROWSER, timeout: 60000 }, async t => {
   const garden = inHome('Work/garden')
   fs.mkdirSync(`${garden}/parts/pump`, { recursive: true })
   fs.writeFileSync(`${garden}/notes.txt`, 'Water\n')

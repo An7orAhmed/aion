@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
 const SECRET = 'TOP_VALUE=sample1'
 const write = (name, text, options) => {
@@ -95,7 +95,7 @@ test('a project on the phone', { timeout: 90000 }, async t => {
     await call(`projects/${id}/task`, { file, line, done: false })
   })
 
-  await t.test('the page in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing' }, async t => {
+  await t.test('the page in the page', { skip: NO_BROWSER }, async t => {
     write('Work/garden/src/pump.js', 'const speed = "<fast>"\n')
     const page = await startBrowser()
     t.after(() => page.stop())

@@ -1,10 +1,10 @@
-import fs from 'node:fs'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { inHome } from './home.js'
+import './home.js'
+import { findBrowser, openBrowser } from '../core/browser.js'
 
-export const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+export const NO_BROWSER = await findBrowser().then(() => false, error => error.message)
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 export async function until(check, what, seconds = 15) {
@@ -38,60 +38,27 @@ export async function startAion(port) {
 }
 
 export async function startBrowser() {
-  const profile = inHome('chrome')
-  const child = spawn(CHROME, ['--headless=new', '--use-mock-keychain', '--no-first-run', '--disable-extensions', '--disable-popup-blocking', '--window-size=1200,800', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' })
-  const port = await until(() => fs.readFileSync(`${profile}/DevToolsActivePort`, 'utf8').split('\n')[0], 'Chrome')
-  const [target] = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter(({ type }) => type === 'page')
-  const socket = new WebSocket(target.webSocketDebuggerUrl)
-  await new Promise(resolve => socket.addEventListener('open', resolve, { once: true }))
-  const waiting = new Map()
-  const dialogs = []
-  let id = 0
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
-    waiting.set(++id, { resolve, reject })
-    socket.send(JSON.stringify({ id, method, params }))
-  })
-  socket.addEventListener('message', ({ data }) => {
-    const message = JSON.parse(data)
-    if (message.method === 'Page.javascriptDialogOpening') {
-      dialogs.push(message.params.type)
-      send('Page.handleJavaScriptDialog', { accept: true })
-    }
-    const call = waiting.get(message.id)
-    if (!call) return
-    waiting.delete(message.id)
-    if (message.error) call.reject(new Error(message.error.message))
-    else call.resolve(message.result)
-  })
-  await send('Page.enable')
-  const run = async code => {
-    const { result, exceptionDetails } = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true })
-    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text)
-    return result.value
-  }
+  const browser = await openBrowser()
+  const page = await browser.openPage({ width: 1200, height: 800 })
+  const { call, run } = page
   const go = async url => {
-    await run('window.isOld = true')
-    await send('Page.navigate', { url })
-    await until(() => run('return !window.isOld && document.readyState === "complete" && Boolean(document.querySelector("[data-act=sketchOpen]"))'), 'the page')
+    await page.go(url)
+    await until(() => run('return document.readyState === "complete" && Boolean(document.querySelector("[data-act=sketchOpen]"))'), 'the page')
   }
-  const type = text => send('Input.insertText', { text })
+  const type = text => call('type', { text })
+  const mouse = (kind, [x, y]) => call('mouse', { kind, x, y })
   const drag = async (from, to) => {
-    const mouse = (kind, [x, y]) => send('Input.dispatchMouseEvent', { type: kind, x, y, button: 'left', buttons: 1, clickCount: 1 })
-    await mouse('mousePressed', from)
-    await mouse('mouseMoved', to)
-    await mouse('mouseReleased', to)
+    await mouse('down', from)
+    await mouse('drag', to)
+    await mouse('up', to)
   }
-  const press = async ([x, y], ms) => {
-    const mouse = (kind, buttons) => send('Input.dispatchMouseEvent', { type: kind, x, y, button: 'left', buttons, clickCount: 1 })
-    await mouse('mousePressed', 1)
+  const press = async (spot, ms) => {
+    await mouse('down', spot)
     await pause(ms)
-    await mouse('mouseReleased', 0)
+    await mouse('up', spot)
   }
-  const stop = () => new Promise(resolve => {
-    child.once('exit', resolve)
-    child.kill()
-  })
-  const shot = async () => Buffer.from((await send('Page.captureScreenshot')).data, 'base64')
-  const resize = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true })
-  return { run, go, type, drag, press, shot, resize, dialogs, stop }
+  const shot = () => page.shot({ type: 'png' })
+  const resize = (width, height) => call('resize', { width, height })
+  const shown = async () => (await call('dialogs')).map(({ type: kind }) => kind)
+  return { run, go, type, drag, press, shot, resize, shown, stop: browser.stop }
 }

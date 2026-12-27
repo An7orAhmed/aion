@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { createAccess } from '../apps/phone/server/access.js'
 import { announceCommand, createAnnouncer, createLan, isNear, lanAddress } from '../apps/phone/server/lan.js'
 import { messagesOf } from '../apps/phone/server/chats.js'
@@ -120,7 +120,7 @@ test('chat text is safe and formatted', () => {
   assert.equal(richText('[see `a`](https://a.b) \u00000\u0000'), '<p><a href="https://a.b" target="_blank" rel="noopener noreferrer">see <code>a</code></a> 0</p>')
 })
 
-test('AION on a phone in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 60000 }, async t => {
+test('AION on a phone in the page', { skip: NO_BROWSER, timeout: 60000 }, async t => {
   const fake = inHome('.local/bin/claude')
   fs.mkdirSync(path.dirname(fake), { recursive: true })
   const say = line => `echo '${JSON.stringify(line)}'`

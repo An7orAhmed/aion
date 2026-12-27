@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { inHome } from './home.js'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
 const CLAUDE = `#!/usr/bin/env node
 const fs = require('node:fs')
@@ -19,7 +19,7 @@ require('node:readline').createInterface({ input: process.stdin }).once('line', 
 })
 `
 
-test('chat work is checked, and shown in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 90000 }, async t => {
+test('chat work is checked, and shown in the page', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   const write = (name, text, options) => {
     fs.mkdirSync(path.dirname(inHome(name)), { recursive: true })
     fs.writeFileSync(inHome(name), text, options)

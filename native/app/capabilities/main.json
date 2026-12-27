@@ -1,0 +1,7 @@
+{
+  "identifier": "main",
+  "windows": ["main"],
+  "local": false,
+  "remote": { "urls": ["http://localhost:*"] },
+  "permissions": ["allow-notify"]
+}

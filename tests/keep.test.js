@@ -2,9 +2,9 @@ import { inHome } from './home.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
-test('Sketch and Notepad keep the last work until it is cleared', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 110000 }, async t => {
+test('Sketch and Notepad keep the last work until it is cleared', { skip: NO_BROWSER, timeout: 110000 }, async t => {
   fs.mkdirSync(inHome('demo'))
   fs.writeFileSync(inHome('demo/plan.md'), 'first')
   let aion = await startAion()
@@ -119,6 +119,6 @@ test('Sketch and Notepad keep the last work until it is cleared', { skip: !fs.ex
     fs.writeFileSync(inHome('demo/plan.md'), 'by an agent')
     await openPlan()
     assert.equal(await text(), 'by an agent')
-    assert.deepEqual(page.dialogs, [])
+    assert.deepEqual(await page.shown(), [])
   })
 })

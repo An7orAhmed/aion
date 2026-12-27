@@ -2,7 +2,7 @@ import { inHome } from './home.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { CHROME, startAion, startBrowser, until } from './browser.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { build, wrap } from '../apps/presenter/server/page.js'
 import { createShows } from '../apps/presenter/server/shows.js'
 
@@ -53,7 +53,7 @@ test('store', async () => {
   await assert.rejects(shows.show({ title: 'A', html: 'a', data: [1] }), /"data"/)
 })
 
-test('live in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', timeout: 90000 }, async t => {
+test('live in the page', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   const aion = await startAion()
   const page = await startBrowser()
   t.after(() => Promise.all([aion.stop(), page.stop()]))
@@ -91,7 +91,7 @@ test('live in Chrome', { skip: !fs.existsSync(CHROME) && 'Chrome is missing', ti
   await t.test('errors come back', async () => {
     const { works, errors } = await call('show', { id: 'bad', title: 'Bad', html: '<script>nope()</script><script src="https://example.com/a.js"></script>' })
     assert.equal(works, false)
-    assert.ok(errors.some(text => /nope is not defined/.test(text)) && errors.some(text => /example\.com|script/.test(text)), errors.join())
+    assert.ok(errors.some(text => /nope/.test(text)) && errors.some(text => /example\.com|script/.test(text)), errors.join())
   })
   await t.test('the page is locked in', async () => {
     const attempts = {
