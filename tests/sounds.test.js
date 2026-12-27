@@ -1,4 +1,4 @@
-import { inHome } from './home.js'
+import { inHome, whenUp } from './home.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
@@ -35,7 +35,7 @@ test('wrong ids are refused', async () => {
   await assert.rejects(tools.get({ id: 'commons:1', out: inHome('a.exe') }), /"out"/)
 })
 
-test('finds and keeps free music with its credit', { skip: process.env.OFFLINE && 'offline', timeout: 90000 }, async () => {
+test('finds and keeps free music with its credit', { skip: process.env.OFFLINE && 'offline', timeout: 90000 }, whenUp(async () => {
   const { results } = await tools.find({ words: 'ambient music', kind: 'music', count: 5 })
   assert.ok(results.length)
   for (const item of results) assert.ok(readLicense(item.license) && item.page.startsWith('https://'))
@@ -44,4 +44,4 @@ test('finds and keeps free music with its credit', { skip: process.env.OFFLINE &
   const kept = await tools.get({ id: small.id, out })
   assert.ok(kept.seconds > 1)
   assert.equal(JSON.parse(fs.readFileSync(`${out}.credit.json`, 'utf8')).page, small.page)
-})
+}))

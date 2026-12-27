@@ -1,4 +1,4 @@
-import { inHome } from './home.js'
+import { inHome, whenUp } from './home.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 const research = (await import('../apps/research/server/index.js')).tools
@@ -6,22 +6,23 @@ const medical = (await import('../apps/medical/server/index.js')).tools
 const doi = '10.1038/nature14539'
 
 test('online', { concurrency: 5, skip: process.env.OFFLINE && 'offline', timeout: 50000 }, async t => {
+  const online = (name, work) => t.test(name, whenUp(work))
   await Promise.all([
-    t.test('papers', async () => assert.ok((await research.papers({ q: 'buck converter efficiency', from: 2020, limit: 3, sort: 'relevance' })).every(item => item.title && item.year >= 2020))),
-    t.test('preprints', async () => assert.ok((await research.preprints({ q: 'language model', limit: 2 }))[0].link.includes('arxiv.org'))),
-    t.test('cite', async () => assert.match(await research.cite({ doi, style: 'apa' }), /LeCun.*2015.*Deep learning/s)),
-    t.test('crossref, one call at a time', async () => {
+    online('papers', async () => assert.ok((await research.papers({ q: 'buck converter efficiency', from: 2020, limit: 3, sort: 'relevance' })).every(item => item.title && item.year >= 2020))),
+    online('preprints', async () => assert.ok((await research.preprints({ q: 'language model', limit: 2 }))[0].link.includes('arxiv.org'))),
+    online('cite', async () => assert.match(await research.cite({ doi, style: 'apa' }), /LeCun.*2015.*Deep learning/s)),
+    online('crossref, one call at a time', async () => {
       assert.equal((await research.paper({ doi })).title, 'Deep learning')
       await assert.rejects(research.paper({ doi: '10.1000/no-such-paper-xyz' }), /No paper/)
       const file = inHome('refs.bib')
       assert.equal((await research.keep({ doi, file })).papers, 1)
       assert.equal((await research.keep({ doi, file })).added, false)
     }),
-    t.test('pubmed', async () => {
+    online('pubmed', async () => {
       const [{ id }] = await medical.papers({ q: 'metformin kidney disease', limit: 2 })
       assert.ok((await medical.abstract({ id })).length > 100)
     }),
-    t.test('drug', async () => {
+    online('drug', async () => {
       for (const name of ['metformin', 'lisinopril', 'amlodipine']) {
         const { drug, warning } = await medical.drug({ name, part: 'interactions' })
         assert.ok(drug.toLowerCase().startsWith(name) && !warning, drug)
@@ -29,7 +30,7 @@ test('online', { concurrency: 5, skip: process.env.OFFLINE && 'offline', timeout
       for (const [brand, generic] of [['Tylenol', /acetaminophen/i], ['Lipitor', /atorvastatin/i], ['Advil', /ibuprofen/i], ['insulin', /insulin \w+/i], ['paracetamol', /acetaminophen/i]]) assert.match((await medical.drug({ name: brand, part: 'overview' })).drug, generic)
       assert.match((await medical.drug({ name: 'Augmentin', part: 'overview' })).warning, /clavulan/i)
     }),
-    t.test('reactions', async () => assert.ok((await medical.reactions({ name: 'ibuprofen' })).reactions.length > 5)),
-    t.test('trials', async () => assert.match((await medical.trials({ condition: 'type 2 diabetes', open: true, limit: 2 }))[0].id, /^NCT/))
+    online('reactions', async () => assert.ok((await medical.reactions({ name: 'ibuprofen' })).reactions.length > 5)),
+    online('trials', async () => assert.match((await medical.trials({ condition: 'type 2 diabetes', open: true, limit: 2 }))[0].id, /^NCT/))
   ])
 })

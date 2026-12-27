@@ -31,7 +31,7 @@ test('connect and upload from the Studio page, and an agent must ask', { skip, t
   await click('[data-act=ytOpen]')
   await shows('#yt-client', 'the setup steps')
   await run(`const data = new DataTransfer()
-    data.items.add(new File([${JSON.stringify(JSON.stringify({ installed: { client_id: 'test.apps.googleusercontent.com', client_secret: 'test-secret' } }))}], 'client.json'))
+    data.items.add(new File([${JSON.stringify(JSON.stringify({ installed: { client_id: 'test.apps.googleusercontent.com', client_secret: 'sample-secret' } }))}], 'client.json'))
     const input = document.querySelector('#yt-client')
     input.files = data.files
     input.dispatchEvent(new Event('change'))`)

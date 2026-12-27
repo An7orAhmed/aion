@@ -10,7 +10,7 @@ const { createAuth, readClient } = await import('../apps/youtube/server/auth.js'
 const { readDetails } = await import('../apps/youtube/server/details.js')
 const { createUploads } = await import('../apps/youtube/server/uploads.js')
 
-const CLIENT = JSON.stringify({ installed: { client_id: 'test.apps.googleusercontent.com', client_secret: 'test-secret' } })
+const CLIENT = JSON.stringify({ installed: { client_id: 'test.apps.googleusercontent.com', client_secret: 'sample-secret' } })
 const MB = 1024 * 1024
 const details = { title: 'My tale', description: 'Hello', tags: ['one', 'two words'], privacy: 'private', kids: false, ai: false }
 let turn = 0
@@ -45,7 +45,7 @@ async function desk(options = {}) {
 const settled = (uploads, id) => until(async () => (await uploads.list()).find(item => item.id === id && item.status !== 'sending'), 'the upload')
 
 test('only a desktop client file is taken', () => {
-  assert.deepEqual(readClient(CLIENT), { id: 'test.apps.googleusercontent.com', secret: 'test-secret' })
+  assert.deepEqual(readClient(CLIENT), { id: 'test.apps.googleusercontent.com', secret: 'sample-secret' })
   assert.throws(() => readClient(CLIENT.replace('installed', 'web')), /Desktop app/)
   assert.throws(() => readClient('{}'), /client file/)
   assert.throws(() => readClient('nope'), /client file/)

@@ -11,7 +11,7 @@ const problem = (status, reason) => answer(status, { error: { code: status, mess
 const isSigned = headers => headers.get('authorization') === `Bearer access-${google.access}`
 
 function token(form) {
-  if (form.get('client_id') !== 'test.apps.googleusercontent.com' || form.get('client_secret') !== 'test-secret') return answer(401, { error: 'invalid_client' })
+  if (form.get('client_id') !== 'test.apps.googleusercontent.com' || form.get('client_secret') !== 'sample-secret') return answer(401, { error: 'invalid_client' })
   if (form.get('grant_type') === 'refresh_token') {
     if (form.get('refresh_token') !== google.refresh) return answer(400, { error: 'invalid_grant' })
   } else if (crypto.createHash('sha256').update(form.get('code_verifier') || '').digest('base64url') !== form.get('code')) return answer(400, { error: 'invalid_grant' })

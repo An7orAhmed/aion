@@ -1,4 +1,4 @@
-import { inHome } from './home.js'
+import { inHome, whenUp } from './home.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -116,7 +116,7 @@ test('a broken store is never overwritten', async () => {
   await assert.rejects(createStore(file).change(list => list.push(1)))
   assert.equal(fs.readFileSync(file, 'utf8'), '{oops')
 })
-test('online', { skip: process.env.OFFLINE && 'offline', timeout: 50000 }, async () => {
+test('online', { skip: process.env.OFFLINE && 'offline', timeout: 50000 }, whenUp(async () => {
   const project = inHome('old')
   fs.mkdirSync(project)
   fs.writeFileSync(`${project}/package-lock.json`, JSON.stringify({ packages: { 'node_modules/minimist': { version: '1.2.0', resolved: 'https://registry.npmjs.org/minimist/-/minimist-1.2.0.tgz' }, 'node_modules/is-odd': { version: '3.0.1', resolved: 'https://registry.npmjs.org/is-odd/-/is-odd-3.0.1.tgz' } } }))
@@ -129,4 +129,4 @@ test('online', { skip: process.env.OFFLINE && 'offline', timeout: 50000 }, async
   assert.ok(holes.problems.every(item => /^1\.2\.[36]$/.test(item['fixed in'])))
   assert.ok(headers.missing.length)
   await assert.rejects(network.lookup({ host: 'no-such-name-aion.invalid' }), /No records/)
-})
+}))

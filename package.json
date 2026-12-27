@@ -2,7 +2,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/",
+    "test": "node --test --test-concurrency=4 tests/",
     "check": "node bin/check.js"
   }
 }

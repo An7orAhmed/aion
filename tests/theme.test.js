@@ -44,16 +44,15 @@ test('light and dark reach every window', { skip: !fs.existsSync(CHROME) && 'Chr
     await page.run('window.setTheme("dark"); window.popped.close()')
   })
   await t.test('a presenter page changes without a reload', async () => {
+    await page.run('window.second.close()')
     const call = (name, body) => fetch(`${aion.url}/api/presenter/${name}`, { method: 'POST', headers: { 'x-aion': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(res => res.json())
     const html = '<script>const tell = () => aion.reply(getComputedStyle(document.documentElement).getPropertyValue("--text") + aion.data.n); aion.on(tell)</script>'
     const answers = async () => (await (await fetch(`${aion.url}/api/presenter/read?id=look&wait=5`)).json()).answers.map(({ value }) => value)
     assert.equal((await call('show', { id: 'look', title: 'Look', html, data: { n: 1 } })).works, true)
     assert.ok((await answers()).includes('#f2f2f01'))
     await page.run('window.setTheme("light")')
-    await until(async () => {
-      await call('send', { id: 'look', data: { n: 2 } })
-      return (await answers()).includes('#1c1c1a2')
-    }, 'the light page')
+    await call('send', { id: 'look', data: { n: 2 } })
+    assert.ok((await answers()).includes('#1c1c1a2'))
     await page.run('document.querySelector("[data-act=showReload]").click()')
     assert.ok((await answers()).includes('#1c1c1a2'))
   })

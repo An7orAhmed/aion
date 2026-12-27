@@ -1,4 +1,4 @@
-import './home.js'
+import { whenUp } from './home.js'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { WEIGHTS } from '../apps/chemistry/server/elements.js'
@@ -52,5 +52,5 @@ test('sources online', { concurrency: 6, skip: process.env.OFFLINE && 'offline',
       const wrong = [...WEIGHTS].filter(([name, weight]) => Math.abs(weight - known.get(name)) > (Number.isInteger(weight) ? 0.5 : Math.max(0.0051, 1.001 * lastDigit(known.get(name))))).map(([name, weight]) => `${name} ${weight} ${known.get(name)}`)
       assert.deepEqual(wrong, [])
     }
-  }).map(([name, work]) => t.test(name, work)))
+  }).map(([name, work]) => t.test(name, whenUp(work))))
 })

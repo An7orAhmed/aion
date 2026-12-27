@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { inHome } from './home.js'
 import { CHROME, startAion, startBrowser, until } from './browser.js'
 
-const SECRET = 'TOP_VALUE=hunter2'
+const SECRET = 'TOP_VALUE=sample1'
 const write = (name, text, options) => {
   fs.mkdirSync(path.dirname(inHome(name)), { recursive: true })
   fs.writeFileSync(inHome(name), text, options)
@@ -65,7 +65,7 @@ test('a project on the phone', { timeout: 90000 }, async t => {
     for (const file of ['.env', 'plain.txt']) {
       const answer = await call(`projects/${id}/file?path=${file}`)
       assert.equal(answer.status, 403, file)
-      assert.ok(!JSON.stringify(answer).includes('hunter2'))
+      assert.ok(!JSON.stringify(answer).includes('sample1'))
     }
     assert.equal((await call(`projects/${id}/diff?path=.env`)).status, 403)
     assert.equal((await call(`projects/${id}/file?path=../../.gitconfig`)).status, 400)
