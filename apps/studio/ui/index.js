@@ -1,6 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { ago, api, bytes, confirmBox, empty, esc, run } from '../../shell/ui/core.js'
-import { nav, on, pages, state, top } from '../../shell/ui/shared.js'
+import { nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { addNavBadge } from '../../shell/ui/navbadge.js'
 import { uploadsBadge } from '../../shell/shared/badges.js'
@@ -12,6 +12,9 @@ const place = file => `project=${encodeURIComponent(LIBRARY)}&path=${encodeURICo
 const rawUrl = file => `/api/media/raw?${place(file)}`
 const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 let works = []
+let shownName
+
+pageOptions.studio = { layout: () => 'studio-page' }
 
 addNavBadge('studio', () => uploadsBadge(allUploads()))
 
@@ -62,6 +65,8 @@ pages.studio = async (main, name) => {
   main.innerHTML = `${top('Studio', { actions: `<button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })}
     ${open ? playerHtml(open) : ''}
     ${works.length ? `<div class="works">${works.map(work => cardHtml(work, work === open)).join('')}</div>` : empty('film', 'No videos yet')}`
+  if (open && name !== shownName) main.scrollTop = 0
+  shownName = name
   if (open?.video) refreshUploads()
 }
 

@@ -56,3 +56,35 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   assert.equal(trashed.items.length, 3)
   assert.equal((await fetch(`${hub.url}/api/media/list?project=${encodeURIComponent('~/Movies')}`)).status, 404)
 })
+
+test('only the page area scrolls, never the bottom bar', { skip, timeout: 60000 }, async () => {
+  fs.mkdirSync(inHome('.aion'), { recursive: true })
+  fs.writeFileSync(inHome('.aion/settings.json'), JSON.stringify({ studioEnabled: true }))
+  fs.rmSync(WORKS_DIR, { recursive: true, force: true })
+  fs.mkdirSync(WORKS_DIR, { recursive: true })
+  const first = path.join(WORKS_DIR, 'tale-1.mp4')
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:duration=1', '-pix_fmt', 'yuv420p', first])
+  for (let number = 2; number <= 12; number++) fs.copyFileSync(first, path.join(WORKS_DIR, `tale-${number}.mp4`))
+  const [hub, browser] = await Promise.all([startAion(), open.find(({ run }) => run) || startBrowser()])
+  open.push(hub)
+  if (!open.includes(browser)) open.push(browser)
+  const { run, go, resize } = browser
+  for (const [width, height] of [[1200, 800], [390, 800]]) {
+    await resize(width, height)
+    await go(`${hub.url}/?width=${width}#/studio`)
+    await until(() => run('return document.querySelectorAll(".work").length === 12'), 'the works')
+    await run('const main = document.querySelector("#main"); main.scrollTop = main.scrollHeight; window.scrollTo(0, 9999); [...document.querySelectorAll(".work-face")].at(-1).click()')
+    await until(() => run('return document.querySelector(".work-player video")?.duration > 0'), 'the player')
+    const seen = await run(`
+      const main = document.querySelector('#main')
+      const page = document.documentElement
+      const player = document.querySelector('.work-player').getBoundingClientRect()
+      return {
+        pageScrolls: page.scrollHeight > page.clientHeight,
+        areaScrolls: main.scrollHeight > main.clientHeight,
+        gap: Math.round(document.querySelector('.tb-pill').getBoundingClientRect().top - main.getBoundingClientRect().bottom),
+        playerInView: player.top >= 0 && player.bottom <= main.getBoundingClientRect().bottom
+      }`)
+    assert.deepEqual(seen, { pageScrolls: false, areaScrolls: true, gap: 0, playerInView: true }, `${width} wide`)
+  }
+})
