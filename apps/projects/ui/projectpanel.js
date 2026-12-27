@@ -933,18 +933,30 @@ async function freeSpace(el) {
   }
 }
 
+function usageTiles(s) {
+  if (!s) return ''
+  const tile = (glyph, label, value, note) => `<div class="tile"><div class="k">${icon(glyph)}${label}</div><div class="v">${value}</div><div class="s">${note}</div></div>`
+  const percent = share => `${Math.round(share * 100)}%`
+  return [
+    tile('gauge', 'CPU', s.load == null ? '–' : percent(s.load), `${s.cores} cores`),
+    tile('db', 'RAM', percent(s.memUsed), `${bytes(s.memUsed * s.memTotal)} of ${bytes(s.memTotal)}`),
+    s.disk ? tile('archive', 'Disk free', bytes(s.disk.free), `of ${bytes(s.disk.total)}`) : '',
+    s.battery ? tile('zap', 'Battery', percent(s.battery.pct), s.battery.charging ? 'charging' : 'on battery') : ''
+  ].join('')
+}
+
+subscribe('system', () => {
+  const tiles = $('#pppcusage')
+  if (tiles) tiles.innerHTML = usageTiles(getSystem())
+})
+
 function laptopPanel(panel) {
   const s = getSystem()
   const procs = allProcs().filter(x => x.status === 'running')
   const ext = allExternal()
   panel.innerHTML = `<div class="dock-grip"></div><div class="pp-head"><div class="laptop">${icon('laptop')}</div><div class="col" style="flex:1"><b style="font-size:15px">${esc(s?.name || 'My PC')}</b><span class="small muted">${esc(s?.os || '')}${s?.model ? ` · ${esc(s.model)}` : ''}</span></div>${dockWinBtns({ closeAct: 'homeClose' })}</div>
     <div class="pp-body">
-      ${s ? `<div class="kpis" style="grid-template-columns:repeat(2,1fr)">
-        <div class="tile"><div class="k">${icon('gauge')}CPU</div><div class="v">${s.load == null ? '–' : `${Math.round(s.load * 100)}%`}</div><div class="s">${s.cores} cores</div></div>
-        <div class="tile"><div class="k">${icon('db')}RAM</div><div class="v">${Math.round(s.memUsed * 100)}%</div><div class="s">${bytes(s.memTotal)}</div></div>
-        ${s.disk ? `<div class="tile"><div class="k">${icon('archive')}Disk free</div><div class="v">${bytes(s.disk.free)}</div><div class="s">of ${bytes(s.disk.total)}</div></div>` : ''}
-        ${s.battery ? `<div class="tile"><div class="k">${icon('zap')}Battery</div><div class="v">${Math.round(s.battery.pct * 100)}%</div><div class="s">${s.battery.charging ? 'charging' : 'on battery'}</div></div>` : ''}
-      </div>` : ''}
+      <div class="kpis" id="pppcusage" style="grid-template-columns:repeat(2,1fr)">${usageTiles(s)}</div>
       <div class="pp-section"><div class="pp-title">Running servers</div>${ext.map(x => extRow(x, true)).join('')}${procs.length || ext.length ? procs.map(x => `<div class="pp-cmd running"><div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(x.name)} · ${esc(x.label)}</b>${x.urls[0] ? `<a class="small" href="${esc(x.urls[0])}" target="_blank" rel="noopener">${esc(x.urls[0])}</a>` : ''}</div><button class="btn sm danger" data-act="ppStop" data-proc="${x.id}">${icon('stop')}</button></div>`).join('') : '<div class="small muted">None</div>'}</div>
       <div class="pp-section"><div class="pp-title">Agents working</div><div id="ppagents">${activeRunsHtml()}</div></div>
       <div class="pp-section"><div class="pp-title row">${icon('msg')}AI chats<span class="sp" style="flex:1"></span><button class="btn sm icon" data-act="chatHeadOpen" data-project="~" title="New chat">${icon('plus')}</button></div><div id="pppcchats">${pcChatsHtml()}</div></div>

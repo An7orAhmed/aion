@@ -9,6 +9,7 @@ import { IS_MAC, IS_WIN, IS_LINUX, shellArgs, openCommand, diskInfo, shQuote } f
 import { projects as trackerProjects, logProjects, clearProjectsCache } from '../../ai-agents/server/tracker.js'
 import { listSessions } from '../../ai-agents/server/sessions.js'
 import { nodeWeb, PY_WEB } from './web.js'
+import { cpuMeter, memoryUsed } from './usage.js'
 import { embeddedInfo, embeddedTools } from '../../firmware/server/embedded.js'
 import { edaInfo, edaTools, EDA_FILE, SUBDIRS } from '../../circuit/server/eda.js'
 import { vendorTools, isProjectDir } from '../../firmware/server/vendorfw.js'
@@ -511,27 +512,15 @@ export async function devices() {
   return list
 }
 
+const cpuUsed = cpuMeter()
 let systemCache = { at: 0, value: null }
+let systemRead = null
 let staticInfo = null
 
 async function osName() {
   if (IS_MAC) return `macOS ${await run('sw_vers', ['-productVersion']).then(r => r.stdout.trim()).catch(() => os.release())}`
   if (IS_LINUX) return (await fsp.readFile('/etc/os-release', 'utf8').catch(() => '')).match(/PRETTY_NAME="?([^"\n]+)/)?.[1] || `Linux ${os.release()}`
   return os.version?.() || `Windows ${os.release()}`
-}
-
-async function memoryUsed() {
-  if (IS_MAC) {
-    const vm = await run('vm_stat').then(r => r.stdout).catch(() => '')
-    const pageSize = Number(vm.match(/page size of (\d+)/)?.[1] || 16384)
-    const pages = key => Number(vm.match(new RegExp(`${key}:\\s+(\\d+)`))?.[1] || 0)
-    if (vm) return Math.min(1, ((pages('Pages active') + pages('Pages wired down') + pages('Pages occupied by compressor')) * pageSize) / os.totalmem())
-  }
-  if (IS_LINUX) {
-    const avail = (await fsp.readFile('/proc/meminfo', 'utf8').catch(() => '')).match(/MemAvailable:\s+(\d+)/)
-    if (avail) return 1 - (Number(avail[1]) * 1024) / os.totalmem()
-  }
-  return 1 - os.freemem() / os.totalmem()
 }
 
 async function battery() {
@@ -553,15 +542,22 @@ async function battery() {
 
 export async function system() {
   if (systemCache.value && Date.now() - systemCache.at < 5000) return systemCache.value
+  systemRead ??= readSystem().finally(() => {
+    systemRead = null
+  })
+  return systemRead
+}
+
+async function readSystem() {
   staticInfo ??= await Promise.all([
     IS_MAC ? run('sysctl', ['-n', 'hw.model']).then(r => r.stdout.trim()).catch(() => '') : Promise.resolve(os.arch()),
     osName(),
     IS_MAC ? run('scutil', ['--get', 'ComputerName']).then(r => r.stdout.trim()).catch(() => os.hostname()) : Promise.resolve(os.hostname())
   ]).then(([model, osLabel, name]) => ({ model, os: osLabel, platform: process.platform, name, cpu: os.cpus()[0]?.model || '', cores: os.cpus().length }))
-  const [disk, mem, batt] = await Promise.all([diskInfo(HOME), memoryUsed(), battery()])
+  const [load, disk, mem, batt] = await Promise.all([cpuUsed(), diskInfo(HOME), memoryUsed(), battery()])
   const value = {
     ...staticInfo,
-    load: IS_WIN ? null : os.loadavg()[0] / staticInfo.cores,
+    load,
     memUsed: mem,
     memTotal: os.totalmem(),
     disk,

@@ -56,6 +56,10 @@
 .cm { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .cmbar { height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
 .cmbar > div { height: 100%; border-radius: 99px; }
+.cms.usage { gap: 6px 14px; }
+.usage .cm { grid-template-columns: 1fr auto; gap: 3px 6px; }
+.usage .cm b { color: var(--text); font-variant-numeric: tabular-nums; }
+.usage .cmbar { grid-column: 1 / -1; height: 5px; }
 .snode { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; max-width: 220px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
 .snode.running, .snode.queued { border-color: color-mix(in srgb, var(--good) 60%, var(--line)); }
 .snode.failed, .snode.interrupted { border-color: var(--bad); }

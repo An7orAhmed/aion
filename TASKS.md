@@ -600,6 +600,9 @@
 ## Light and dark
 - [x] A switch reaches every open window, popped out windows and presenter pages at once, `tests/theme.test.js`
 
+## PC usage
+- [x] Real CPU and RAM use, never over 100%, numbers on the Home card, live details window, `tests/usage.test.js`
+
 ## Badges
 - [x] Sidebar: Home commands, AI chats, Business orders and tickets, Studio uploads
 - [x] Project tabs: Run, Git, Logs, AI, Tasks, `tests/badges.test.js`
