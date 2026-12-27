@@ -299,6 +299,7 @@
 - [x] Notification center: unread count, mark as read, clear, one or all
 - [x] System terminal under the taskbar, height by drag or arrow keys, Ctrl + ` toggles
 - [x] Terminal tabs, taskbar and terminal span under the sidebar, toasts in the left bottom corner
+- [x] Terminal in the project menu and details opens a built in tab in that folder, also from a separate window (Windows keeps its own terminal)
 - [x] Scroll position kept when a side dock turns into a window and back
 - [x] Quick cleanup button on the My PC card, orphans listed before they are stopped
 - [ ] Linux check of terminal and orphan search

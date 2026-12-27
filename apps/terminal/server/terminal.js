@@ -1,7 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
+import path from 'node:path'
 import { spawn, execFile } from 'node:child_process'
 import { openChannel, broadcast } from '../../../core/ws.js'
+import { HOME, expand } from '../../../core/files.js'
 import { IS_MAC, IS_WIN, shQuote, childEnv } from '../../../core/platform.js'
 
 const MAX_HISTORY = 256 * 1024
@@ -20,6 +21,14 @@ const clamp = (value, min, max, fallback) => Math.min(max, Math.max(min, Math.fl
 const sizeFrom = message => ({ cols: clamp(message.cols, 10, 500, 80), rows: clamp(message.rows, 2, 300, 24) })
 
 export const listTerminals = () => [...shells.keys()]
+function isFolder(folder) {
+  try {
+    return path.isAbsolute(folder) && fs.statSync(folder).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 const announce = () => broadcast({ type: 'terminals', ids: listTerminals() })
 
 function shellCommand({ cols, rows }) {
@@ -81,14 +90,14 @@ function onOutput(target, chunk) {
   throttle(target)
 }
 
-function startShell(id, size) {
+function startShell(id, size, folder) {
   const [bin, args] = shellCommand(size)
   const child = spawn(bin, args, {
-    cwd: os.homedir(),
+    cwd: folder || HOME,
     detached: true,
     env: childEnv({ TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'AION', LANG: process.env.LANG || 'en_US.UTF-8' })
   })
-  const target = { id, child, size, channels: new Set(), tty: null, history: [], bytes: 0, trimmed: false, fullScreen: false, resizeTimer: null }
+  const target = { id, child, size, name: folder && path.basename(folder), channels: new Set(), tty: null, history: [], bytes: 0, trimmed: false, fullScreen: false, resizeTimer: null }
   const finish = error => {
     if (shells.get(id) !== target) return
     shells.delete(id)
@@ -115,11 +124,11 @@ function closeShell(target) {
 
 export const closeAllTerminals = () => shells.forEach(closeShell)
 
-function attach(channel, id, size) {
+function attach(channel, id, size, folder) {
   const running = shells.get(id)
   if (running) resize(running, size)
-  const target = running || startShell(id, size)
-  channel.json({ type: 'replay' })
+  const target = running || startShell(id, size, folder)
+  channel.json({ type: 'replay', name: target.name })
   if (target.bytes) channel.binary(historyOf(target))
   channel.json({ type: 'live' })
   target.channels.add(channel)
@@ -130,11 +139,19 @@ function attach(channel, id, size) {
 export function openTerminal(req, socket, allowed) {
   const id = new URL(req.url, 'http://x').searchParams.get('id') || ''
   let target = null
+  const refuse = error => {
+    channel.json({ type: 'exit', error })
+    channel.close()
+  }
   const channel = openChannel(req, socket, {
     allowed,
     onMessage: message => {
       if (refusal) return
-      if (message.type === 'start' && !target) target = attach(channel, id, sizeFrom(message))
+      if (message.type === 'start' && !target) {
+        const folder = message.folder ? expand(String(message.folder)) : null
+        if (folder && !shells.has(id) && !isFolder(folder)) return refuse('Folder is missing')
+        target = attach(channel, id, sizeFrom(message), folder)
+      }
       if (!target || shells.get(id) !== target) return
       if (message.type === 'input') target.child.stdin.write(String(message.data))
       if (message.type === 'resize') resize(target, sizeFrom(message))
@@ -145,8 +162,5 @@ export function openTerminal(req, socket, allowed) {
   const refusal = IS_WIN ? 'Terminal needs macOS or Linux'
     : !SHELL_ID.test(id) ? 'Bad terminal id'
       : !shells.has(id) && shells.size >= MAX_SHELLS ? `Up to ${MAX_SHELLS} terminals` : null
-  if (channel && refusal) {
-    channel.json({ type: 'exit', error: refusal })
-    channel.close()
-  }
+  if (channel && refusal) refuse(refusal)
 }

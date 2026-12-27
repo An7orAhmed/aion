@@ -4,7 +4,7 @@ import { on, state, dot, agentOf, pages } from '../../shell/ui/shared.js'
 import { typeBadge } from '../../shell/ui/types.js'
 import { createCanvas } from '../../shell/ui/canvas.js'
 import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from '../../shell/ui/live.js'
-import { focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
+import { TERMINAL_ACT, focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
 import { mountChatHead } from '../../ai-agents/ui/chathead.js'
@@ -795,7 +795,7 @@ function projectMenu(p) {
     SEP,
     item('code', 'VS Code', 'ppOpenApp', `${at} data-app="vscode"`),
     item('folder', 'Finder', 'ppOpenApp', `${at} data-app="finder"`),
-    item('terminal', 'Terminal', 'ppOpenApp', `${at} data-app="terminal"`),
+    item('terminal', 'Terminal', TERMINAL_ACT, `${at} data-app="terminal"`),
     item('copy', 'Copy path', 'homeCopyPath', at),
     item('download', 'Clone here', 'gitClone', `data-parent="${esc(p.path)}"`),
     p.plain ? item(p.types.includes('media') ? 'folder' : 'grid', p.types.includes('media') ? 'Unmark media' : 'Mark as media', 'homeMedia', `${at} data-media="${p.types.includes('media') ? '' : '1'}"`) : '',

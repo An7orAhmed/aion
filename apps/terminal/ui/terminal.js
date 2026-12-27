@@ -7,6 +7,7 @@ import { subscribe } from '../../shell/ui/live.js'
 import { TerminalView } from './view.js'
 
 const KEY = 'hub.terminal'
+const OPEN_MESSAGE = 'terminal-open'
 const DEFAULT_HEIGHT = 300
 const MIN_HEIGHT = 120
 const PAGE_SPACE = 200
@@ -58,12 +59,18 @@ function connect(tab) {
   socket.onopen = () => {
     tab.retries = 0
     tab.view.fit()
-    send(tab, { type: 'start', ...tab.view.size() })
+    send(tab, { type: 'start', folder: tab.folder, ...tab.view.size() })
   }
   socket.onmessage = ({ data }) => {
     if (typeof data !== 'string') return tab.view.write(decoder.decode(data, { stream: true }))
     const message = JSON.parse(data)
-    if (message.type === 'replay') tab.view.reset()
+    if (message.type === 'replay') {
+      tab.view.reset()
+      if (message.name && !tab.title) {
+        tab.title = message.name
+        paintTabs()
+      }
+    }
     if (message.type === 'live') tab.view.isLive = true
     if (message.type !== 'exit') return
     if (message.error) toast(message.error, 'bad')
@@ -94,13 +101,15 @@ function nextNumber() {
   return number
 }
 
-function addTab(id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)) {
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+
+function addTab(id = newId(), folder = null) {
   if (tabs.has(id)) return tabs.get(id)
   const host = document.createElement('div')
   host.className = 'term-body'
   host.tabIndex = -1
   $('.term-views', panel).append(host)
-  const tab = { id, host, number: nextNumber(), title: '', socket: null, retryTimer: null, retries: 0 }
+  const tab = { id, folder, host, number: nextNumber(), title: '', socket: null, retryTimer: null, retries: 0 }
   tab.view = new TerminalView(host, {
     onInput: data => send(tab, { type: 'input', data }),
     onResize: size => send(tab, { type: 'resize', ...size }),
@@ -206,9 +215,26 @@ function setOpen(open, { focus = true } = {}) {
   for (const tab of tabs.values()) clearTimeout(tab.retryTimer)
 }
 
-if (!POPOUT) {
+function openIn(folder) {
+  if (!isOpen) setOpen(true)
+  pickTab(addTab(newId(), folder).id)
+  window.focus()
+}
+
+if (POPOUT) {
+  on('termOpen', ({ dataset }) => {
+    const main = window.opener
+    if (!main || main.closed) return toast('Main window is closed', 'bad')
+    main.postMessage({ type: OPEN_MESSAGE, folder: dataset.path }, location.origin)
+    main.focus()
+  })
+} else {
   addApp({ act: 'termToggle', icon: 'terminal', label: 'Terminal', hint: 'Terminal (Ctrl + `)', isOn: () => isOpen })
   on('termToggle', () => setOpen(!isOpen))
+  on('termOpen', ({ dataset }) => openIn(dataset.path))
+  addEventListener('message', ({ origin, data }) => {
+    if (origin === location.origin && data?.type === OPEN_MESSAGE && typeof data.folder === 'string') openIn(data.folder)
+  })
   on('termNew', () => pickTab(addTab().id))
   on('termPick', el => pickTab(el.dataset.id))
   on('termClose', el => {

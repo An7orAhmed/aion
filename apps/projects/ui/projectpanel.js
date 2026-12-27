@@ -20,6 +20,7 @@ import { askGitCredentials } from '../../git/ui/gitauth.js'
 import { POPOUT, closeFloatingWindow, dockWinBtns, ensurePopupHandles, findWindowByKey, focusWindow, focusWindowByKey, setPopup } from '../../shell/ui/dockwin.js'
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 
+export const TERMINAL_ACT = /Win/.test(navigator.platform) ? 'ppOpenApp' : 'termOpen'
 const TABS = [['run', 'play', 'Run'], ['files', 'folder', 'Files'], ['git', 'branch', 'Git'], ['logs', 'terminal', 'Logs'], ['ai', 'sparkles', 'AI'], ['tasks', 'checkbox', 'Tasks'], ['disk', 'broom', 'Disk']]
 const UART_TAB = ['uart', 'cable', 'UART']
 const DEVICES_TAB = ['devices', 'phone', 'Devices']
@@ -121,7 +122,7 @@ function subHtml(p) {
     </div><div class="pp-apps">
     <button class="btn sm icon" data-act="ppOpenApp" data-app="vscode" title="VS Code">${icon('code')}</button>
     <button class="btn sm icon" data-act="ppOpenApp" data-app="finder" title="Finder">${icon('folder')}</button>
-    <button class="btn sm icon" data-act="ppOpenApp" data-app="terminal" title="Terminal">${icon('terminal')}</button>
+    <button class="btn sm icon" data-act="${TERMINAL_ACT}" data-app="terminal" data-path="${esc(p.path)}" title="Terminal">${icon('terminal')}</button>
     <button class="btn sm icon" data-act="homeHide" data-path="${esc(p.path)}" title="Hide from canvas">${icon('eye')}</button>
   </div></div>`
 }
