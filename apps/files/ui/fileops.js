@@ -192,6 +192,7 @@ function rowMenu(rel) {
     pasteCount() && dir ? menuItem('paste', `Paste into ${esc(rel.split('/').pop())}`, 'pfPaste', `data-dest="${esc(rel)}"`) : '',
     pasteCount() && !dir ? menuItem('paste', `Paste ${pasteCount()}`, 'pfPaste') : '',
     row && dir ? menuItem('download', `Clone into ${esc(rel.split('/').pop())}`, 'gitClone', `data-parent="${esc(join(F.project, rel))}"`) : '',
+    row && dir ? menuItem('home', 'Add to canvas', 'pfCanvas', `data-path="${esc(join(F.project, rel))}"`) : '',
     SEP,
     menuItem('link', n > 1 ? `Copy ${n} paths` : 'Copy path', 'pfCopyPath'),
     menuItem('link', n > 1 ? `Copy ${n} relative paths` : 'Copy relative path', 'pfCopyPath', 'data-rel="1"'),
@@ -335,6 +336,10 @@ on('pfCopyPath', el => copyPaths({ rel: Boolean(el.dataset.rel), here: Boolean(e
 on('pfRename', rename)
 on('pfDelete', remove)
 on('pfCreate', el => create(el.dataset.op))
+on('pfCanvas', async el => {
+  const added = await run(api('/api/workspace/pin', { method: 'POST', body: { path: el.dataset.path } }), 'Added to canvas').catch(() => null)
+  if (added) dispatchEvent(new CustomEvent('hub:pinned', { detail: added }))
+})
 on('pfAll', () => {
   F.sel = new Set(picks())
   paintSel()

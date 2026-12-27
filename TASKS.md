@@ -185,6 +185,7 @@
 - [x] Prices for Gemini models (Antigravity cost shows $0): official Gemini 4 and Helium prices
 - [x] Minimized run chips glow when the run finishes (green), fails (red) or needs you (amber); stops once you open it
 - [x] Project Files tab: drag to box select, Cmd/Shift click, right click menu (open, copy, cut, paste, paste into folder, copy path, copy relative path, rename, delete, new file, new folder, select all, refresh), keys Cmd+A/C/X/V, F2, Delete, Enter, Esc; new file and folder icons by the breadcrumbs (`apps/files/ui/fileops.js`, uses `/api/media/op`)
+- [x] Files tab right click on a folder: Add to canvas
 - [x] Files tab handles 100k file folders: virtual list (only visible rows render, 34px rows), selection and drag hit test work on data not DOM, server folder listing stats in sync chunks and sorts with Intl.Collator (2.2s to 0.65s)
 - [x] Files and Media copy and cut use the macOS system clipboard (`apps/files/server/clipboard.js` via osascript JXA, file URLs): paste in Finder works, files copied in Finder paste into the app, cut then paste in the app moves (only while the clipboard is unchanged), shared client `apps/files/ui/fileclip.js`; other OSes keep an in app clipboard
 - [x] Chat header: switch agent, model and think level. Model and think apply next turn; agent switch starts a fresh session and sends the chat log (user, replies, tool steps, last 60k chars) as a handoff with the next message (`POST /api/runs/:id/config`)

@@ -1123,12 +1123,14 @@ on('homeAdd', async el => {
   }
 })
 
-addEventListener('hub:cloned', async ({ detail }) => {
+async function showAdded({ detail }) {
   if (!onHome()) return
   await load().catch(() => {})
   const pos = positions[detail.path]
   if (pos) canvas?.focus(pos.x, pos.y)
-})
+}
+addEventListener('hub:cloned', showAdded)
+addEventListener('hub:pinned', showAdded)
 
 panelOn({ close: closePanel, getData: () => data, openPanel })
 
