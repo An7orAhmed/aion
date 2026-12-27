@@ -58,7 +58,7 @@
 .cmbar > div { height: 100%; border-radius: 99px; }
 .cms.usage { gap: 6px 14px; }
 .usage .cm { grid-template-columns: 1fr auto; gap: 3px 6px; }
-.usage .cm b { color: var(--text); font-variant-numeric: tabular-nums; }
+.cnode .usage .cm b { color: var(--muted); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .usage .cmbar { grid-column: 1 / -1; height: 5px; }
 .snode { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; max-width: 220px; border-radius: 99px; cursor: pointer; white-space: nowrap; }
 .snode.running, .snode.queued { border-color: color-mix(in srgb, var(--good) 60%, var(--line)); }
