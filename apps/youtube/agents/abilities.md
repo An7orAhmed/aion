@@ -3,3 +3,7 @@
 - It goes up as private unless the user asks for another privacy. The user sees everything and allows each upload
 - `youtube.upload` comes back at once. Look at `youtube.uploads` until it is `done`, then give the link
 - `paused`: `youtube.resume`, never a second upload of the same video
+- Before `youtube.upload` check the video against the YouTube money rules in the Studio list. Name each problem and fix it first. Never promise that YouTube will pay, its reviewers decide
+- `ai=yes` when it looks real and is made or changed by AI: a real person, a real place or event, a scene that never happened, or AI music as the main thing. Cartoon, clearly unreal 3D and AI help with script, captions or title need no label. Not sure: `ai=yes`, the label alone does not lower reach or income, hiding it can cost the channel
+- Title, picture and tags promise only what the video shows. The description says in own words what the viewer learns, with sources and music credit. No copied description, no list of unrelated tags
+- The rules change. When the check date in `~/.aion/knowledge/youtube.md` is older than 60 days or missing, read support.google.com/youtube/answer/1311392, 14328491 and 6162278 again with `network.read` (`from=8000` skips the menu) and update the notes

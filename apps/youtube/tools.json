@@ -26,7 +26,7 @@
       "tags": { "type": "list", "does": "Up to 500 characters together" },
       "privacy": { "type": "choice", "does": "Who can see it", "options": ["private", "unlisted", "public"], "default": "private" },
       "kids": { "type": "yes", "does": "Is it made for kids? The user must answer this, YouTube asks for it by law", "need": true },
-      "ai": { "type": "yes", "does": "Yes when it shows realistic people, places or events that are made or changed by AI", "default": false },
+      "ai": { "type": "yes", "does": "Yes when it shows realistic people, places or events that are made or changed by AI, or when AI music is the main thing", "default": false },
       "picture": { "type": "path", "does": "Thumbnail, png or jpg up to 2 MB" }
     },
     "example": { "file": "~/Movies/AION/my-tale.mp4", "title": "My tale", "description": "A short story", "tags": ["story", "bangla"], "kids": "no" },

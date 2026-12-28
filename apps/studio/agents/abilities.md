@@ -14,5 +14,12 @@
 - As many `points` as spoken lines in a scene: each point shows with its line
 - `words=yes` lights up the captions word by word. The times are worked out from the word length, not measured
 - Own animation: `html` for a scene. CSS animations run in time, and in a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
+- Every video must be safe for YouTube money, so plan these before the script. YouTube judges the whole channel, not one video:
+  - Own idea in each video: a clear point of view, an own example, real facts or an own test. Never retell a web page, book or other video line by line
+  - Look at the last videos in `~/Movies/AION` first. A returning guide, intro and look are fine, but the story, examples, scenes and ending must be new. Never refill an old script with another topic, never make many near equal videos in one go, say no and offer fewer and better ones
+  - No plain slideshow or scrolling text. The voice explains, the pictures move and show what is said
+  - No clips, pictures, music or characters of others without the right to use them, and also with the right only when much own work is added. Keep the source and license of each
+  - No real person saying or doing what they did not, no made up event shown as real. Check facts and numbers, and say in the video what is only an example
+  - Friendly for ads: no swearing, blood, shock, sexual or hateful content, also not in title and picture
 - It cannot make realistic film from words or move lips. Say so and offer pictures, clips of the user or animation
 - An error about a missing or broken part: `studio.health deep=yes`, then `studio.repair` for the bad part, then the same call again
