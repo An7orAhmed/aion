@@ -8,8 +8,13 @@ import { LINES } from '../apps/myvoice/shared/lines.js'
 
 const FAKE = `
   const seconds = 5
-  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async ({ audio }) => {
+  const devices = [['default', 'Default'], ['one', 'MacBook Microphone'], ['two', 'USB <Mic>']].map(([deviceId, label]) => ({ kind: 'audioinput', deviceId, label }))
+  const media = window.media = new EventTarget()
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: media })
+  media.enumerateDevices = async () => window.gone ? devices.slice(0, 2) : window.asked ? devices : devices.map(device => ({ ...device, deviceId: '', label: '' }))
+  media.getUserMedia = async ({ audio }) => {
     window.asked = audio
+    window.opened = (window.opened || 0) + 1
     const context = window.fake = new AudioContext()
     const tone = new OscillatorNode(context, { frequency: 180 })
     const gate = new GainNode(context, { gain: 0 })
@@ -18,7 +23,7 @@ const FAKE = `
     tone.connect(gate).connect(out)
     tone.start()
     return window.stream = out.stream
-  } } })`
+  }`
 
 test('the user reads the script in a Presenter window', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   fs.mkdirSync(inHome('.aion'), { recursive: true })
@@ -51,8 +56,26 @@ test('the user reads the script in a Presenter window', { skip: NO_BROWSER, time
   assert.equal(await text(), LINES[0].text, 'a bad take stays on its line')
   assert.deepEqual(await run('return window.asked'), { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 })
 
+  const choices = () => run('return [...document.querySelectorAll("[data-microphone] option")].map(({ textContent }) => textContent)')
+  const chosen = () => run('return document.querySelector("[data-microphone]").selectedOptions[0].textContent')
+  assert.deepEqual(await choices(), ['System default', 'MacBook Microphone', 'USB <Mic>'])
+  await run('window.before = window.stream; const list = document.querySelector("[data-microphone]"); list.value = "two"; list.dispatchEvent(new Event("change", { bubbles: true }))')
+  await until(() => run('return window.asked.deviceId?.exact === "two" && document.querySelector(".mv").dataset.mode === "idle"'), 'the other microphone')
+  assert.equal(await run('return window.before.getTracks().every(({ readyState }) => readyState === "ended")'), true, 'the old microphone goes off')
+  assert.equal(await chosen(), 'USB <Mic>')
+
   await click('.mv-record')
   await modeIs('recording')
+  await run('window.gone = true; window.stream.getAudioTracks()[0].dispatchEvent(new Event("ended")); window.media.dispatchEvent(new Event("devicechange"))')
+  await modeIs('idle')
+  await until(async () => (await choices()).length === 2, 'the unplugged microphone leaves the list')
+  assert.equal(await chosen(), 'System default')
+  await run('window.gone = false; window.media.dispatchEvent(new Event("devicechange"))')
+  await until(async () => await chosen() === 'USB <Mic>', 'the choice comes back with the microphone')
+
+  await click('.mv-record')
+  await modeIs('recording')
+  assert.equal(await run('return window.asked.deviceId.exact'), 'two')
   await new Promise(resolve => setTimeout(resolve, 5000))
   if (process.env.SHOT) fs.writeFileSync(`${process.env.SHOT}/recording.png`, await browser.shot())
   await click('.mv-record')
@@ -68,6 +91,12 @@ test('the user reads the script in a Presenter window', { skip: NO_BROWSER, time
 
   await run('document.querySelector("[data-show=my-voice] [data-act=close]").click()')
   await until(() => run('return !document.querySelector(".mv") && window.stream.getTracks().every(({ readyState }) => readyState === "ended")'), 'the microphone goes off with the window')
+  await run('window.asked = null; window.opened = 0; document.querySelector("[data-act=workVoice]").click()')
+  await click('[data-do=choose]')
+  await until(async () => await run('return Boolean(document.querySelector("[data-microphone]"))') && await chosen() === 'USB <Mic>', 'the choice is kept')
+  assert.deepEqual(await run('return [window.opened, window.asked.deviceId.exact]'), [2, 'two'], 'names are hidden at first, so it opens again with the kept one')
+  if (process.env.SHOT) fs.writeFileSync(`${process.env.SHOT}/choose.png`, await browser.shot())
+
   await run('window.isOld = true; location.href = "/?popout=show&id=my-voice"').catch(() => {})
   await until(() => run('return !window.isOld && document.querySelector(".mv-end [data-do=try]")'), 'its own window')
   if (process.env.SHOT) fs.writeFileSync(`${process.env.SHOT}/ready.png`, await browser.shot())

@@ -1,6 +1,8 @@
 const CAPTURE = new URL('./capture.js', import.meta.url)
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }
 const HEADER = 44
+const ALIASES = new Set(['default', 'communications'])
+const PROBLEMS = { NotAllowedError: 'Allow the microphone in System Settings, Privacy', NotFoundError: 'No microphone found', OverconstrainedError: 'This microphone is gone, choose another' }
 
 export function wavOf(chunks, rate) {
   const size = chunks.reduce((sum, { length }) => sum + length, 0)
@@ -26,15 +28,35 @@ export function wavOf(chunks, rate) {
   return new Blob([view], { type: 'audio/wav' })
 }
 
-export async function openMicrophone(onLevel) {
+export async function listMicrophones() {
+  const devices = await navigator.mediaDevices?.enumerateDevices?.() ?? []
+  return devices.filter(({ kind, label, deviceId }) => kind === 'audioinput' && label && !ALIASES.has(deviceId)).map(({ deviceId, label }) => ({ id: deviceId, label }))
+}
+
+export const findMicrophone = (list, wanted) => wanted && (list.find(({ id }) => id === wanted.id) || list.find(({ label }) => label === wanted.label))
+
+const listen = id => navigator.mediaDevices.getUserMedia({ audio: { ...RAW, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(error => {
+  throw new Error(PROBLEMS[error.name] || error.message)
+})
+const silence = stream => stream.getTracks().forEach(track => track.stop())
+
+async function streamOf(wanted) {
+  const known = findMicrophone(await listMicrophones(), wanted)
+  const stream = await listen(known?.id)
+  if (known || !wanted) return stream
+  const found = findMicrophone(await listMicrophones(), wanted)
+  if (!found || found.id === stream.getAudioTracks()[0].getSettings().deviceId) return stream
+  silence(stream)
+  return listen(found.id)
+}
+
+export async function openMicrophone({ wanted, onLevel, onLost }) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('No microphone here. Update the AION app, or open localhost:9999 in Safari')
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: RAW }).catch(error => {
-    throw new Error(error.name === 'NotAllowedError' ? 'Allow the microphone in System Settings, Privacy' : error.message)
-  })
+  const stream = await streamOf(wanted)
   const context = new AudioContext()
   let chunks = null
   const close = async () => {
-    stream.getTracks().forEach(track => track.stop())
+    silence(stream)
     if (context.state !== 'closed') await context.close()
   }
   try {
@@ -50,6 +72,7 @@ export async function openMicrophone(onLevel) {
     onLevel(data.reduce((most, value) => Math.max(most, Math.abs(value)), 0))
   }
   context.createMediaStreamSource(stream).connect(node)
+  stream.getAudioTracks()[0].addEventListener('ended', onLost)
   return {
     start: () => (chunks = []),
     stop() {

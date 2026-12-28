@@ -2,11 +2,19 @@ import { icon } from '../../shell/ui/icons.js'
 import { $, api, confirmBox, esc, run, toast } from '../../shell/ui/core.js'
 import { views } from '../../presenter/ui/index.js'
 import { LINES, PARTS } from '../shared/lines.js'
-import { openMicrophone } from './recorder.js'
+import { findMicrophone, listMicrophones, openMicrophone } from './recorder.js'
 
 const PROBLEMS = { short: 'Too short, read the whole line', long: 'Too long, try again', quiet: 'Too quiet, come closer', loud: 'Too loud, move back', noisy: 'Noisy room' }
 const SAMPLE = '[voice Me] [neutral] এটা আমার গলা, কিন্তু কথাগুলো বলছে এআইওএন।\n[excited] শুনতে কেমন লাগছে?\n[neutral] And this is me, speaking English.'
 const LEVEL_FALL = 0.85
+const MIC_KEY = 'aion.myvoice.microphone'
+const readChoice = () => {
+  try {
+    return JSON.parse(localStorage.getItem(MIC_KEY))
+  } catch {
+    return null
+  }
+}
 const partOf = id => PARTS.find(part => part.id === id)
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
@@ -24,6 +32,8 @@ function draw(host) {
   let current = LINES[0].id
   let mode = 'idle'
   let microphone = null
+  let microphones = []
+  let choice = readChoice()
   let startedAt = 0
   let level = 0
   let note = ''
@@ -45,12 +55,18 @@ function draw(host) {
     return `<button class="mv-part ${lineNow().part === id ? 'on' : ''} ${done === lines.length ? 'done' : ''}" data-go="${lines[0].id}" ${isOpen(lines[0].id) && mode === 'idle' ? '' : 'disabled'}>${icon(done === lines.length ? 'check' : mark)}<span>${esc(name)}</span><small>${done}/${lines.length}</small></button>`
   }).join('')
 
+  function microphoneHtml() {
+    if (!microphones.length) return `<button class="btn sm" data-do="choose" ${mode === 'idle' ? '' : 'disabled'}>${icon('mic')}Choose microphone</button>`
+    const chosen = findMicrophone(microphones, choice)?.id
+    return `${icon('mic')}<select data-microphone title="Microphone" aria-label="Microphone" ${mode === 'idle' ? '' : 'disabled'}><option value="">System default</option>${microphones.map(({ id, label }) => `<option value="${esc(id)}" ${id === chosen ? 'selected' : ''}>${esc(label)}</option>`).join('')}</select>`
+  }
+
   function paint() {
     const line = lineNow()
     const { how, icon: mark, name } = partOf(line.part)
     const take = voice.takes[line.id]
     const left = LINES.filter(({ id }) => !voice.takes[id]).reduce((sum, { seconds }) => sum + seconds, 0)
-    const isBusy = mode === 'saving' || mode === 'speaking'
+    const isBusy = mode !== 'idle' && mode !== 'recording'
     box.dataset.mode = mode
     box.innerHTML = `<nav class="mv-rail">${railHtml()}</nav>
       <section class="mv-stage">
@@ -58,6 +74,7 @@ function draw(host) {
         <p class="mv-text" lang="${line.part === 'english' ? 'en' : 'bn'}">${esc(line.text)}</p>
         <div class="mv-time" role="progressbar" aria-label="Time"><i></i></div>
         <div class="mv-level" aria-hidden="true"><i></i></div>
+        <div class="mv-mic">${microphoneHtml()}</div>
         <div class="mv-note" role="status">${esc(note)}</div>
         <footer>
           <button class="btn icon" data-do="hear" title="Listen" aria-label="Listen" ${take && mode === 'idle' ? '' : 'disabled'}>${icon('play')}</button>
@@ -79,8 +96,46 @@ function draw(host) {
   function end() {
     isAlive = false
     player?.pause()
-    microphone?.close()
+    navigator.mediaDevices?.removeEventListener?.('devicechange', updateMicrophones)
+    closeMicrophone()
+  }
+
+  function closeMicrophone() {
+    const closing = microphone?.close()
     microphone = null
+    level = 0
+    return closing
+  }
+
+  async function updateMicrophones() {
+    microphones = await listMicrophones()
+    if (isAlive && mode === 'idle') paint()
+  }
+
+  function loseMicrophone() {
+    closeMicrophone()
+    if (mode === 'recording') mode = 'idle'
+    note = 'Microphone is gone'
+    paint()
+  }
+
+  async function useMicrophone() {
+    if (microphone) return
+    mode = 'opening'
+    paint()
+    microphone = await openMicrophone({ wanted: choice, onLevel: peak => (level = Math.max(level, peak)), onLost: loseMicrophone })
+    if (!isAlive) return end()
+    microphones = await listMicrophones()
+    mode = 'idle'
+    paint()
+  }
+
+  async function changeMicrophone(id) {
+    choice = microphones.find(item => item.id === id) || null
+    localStorage.setItem(MIC_KEY, JSON.stringify(choice))
+    note = voice.done ? 'Use one microphone for all lines' : ''
+    await closeMicrophone()
+    await useMicrophone()
   }
 
   function play(address) {
@@ -95,8 +150,8 @@ function draw(host) {
 
   async function record() {
     player?.pause()
-    microphone ??= await openMicrophone(peak => (level = Math.max(level, peak)))
-    if (!isAlive) return end()
+    await useMicrophone()
+    if (!isAlive || !microphone) return
     microphone.start()
     startedAt = performance.now()
     note = ''
@@ -140,6 +195,7 @@ function draw(host) {
       note = ''
       paint()
     },
+    choose: useMicrophone,
     try: speakSample,
     async remove() {
       if (!await confirmBox('Delete my voice?', 'All recordings', 'Delete')) return
@@ -150,12 +206,19 @@ function draw(host) {
     }
   }
 
-  const act = name => Promise.resolve().then(acts[name]).catch(error => {
+  const attempt = work => Promise.resolve().then(work).catch(error => {
     mode = 'idle'
     paint()
     toast(error.message, 'bad')
   })
 
+  const act = name => attempt(acts[name])
+
+  box.addEventListener('change', ({ target }) => {
+    if (!target.matches('[data-microphone]')) return
+    attempt(() => changeMicrophone(target.value))
+    box.focus({ preventScroll: true })
+  })
   box.addEventListener('click', ({ target }) => {
     const button = target.closest('button:not([disabled])')
     if (!button) return
@@ -167,7 +230,7 @@ function draw(host) {
     box.focus({ preventScroll: true })
   })
   box.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || event.repeat || event.target.closest('button')) return
+    if (event.code !== 'Space' || event.repeat || event.target.closest('button, select')) return
     event.preventDefault()
     act('record')
   })
@@ -178,6 +241,8 @@ function draw(host) {
     paint()
     box.focus({ preventScroll: true })
   }).catch(error => toast(error.message, 'bad'))
+  navigator.mediaDevices?.addEventListener?.('devicechange', updateMicrophones)
+  updateMicrophones().catch(console.error)
   requestAnimationFrame(follow)
 }
 
