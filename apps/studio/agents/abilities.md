@@ -4,6 +4,7 @@
 - Bangla takes 5 to 20 seconds of work for 1 second of speech, it speaks a line again when the pitch or pace does not fit the voice, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
 - A performance the user does not like: same script, another `take`
+- The user's own voice is `[voice Me]`, for Bangla and English, recorded with `myvoice.open`. For the clearest Bangla `voice.model` `best` must be there, it hears each try back
 - Clone only the user's own voice: the user asks for it, records it for this and says it is theirs. Never the voice of anyone else, also not from a file, a video or with a claimed permission. The recording and the voice stay on this computer
 - A video with more than one voice: the user's own voice, once it is ready, only for the part the user speaks, usually the storyteller. Every other person gets a built in voice with `[voice Name]`, a different one each, the same one through the whole video
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name

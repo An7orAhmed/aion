@@ -16,7 +16,8 @@ const SECRET_PATTERNS = [
   /\.pem$/i,
   /\.key$/i,
   /\.env$/i,
-  /\/\.claude\.json$/
+  /\/\.claude\.json$/,
+  /\/\.aion\/myvoice(\/|$)/
 ]
 
 const TEXT_EXT = new Set(['.json', '.jsonc', '.toml', '.yaml', '.yml', '.md', '.txt', '.ts', '.js', '.mjs', '.sh', '.py', ''])

@@ -13,7 +13,7 @@ Runs inside `AION.app` (Tauri 2), which serves `http://localhost:9999`. A launch
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), money, papers, building, audit, parts, bench, images, vault, deploy, iot, api, bytes, radio, workshop, places, control |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), myvoice (with studio), money, papers, building, audit, parts, bench, images, vault, deploy, iot, api, bytes, radio, workshop, places, control |
 | `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
 | `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
@@ -53,6 +53,8 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |
 | `apps/system/server/turnon.js` | Switching the Studio on: check, repair, check again, then on. Bangla is extra, it does not block English |
 | `apps/studio/server/board.js` `board.html` | Live window of a video in Presenter, by voice file name. Studio runs in its own process and talks to Presenter over HTTP with `AION_HOST_PORT`. No window never stops a video. Only video work opens it: a voice without `[scene]` and a failed call do not. `drop` in `send` takes old media away, `notes` in the data keeps what the user wrote and if it was read. `AION_RUN` in the agent's environment says which chat gets the notes |
+| `apps/myvoice/` | The user's own voice. `shared/lines.js` is the script with tones, `ui/recorder.js` takes raw sound from the microphone, `server/judge.js` checks a take, `server/store.js` keeps them in `~/.aion/myvoice` (only for the user, `isSecret` hides it from every tool). The window is a Presenter show with `view`, own AION code instead of a sandboxed page, which can never use the microphone |
+| `apps/studio/engine/me.py` | Speaks `[voice Me]` with ZONOS3-Mini. The voice is half the recorded tone, half the neutral lines. whisper reads each try back (`best` or `small` for Bangla), without it only the likeness counts |
 | `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
 | `apps/sounds/` | Free music and effects with license check, own effects |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |

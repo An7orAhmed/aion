@@ -590,8 +590,11 @@
 - [x] Optional app Studio: switch in Settings, health check, own repair, tested with a broken copy
 - [ ] English voice heard and approved
 - [x] Rule: only the user's own voice may be cloned, other people in a video keep the built in voices
-- [ ] Own voice: find a model that speaks Bangla, runs on this Mac and may be used in paid videos
-- [ ] Own voice: record on the Studio page, `[voice Me]` in a script next to the built in voices, word check, listening test
+- [x] Own voice: ZONOS3-Mini, Apache 2.0, Bangla and English, about 1 s of work for 4 s of speech per try
+- [x] Own voice: `apps/myvoice` records 28 lines in 11 tones in a Presenter window, checks level, length and noise, `tests/myvoice.test.js`, `tests/myvoice-page.test.js`
+- [x] `[voice Me]` next to the built in voices, every line is heard back and the clearest try is kept
+- [ ] Own voice: `studio.repair part=own-model`, new Mac app installed for the microphone
+- [ ] Own voice: recorded by the user, listened to and approved
 - [x] Bangla voice runs: six voices, memory 18 GB down to 3 GB, load 33 s down to 1 s
 - [ ] Bangla accent and tones heard and approved
 - [ ] Bangla faster than 4 s of work for 1 s of speech

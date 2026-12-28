@@ -13,6 +13,15 @@ const outside = new Set()
 const isOwnWindow = POPOUT?.kind === 'show'
 const keyOf = id => `show:${id}`
 
+export const views = {}
+
+function drawView(host, { id, version, view }) {
+  const draw = views[view]
+  host.innerHTML = draw ? '' : `<div class="show-none">${icon('eye')}</div>`
+  draw?.(host)
+  api('/api/presenter/hear', { method: 'POST', body: { id, version, ready: Boolean(draw), ...(draw ? {} : { error: `No view ${view}` }) } }).catch(problem => toast(problem.message, 'bad'))
+}
+
 const theme = () => getComputedStyle(document.documentElement).colorScheme === 'light' ? 'light' : 'dark'
 
 const frames = () => [...document.querySelectorAll('.show-frame')]
@@ -53,16 +62,20 @@ const makeFrame = () => {
 function open(show) {
   const old = findWindowByKey(keyOf(show.id))
   if (old) {
+    if (show.view) return focusWindowByKey(keyOf(show.id))
     load($('.show-frame', old.el), show)
     $('.drawer-head .t', old.el).textContent = show.title
     updateWindowMeta(old.el)
     return focusWindowByKey(keyOf(show.id))
   }
-  const box = drawer(show.title, '', { cls: 'show-drawer', newWindow: true, actions: `<button class="btn icon sm" data-act="showReload" title="Reload" aria-label="Reload">${icon('refresh')}</button>` })
+  const box = drawer(show.title, '', { cls: 'show-drawer', newWindow: true, actions: show.view ? '' : `<button class="btn icon sm" data-act="showReload" title="Reload" aria-label="Reload">${icon('refresh')}</button>` })
   box.dataset.show = show.id
-  const frame = makeFrame()
-  $('.drawer-body', box).append(frame)
-  load(frame, show)
+  if (show.view) drawView($('.drawer-body', box), show)
+  else {
+    const frame = makeFrame()
+    $('.drawer-body', box).append(frame)
+    load(frame, show)
+  }
   updateWindowMeta(box)
   resizeWindow(box, Math.min(show.width, innerWidth - 40), Math.min(show.height + HEAD_HEIGHT, innerHeight - 80))
 }
@@ -100,7 +113,7 @@ subscribe('presenter', ({ act, show, id = show?.id, data, names }) => {
     if (act === 'close' || act === 'delete') return window.close()
     if (act === 'show') {
       document.title = `${show.title} · AION`
-      return load(frameOf(id), show)
+      return show.view ? null : load(frameOf(id), show)
     }
   } else if (act === 'show') return outside.has(id) || open(show)
   if (act === 'open' && !POPOUT && !outside.has(id) && !findWindowByKey(keyOf(id))) open(show)
@@ -125,6 +138,13 @@ const openById = async id => open(await api(`/api/presenter/meta?id=${encodeURIC
 openers.show = {
   async boot({ id }) {
     const show = await api(`/api/presenter/meta?id=${encodeURIComponent(id)}`)
+    if (show.view) {
+      const host = document.createElement('div')
+      host.className = 'show-view'
+      document.body.append(host)
+      drawView(host, show)
+      return show.title
+    }
     const frame = makeFrame()
     frame.classList.add('is-whole')
     document.body.append(frame)

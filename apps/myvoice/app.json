@@ -1,0 +1,10 @@
+{
+  "name": "My voice",
+  "does": "records the user's own voice line by line in a Presenter window, so Studio can speak with it",
+  "when": "studioEnabled",
+  "order": 73,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": ["ui/myvoice.css"],
+  "uses": ["presenter", "shell"]
+}

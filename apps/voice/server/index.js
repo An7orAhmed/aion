@@ -59,9 +59,11 @@ async function needFile(file, types = READS) {
 }
 const secondsOf = async file => Math.round(Number(await program('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])) * 10) / 10
 
+export const speechFile = name => path.join(MODELS_DIR, MODELS[name][0])
+
 function modelFile(wanted) {
   const names = wanted === 'any' ? Object.keys(MODELS).reverse() : [wanted]
-  const file = names.map(name => path.join(MODELS_DIR, MODELS[name][0])).find(exists)
+  const file = names.map(speechFile).find(exists)
   if (!file) throw new Error(`No speech model${wanted === 'any' ? '' : ` "${wanted}"`} yet. Get one with voice.model, it asks the user`)
   return file
 }

@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises'
 import { findBrowser } from '../../../core/browser.js'
 import { exists, tilde } from '../../../core/files.js'
 import { IS_MAC, which } from '../../../core/platform.js'
+import { recordings } from '../../myvoice/server/store.js'
 import { perform } from './acting.js'
 import { DIR, ENGINES, placeOf, pythonOf, start } from './engines.js'
 import { badFiles, bytesIn, dropBadFiles } from './files.js'
@@ -13,7 +14,7 @@ const CHECK_MS = 90 * 1000
 const SPEAK_MS = 200 * 1000
 const REPAIR_MS = 1700 * 1000
 const DOWNLOAD = 'import json,sys\nfrom huggingface_hub import snapshot_download\nrepo,revision,folder,only=json.load(sys.stdin)\nsnapshot_download(repo,revision=revision,local_dir=folder,allow_patterns=only)'
-const SAMPLES = { en: '[happy] The studio is ready.', bn: '[happy] স্টুডিও এখন তৈরি।' }
+const SAMPLES = { en: '[happy] The studio is ready.', bn: '[happy] স্টুডিও এখন তৈরি।', me: '[voice Me] [happy] স্টুডিও এখন তৈরি।' }
 const soon = ms => Date.now() + ms
 const sizeOf = files => Object.values(files).reduce((sum, [size]) => sum + size, 0)
 
@@ -47,11 +48,11 @@ const program = (id, name, bins, args) => ({
 
 function voiceParts(language) {
   const engine = ENGINES[language]
-  const id = engine.name.toLowerCase()
+  const id = engine.id || engine.name.toLowerCase()
   const need = language === 'en'
   const models = Object.values(engine.models)
   const python = pythonOf(engine)
-  return [
+  const all = [
     {
       id: `${id}-tools`, name: `${engine.name} engine`, need,
       check: async ({ deep }) => {
@@ -68,7 +69,7 @@ function voiceParts(language) {
       progress: async () => ({ bytes: await bytesIn(placeOf(engine.env)), total: TOOLS_BYTES[language] })
     },
     {
-      id: `${id}-model`, name: `${engine.name} voice`, need,
+      id: `${id}-model`, name: language === 'me' ? engine.name : `${engine.name} voice`, need,
       check: async ({ deep }) => {
         const bad = (await Promise.all(models.map(({ folder, files }) => badFiles(placeOf(folder), files, { deep })))).flat()
         return bad.length ? `${bad.length} file${bad.length === 1 ? '' : 's'} missing or damaged` : null
@@ -90,12 +91,13 @@ function voiceParts(language) {
     },
     {
       id: `${id}-speech`, name: `${engine.name} speech test`, need, slow: true,
-      check: async () => perform({ script: SAMPLES[language], isFresh: true, wait: SPEAK_MS }).then(() => null, error => error.message.slice(-300)),
+      check: async () => language === 'me' && !await recordings() ? null : perform({ script: SAMPLES[language], isFresh: true, wait: SPEAK_MS }).then(() => null, error => error.message.slice(-300)),
       repair: async () => {
         throw new Error('All files are fine, but it cannot speak')
       }
     }
   ]
+  return language === 'me' ? all.slice(1) : all
 }
 
 const PARTS = [
@@ -104,7 +106,8 @@ const PARTS = [
   program('uv', 'uv', ['uv'], ['uv']),
   { id: 'browser', name: 'Page drawer', need: true, check: () => findBrowser().then(() => null, error => error.message), repair: async () => { await findBrowser() } },
   ...voiceParts('en'),
-  ...voiceParts('bn')
+  ...voiceParts('bn'),
+  ...voiceParts('me')
 ]
 
 function partOf(id) {

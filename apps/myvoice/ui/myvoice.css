@@ -1,0 +1,29 @@
+.mv { container-type: inline-size; display: flex; flex: 1; min-width: 0; min-height: 0; outline: none; color: var(--text); }
+.mv-rail { display: flex; flex-direction: column; gap: 2px; width: 176px; padding: 12px 8px; overflow: auto; border-right: 1px solid var(--line); }
+.mv-part { display: flex; align-items: center; gap: 9px; flex: none; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; text-align: left; cursor: pointer; }
+.mv-part:hover:enabled { background: var(--hover); }
+.mv-part:disabled { opacity: .5; cursor: default; }
+.mv-part.on { background: var(--panel-2); color: var(--text); opacity: 1; }
+.mv-part.done > svg { color: var(--good, #34c477); }
+.mv-part span { flex: 1; min-width: 0; }
+.mv-part small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.mv-stage { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 18px 26px; overflow: auto; }
+.mv-stage header { display: flex; align-items: center; gap: 10px; }
+.mv-left { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mv-text { flex: 1; display: grid; align-content: center; margin: 14px 0; font-size: clamp(22px, 4cqi, 38px); line-height: 1.55; font-weight: 600; text-wrap: balance; }
+.mv-time, .mv-level { flex: none; height: 6px; overflow: hidden; border-radius: 3px; background: var(--panel-2); }
+.mv-level { height: 4px; margin-top: 6px; }
+.mv-time i, .mv-level i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); }
+.mv-level i { background: var(--good, #34c477); }
+.mv-note { flex: none; min-height: 22px; margin-top: 8px; color: var(--warn, #e6a817); text-align: center; }
+.mv-stage footer { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 6px; }
+.mv-record { display: grid; place-items: center; width: 68px; height: 68px; border: 0; border-radius: 50%; background: #d93a3a; color: #fff; cursor: pointer; }
+.mv-record svg { width: 28px; height: 28px; }
+.mv-record:disabled { opacity: .5; }
+.mv[data-mode="recording"] .mv-record { outline: 4px solid color-mix(in srgb, #d93a3a 40%, transparent); }
+.mv-end { display: flex; justify-content: center; gap: 8px; min-height: 34px; margin-top: 12px; }
+@container (max-width: 620px) {
+  .mv-rail { width: 52px; }
+  .mv-part span, .mv-part small { display: none; }
+  .mv-stage { padding: 14px; }
+}

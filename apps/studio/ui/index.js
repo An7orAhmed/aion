@@ -4,6 +4,7 @@ import { nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.j
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { addNavBadge } from '../../shell/ui/navbadge.js'
 import { uploadsBadge } from '../../shell/shared/badges.js'
+import { openMyVoice } from '../../myvoice/ui/index.js'
 import { allUploads, refreshUploads, youtubeSlot } from '../../youtube/ui/index.js'
 
 const LIBRARY = '~/Movies/AION'
@@ -62,7 +63,7 @@ pages.studio = async (main, name) => {
   }
   works = await readWorks()
   const open = works.find(work => work.name === name)
-  main.innerHTML = `${top('Studio', { actions: `<button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })}
+  main.innerHTML = `${top('Studio', { actions: `<button class="btn" data-act="workVoice">${icon('mic')}My voice</button><button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })}
     ${open ? playerHtml(open) : ''}
     ${works.length ? `<div class="works">${works.map(work => cardHtml(work, work === open)).join('')}</div>` : empty('film', 'No videos yet')}`
   if (open && name !== shownName) main.scrollTop = 0
@@ -70,6 +71,7 @@ pages.studio = async (main, name) => {
   if (open?.video) refreshUploads()
 }
 
+on('workVoice', () => run(openMyVoice()))
 on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))
 on('workDelete', async ({ dataset: { name } }) => {
   const work = works.find(item => item.name === name)

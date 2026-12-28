@@ -1,7 +1,9 @@
 export const VOICES = {
   en: ['Ryan', 'Aiden', 'Vivian', 'Serena'],
-  bn: ['Arjun', 'Aditi', 'Tapan', 'Rashmi', 'Arnav', 'Riya']
+  bn: ['Arjun', 'Aditi', 'Tapan', 'Rashmi', 'Arnav', 'Riya'],
+  me: ['Me']
 }
+const OWN = VOICES.me[0]
 export const TONES = {
   neutral: { en: 'Speak naturally, like a friendly person in a conversation.', bn: 'speaks in a neutral, natural conversational tone at a moderate pace', steps: 0 },
   happy: { en: 'Happy and warm, smiling while speaking.', bn: 'speaks in a happy, warm, conversational tone with an expressive voice at a moderate pace', steps: 3 },
@@ -48,6 +50,7 @@ export function readScript(script) {
   if (script.length > MAX_SCRIPT) throw new Error(`A script has up to ${MAX_SCRIPT} characters, split it`)
   const lines = []
   const chosen = { en: VOICES.en[0], bn: VOICES.bn[0] }
+  let isMe = false
   let tone = 'neutral'
   let before = null
   let scene = 0
@@ -59,7 +62,7 @@ export function readScript(script) {
       if (!SPOKEN.test(text)) continue
       const language = BANGLA.test(text) ? 'bn' : 'en'
       for (const piece of splitLong(text, MAX_LINE[language]).filter(part => SPOKEN.test(part))) {
-        lines.push({ text: piece, tone, language, voice: chosen[language], before: lines.length ? before : before ?? 0, scene })
+        lines.push({ text: piece, tone, language, engine: isMe ? 'me' : language, voice: isMe ? OWN : chosen[language], before: lines.length ? before : before ?? 0, scene })
         before = null
       }
       continue
@@ -69,7 +72,8 @@ export function readScript(script) {
     if (/^pause$/i.test(word)) before = (before ?? 0) + pauseOf(value)
     else if (/^voice$/i.test(word)) {
       const name = voiceOf(value)
-      chosen[VOICES.bn.includes(name) ? 'bn' : 'en'] = name
+      isMe = name === OWN
+      if (!isMe) chosen[VOICES.bn.includes(name) ? 'bn' : 'en'] = name
     } else if (/^scene$/i.test(tag)) scene += lines.length && lines.at(-1).scene === scene ? 1 : 0
     else {
       if (!tag || tag.length > MAX_TAG) throw new Error(`A tone has 1 to ${MAX_TAG} characters`)
@@ -82,6 +86,7 @@ export function readScript(script) {
 }
 
 export function styleOf({ tone, language, voice }) {
+  if (voice === OWN) return tone
   const known = Object.hasOwn(TONES, tone) ? TONES[tone][language] : null
   if (language === 'en') return known || `Speak like this: ${tone}.`
   return `${voice} ${known || `speaks in a ${tone} tone with an expressive voice`}. The recording is of very high quality, with the voice sounding clear and very close up, without background noise.`
@@ -89,5 +94,5 @@ export function styleOf({ tone, language, voice }) {
 
 export function pitchOf({ tone, language, voice }) {
   const steps = Object.hasOwn(TONES, tone) ? TONES[tone].steps : undefined
-  return language === 'bn' && steps !== undefined ? HOME_PITCH[voice] * 2 ** (steps / 12) : null
+  return language === 'bn' && voice !== OWN && steps !== undefined ? HOME_PITCH[voice] * 2 ** (steps / 12) : null
 }

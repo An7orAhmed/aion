@@ -47,6 +47,22 @@ export const ENGINES = {
   }
 }
 
+ENGINES.me = {
+  ...ENGINES.en, id: 'own', name: 'Own voice', script: 'me.py',
+  models: {
+    model: {
+      folder: 'zonos', repo: 'mlx-community/ZONOS3-Mini', revision: 'c3b1320037be83fdbe57586bd6678573de1789f4',
+      files: {
+        'model.safetensors': [909979244, '43c056e279153165c91ba691f030d2034bcbb23a760039e6f121fe409245ec66'],
+        'codec/model.safetensors': [452335255, '1848f4160413d75f7e01bf2919bf23671f97fc0d2fb397c575a0a1ce18a2e9b6'],
+        'speaker_encoder/model.safetensors': [45423622, '81e16f0ff71e7305bb43437cc83a2eb8508638901ad30d3da0d7be89ac410deb'],
+        'speaker_encoder/frontend.npz': [388670, '523924d33714caf18dbcb5b5a2c2cf9f46afcdfc2889675a726363bde7715a5b'],
+        'config.json': [30333], 'tokenizer.json': [559287], 'voices.json': [1290], 'codec/config.json': [33751], 'speaker_encoder/config.json': [123071]
+      }
+    }
+  }
+}
+
 export const pythonOf = engine => placeOf(`${engine.env}/bin/python`)
 
 export async function isReady(language) {

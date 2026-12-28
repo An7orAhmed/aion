@@ -17,7 +17,7 @@ const SEEN_MS = 6000
 const SIZE = { width: [240, 2400], height: [160, 1600] }
 
 const within = (value, [low, high]) => Math.round(Math.min(high, Math.max(low, value)))
-const publicShow = ({ id, title, version, width, height, at, isSeen, media = {} }) => ({ id, title, version, width, height, at, isSeen, media: Object.keys(media) })
+const publicShow = ({ id, title, view, version, width, height, at, isSeen, media = {} }) => ({ id, title, ...(view ? { view } : {}), version, width, height, at, isSeen, media: Object.keys(media) })
 
 export function createShows({ dir, tell, isWatched, tellChat, seenMs = SEEN_MS }) {
   const shows = new Map()
@@ -64,16 +64,17 @@ export function createShows({ dir, tell, isWatched, tellChat, seenMs = SEEN_MS }
     return media
   }
 
-  async function show({ title, html, file, id, data = {}, files, media, run, width = 760, height = 520 }) {
+  async function show({ title, html, file, view, id, data = {}, files, media, run, width = 760, height = 520 }) {
     await load()
     const name = id || `show-${Date.now().toString(36)}`
     if (!ID.test(name)) throw httpError(400, '"id" is small letters, numbers and -')
     checkData(data)
     if (run !== undefined && !RUN.test(run)) throw httpError(400, 'Bad "run"')
     await checkMedia(media)
-    const page = await build({ html, file, files })
+    if (view !== undefined && !ID.test(view)) throw httpError(400, 'Bad "view"')
+    const page = view ? '' : await build({ html, file, files })
     const old = shows.get(name)
-    const made = live({ id: name, title: String(title).slice(0, 80), page, data, media: media || {}, run, width: within(width, SIZE.width), height: within(height, SIZE.height), version: Math.max(Date.now(), (old?.version || 0) + 1), at: Date.now() })
+    const made = live({ id: name, title: String(title).slice(0, 80), ...(view ? { view } : {}), page, data, media: media || {}, run, width: within(width, SIZE.width), height: within(height, SIZE.height), version: Math.max(Date.now(), (old?.version || 0) + 1), at: Date.now() })
     shows.delete(name)
     shows.set(name, made)
     await save(made)

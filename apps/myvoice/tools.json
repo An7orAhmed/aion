@@ -1,0 +1,27 @@
+{
+  "open": {
+    "kind": "act",
+    "does": "opens the recorder window with the script, where the user reads the lines in their own voice",
+    "api": "POST /api/myvoice/open",
+    "input": {},
+    "example": {},
+    "words": "clone record own voice microphone script teleprompter"
+  },
+  "status": {
+    "kind": "sense",
+    "does": "how much of the own voice is recorded and if it is ready to speak",
+    "api": "GET /api/myvoice/status",
+    "input": {},
+    "example": {},
+    "words": "clone own voice recorded ready"
+  },
+  "remove": {
+    "kind": "act",
+    "does": "deletes all recordings of the own voice for good",
+    "api": "POST /api/myvoice/remove",
+    "input": {},
+    "example": {},
+    "ask": true,
+    "words": "clone own voice delete forget"
+  }
+}
