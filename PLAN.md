@@ -52,13 +52,14 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `core/browser.js` | Drives the page drawer in `native/render`: `withPage` for one page, `openBrowser` for pages drawn frame by frame |
 | `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |
 | `apps/system/server/turnon.js` | Switching the Studio on: check, repair, check again, then on. Bangla is extra, it does not block English |
-| `apps/studio/server/board.js` `board.html` | Live window of a video in Presenter, by voice file name. Studio runs in its own process and talks to Presenter over HTTP with `AION_HOST_PORT`. No window never stops a video. `AION_RUN` in the agent's environment says which chat gets the notes |
+| `apps/studio/server/board.js` `board.html` | Live window of a video in Presenter, by voice file name. Studio runs in its own process and talks to Presenter over HTTP with `AION_HOST_PORT`. No window never stops a video. Only video work opens it: a voice without `[scene]` and a failed call do not. `drop` in `send` takes old media away, `notes` in the data keeps what the user wrote and if it was read. `AION_RUN` in the agent's environment says which chat gets the notes |
 | `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
 | `apps/sounds/` | Free music and effects with license check, own effects |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |
 | `apps/ai-agents/server/toml.js` | Small TOML reader for Codex MCP |
 | `apps/ai-agents/server/mcp.js` | List, add, remove, copy MCP servers across agents |
-| `apps/ai-agents/server/skills.js` | Find, create, copy skills |
+| `apps/ai-agents/server/skills.js` | Find, copy, delete skills |
+| `apps/ai-agents/server/skillshare.js` | Share: one copy in `~/.agents/skills`, links in every installed agent. A link, not a copy, because Codex reads both folders and shows a copy twice |
 | `apps/ai-agents/server/plugins.js` | Claude plugins and marketplaces, other agents' extensions |
 | `apps/ai-agents/server/sessions.js` | Claude and Codex history, transcripts, token usage with cache |
 | `apps/ai-agents/server/savers.js` | rtk and caveman status |
@@ -395,7 +396,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 
 | Area | How |
 |---|---|
-| 🖼️ Presenter | `presenter.show` opens a floating window inside AION, `send` changes values without a reload, `read` brings back clicks and script errors. Last 30 pages in `~/.aion/presenter` |
+| 🖼️ Presenter | For video work, other pages only when the user asks. `presenter.show` opens a floating window inside AION, `send` changes values without a reload, `read` brings back clicks and script errors. Last 30 pages in `~/.aion/presenter` |
 | 🔒 Page | `page.js` adds theme colors and the `aion` bridge. The frame is sandboxed with its own rules: no network, no access to AION |
 | 🪟 Window | Same window system as Painter and Notepad. Shown while AION is closed: opens at the next start, up to 10 minutes later |
 

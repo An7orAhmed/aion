@@ -1,5 +1,6 @@
 <style>
-body{padding:0;height:100vh;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;font-family:system-ui,"Kohinoor Bangla","Noto Sans Bengali",sans-serif}
+body{padding:0;height:100vh;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;font-family:system-ui,"Kohinoor Bangla","Noto Sans Bengali",sans-serif;--ratio:1.7778;--thumb:124px}
+[hidden]{display:none!important}
 button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
@@ -9,118 +10,240 @@ header{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
 #steps span{display:flex;align-items:center;gap:6px}
 #steps span::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
 #steps .done{color:var(--good)}#steps .done::before{background:currentColor}
-#steps .now{color:var(--accent)}#steps .now::before{background:currentColor;animation:beat 1.2s infinite}
+#steps .now{color:var(--accent)}#steps .now::before{background:currentColor}
+body.busy #steps .now::before,body.busy #idle svg{animation:beat 1.2s infinite}
 @keyframes beat{50%{opacity:.35}}
 #now{display:flex;gap:10px;align-items:center;margin-top:8px;font-size:14px;min-height:20px}
+#left-time{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bar{flex:1;height:5px;border-radius:5px;background:var(--panel);overflow:hidden}#bar b{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+body.ask #text{color:var(--accent);font-weight:600}
+body.failed #text{color:var(--bad)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
 main.lone{grid-template-columns:1fr}main.lone #lines{display:none}
-#left{overflow:auto;padding:14px 16px;min-width:0}
-#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;max-height:52vh;margin:0 auto;display:grid;place-items:center}
-#stage[hidden]{display:none}
-#stage video,#stage img{width:100%;height:100%;object-fit:contain;display:block}
+#left{display:flex;flex-direction:column;gap:10px;overflow:hidden;padding:14px 16px;min-width:0;min-height:0}
+#box{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+#idle{display:grid;place-items:center;color:var(--muted)}#idle svg{width:52px;height:52px;stroke-width:1.4}
+#stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:var(--ratio);width:min(100cqw,calc(100cqh * var(--ratio)))}
+#stage video,#stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #tag{position:absolute;left:10px;top:10px;padding:3px 9px;border-radius:20px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:600}
-#sound{width:100%;margin-top:10px}
-#scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin-top:12px}
-.scene{padding:0;overflow:hidden;position:relative;display:block;aspect-ratio:16/9;border-width:2px}
+#player{display:flex;align-items:center;gap:12px}
+#play{width:40px;height:40px;padding:0;border-radius:50%;background:var(--accent);border-color:var(--accent);color:#fff;flex:none}
+#play svg{fill:currentColor}
+#track{position:relative;flex:1;display:flex;align-items:center;height:28px}
+#seek{width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
+#marks i{position:absolute;top:3px;width:2px;height:5px;border-radius:2px;background:var(--muted);pointer-events:none}
+#clock{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#scenes,#looks{display:flex;gap:10px;overflow-x:auto;padding:3px;flex:none}
+#scenes:empty,#looks:empty{display:none}
+.scene{flex:none;width:var(--thumb);padding:0;overflow:hidden;position:relative;display:block;aspect-ratio:var(--ratio);border-width:2px}
 .scene img{width:100%;height:100%;object-fit:cover;display:block}
 .scene b{position:absolute;left:5px;top:5px;min-width:22px;padding:1px 6px;border-radius:12px;background:rgba(0,0,0,.65);color:#fff;font-size:12px}
 .scene em{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .4s}
 .scene.ready em{background:var(--good);width:100%!important}
 .scene.on,.line.on{border-color:var(--accent)}
+.scene.playing{box-shadow:0 0 0 2px var(--accent)}
 #lines{border-left:1px solid var(--line);overflow:auto;padding:10px}
 .line{width:100%;justify-content:flex-start;text-align:left;margin-bottom:6px;padding:8px 10px;font-size:14px;background:none;border-color:transparent}
+.line[data-scene]::after{content:attr(data-scene);margin-left:auto;padding:0 7px;border-radius:12px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:600}
 .line.off{color:var(--muted)}
+.line.playing{background:var(--panel)}
 .line svg{color:var(--accent)}.line.off svg{color:var(--muted);opacity:.5}
 footer{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel)}
-#sent{max-height:76px;overflow:auto;font-size:13px;color:var(--muted)}
-#sent div{display:flex;gap:6px;align-items:center;padding:2px 0}#sent svg{width:14px;height:14px;color:var(--good)}
+body.ask footer{border-top-color:var(--accent)}
+#sent{max-height:50px;overflow:auto;font-size:13px;color:var(--muted)}
+#sent:not(:empty){margin-bottom:8px}
+#sent div{display:flex;gap:6px;align-items:center;padding:2px 0}#sent svg{width:14px;height:14px}#sent .heard svg{color:var(--good)}
+#chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#chips button{padding:4px 12px;border-radius:20px;font-size:13px;background:var(--bg)}
 form{display:flex;gap:8px;align-items:center}
 #about{background:var(--bg);color:var(--accent);font-weight:600;white-space:nowrap}
 #say{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}
 #send{background:var(--accent);color:#fff;border-color:var(--accent)}
-#fine{border-color:var(--good);color:var(--good);white-space:nowrap}#fine[hidden]{display:none}
-@media(max-width:720px){main{grid-template-columns:1fr;overflow:auto}#left,#lines{overflow:visible}#lines{border:0}}
+#fine{border-color:var(--good);color:var(--good);white-space:nowrap}
+@media(max-width:720px){main{grid-template-columns:1fr;overflow:auto}#left,#lines{overflow:visible}#lines{border:0}#box{flex:none;container-type:normal}#stage{width:100%}#idle{min-height:140px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<header><div id="steps"></div><div id="now"><span id="text"></span><div id="bar"><b></b></div></div></header>
-<main id="main"><div id="left"><div id="stage" hidden></div><audio id="sound" controls hidden></audio><div id="scenes"></div></div><div id="lines"></div></main>
-<footer><div id="sent"></div><form id="form">
-<button type="button" id="about" title="Whole video"></button><input id="say" maxlength="2000" autocomplete="off" placeholder="Feedback">
+<header><div id="steps"></div><div id="now"><span id="text" role="status"></span><div id="bar"><b></b></div><span id="left-time"></span></div></header>
+<main id="main"><div id="left"><div id="box">
+<div id="idle"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M16 5v14M3 12h18"/></svg></div>
+<div id="stage" hidden><video id="film" playsinline hidden></video><video id="clip" muted playsinline hidden></video><img id="still" alt="" hidden><span id="tag"></span></div></div>
+<div id="player" hidden><button id="play" type="button"></button><div id="track"><div id="marks"></div><input id="seek" type="range" min="0" max="1" step="0.05" value="0" aria-label="Position"></div><span id="clock"></span></div>
+<audio id="sound" preload="auto"></audio><div id="looks"></div><div id="scenes"></div></div><div id="lines"></div></main>
+<footer><div id="sent"></div><div id="chips" hidden></div><form id="form">
+<button type="button" id="about"></button><input id="say" maxlength="2000" autocomplete="off" placeholder="Feedback" aria-label="Feedback">
 <button id="send" aria-label="Send" title="Send"><svg viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
 <button type="button" id="fine" hidden><svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>Looks good</button></form></footer>
 <script>
 const $ = id => document.getElementById(id)
 const STEPS = [['plan', 'Plan'], ['voice', 'Voice'], ['scenes', 'Scenes'], ['film', 'Film']]
-const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>'
+const CHIPS = { scene: ['Slower', 'Faster', 'Brighter', 'Bigger text', 'Another picture'], line: ['Slower', 'Faster', 'More feeling', 'Say it again'] }
+const drawIcon = path => `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>`
+const PLAY = drawIcon('M8 5l11 7-11 7z')
+const PAUSE = drawIcon('M7 5h3v14H7zM14 5h3v14h-3z')
+const HEARD = drawIcon('M5 13l5 5L19 7')
+const WAITS = drawIcon('M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2')
+const [film, clip, still, sound] = ['film', 'clip', 'still', 'sound'].map($)
+const SAME = 0.02
+const DRIFT = 0.3
+const LEFT_AFTER_MS = 4000
+let picked = null
+let isMine = false
+let stopAt = null
+let lineSound
+let pace = {}
+let playingLine = -1
+let shownNotes = ''
+
 const make = (tag, props = {}, ...kids) => {
   const el = Object.assign(document.createElement(tag), props)
   el.append(...kids)
   return el
 }
-let picked = null
-let shown = ''
-let lineSound
+const setSource = (el, address) => {
+  if (el.getAttribute('src') === (address || null)) return
+  if (address) return el.setAttribute('src', address)
+  el.removeAttribute('src')
+  el.load?.()
+}
+const player = () => aion.data.film ? film : sound
+const hasTimes = data => Boolean((data.film || data.voice) && data.lines?.[0]?.end)
+const startOf = (scene, data) => scene ? data.lines.find(line => line.scene === scene)?.start ?? 0 : 0
+const lineAt = (time, data) => data.lines.reduce((found, { start }, i) => start <= time + SAME ? i : found, 0)
+const sceneAt = (time, data) => data.lines[lineAt(time, data)].scene
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+const lengthOf = data => Number.isFinite(player().duration) ? player().duration : data.lines.at(-1).end
+const nameOf = () => picked?.scene ? `Scene ${picked.scene}` : picked?.line ? `Line ${picked.line}` : 'Whole video'
 
-const nameOf = () => !picked ? 'Whole video' : picked.scene ? `Scene ${picked.scene}` : `Line ${picked.line}`
+function seekTo(time, { play, until = null } = {}) {
+  isMine = true
+  stopAt = until
+  lineSound?.pause()
+  player().currentTime = time
+  if (play) player().play().catch(() => {})
+}
+
+function toggle() {
+  if (!hasTimes(aion.data)) return
+  isMine = true
+  stopAt = null
+  if (player().paused) player().play().catch(() => {})
+  else player().pause()
+}
+
 function pick(next) {
   picked = next
+  isMine = Boolean(next)
   draw(aion.data)
 }
 
+function pickScene(number) {
+  if (picked?.scene === number) return pick(null)
+  if (hasTimes(aion.data)) seekTo(startOf(number - 1, aion.data))
+  pick({ scene: number })
+}
+
+function pickLine(number) {
+  const { lines, [`line${number}`]: ownSound } = aion.data
+  const line = lines[number - 1]
+  if (hasTimes(aion.data)) seekTo(line.start, { play: true, until: line.end })
+  else if (ownSound) {
+    lineSound?.pause()
+    lineSound = new Audio(ownSound)
+    lineSound.play().catch(() => {})
+  }
+  pick({ line: number })
+}
+
+function syncClip(address, time, isPlaying) {
+  setSource(clip, address)
+  if (clip.readyState < 1) return
+  const wanted = Math.min(time, clip.duration)
+  if (!clip.seeking && Math.abs(clip.currentTime - wanted) > (isPlaying ? DRIFT : SAME)) clip.currentTime = wanted
+  if (!isPlaying || wanted >= clip.duration - SAME) clip.pause()
+  else if (clip.paused) clip.play().catch(() => {})
+}
+
 function stage(data) {
-  const number = picked?.scene || (data.film ? null : data.at)
-  const film = number ? data[`clip${number}`] : data.film
-  const address = film || (number ? data[`scene${number}`] : data.look1)
-  $('stage').hidden = !address
-  if (!address || address === shown) return
-  shown = address
-  if ($('stage').querySelector('video')) $('sound').pause()
-  const face = film ? make('video', { src: film, controls: true, playsInline: true, loop: Boolean(number) && !data.voice, autoplay: Boolean(number) }) : make('img', { src: address, alt: '' })
-  if (film && number) withVoice(face, number, data)
-  $('stage').replaceChildren(face, make('span', { id: 'tag', textContent: number ? `Scene ${number}` : data.film ? 'Film' : 'Look' }))
+  const isPlaying = !player().paused
+  const count = data.scenes?.length || 0
+  const time = player().currentTime
+  const isLook = Boolean(data.looks) && (picked?.look || !count && !data.film || data.at === 0 && !isMine)
+  const isFilm = !isLook && Boolean(data.film)
+  const number = isLook ? 0 : isMine && hasTimes(data) ? sceneAt(time, data) + 1 : picked?.scene || data.at || 1
+  const picture = isLook ? data[`look${picked?.look || 1}`] : data[`scene${number}`]
+  const part = !isLook && !isFilm && count ? data[`clip${number}`] : null
+  const isClip = Boolean(part) && (isMine || !picture)
+  $('stage').hidden = !isFilm && !isClip && !picture
+  $('idle').hidden = !$('stage').hidden
+  film.hidden = !isFilm
+  clip.hidden = !isClip
+  still.hidden = isFilm || isClip || !picture
+  if (!still.hidden) setSource(still, picture)
+  if (isClip) syncClip(part, isMine ? Math.max(0, time - startOf(number - 1, data)) : (clip.duration || 0) * 0.6, isPlaying)
+  else clip.pause()
+  $('tag').textContent = isLook ? 'Draft' : isFilm && !isMine ? 'Film' : `Scene ${number}`
+  return number
 }
 
-function withVoice(face, number, data) {
-  const sound = $('sound')
-  const first = data.lines?.find(({ scene }) => scene === number - 1)
-  if (!data.voice || !first) return
-  const start = number === 1 ? 0 : first.start
-  face.onplay = face.onseeked = () => {
-    sound.ontimeupdate = null
-    sound.currentTime = start + face.currentTime
-    if (!face.paused) sound.play().catch(() => {})
+function follow() {
+  const data = aion.data
+  const media = player()
+  const isTimed = hasTimes(data)
+  const isPlaying = isTimed && !media.paused
+  if (isPlaying && stopAt !== null && media.currentTime >= stopAt) {
+    media.pause()
+    stopAt = null
+    return
   }
-  face.onpause = () => sound.pause()
+  const number = stage(data)
+  $('player').hidden = !isTimed
+  if (!isTimed) return
+  const time = media.currentTime
+  const length = lengthOf(data)
+  $('seek').max = length
+  $('seek').value = time
+  $('seek').setAttribute('aria-valuetext', clock(time))
+  $('clock').textContent = `${clock(time)} / ${clock(length)}`
+  const face = isPlaying ? 'Pause' : 'Play'
+  if ($('play').title !== face) {
+    $('play').innerHTML = isPlaying ? PAUSE : PLAY
+    $('play').title = face
+    $('play').setAttribute('aria-label', face)
+  }
+  ;[...$('scenes').children].forEach((el, i) => el.classList.toggle('playing', isPlaying && i === number - 1))
+  const line = isPlaying ? lineAt(time, data) : -1
+  if (line === playingLine) return
+  if (isPlaying) $('scenes').children[number - 1]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  playingLine = line
+  ;[...$('lines').children].forEach((el, i) => el.classList.toggle('playing', i === line))
+  $('lines').children[line]?.scrollIntoView({ block: 'nearest' })
 }
 
-function playLine(number, data) {
-  lineSound?.pause()
-  const line = data.lines[number - 1]
-  if (data.voice && line.end) {
-    const sound = $('sound')
-    sound.currentTime = line.start
-    sound.ontimeupdate = () => sound.currentTime >= line.end && (sound.pause(), sound.ontimeupdate = null)
-    return sound.play()
-  }
-  if (!data[`line${number}`]) return
-  lineSound = new Audio(data[`line${number}`])
-  lineSound.play()
+function run() {
+  follow()
+  if (!player().paused) requestAnimationFrame(run)
 }
 
 function sceneFace(scene, i, data) {
   const number = i + 1
-  const el = $('scenes').children[i] || $('scenes').appendChild(make('button', { onclick: () => pick(picked?.scene === number ? null : { scene: number }) }, make('img', { alt: '' }), make('b', { textContent: number }), make('em')))
+  const el = $('scenes').children[i] || $('scenes').appendChild(make('button', { type: 'button', onclick: () => pickScene(number) }, make('img', { alt: '' }), make('b', { textContent: number }), make('em')))
   el.className = `scene ${scene.state} ${picked?.scene === number ? 'on' : ''}`
   el.title = scene.title || `Scene ${number}`
   const picture = data[`scene${number}`]
-  if (picture && el.firstChild.src !== picture) el.firstChild.src = picture
+  setSource(el.firstChild, picture)
   el.firstChild.style.visibility = picture ? 'visible' : 'hidden'
   el.lastChild.style.width = `${scene.percent || 0}%`
 }
 
+function lookFace(i, data) {
+  const number = i + 1
+  const el = $('looks').children[i] || $('looks').appendChild(make('button', { type: 'button', title: `Draft ${number}`, onclick: () => pick({ look: number }) }, make('img', { alt: `Draft ${number}` })))
+  el.className = `scene ${(picked?.look || 1) === number ? 'on' : ''}`
+  setSource(el.firstChild, data[`look${number}`])
+}
+
 function lineFace(line, i, data) {
   const number = i + 1
-  const el = $('lines').children[i] || $('lines').appendChild(make('button', {}, ''))
+  const el = $('lines').children[i] || $('lines').appendChild(make('button', { type: 'button', onclick: () => pickLine(number) }))
   const isReady = Boolean(data[`line${number}`] || data.voice)
   el.className = `line ${isReady ? '' : 'off'} ${picked?.line === number ? 'on' : ''}`
   if (el.dataset.text !== line.text) {
@@ -128,41 +251,108 @@ function lineFace(line, i, data) {
     el.innerHTML = PLAY
     el.append(make('span', { textContent: line.text }))
   }
+  const isFirst = data.lines.at(-1).scene > 0 && line.scene !== data.lines[i - 1]?.scene
+  if (isFirst) el.dataset.scene = line.scene + 1
+  else delete el.dataset.scene
   el.title = [line.voice, line.tone].filter(Boolean).join(' · ')
-  el.onclick = () => {
-    pick({ line: number })
-    playLine(number, aion.data)
+}
+
+function timeLeft({ text, percent, done }) {
+  if (done || !(percent >= 0) || percent >= 100) {
+    pace = {}
+    return ''
   }
+  if (pace.text !== text || percent < pace.last) pace = { text, from: percent, at: Date.now() }
+  pace.last = percent
+  const passed = Date.now() - pace.at
+  if (passed < LEFT_AFTER_MS || percent - pace.from < 5) return ''
+  const seconds = passed / 1000 * (100 - percent) / (percent - pace.from)
+  return seconds < 60 ? `~${Math.max(5, Math.ceil(seconds / 5) * 5)} s` : `~${Math.ceil(seconds / 60)} min`
+}
+
+function drawNotes(notes = []) {
+  const text = JSON.stringify(notes)
+  if (text === shownNotes) return
+  shownNotes = text
+  $('sent').replaceChildren(...notes.map(({ say, isHeard }) => {
+    const row = make('div', { className: isHeard ? 'heard' : '', title: isHeard ? 'Read' : 'Sent' })
+    row.innerHTML = isHeard ? HEARD : WAITS
+    row.append(say)
+    return row
+  }))
+  $('sent').scrollTop = $('sent').scrollHeight
+}
+
+function trim(box, count) {
+  while (box.children.length > count) box.lastChild.remove()
 }
 
 function draw(data) {
+  if (data.film && film.getAttribute('src') !== data.film) {
+    isMine = false
+    if (!$('say').value) picked = null
+  }
   const at = data.done ? STEPS.length : STEPS.findIndex(([id]) => id === data.step)
-  $('steps').replaceChildren(...STEPS.flatMap(([, label], i) => [...(i ? [make('i')] : []), make('span', { textContent: label, className: i < at ? 'done' : i === at ? 'now' : '' })]))
-  $('text').textContent = data.text || ''
-  $('bar').style.visibility = data.percent >= 0 && !data.done ? 'visible' : 'hidden'
-  $('bar').firstChild.style.width = `${data.percent || 0}%`
   const scenes = data.scenes || []
   const lines = data.lines || []
-  while ($('scenes').children.length > scenes.length) $('scenes').lastChild.remove()
-  while ($('lines').children.length > lines.length) $('lines').lastChild.remove()
+  const looks = data.at === 0 || !scenes.length ? data.looks || 0 : 0
+  if (picked?.scene > scenes.length || picked?.line > lines.length || picked?.look > looks) picked = null
+  document.body.classList.toggle('ask', Boolean(data.ask))
+  document.body.classList.toggle('failed', Boolean(data.failed))
+  document.body.classList.toggle('busy', !data.ask && !data.failed && !data.done)
+  document.body.style.setProperty('--ratio', data.width / data.height || 16 / 9)
+  document.body.style.setProperty('--thumb', data.width < data.height ? '64px' : '124px')
+  $('steps').replaceChildren(...STEPS.flatMap(([, label], i) => [...(i ? [make('i')] : []), make('span', { textContent: label, className: i < at ? 'done' : i === at ? 'now' : '' })]))
+  if ($('text').textContent !== (data.text || '')) $('text').textContent = data.text || ''
+  $('bar').style.visibility = data.percent >= 0 && !data.done ? 'visible' : 'hidden'
+  $('bar').firstChild.style.width = `${data.percent || 0}%`
+  $('left-time').textContent = timeLeft(data)
+  trim($('scenes'), scenes.length)
+  trim($('lines'), lines.length)
+  trim($('looks'), looks > 1 ? looks : 0)
   scenes.forEach((scene, i) => sceneFace(scene, i, data))
   lines.forEach((line, i) => lineFace(line, i, data))
+  if (looks > 1) for (let i = 0; i < looks; i++) lookFace(i, data)
   $('main').classList.toggle('lone', !lines.length)
-  const sound = $('sound')
-  sound.hidden = !data.voice || Boolean(data.film)
-  if (data.voice && sound.src !== data.voice) sound.src = data.voice
-  stage(data)
-  $('about').textContent = picked ? `${nameOf()} ✕` : nameOf()
+  if (data.film && !sound.paused) sound.pause()
+  setSource(sound, data.voice)
+  setSource(film, data.film)
+  if (data.scene1) film.poster = data.scene1
+  const starts = hasTimes(data) ? scenes.map((_, i) => startOf(i, data)).slice(1) : []
+  $('marks').replaceChildren(...starts.map(start => {
+    const mark = make('i')
+    mark.style.left = `${start / lengthOf(data) * 100}%`
+    return mark
+  }))
+  $('about').textContent = picked && !picked.look ? `${nameOf()} ✕` : nameOf()
+  $('about').title = nameOf()
   $('fine').hidden = !data.ask
+  const chips = picked?.scene ? CHIPS.scene : picked?.line ? CHIPS.line : []
+  $('chips').hidden = !chips.length
+  $('chips').replaceChildren(...chips.map(say => make('button', { type: 'button', textContent: say, onclick: () => note(say) })))
+  drawNotes(data.notes)
+  playingLine = -2
+  follow()
 }
 
 function note(say, ok) {
-  aion.reply({ say: ok ? say : picked ? `${nameOf()}: ${say}` : say, ...picked, ok })
-  const row = make('div')
-  row.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 13l5 5L19 7"/></svg>'
-  row.append(ok ? say : `${nameOf()}: ${say}`)
-  $('sent').append(row)
-  row.scrollIntoView()
+  const { scene, line } = picked || {}
+  aion.reply({ say: !ok && (scene || line) ? `${nameOf()}: ${say}` : say, ...(ok ? { ok } : scene ? { scene } : line ? { line } : {}) })
+}
+
+for (const media of [sound, film]) {
+  media.onplay = run
+  media.onpause = media.onseeked = media.onloadedmetadata = media.ontimeupdate = follow
+  media.onended = () => {
+    isMine = false
+    follow()
+  }
+}
+clip.onloadedmetadata = follow
+$('play').onclick = toggle
+$('seek').oninput = () => {
+  seekTo(Number($('seek').value))
+  follow()
 }
 $('about').onclick = () => pick(null)
 $('form').onsubmit = event => {
@@ -177,5 +367,18 @@ $('fine').onclick = () => {
   note('Looks good, go on', true)
   draw(aion.data)
 }
+addEventListener('keydown', event => {
+  if (event.target.closest('input') || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key === ' ' && !event.target.closest('button')) {
+    event.preventDefault()
+    toggle()
+  }
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+  const count = aion.data.scenes?.length
+  if (!step || !count) return
+  const now = picked?.scene || (hasTimes(aion.data) ? sceneAt(player().currentTime, aion.data) + 1 : 1)
+  const next = Math.min(count, Math.max(1, now + step))
+  if (next !== picked?.scene) pickScene(next)
+})
 aion.on(draw)
 </script>

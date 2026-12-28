@@ -15,7 +15,7 @@
 - **Project panel**: run dev commands, browse and edit files, Git, logs, AI runs, tasks and disk cleanup.
 - **Circuit and enclosure**: draw the board, then build a 3D printable case around it. Guide the AI or edit by hand, export 3MF and STL.
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
-- **Presenter**: any agent shows you live pages in a window inside AION: charts, animations, mockups, choices to click.
+- **Presenter**: the live window of a video while Studio makes it: play the draft, pick a scene, say what to change.
 - **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
 - **AION works in its own window**: say "dark theme", "open my shop project" or "show backups" in the chat bubble. Anything that can change something shows a question first.
 - **Vault**: keys in the macOS keychain. The AI uses them only for the hosts you allow and never sees them.

@@ -5,8 +5,9 @@
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
 - A performance the user does not like: same script, another `take`. Never copy the voice of a real person
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
-- The user watches and steers every video in a live window. `studio.voice`, `studio.preview` and `studio.video` open and fill it by themselves. One name for all: the file name of the voice
-- Work with the user, step by step: `studio.tell` as soon as you start and at each long step like writing an animation, with pictures of drafts. After the voice and after `studio.preview` ask `studio.feedback wait=90`. Change what the user wants and show it again. Start the full `studio.video` after `approved`, or when no answer comes after two waits, and say so
+- The user watches and steers every video in a live window. `studio.tell`, `studio.preview`, `studio.video` and a voice script with `[scene]` open and fill it by themselves. One name for all: the file name of the voice
+- Only a voice, no video: no window. Do not call `studio.tell` or `studio.feedback`, give the file in the chat
+- Work with the user on a video, step by step: `studio.tell` as soon as you start and at each long step like writing an animation, with up to 4 pictures of drafts, all are shown. After the voice and after `studio.preview` ask `studio.feedback wait=90`. Change what the user wants and show it again. Start the full `studio.video` after `approved`, or when no answer comes after two waits, and say so
 - `feedback` in any answer, or a chat message that starts with `[name of the video]`, comes from that window. Act on it first. Only scenes that changed are drawn again
 - Own sound work or an own mix: put the final sound and its `.json` in place of the voice before `studio.video`, so the window plays what the user will get
 - New video: put `[scene]` into the script where the picture changes, make the voice, then `studio.preview` and `studio.video` with the same `scenes`, one object per scene. Look at it with `video.pictures` before you say it is done

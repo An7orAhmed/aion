@@ -1,11 +1,11 @@
 {
   "show": {
     "kind": "act",
-    "does": "opens a live popup window inside AION with your HTML, CSS and JS, or replaces what it shows",
+    "does": "opens a page in a popup window. Only when the user asked for a window, videos open theirs by themselves with studio",
     "api": "POST /api/presenter/show",
     "input": {
       "title": { "type": "text", "does": "Short window title", "need": true },
-      "html": { "type": "text", "does": "The page or only its body, with <style> and <script>. html=@file reads it from a file" },
+      "html": { "type": "text", "does": "The page or only its body, with <style> and <script>. html=@file reads it from a file. In a script aion.data has the values, aion.on(data => ...) runs now and on each presenter.send, aion.reply(value) answers to presenter.read. Colors: var(--bg) var(--panel) var(--line) var(--text) var(--muted) var(--accent) var(--good) var(--warn) var(--bad)" },
       "file": { "type": "path", "does": "An .html or .svg file or a picture, instead of html" },
       "id": { "type": "text", "does": "Same id replaces that window, like motor-demo" },
       "data": { "type": "object", "does": "Start values, in the page as aion.data", "default": {} },
@@ -15,7 +15,7 @@
       "height": { "type": "number", "does": "Pixels", "default": 520 }
     },
     "example": { "title": "Hello", "html": "<h1 id=n></h1><script>aion.on(d => n.textContent = d.count)</script>", "data": { "count": 1 }, "id": "hello" },
-    "words": "present visual visually popup window display demo html page animation mockup slides prototype user see"
+    "words": "presenter popup window live page"
   },
   "send": {
     "kind": "act",

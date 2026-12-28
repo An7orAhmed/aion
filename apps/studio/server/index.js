@@ -45,15 +45,16 @@ async function keep(file, out) {
 }
 
 async function voice({ script, out, take }, { run: chat } = {}) {
-  out ||= await newPlace(readScript(script).lines[0].text, 'm4a')
+  const { lines: spoken } = readScript(script)
+  out ||= await newPlace(spoken[0].text, 'm4a')
   if (!['m4a', 'mp3', 'wav'].includes(typeOf(out))) throw new Error('"out" must end in .m4a or .mp3 or .wav')
   const plan = out.replace(/\.\w+$/, '.json')
   needNew(out)
   needNew(plan)
-  const board = boardOf(boardName(out), { run: chat })
+  const board = boardOf(boardName(out), { run: chat, opens: spoken.at(-1).scene > 0 })
   let ready = 0
-  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, lines: all.map(({ text, tone, voice }) => ({ text, tone, voice })) })
-  const onClip = (i, clip) => board.tell({ percent: Math.round(++ready / board.state.lines.length * 100) }, { [`line${i + 1}`]: clip })
+  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, scenes: [], lines: all.map(({ text, tone, voice, scene }) => ({ text, tone, voice, scene })) }, {}, ['film', 'voice', ...all.map((_, i) => `line${i + 1}`)])
+  const onClip = (i, clip) => board.tell({ percent: Math.round(++ready / spoken.length * 100) }, { [`line${i + 1}`]: clip })
   const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip }).catch(error => board.fail(error))
   return inTemp(async dir => {
     const [raw, ready, times] = [path.join(dir, 'raw.wav'), path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
@@ -78,7 +79,7 @@ async function preview(film, { run: chat } = {}) {
 async function tell({ name, text, pictures = [] }, { run: chat } = {}) {
   if (pictures.length > MAX_LOOKS) throw new Error(`Up to ${MAX_LOOKS} pictures`)
   const board = boardOf(name, { run: chat })
-  board.tell({ step: board.state.step || 'plan', done: false, text, percent: -1 }, Object.fromEntries(pictures.map((file, i) => [`look${i + 1}`, expand(String(file))])))
+  board.tell({ step: board.state.step || 'plan', done: false, text, percent: -1, ...(pictures.length ? { looks: pictures.length, at: 0 } : {}) }, Object.fromEntries(pictures.map((file, i) => [`look${i + 1}`, expand(String(file))])))
   return withNotes(board, { shown: text })
 }
 

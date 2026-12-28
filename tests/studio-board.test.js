@@ -5,6 +5,7 @@ import path from 'node:path'
 import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
+const { childEnv } = await import('../core/platform.js')
 const { createShows } = await import('../apps/presenter/server/shows.js')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
@@ -29,6 +30,39 @@ test('a note goes to the chat, or waits for the agent', async () => {
   await say({ say: 'kept' })
   assert.deepEqual([chat.length, (await shows.read({ id: 'a' })).answers.length], [1, 2])
   await assert.rejects(shows.show({ title: 'b', html: 'b', run: '../x' }), /run/)
+})
+
+test('notes stay in the window and say when they were read', async () => {
+  const told = []
+  const make = () => createShows({ dir: inHome('shows3'), tell: item => told.push(item), isWatched: () => false })
+  const shows = make()
+  await shows.show({ id: 'n', title: 'N', html: 'x', data: { notes: [] } })
+  const [{ version }] = await shows.list()
+  await shows.hear({ id: 'n', version, ready: true, reply: { say: 'Slower' } })
+  assert.deepEqual(told.at(-1).data.notes, [{ say: 'Slower', isHeard: false }])
+  assert.deepEqual((await shows.read({ id: 'n' })).answers.map(({ value }) => value), [{ say: 'Slower' }])
+  assert.deepEqual(told.at(-1).data.notes, [{ say: 'Slower', isHeard: true }])
+  assert.match(await make().page('n', 'dark'), /"isHeard":true/)
+  assert.equal((await make().meta('n')).isSeen, true)
+})
+
+test('old pictures and films leave the window', async () => {
+  const told = []
+  const shows = createShows({ dir: inHome('shows4'), tell: item => told.push(item), isWatched: () => false })
+  for (const name of ['old.mp4', 'new.mp4']) fs.writeFileSync(inHome(name), name)
+  await shows.show({ id: 'd', title: 'D', html: 'x', media: { film: inHome('old.mp4'), clip1: inHome('old.mp4') } })
+  await shows.send({ id: 'd', drop: ['film', 'clip1', 'clip9'], media: { clip1: inHome('new.mp4') } })
+  assert.deepEqual(told[0], { act: 'data', id: 'd', data: { film: null, clip1: null } })
+  assert.deepEqual((await shows.meta('d')).media, ['clip1'])
+  assert.match((await shows.media('d', 'clip1')).file, /new\.mp4$/)
+  await assert.rejects(shows.send({ id: 'd', drop: 'film' }), /drop/)
+})
+
+test('a program started by an app does not reach the AION of the user', () => {
+  process.env.AION_HOST_PORT = '1'
+  assert.equal('AION_HOST_PORT' in childEnv(), false)
+  assert.equal(childEnv({ AION_HOST_PORT: '2' }).AION_HOST_PORT, '2')
+  delete process.env.AION_HOST_PORT
 })
 
 test('media is checked', async () => {
@@ -62,7 +96,7 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
   await browser.go(`${hub.url}/#/home`)
   await until(() => browser.run('return document.documentElement.dataset.live === "on"'), 'the live line')
   const probe = `<script>
-    const facts = () => ({ pictures: [...document.querySelectorAll('.scene img')].filter(i => i.naturalWidth > 0).length, lines: document.querySelectorAll('.line:not(.off)').length, text: $('text').textContent, video: document.querySelector('#stage video')?.videoWidth || 0, sound: $('sound').duration || 0, canApprove: !$('fine').hidden, scenes: document.querySelectorAll('.scene.ready').length })
+    const facts = () => ({ pictures: [...document.querySelectorAll('.scene img')].filter(i => i.naturalWidth > 0).length, lines: document.querySelectorAll('.line:not(.off)').length, text: $('text').textContent, video: $('film').videoWidth, sound: $('sound').duration || 0, canApprove: !$('fine').hidden, scenes: document.querySelectorAll('.scene.ready').length })
     setInterval(() => aion.reply({ facts: facts() }), 300)
   </script>`
   const page = new URL('../apps/studio/server/board.html', import.meta.url)
@@ -76,6 +110,13 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
     await browser.drag(spot, spot)
   }
 
+  await t.test('no window for a plain voice or a failed call', async () => {
+    await assert.rejects(tool('voice', { script: 'Hi there', out: inHome('plain.m4a') }), /studio\.repair/)
+    await assert.rejects(tool('voice', { script: 'Hi there [scene] Bye', out: inHome('scenes.m4a') }), /studio\.repair/)
+    await assert.rejects(tool('video', { ...film, voice: inHome('none.wav') }), /No file/)
+    await new Promise(resolve => setTimeout(resolve, 900))
+    assert.deepEqual(await fetch(`${hub.url}/api/presenter`).then(res => res.json()), [])
+  })
   await t.test('it says what happens before there is a voice', async () => {
     await tool('tell', { name: 'ছোট গল্প', text: 'Drawing the doctor' })
     await until(() => browser.run('return document.querySelectorAll(".show-frame").length === 1'), 'the window')
@@ -100,7 +141,7 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
     assert.equal((await answer).approved, true)
   })
   await t.test('the film arrives, a note left before is in the result', async () => {
-    await click(230, 530)
+    await click(200, 530)
     await click(300, -32)
     await browser.type('Slower please')
     await click(-42, -32)
@@ -120,6 +161,43 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
     assert.deepEqual([res.works, res.errors], [true, []])
     const facts = await until(async () => (await fetch(`${hub.url}/api/presenter/read?id=probe&wait=2`).then(res => res.json())).answers.map(({ value }) => value.facts).filter(Boolean).find(({ video, pictures, sound }) => video && pictures && sound), 'film, picture and sound')
     assert.deepEqual([facts.video, facts.pictures, Math.round(facts.sound), facts.canApprove], [640, 1, 6, false])
+  })
+  await t.test('the draft plays with its voice, scene by scene', async () => {
+    const call = (name, body) => fetch(`${hub.url}/api/presenter/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) }).then(res => res.json())
+    await call('close', { id: 'probe' })
+    const pictures = fs.readdirSync(inHome('.aion/cache/board'))
+    const pictureOf = number => path.join(inHome('.aion/cache/board'), pictures.find(name => name.endsWith(`scene${number}.jpg`)))
+    const watch = `<script>
+      const spot = el => { const { x, y, width, height } = el.getBoundingClientRect(); return [x + width / 2, y + height / 2] }
+      setInterval(() => $('player').hidden || aion.reply({ look: { time: sound.currentTime, isPlaying: !sound.paused, tag: $('tag').textContent, line: [...$('lines').children].findIndex(el => el.classList.contains('playing')), picked, marks: $('marks').children.length, looks: $('looks').children.length, play: spot($('play')), scene2: $('scenes').children[1] && spot($('scenes').children[1]), chip: $('chips').firstChild && spot($('chips').firstChild), text: $('text').textContent, isVideoGone: film.hidden } }), 150)
+    </script>`
+    const lines = [line('এক', 0, 0, 2.5), line('দুই', 1, 3, 4), line('তিন', 1, 4.2, 6)]
+    const res = await call('show', { id: 'draft', title: 'Draft', html: fs.readFileSync(page, 'utf8') + watch, width: 1000, height: 700, data: { step: 'scenes', ask: true, text: 'How do they look?', at: 1, notes: [], width: 640, height: 360, lines, scenes: [{ state: 'waiting' }, { state: 'waiting' }] }, media: { voice, scene1: pictureOf(1), scene2: pictureOf(2) } })
+    assert.deepEqual([res.works, res.errors], [true, []])
+    const seen = check => until(async () => (await fetch(`${hub.url}/api/presenter/read?id=draft&wait=2`).then(res => res.json())).answers.map(({ value }) => value).filter(({ look, say }) => look || say).findLast(check), String(check))
+    const press = async ([x, y]) => {
+      const box = await browser.run('const { x, y } = document.querySelector(".show-frame[data-id=draft]").getBoundingClientRect(); return [x, y]')
+      await browser.drag([box[0] + x, box[1] + y], [box[0] + x, box[1] + y])
+    }
+    const { look: first } = await seen(({ look }) => look?.marks === 1 && look.scene2)
+    assert.deepEqual([first.tag, first.isPlaying], ['Scene 1', false])
+    await press(first.scene2)
+    const { look: moved } = await seen(({ look }) => look?.picked?.scene === 2 && look.chip)
+    assert.deepEqual([Math.round(moved.time), moved.tag], [3, 'Scene 2'])
+    await shot('picked')
+    await press(moved.chip)
+    assert.deepEqual(await seen(({ say }) => say), { say: 'Scene 2: Slower', scene: 2 })
+    const { look: again } = await seen(({ look }) => look)
+    await press(again.play)
+    await seen(({ look }) => look?.isPlaying && look.line === 1)
+    await shot('playing')
+    await seen(({ look }) => look?.isPlaying && look.line === 2 && look.time > 4.2)
+    await seen(({ look }) => look && !look.isPlaying)
+    await call('send', { id: 'draft', data: { step: 'plan', ask: false, text: 'Two drafts', looks: 2, at: 0 }, media: { look1: pictureOf(1), look2: pictureOf(2) } })
+    await seen(({ look }) => look?.tag === 'Draft' && look.looks === 2)
+    const { errors } = await fetch(`${hub.url}/api/presenter/read?id=draft`).then(res => res.json())
+    assert.deepEqual(errors, [])
+    await shot('drafts')
   })
 })
 

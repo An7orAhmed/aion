@@ -1,6 +1,6 @@
 {
   "name": "Presenter",
-  "does": "shows the user live pages in a popup window inside AION: charts, animations, 3D, mockups, slides, buttons and forms",
+  "does": "the live window where the user watches and steers a video while Studio makes it. Not for other work",
   "order": 61,
   "server": "server/index.js",
   "ui": "ui/index.js",

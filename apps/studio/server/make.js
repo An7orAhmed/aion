@@ -235,13 +235,14 @@ async function prepare({ voice, scenes: given, size, look, captions, words = fal
 }
 
 const facesOf = (scenes, planned) => scenes.map(({ title }, i) => exists(planned[i].part) ? { title, state: 'ready', percent: 100 } : { title, state: 'waiting', percent: 0 })
+const oldMedia = planned => ['film', ...planned.filter(({ part }) => !exists(part)).map(({ number }) => `clip${number}`)]
 const readyClips = planned => Object.fromEntries(planned.filter(({ part }) => exists(part)).map(({ number, part }) => [`clip${number}`, part]))
 
 export async function previewFilm(film, { dir, ffmpeg, board }) {
   const { scenes, plan, planned, width, height } = await prepare(film)
   const faces = facesOf(scenes, planned)
-  const start = { step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces, percent: 0 }
-  board.tell(start, { voice: film.voice })
+  const start = { step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces, percent: 0, width, height }
+  board.tell(start, { voice: film.voice, ...readyClips(planned) }, oldMedia(planned))
   let ready = 0
   await drawStills(planned, { dir, width, height, ffmpeg }, async (number, picture) => {
     await board.picture(`scene${number}`, picture)
@@ -271,7 +272,7 @@ export async function makeFilm(film, { ready, dir, ffmpeg, board }) {
   const { voice, music } = film
   const { scenes, plan, planned, heard, width, height } = await prepare(film)
   const faces = facesOf(scenes, planned)
-  board.tell({ step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces }, { voice, ...readyClips(planned) })
+  board.tell({ step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces, width, height }, { voice, ...readyClips(planned) }, oldMedia(planned))
   await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg'), onFrame: followDrawing(board, planned, faces) })
   board.tell({ step: 'film', text: 'Joining picture and sound', percent: -1 })
   const list = path.join(dir, 'parts.txt')

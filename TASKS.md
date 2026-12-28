@@ -602,6 +602,8 @@
 - [x] Live window for every video: steps, lines to hear, scenes as they are drawn, notes per scene, `tests/studio-board.test.js`
 - [x] `studio.preview`: one picture of every scene before the full video, `studio.tell`, `studio.feedback`
 - [x] A note reaches the chat that makes the video, also when its turn is over
+- [x] Live window plays the draft with its voice, one player for draft and film, quick notes, read marks, time left, old films leave
+- [x] Presenter only for video: no window for a plain voice, a failed call or a test
 - [ ] Live window on the phone page
 - [ ] YouTube: first real private upload with the user's own Google client
 
@@ -678,3 +680,6 @@
 - [x] Mac page removed with its Swift helper and data
 - [x] Skills: add from a git repo or .md files, pick skills and agents (all by default), `tests/skill-install.test.js`
 - [x] Google Antigravity as its own agent: Agents, Skills, MCP, cleanup never deletes `~/.gemini`, `tests/antigravity.test.js`
+- [x] Circuit PDF, Gerber, KiCad and BOM open a save dialog in the project folder, `tests/save-as.test.js`
+- [x] `tests/skill-install.test.js` brings its own agents, it needed Claude in the home folder
+- [x] Skills page: Share puts every skill once in `~/.agents/skills` and links it into every installed agent, New skill button removed, `tests/skill-share.test.js`

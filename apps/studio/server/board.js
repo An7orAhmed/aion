@@ -38,26 +38,28 @@ async function dropOldPictures() {
 
 function createBoard(name) {
   const id = idOf(name)
-  const state = {}
+  const state = { notes: [] }
   const files = {}
-  let waiting = { data: {}, media: {} }
+  let waiting = { data: {}, media: {}, drop: [] }
   let run
   let work
   let timer
   let toldAt = 0
   let isThere = false
   let shouldOpen = false
+  let mayOpen = false
 
   async function deliver() {
-    const { data, media } = waiting
-    waiting = { data: {}, media: {} }
+    const { data, media, drop } = waiting
+    waiting = { data: {}, media: {}, drop: [] }
     const isOpening = shouldOpen
     shouldOpen = false
     isThere ||= await hub('GET', 'meta', { id }).then(({ at }) => Date.now() - at < SAME_WORK_MS, () => false)
     if (!isThere) {
+      if (!mayOpen) return
       await hub('POST', 'show', { id, title: titleOf(name), html: await fsp.readFile(PAGE, 'utf8'), data: state, media: files, run, ...SIZE })
       isThere = true
-    } else if (isOpening || Object.keys(data).length || Object.keys(media).length) await hub('POST', 'send', { id, data, media, run, open: isOpening })
+    } else if (isOpening || Object.keys(data).length || Object.keys(media).length || drop.length) await hub('POST', 'send', { id, data, media, drop, run, open: isOpening })
   }
   const push = () => {
     clearTimeout(timer)
@@ -71,12 +73,19 @@ function createBoard(name) {
 
   return {
     state,
-    start(chat) {
+    start(chat, opens) {
       run = chat || run
-      shouldOpen ||= Date.now() - toldAt > PAUSE_MS
+      mayOpen ||= opens
+      shouldOpen ||= opens && Date.now() - toldAt > PAUSE_MS
     },
-    tell(data, media = {}) {
+    tell(told, media = {}, drop = []) {
+      const data = { failed: false, ...told }
       toldAt = Date.now()
+      for (const name of drop) {
+        delete files[name]
+        delete waiting.media[name]
+      }
+      waiting.drop.push(...drop)
       Object.assign(state, data)
       Object.assign(files, media)
       Object.assign(waiting.data, data)
@@ -92,7 +101,9 @@ function createBoard(name) {
       this.tell({}, { [key]: file })
     },
     async fail(error) {
-      this.tell({ text: LATE.test(error.message) ? 'Still working' : error.message })
+      const isLate = LATE.test(error.message)
+      mayOpen &&= isThere
+      this.tell({ text: isLate ? 'Still working' : error.message, failed: !isLate })
       await push()
       throw error
     },
@@ -105,14 +116,14 @@ function createBoard(name) {
 
 const quiet = { state: {}, tell() {}, fail: async error => { throw error }, flush: async () => {}, picture: async () => {}, notes: async () => [] }
 
-export function boardOf(name, { run } = {}) {
+export function boardOf(name, { run, opens = true } = {}) {
   if (!PORT) return quiet
   if (!boards.has(name)) {
     boards.set(name, createBoard(name))
     dropOldPictures().catch(() => {})
   }
   const board = boards.get(name)
-  board.start(run)
+  board.start(run, opens)
   return board
 }
 
