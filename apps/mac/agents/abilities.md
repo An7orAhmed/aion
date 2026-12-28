@@ -1,2 +1,0 @@
-- Switching a Dock or Finder tweak closes and opens the Dock or Finder once, say so before
-- Mouse settings need the user to allow AION under Accessibility. `working` is no in `mac.look`: tell the user to press Allow in macOS on the Mac page

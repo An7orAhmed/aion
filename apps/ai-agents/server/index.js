@@ -3,6 +3,7 @@ import { httpError, listTree, setAllowedRoots } from '../../../core/files.js'
 import { startWatchers } from './watch.js'
 import { logs, toggleFollowup, projects, toggleDocFollowup, toggleTask } from './tracker.js'
 import { listSkills, createSkill, copySkill, deleteSkill } from './skills.js'
+import { findRepoSkills, installFromRepo, installFiles } from './skillinstall.js'
 import { listSessions, transcript, prompts, usage, ensureScan } from './sessions.js'
 import { saversStatus, setCavemanMode } from './savers.js'
 import { listRuns, runOptions, createRun, getRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, initRuns } from './runs.js'
@@ -49,6 +50,9 @@ export function routes(route) {
   route('POST', '/api/skills', ({ body }) => createSkill(body.agent, body.name, body.description))
   route('POST', '/api/skills/copy', ({ body }) => copySkill(body.dir, body.targets || []))
   route('DELETE', '/api/skills', ({ body }) => deleteSkill(body.dir))
+  route('POST', '/api/skills/repo', ({ body }) => findRepoSkills(body))
+  route('POST', '/api/skills/repo/install', ({ body }) => installFromRepo(body))
+  route('POST', '/api/skills/files', ({ body }) => installFiles(body), { maxBody: BIG_BODY })
   route('GET', '/api/context', () => listContext())
   route('DELETE', '/api/memory', ({ body }) => deleteMemory(body.path))
   route('GET', '/api/catalog/mcp', async ({ query }) => query.get('q') || query.get('cursor') ? searchRegistry(query.get('q') || '', query.get('cursor') || '') : { popular: POPULAR, ...(await searchRegistry('').catch(e => ({ servers: [], error: e.message }))) })

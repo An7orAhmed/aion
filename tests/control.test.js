@@ -100,25 +100,6 @@ test('the chat controls the window', { skip: NO_BROWSER, timeout: 90000 }, async
   })
 })
 
-test('Mac page', { skip: NO_BROWSER || (process.platform !== 'darwin' && 'macOS only'), timeout: 60000 }, async t => {
-  const [aion, page] = await Promise.all([startAion(), startBrowser()])
-  t.after(() => Promise.all([aion.stop(), page.stop()]))
-  await page.go(`${aion.url}/#/mac`)
-  await until(() => page.run('return document.querySelectorAll("#main .mac-tweak").length > 10 && Boolean(document.querySelector("#main .mac-display"))'), 'the page')
-  assert.equal(await page.run('return document.querySelector("#nav-mac").classList.contains("on")'), true)
-  assert.equal(await page.run('return document.documentElement.scrollWidth <= innerWidth'), true)
-  if (process.env.SHOT_MAC) {
-    fs.writeFileSync(process.env.SHOT_MAC, await page.shot())
-    await page.run('scrollTo(0, 99999)')
-    fs.writeFileSync(process.env.SHOT_MAC.replace('.png', '2.png'), await page.shot())
-  }
-  await page.run('document.querySelector("[data-act=macMouse][data-key=reverse]").click()')
-  await until(async () => (await (await fetch(`${aion.url}/api/mac`)).json()).mouse.reverse, 'the saved setting')
-  await until(() => page.run('return document.querySelector("[data-act=macMouse][data-key=reverse]").classList.contains("on")'), 'the switch')
-  await page.run('document.querySelector("[data-act=macMouse][data-key=reverse]").click()')
-  await until(async () => !(await (await fetch(`${aion.url}/api/mac`)).json()).mouse.reverse, 'the way back')
-})
-
 test('an app for another system is not there', async () => {
   const { fitsSystem } = await import('../core/apps.js')
   assert.deepEqual([fitsSystem({}, 'linux'), fitsSystem({ os: ['darwin'] }, 'linux'), fitsSystem({ os: ['darwin'] }, 'darwin')], [true, false, true])

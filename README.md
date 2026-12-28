@@ -18,7 +18,6 @@
 - **Presenter**: any agent shows you live pages in a window inside AION: charts, animations, mockups, choices to click.
 - **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
 - **AION works in its own window**: say "dark theme", "open my shop project" or "show backups" in the chat bubble. Anything that can change something shows a question first.
-- **Mac page**: mouse wheel and side buttons, brightness and size of displays, stay awake, hidden settings of Dock, Finder, keyboard and screenshots. Only on a Mac.
 - **Vault**: keys in the macOS keychain. The AI uses them only for the hosts you allow and never sees them.
 - **Built in skills**: Deploy, IoT, API tester, Bytes, Radio, Workshop, Places, Engineering, Simulation, Lab, Signals, Chemistry, Science, Sources, Factory, Data, Documents, Research, Medical, Teaching, Memory, Network, Security, Safety, Schedule, Video, Voice, Money, Papers, Building, Site audit, Parts, Test bench and Images. All work inside AION, just ask. They start when used and sleep when idle.
 - **Safety**: save a point before a change, undo it with one yes, and one check that runs tests, types, lint, design rules and a secret scan.
@@ -94,7 +93,7 @@ Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
 
 ```
 core/            kernel: loader, http, files, jobs
-native/          Mac app: app (Tauri 2 window), render (WebKit page drawer), mac (mouse and displays)
+native/          Mac app: app (Tauri 2 window), render (WebKit page drawer)
 apps/<id>/       one folder per app, drop one in to add it
   app.json       name, what it does, nav, entry files
   server/ ui/ shared/ agents/ library/

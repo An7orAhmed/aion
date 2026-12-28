@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty } from '../../shell/ui/core.js'
+import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty } from '../../shell/ui/core.js'
 import { stackedBars, hbars } from '../../shell/ui/charts.js'
 import { lastAiTab, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, chartWidth, top, match, pages, fillDays, bindSearch, openFile, agentPicker, bindPicker, nav, pageOptions } from '../../shell/ui/shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
@@ -368,7 +368,7 @@ on('pluginToggle', async el => {
 })
 
 pages.skills = async main => {
-  const actions = `<button class="btn primary" data-act="skillNew">${icon('plus')}<span class="hide-sm">New skill</span></button>`
+  const actions = `<button class="btn" data-act="skillAdd">${icon('download')}<span class="hide-sm">Add</span></button><button class="btn primary" data-act="skillNew">${icon('plus')}<span class="hide-sm">New skill</span></button>`
   main.innerHTML = top('Skills', { search: 'Search skills', actions }) + loading()
   const skills = await api('/api/skills')
   state.skills = skills
@@ -403,7 +403,7 @@ on('skillOpen', async el => {
   extra.innerHTML = `<button class="btn sm" id="scopy">${icon('copy')}<span class="hide-sm">Copy to</span></button>${readonly || s.source === 'synced' ? '' : `<button class="btn sm icon danger" id="sdel" title="Delete">${icon('trash')}</button>`}`
   head.insertBefore(extra, head.lastElementChild)
   $('#scopy').onclick = () => {
-    const targets = state.agents.filter(a => ['claude', 'codex', 'gemini', 'opencode', 'cursor'].includes(a.id) && a.installed)
+    const targets = state.agents.filter(a => SKILL_AGENTS.includes(a.id) && a.installed)
     const m = modal(`Copy “${s.name}”`, `<div class="field"><label>To agents</label>${agentPicker(targets)}</div>`, `<button class="btn primary" id="ok">${icon('copy')}Copy</button>`)
     const picked = bindPicker(m)
     $('#ok', m).onclick = async () => {
@@ -423,8 +423,93 @@ on('skillOpen', async el => {
   }
 })
 
+const SKILL_AGENTS = ['claude', 'codex', 'gemini', 'opencode', 'cursor']
+
+function reportInstall(results) {
+  results.filter(r => !r.ok).forEach(r => toast(`${r.skill} · ${agentName(r.agent)}: ${r.error}`, 'bad'))
+  const ok = results.filter(r => r.ok).length
+  if (ok) toast(`Installed ${ok}`)
+  return ok
+}
+
+on('skillAdd', () => {
+  const targets = state.agents.filter(a => SKILL_AGENTS.includes(a.id) && a.installed)
+  const m = modal('Add skills', `
+    <div class="tabs" style="margin-bottom:12px"><button type="button" class="tab on" data-tab="git">${icon('branch')}Git</button><button type="button" class="tab" data-tab="files">${icon('file')}.md files</button></div>
+    <div id="srcgit" class="col" style="gap:10px">
+      <div class="row"><input class="input mono" id="url" placeholder="owner/repo" style="flex:1"><button type="button" class="btn" id="find">${icon('search')}Find</button></div>
+      <div class="chips" id="picks"></div>
+    </div>
+    <div id="srcfiles" class="col" style="gap:10px" hidden>
+      <label class="btn" style="width:fit-content">${icon('upload')}Choose .md<input type="file" id="md" accept=".md,text/markdown" multiple hidden></label>
+      <div class="chips" id="mdlist"></div>
+    </div>
+    <div class="field"><label>Agents</label>${agentPicker(targets, targets.map(a => a.id))}</div>`, `<button class="btn primary" id="ok" disabled>${icon('download')}Install</button>`)
+  const picked = bindPicker(m)
+  const ok = $('#ok', m)
+  let tab = 'git'
+  let repo = null
+  let files = []
+  const chip = (label, title, on = true, data = '') => `<button type="button" class="chip ${on ? 'on' : ''}" ${data} title="${esc(title)}" style="height:30px;padding:0 12px;cursor:pointer">${icon('sparkles')}${esc(label)}</button>`
+  const refresh = () => {
+    ok.disabled = tab === 'git' ? !repo || !$$('#picks .chip.on', m).length : !files.length
+  }
+  $$('[data-tab]', m).forEach(b => b.onclick = () => {
+    tab = b.dataset.tab
+    $$('[data-tab]', m).forEach(x => x.classList.toggle('on', x === b))
+    $('#srcgit', m).hidden = tab !== 'git'
+    $('#srcfiles', m).hidden = tab !== 'files'
+    refresh()
+  })
+  const find = async () => {
+    const url = $('#url', m).value.trim()
+    if (!url) return
+    const btn = $('#find', m)
+    btn.disabled = true
+    repo = null
+    $('#picks', m).innerHTML = loading()
+    const out = await run(api('/api/skills/repo', { method: 'POST', body: { url } })).catch(() => null)
+    btn.disabled = false
+    repo = out
+    $('#picks', m).innerHTML = out ? out.skills.map(s => chip(s.name, s.description, true, `data-rel="${esc(s.rel)}"`)).join('') : ''
+    $$('#picks .chip', m).forEach(c => c.onclick = () => {
+      c.classList.toggle('on')
+      refresh()
+    })
+    refresh()
+  }
+  $('#find', m).onclick = find
+  $('#url', m).onkeydown = e => e.key === 'Enter' && find()
+  const addFiles = async list => {
+    const md = [...list].filter(f => /\.md$/i.test(f.name))
+    files = [...files.filter(f => !md.some(n => n.name === f.name)), ...await Promise.all(md.map(async f => ({ name: f.name, text: await f.text() })))]
+    $('#mdlist', m).innerHTML = files.map(f => chip(f.name, f.name)).join('')
+    refresh()
+  }
+  $('#md', m).onchange = e => addFiles(e.target.files)
+  m.ondragover = e => e.preventDefault()
+  m.ondrop = e => {
+    e.preventDefault()
+    $$('[data-tab="files"]', m)[0].click()
+    addFiles(e.dataTransfer.files)
+  }
+  ok.onclick = async () => {
+    const agents = picked()
+    if (!agents.length) return toast('Pick an agent', 'bad')
+    ok.disabled = true
+    const body = tab === 'git'
+      ? { repo: repo.id, skills: $$('#picks .chip.on', m).map(c => c.dataset.rel), targets: agents }
+      : { files, targets: agents }
+    const results = await run(api(tab === 'git' ? '/api/skills/repo/install' : '/api/skills/files', { method: 'POST', body })).catch(() => null)
+    if (!results) return refresh()
+    reportInstall(results)
+    closeLayer()
+    route()
+  }
+})
+
 on('skillNew', () => {
-  const targets = state.agents.filter(a => ['claude', 'codex', 'gemini', 'opencode', 'cursor'].includes(a.id) && a.installed)
+  const targets = state.agents.filter(a => SKILL_AGENTS.includes(a.id) && a.installed)
   const m = modal('New skill', `
     <div class="field"><label>Agent</label><select id="agent">${targets.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
     <div class="field"><label>Name</label><input class="input mono" id="name" placeholder="my-skill"></div>

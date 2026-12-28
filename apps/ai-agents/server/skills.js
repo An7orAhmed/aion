@@ -55,7 +55,7 @@ let skillsCache = null
 let skillsAt = 0
 let skillsInflight = null
 
-function clearSkillsCache() {
+export function clearSkillsCache() {
   skillsCache = null
   skillsAt = 0
 }
