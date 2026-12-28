@@ -43,12 +43,28 @@ export const AGENTS = [
     root: '~/.gemini',
     files: [
       file('Settings', '~/.gemini/settings.json'),
-      file('Instructions', '~/.gemini/GEMINI.md', 'context'),
-      file('Antigravity MCP', '~/.gemini/config/mcp_config.json')
+      file('Instructions', '~/.gemini/GEMINI.md', 'context')
     ],
     mcp: { format: 'json', path: '~/.gemini/settings.json', key: 'mcpServers' },
     skills: '~/.gemini/skills',
-    skip: ['bin', 'logs', 'sandbox', 'tmp', 'antigravity']
+    skip: ['bin', 'logs', 'sandbox', 'tmp', 'antigravity', 'antigravity-cli', 'config']
+  },
+  {
+    id: 'antigravity',
+    name: 'Google Antigravity',
+    color: '#4285f4',
+    root: '~/.gemini/antigravity-cli',
+    files: [
+      file('Config', '~/.gemini/config/config.json'),
+      file('MCP', '~/.gemini/config/mcp_config.json'),
+      file('CLI settings', '~/.gemini/antigravity-cli/settings.json'),
+      file('Instructions', '~/.gemini/GEMINI.md', 'context')
+    ],
+    mcp: { format: 'json', path: '~/.gemini/config/mcp_config.json', key: 'mcpServers' },
+    skills: '~/.gemini/config/skills',
+    history: 'antigravity',
+    extraRoots: ['~/.gemini/config'],
+    skip: ['brain', 'builtin', 'cache', 'conversations', 'crashes', 'daemon', 'log', 'media_cas', 'persistent_terminals', 'annotations', 'implicit', 'presence', 'updater', 'bin', 'plugin_cli_shims']
   },
   {
     id: 'opencode',

@@ -13,14 +13,15 @@ const run = promisify(execFile)
 const NPM_ROOT = '/opt/homebrew/lib/node_modules'
 const CASKROOM = '/opt/homebrew/Caskroom'
 const CODE_CLI = '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code'
-const PROTECTED = new Set([HOME, expand('~/.agents'), expand('~/.aion'), '/Applications', expand('~/Library'), expand('~/.config'), expand('~/.local'), expand('~/.cache')])
+const PROTECTED = new Set([HOME, expand('~/.agents'), expand('~/.gemini'), expand('~/.aion'), '/Applications', expand('~/Library'), expand('~/.config'), expand('~/.local'), expand('~/.cache')])
 
 const support = name => `~/Library/Application Support/${name}`
 
 export const PACKAGES = {
   claude: { bin: 'claude', npm: '@anthropic-ai/claude-code', cask: 'claude-code', native: ['~/.local/bin/claude', '~/.local/share/claude'], install: 'npm', leftovers: ['~/.claude', '~/.claude.json', '~/.claude.json.backup', '~/.local/state/claude', '~/.cache/claude', '~/Library/Caches/claude-cli-nodejs'] },
   codex: { bin: 'codex', npm: '@openai/codex', cask: 'codex', install: 'cask', leftovers: ['~/.codex'] },
-  gemini: { bin: 'gemini', npm: '@google/gemini-cli', formula: 'gemini-cli', install: 'npm', leftovers: ['~/.gemini', support('Antigravity'), '~/.cache/gemini-cli'] },
+  gemini: { bin: 'gemini', npm: '@google/gemini-cli', formula: 'gemini-cli', install: 'npm', leftovers: ['~/.gemini/settings.json', '~/.gemini/skills', '~/.gemini/tmp', '~/.gemini/history', '~/.cache/gemini-cli'] },
+  antigravity: { bin: 'agy', leftovers: ['~/.gemini/antigravity-cli', '~/.gemini/config', support('Antigravity')] },
   opencode: { bin: 'opencode', npm: 'opencode-ai', install: 'npm', leftovers: ['~/.config/opencode', '~/.local/share/opencode', '~/.local/state/opencode', '~/.cache/opencode'] },
   cursor: { bin: 'cursor-agent', app: 'Cursor.app', cask: 'cursor', install: 'cask', leftovers: ['~/.cursor', support('Cursor'), '~/.local/share/cursor-agent'] },
   copilot: { bin: 'copilot', npm: '@github/copilot', install: 'npm', leftovers: ['~/.copilot', '~/Library/Caches/copilot'] },

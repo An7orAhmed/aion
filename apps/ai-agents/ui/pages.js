@@ -423,7 +423,7 @@ on('skillOpen', async el => {
   }
 })
 
-const SKILL_AGENTS = ['claude', 'codex', 'gemini', 'opencode', 'cursor']
+const SKILL_AGENTS = ['claude', 'codex', 'antigravity', 'gemini', 'opencode', 'cursor']
 
 function reportInstall(results) {
   results.filter(r => !r.ok).forEach(r => toast(`${r.skill} · ${agentName(r.agent)}: ${r.error}`, 'bad'))

@@ -445,6 +445,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🧮 Bytes, Radio, Workshop | Plain formulas, tested against published values |
 | 🌦️ Places | Open-Meteo, exchangerate-api and OSRM, no key. Rates are kept until the next daily update |
 | 🧩 OS apps | `"os": ["darwin"]` in `app.json` hides an app on other systems |
+| 🛸 Antigravity | Own agent `antigravity`: runs `agy`, config, MCP and skills in `~/.gemini/config`, sessions in `~/.gemini/antigravity-cli`. `~/.gemini` is protected, so Gemini CLI cleanup only touches its own files |
 | ✨ Skill install | `skillinstall.js`: a shallow clone to `~/.aion/cache/skill-repos/<id>`, pick skills and agents, copy without links or `.git`, clone removed after install or 1 h. `.md` files get a frontmatter when it is missing |
 | 🪟 Control | Server asks all windows, the last used one answers. `shared/risk.js` sorts every press: free, ask, always ask. Unknown buttons ask. The question takes only real clicks, and approvals, passwords and chats are invisible to the agent |
 | ✅ Checks | `core/expect.js`: `dig` and `fits`, used by Schedule and API tester |

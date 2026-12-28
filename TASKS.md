@@ -677,3 +677,4 @@
 - [ ] Vault on Linux and Windows
 - [x] Mac page removed with its Swift helper and data
 - [x] Skills: add from a git repo or .md files, pick skills and agents (all by default), `tests/skill-install.test.js`
+- [x] Google Antigravity as its own agent: Agents, Skills, MCP, cleanup never deletes `~/.gemini`, `tests/antigravity.test.js`
