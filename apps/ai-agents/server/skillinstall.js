@@ -116,7 +116,7 @@ async function sizeOf(dir) {
   return total
 }
 
-const copyFilter = async src => {
+export const copyFilter = async src => {
   if (SKIP_DIRS.has(path.basename(src))) return false
   const stat = await fsp.lstat(src)
   return stat.isFile() || stat.isDirectory()

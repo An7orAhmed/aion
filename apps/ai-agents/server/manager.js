@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, expand, tilde, httpError, writeText } from '../../../core/files.js'
-import { agent as findAgent } from './registry.js'
+import { agent as findAgent, summary } from './registry.js'
 import { moveToTrash } from '../../../core/trash.js'
 import { listJobs, startJob } from '../../../core/jobs.js'
 import { SEARCH_PATH } from '../../../core/platform.js'
@@ -109,6 +109,12 @@ export async function detect(id) {
   }
   return detectInflight.get(id)
 }
+
+export const agentList = () => Promise.all(summary().map(async agent => {
+  if (!PACKAGES[agent.id]) return agent
+  const { installs } = await detect(agent.id)
+  return { ...agent, installed: installs.length > 0, leftover: !installs.length && agent.installed }
+}))
 
 export async function leftovers(id) {
   const a = findAgent(id)

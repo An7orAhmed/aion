@@ -2,13 +2,14 @@ import { BIG_BODY } from '../../../core/http.js'
 import { httpError, listTree, setAllowedRoots } from '../../../core/files.js'
 import { startWatchers } from './watch.js'
 import { logs, toggleFollowup, projects, toggleDocFollowup, toggleTask } from './tracker.js'
-import { listSkills, createSkill, copySkill, deleteSkill } from './skills.js'
+import { listSkills, copySkill, deleteSkill } from './skills.js'
+import { shareSkills, shareState } from './skillshare.js'
 import { findRepoSkills, installFromRepo, installFiles } from './skillinstall.js'
 import { listSessions, transcript, prompts, usage, ensureScan } from './sessions.js'
 import { saversStatus, setCavemanMode } from './savers.js'
 import { listRuns, runOptions, createRun, getRun, reply, editAndResend, configureRun, answerRun, stopRun, deleteRun, initRuns } from './runs.js'
 import { searchRuns } from './runsearch.js'
-import { summary, agent, allowedRoots } from './registry.js'
+import { agent, allowedRoots } from './registry.js'
 import { getQuotas } from './quotas.js'
 import { saveProvider, deleteProvider } from './providers.js'
 import { sessionContext } from './promptcache.js'
@@ -16,7 +17,7 @@ import { getPrices, setPrices } from './pricing.js'
 import { listPlugins, togglePlugin } from './plugins.js'
 import { modelStatus, scanModels, startModelScan } from './models.js'
 import { listMcp, addMcp, removeMcp, copyMcp, toggleMcp } from './mcp.js'
-import { PACKAGES, detect, agentStatus, install, uninstall, resetConfig, clearConfig, removeLeftovers } from './manager.js'
+import { PACKAGES, detect, agentList, agentStatus, install, uninstall, resetConfig, clearConfig, removeLeftovers } from './manager.js'
 import { insights, budgets, live } from './insights.js'
 import { listContext, deleteMemory } from './context.js'
 import { listCommands } from './commands.js'
@@ -29,11 +30,7 @@ import { askAI } from './askai.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 
 export function routes(route) {
-  route('GET', '/api/agents', async () => Promise.all(summary().map(async a => {
-    if (!PACKAGES[a.id]) return a
-    const { installs } = await detect(a.id)
-    return { ...a, installed: installs.length > 0, leftover: !installs.length && a.installed }
-  })))
+  route('GET', '/api/agents', () => agentList())
   route('GET', '/api/agents/:id/files', ({ params }) => {
     const a = agent(params.id)
     if (!a) throw httpError(404, 'Unknown agent')
@@ -47,7 +44,8 @@ export function routes(route) {
   route('GET', '/api/plugins', () => listPlugins())
   route('POST', '/api/plugins/toggle', ({ body }) => togglePlugin(body.id, body.enabled))
   route('GET', '/api/skills', () => listSkills())
-  route('POST', '/api/skills', ({ body }) => createSkill(body.agent, body.name, body.description))
+  route('GET', '/api/skills/share', () => shareState())
+  route('POST', '/api/skills/share', () => shareSkills())
   route('POST', '/api/skills/copy', ({ body }) => copySkill(body.dir, body.targets || []))
   route('DELETE', '/api/skills', ({ body }) => deleteSkill(body.dir))
   route('POST', '/api/skills/repo', ({ body }) => findRepoSkills(body))

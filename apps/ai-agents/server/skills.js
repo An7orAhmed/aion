@@ -2,9 +2,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { AGENTS, agent } from './registry.js'
-import { expand, tilde, httpError, readJson, atomicWrite } from '../../../core/files.js'
-
-const SKILL_NAME_RX = /^[a-z0-9][a-z0-9-]{0,63}$/
+import { expand, tilde, httpError, readJson } from '../../../core/files.js'
 
 export function frontmatter(text) {
   const m = /^---\n([\s\S]*?)\n---/.exec(text)
@@ -50,6 +48,11 @@ async function describe(file, extra) {
   }
 }
 
+export async function readSkills(dir, extra) {
+  const files = await findSkillFiles(dir)
+  return Promise.all(files.map(file => describe(file, extra)))
+}
+
 const SKILLS_TTL = 30000
 let skillsCache = null
 let skillsAt = 0
@@ -87,18 +90,6 @@ export async function listSkills() {
     skillsInflight = null
   })
   return skillsCache || skillsInflight
-}
-
-export async function createSkill(agentId, name, description) {
-  const a = agent(agentId)
-  if (!a?.skills) throw httpError(404, 'Agent has no skills folder')
-  if (!SKILL_NAME_RX.test(name)) throw httpError(400, 'Use lowercase letters, numbers and dashes')
-  const dir = path.join(expand(a.skills), name)
-  if (fs.existsSync(dir)) throw httpError(409, 'Skill exists')
-  const body = `---\nname: ${name}\ndescription: ${(description || name).replace(/\n/g, ' ')}\n---\n\n# ${name}\n`
-  await atomicWrite(path.join(dir, 'SKILL.md'), body)
-  clearSkillsCache()
-  return { path: tilde(path.join(dir, 'SKILL.md')) }
 }
 
 export async function copySkill(dir, targets) {

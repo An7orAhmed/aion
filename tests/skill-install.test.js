@@ -89,14 +89,14 @@ test('installs skills from md files', async () => {
 
 test('the Skills page adds from git and from md files', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   const url = makeRepoOnce()
-  fs.mkdirSync(inHome('.claude'), { recursive: true })
-  fs.mkdirSync(inHome('.codex'), { recursive: true })
+  fs.mkdirSync(inHome('.local/bin'), { recursive: true })
+  for (const bin of ['claude', 'codex']) fs.writeFileSync(inHome(`.local/bin/${bin}`), '#!/bin/sh\n', { mode: 0o755 })
   const [aion, page] = await Promise.all([startAion(), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop()]))
   await page.go(`${aion.url}/#/skills`)
   await until(() => page.run('return Boolean(document.querySelector("[data-act=skillAdd]"))'), 'the page')
   await page.run('document.querySelector("[data-act=skillAdd]").click()')
-  await until(() => page.run('return document.querySelectorAll(".modal #targets .chip.on").length === 2'), 'all agents picked')
+  await until(() => page.run('const chips = [...document.querySelectorAll(".modal #targets .chip")]; return ["claude", "codex"].every(id => chips.some(({ dataset }) => dataset.id === id)) && chips.every(({ classList }) => classList.contains("on"))'), 'all agents picked')
   await page.run(`const input = document.querySelector(".modal #url"); input.value = ${JSON.stringify(url)}; document.querySelector(".modal #find").click()`)
   await until(() => page.run('return document.querySelectorAll(".modal #picks .chip").length === 2'), 'the repo skills')
   await page.run('document.querySelector(".modal #targets .chip[data-id=codex]").click(); [...document.querySelectorAll(".modal #picks .chip.on")].filter(c => !c.dataset.rel.includes("review")).forEach(c => c.click()); document.querySelector(".modal #ok").click()')

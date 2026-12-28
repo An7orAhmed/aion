@@ -368,7 +368,7 @@ on('pluginToggle', async el => {
 })
 
 pages.skills = async main => {
-  const actions = `<button class="btn" data-act="skillAdd">${icon('download')}<span class="hide-sm">Add</span></button><button class="btn primary" data-act="skillNew">${icon('plus')}<span class="hide-sm">New skill</span></button>`
+  const actions = `<button class="btn" data-act="skillAdd">${icon('download')}<span class="hide-sm">Add</span></button><button class="btn" data-act="skillShare" title="Use all skills in all agents">${icon('users')}<span class="hide-sm">Share</span></button>`
   main.innerHTML = top('Skills', { search: 'Search skills', actions }) + loading()
   const skills = await api('/api/skills')
   state.skills = skills
@@ -508,19 +508,14 @@ on('skillAdd', () => {
   }
 })
 
-on('skillNew', () => {
-  const targets = state.agents.filter(a => SKILL_AGENTS.includes(a.id) && a.installed)
-  const m = modal('New skill', `
-    <div class="field"><label>Agent</label><select id="agent">${targets.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
-    <div class="field"><label>Name</label><input class="input mono" id="name" placeholder="my-skill"></div>
-    <div class="field"><label>When to use</label><textarea id="desc" rows="3"></textarea></div>`, `<button class="btn primary" id="ok">${icon('plus')}Create</button>`)
-  $('#ok', m).onclick = async () => {
-    const out = await run(api('/api/skills', { method: 'POST', body: { agent: $('#agent', m).value, name: $('#name', m).value.trim(), description: $('#desc', m).value.trim() } }), 'Skill created').catch(() => null)
-    if (!out) return
-    closeLayer()
-    await route()
-    openFile(out.path)
-  }
+on('skillShare', async () => {
+  const { skills, agents } = await run(api('/api/skills/share'))
+  const missing = agents.filter(agent => agent.missing)
+  if (!missing.length) return toast(`All ${skills} skills are in every agent`)
+  const text = `Use all ${skills} skills in every installed agent? New: ${missing.map(agent => `${agentName(agent.id)} ${agent.missing}`).join(', ')}`
+  if (!await confirmBox('Share skills', text, 'Share')) return
+  reportInstall(await run(api('/api/skills/share', { method: 'POST', body: {} })))
+  route()
 })
 
 pages.context = (main, arg) => {
