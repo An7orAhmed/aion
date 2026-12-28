@@ -15,10 +15,11 @@ const keyOf = id => `show:${id}`
 
 export const views = {}
 
-function drawView(host, { id, version, view }) {
+function drawView(host, show) {
+  const { id, version, view } = show
   const draw = views[view]
   host.innerHTML = draw ? '' : `<div class="show-none">${icon('eye')}</div>`
-  draw?.(host)
+  draw?.(host, show)
   api('/api/presenter/hear', { method: 'POST', body: { id, version, ready: Boolean(draw), ...(draw ? {} : { error: `No view ${view}` }) } }).catch(problem => toast(problem.message, 'bad'))
 }
 
@@ -62,7 +63,10 @@ const makeFrame = () => {
 function open(show) {
   const old = findWindowByKey(keyOf(show.id))
   if (old) {
-    if (show.view) return focusWindowByKey(keyOf(show.id))
+    if (show.view) {
+      api('/api/presenter/hear', { method: 'POST', body: { id: show.id, version: show.version, ready: true } }).catch(problem => toast(problem.message, 'bad'))
+      return focusWindowByKey(keyOf(show.id))
+    }
     load($('.show-frame', old.el), show)
     $('.drawer-head .t', old.el).textContent = show.title
     updateWindowMeta(old.el)

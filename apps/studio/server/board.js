@@ -3,12 +3,11 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DATA_DIR } from '../../../core/files.js'
+import { PORT, hub } from './hub.js'
 
 const PAGE = fileURLToPath(new URL('./board.html', import.meta.url))
 const PICTURES = path.join(DATA_DIR, 'cache', 'board')
-const PORT = process.env.AION_HOST_PORT
 const GAP_MS = 700
-const CALL_MS = 15000
 const SAME_WORK_MS = 6 * 3600 * 1000
 const PAUSE_MS = 2 * 60 * 1000
 const KEEP_MS = 7 * 24 * 3600 * 1000
@@ -18,15 +17,7 @@ const boards = new Map()
 
 export const boardName = file => path.parse(file).name
 const idOf = name => `studio-${crypto.createHash('sha1').update(name.normalize('NFC').toLowerCase()).digest('hex').slice(0, 12)}`
-const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
-
-async function hub(method, name, body, ms = CALL_MS) {
-  const query = method === 'GET' ? `?${new URLSearchParams(body)}` : ''
-  const res = await fetch(`http://localhost:${PORT}/api/presenter/${name}${query}`, { method, signal: AbortSignal.timeout(ms), headers: { 'content-type': 'application/json', 'x-aion': '1' }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }) })
-  const out = await res.json()
-  if (!res.ok) throw new Error(out.error)
-  return out
-}
+export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 
 async function dropOldPictures() {
   for (const name of await fsp.readdir(PICTURES).catch(() => [])) {

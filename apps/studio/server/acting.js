@@ -6,9 +6,10 @@ import { exists } from '../../../core/files.js'
 import { readWav, writeWav } from '../../../core/wav.js'
 import { which } from '../../../core/platform.js'
 import { speechFile } from '../../voice/server/index.js'
-import { recordings } from '../../myvoice/server/store.js'
+import { allVoices, recordings } from '../../myvoice/server/store.js'
+import { AI_VOICES } from '../../myvoice/shared/voices.js'
 import { DIR, ENGINES, isReady, placeOf, pythonOf, start } from './engines.js'
-import { TONES, VOICES, pitchOf, readScript, styleOf } from './script.js'
+import { TONES, pitchOf, readScript, styleOf } from './script.js'
 import { joinClips, liftOf } from './sound.js'
 
 const CLIPS_DIR = path.join(DIR, 'clips')
@@ -74,17 +75,33 @@ async function makeClips(id, lines, until, tries, onClip) {
   }
 }
 
+export async function linesOf(script) {
+  const own = await allVoices()
+  return readScript(script, own.map(({ name }) => name)).lines
+}
+
+async function ownOf(lines) {
+  const wanted = new Set(lines.filter(({ engine }) => engine === 'me').map(({ voice }) => voice))
+  if (!wanted.size) return {}
+  const own = (await allVoices()).filter(({ name }) => wanted.has(name))
+  return Object.fromEntries(await Promise.all(own.map(async ({ id, name }) => {
+    const recorded = await recordings(id)
+    if (!recorded) throw new Error(`The voice ${name} is not recorded yet. Open the recorder with myvoice.open voice="${name}", the user reads the lines there`)
+    return [name, recorded]
+  })))
+}
+
 export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS, onStart = () => {}, onClip = () => {} }) {
   if (!(Number.isInteger(take) && take >= 1 && take <= 1000)) throw new Error('"take" is 1 to 1000')
   const salt = isFresh ? crypto.randomUUID() : ''
-  const read = readScript(script).lines
-  const own = read.some(({ engine }) => engine === 'me') ? await recordings() : null
-  if (!own && read.some(({ engine }) => engine === 'me')) throw new Error('There is no own voice yet. Open the recorder with myvoice.open, the user reads the lines there')
+  const read = await linesOf(script)
+  const recorded = await ownOf(read)
   const lines = read.map(line => {
+    const own = line.engine === 'me' ? recorded[line.voice] : null
     const style = styleOf(line)
     const revisions = Object.values(ENGINES[line.engine].models).map(({ revision }) => revision)
-    const key = crypto.createHash('sha256').update(JSON.stringify([ENGINE_VERSION, revisions, line.voice, style, line.text, take, salt, ...(line.engine === 'me' ? [own.mark, line.language] : [])])).digest('hex').slice(0, 32)
-    return { ...line, style, ...(line.engine === 'me' ? { refs: refsOf(line, own.tones), home: (line.language === 'en' && own.tones.english) || own.tones.neutral } : {}), pitch: pitchOf(line), seed: take, clip: path.join(CLIPS_DIR, `${key}.wav`) }
+    const key = crypto.createHash('sha256').update(JSON.stringify([ENGINE_VERSION, revisions, line.voice, style, line.text, take, salt, ...(own ? [own.mark, line.language] : [])])).digest('hex').slice(0, 32)
+    return { ...line, style, ...(own ? { refs: refsOf(line, own.tones), home: (line.language === 'en' && own.tones.english) || own.tones.neutral } : {}), pitch: pitchOf(line), seed: take, clip: path.join(CLIPS_DIR, `${key}.wav`) }
   })
   const engines = [...new Set(lines.map(({ engine }) => engine))]
   for (const id of engines) if (!await isReady(id)) throw new Error(`The ${ENGINES[id].name} voice is not ready. See studio.health, then studio.repair`)
@@ -100,9 +117,17 @@ export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS
   return { wav: writeWav(samples, rate), lift: liftOf(samples), seconds: samples.length / rate, lines: lines.map(({ text, tone, voice, language, scene }, i) => ({ text, tone, voice, language, scene, ...times[i] })) }
 }
 
+export async function listVoices() {
+  const [own, me, ...builtIn] = await Promise.all([allVoices(), isReady('me'), isReady('bn'), isReady('en')])
+  const ready = { bn: builtIn[0], en: builtIn[1] }
+  return [
+    ...own.map(({ id, name, ready: isRecorded, done, lines }) => ({ id, name, kind: 'own', languages: ['bn', 'en'], ready: isRecorded && me, done, lines, ...(isRecorded && !me ? { problem: 'own-model is missing, see studio.repair' } : {}) })),
+    ...AI_VOICES.map(({ name, language, who }) => ({ id: name.toLowerCase(), name, kind: 'ai', who, languages: [language], ready: ready[language], ...(ready[language] ? {} : { problem: `${ENGINES[language].name} voice is missing, see studio.health` }) }))
+  ]
+}
+
 export async function tones() {
-  const ready = await Promise.all(Object.keys(ENGINES).map(async id => await isReady(id) && ENGINES[id].name))
-  const { me, ...builtIn } = VOICES
-  const isRecorded = Boolean(await recordings())
-  return { tones: Object.keys(TONES), 'own tone': 'Any words, like [tired and proud]', voices: isRecorded ? VOICES : builtIn, 'own voice': isRecorded ? 'Recorded, use [voice Me]' : 'Not recorded, the user does it with myvoice.open', ready: ready.filter(Boolean) }
+  const voices = await listVoices()
+  const names = wanted => voices.filter(wanted).map(({ name }) => name)
+  return { tones: Object.keys(TONES), 'own tone': 'Any words, like [tired and proud]', voices: { bn: names(({ kind, languages }) => kind === 'ai' && languages[0] === 'bn'), en: names(({ kind, languages }) => kind === 'ai' && languages[0] === 'en'), own: names(({ kind, ready }) => kind === 'own' && ready) }, 'not ready': names(({ ready }) => !ready) }
 }

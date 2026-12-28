@@ -3,24 +3,56 @@
     "kind": "act",
     "does": "opens the recorder window with the script, where the user reads the lines in their own voice",
     "api": "POST /api/myvoice/open",
-    "input": {},
-    "example": {},
+    "input": {
+      "voice": {
+        "type": "text",
+        "does": "Name of an own voice from myvoice.status",
+        "default": "Me"
+      }
+    },
+    "example": {
+      "voice": "Me"
+    },
     "words": "clone record own voice microphone script teleprompter"
+  },
+  "add": {
+    "kind": "act",
+    "does": "makes one more profile of the user's own voice, like Storyteller or News, and opens its recorder",
+    "api": "POST /api/myvoice/add",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Up to 24 letters, used as [voice Storyteller]",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "Storyteller"
+    },
+    "words": "clone new own voice profile style"
   },
   "status": {
     "kind": "sense",
-    "does": "how much of the own voice is recorded and if it is ready to speak",
+    "does": "the own voices of the user, how much of each is recorded and if it is ready to speak",
     "api": "GET /api/myvoice/status",
     "input": {},
     "example": {},
-    "words": "clone own voice recorded ready"
+    "words": "clone own voice recorded ready profiles list"
   },
   "remove": {
     "kind": "act",
-    "does": "deletes all recordings of the own voice for good",
+    "does": "deletes one own voice with all its recordings for good",
     "api": "POST /api/myvoice/remove",
-    "input": {},
-    "example": {},
+    "input": {
+      "voice": {
+        "type": "text",
+        "does": "Name of an own voice from myvoice.status",
+        "need": true
+      }
+    },
+    "example": {
+      "voice": "Me"
+    },
     "ask": true,
     "words": "clone own voice delete forget"
   }

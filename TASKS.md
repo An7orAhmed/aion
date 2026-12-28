@@ -591,6 +591,8 @@
 - [ ] English voice heard and approved
 - [x] Rule: only the user's own voice may be cloned, other people in a video keep the built in voices
 - [x] Own voice: ZONOS3-Mini, Apache 2.0, Bangla and English, about 1 s of work for 4 s of speech per try
+- [x] Voice profiles: Studio has a Voices tab with own and AI voices and samples, `studio.cast` lets the user pick a voice for each speaker, `tests/studio-cast.test.js`
+- [x] The page drawer is muted and never takes the focus while tests run
 - [x] Own voice: `apps/myvoice` records 28 lines in 11 tones in a Presenter window, checks level, length and noise, `tests/myvoice.test.js`, `tests/myvoice-page.test.js`
 - [x] `[voice Me]` next to the built in voices, every line is heard back and the clearest try is kept
 - [ ] Own voice: `studio.repair part=own-model`, new Mac app installed for the microphone

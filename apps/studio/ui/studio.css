@@ -20,3 +20,23 @@
 .work-player audio { display: block; width: 100%; }
 .work-player .row { gap: 8px; margin-top: 10px; }
 .work-player .t { flex: 1; min-width: 0; font-weight: 600; }
+.studio-tabs { width: fit-content; margin-bottom: 18px; }
+.voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.voice { display: flex; align-items: center; gap: 6px; padding: 12px; }
+.voice .col { flex: 1; min-width: 0; margin: 0 4px; }
+.voice-face { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--panel-2); color: var(--muted); }
+.voice-face.own { background: var(--accent-soft); color: var(--accent); }
+.voice-sample[data-state="making"] svg { animation: voice-turn 1s linear infinite; }
+.voice-sample[data-state="playing"] { color: var(--accent); }
+@keyframes voice-turn { to { transform: rotate(360deg); } }
+.cast { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
+.cast-roles { flex: 1; min-height: 0; overflow: auto; padding: 6px 18px 18px; }
+.cast h3 { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 10px; font-size: 16px; }
+.cast h3 small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.cast-voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.cast-voice { display: flex; align-items: center; padding-right: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.cast-voice.on { border-color: var(--accent); background: var(--accent-soft); }
+.cast-voice [data-pick] { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 9px 8px 9px 12px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cast-voice .col { min-width: 0; }
+.cast-voice small { color: var(--muted); }
+.cast footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-top: 1px solid var(--line); }

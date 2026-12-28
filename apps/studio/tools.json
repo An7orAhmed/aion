@@ -1,4 +1,72 @@
 {
+  "voices": {
+    "kind": "sense",
+    "does": "every voice for a script: the own voices of the user and the AI voices, their language, man or woman, and if they are ready",
+    "input": {},
+    "example": {},
+    "words": "speaker list own ai clone profile man woman"
+  },
+  "cast": {
+    "kind": "act",
+    "does": "asks the user in a window which voice each speaker of a video gets, with samples to listen to, and gives back the tags",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "File name of the voice without its ending, like story",
+        "need": true
+      },
+      "roles": {
+        "type": "list",
+        "does": "One object per speaker: role, about (a few words), language bn or en, suggest (a voice from studio.voices)",
+        "need": true
+      },
+      "wait": {
+        "type": "number",
+        "does": "Seconds to wait for the user, up to 90",
+        "default": 90
+      }
+    },
+    "example": {
+      "name": "story",
+      "roles": [
+        {
+          "role": "Storyteller",
+          "about": "calm guide",
+          "language": "bn",
+          "suggest": "Me"
+        },
+        {
+          "role": "Rahim",
+          "about": "old farmer",
+          "language": "bn",
+          "suggest": "Tapan"
+        }
+      ]
+    },
+    "words": "choose pick select voice speaker character role casting user",
+    "seconds": 150
+  },
+  "sample": {
+    "kind": "act",
+    "does": "speaks a short sample of one voice, kept for the next time",
+    "input": {
+      "voice": {
+        "type": "text",
+        "does": "Name from studio.voices",
+        "need": true
+      },
+      "take": {
+        "type": "number",
+        "does": "Another number gives another performance",
+        "default": 1
+      }
+    },
+    "example": {
+      "voice": "Riya"
+    },
+    "words": "preview listen hear try voice",
+    "seconds": 285
+  },
   "voice": {
     "kind": "act",
     "does": "acts a script out with emotion and exact pauses in Bangla and English, and writes the times of every line next to it",

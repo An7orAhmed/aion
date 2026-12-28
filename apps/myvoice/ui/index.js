@@ -2,10 +2,12 @@ import { icon } from '../../shell/ui/icons.js'
 import { $, api, confirmBox, esc, run, toast } from '../../shell/ui/core.js'
 import { views } from '../../presenter/ui/index.js'
 import { LINES, PARTS } from '../shared/lines.js'
+import { FIRST } from '../shared/voices.js'
+import { playSample, stopSample } from './samples.js'
 import { findMicrophone, listMicrophones, openMicrophone } from './recorder.js'
 
 const PROBLEMS = { short: 'Too short, read the whole line', long: 'Too long, try again', quiet: 'Too quiet, come closer', loud: 'Too loud, move back', noisy: 'Noisy room' }
-const SAMPLE = '[voice Me] [neutral] এটা আমার গলা, কিন্তু কথাগুলো বলছে এআইওএন।\n[excited] শুনতে কেমন লাগছে?\n[neutral] And this is me, speaking English.'
+const MAX_TAKE = 1000
 const LEVEL_FALL = 0.85
 const MIC_KEY = 'aion.myvoice.microphone'
 const readChoice = () => {
@@ -18,16 +20,15 @@ const readChoice = () => {
 const partOf = id => PARTS.find(part => part.id === id)
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
-export const openMyVoice = () => api('/api/myvoice/open', { method: 'POST', body: {} })
-
-async function send(id, sound) {
-  const res = await fetch(`/api/myvoice/take?line=${id}`, { method: 'POST', headers: { 'x-aion': '1' }, body: sound })
+async function send(voice, id, sound) {
+  const res = await fetch(`/api/myvoice/take?voice=${voice}&line=${id}`, { method: 'POST', headers: { 'x-aion': '1' }, body: sound })
   const out = await res.json()
   if (!res.ok) throw new Error(out.error)
   return out
 }
 
-function draw(host) {
+function draw(host, { data }) {
+  const id = data?.voice || FIRST.id
   let voice = { takes: {} }
   let current = LINES[0].id
   let mode = 'idle'
@@ -96,6 +97,7 @@ function draw(host) {
   function end() {
     isAlive = false
     player?.pause()
+    stopSample()
     navigator.mediaDevices?.removeEventListener?.('devicechange', updateMicrophones)
     closeMicrophone()
   }
@@ -145,11 +147,12 @@ function draw(host) {
   }
 
   async function refresh() {
-    voice = await api('/api/myvoice')
+    voice = await api(`/api/myvoice?voice=${id}`)
   }
 
   async function record() {
     player?.pause()
+    stopSample()
     await useMicrophone()
     if (!isAlive || !microphone) return
     microphone.start()
@@ -164,7 +167,7 @@ function draw(host) {
     mode = 'saving'
     paint()
     try {
-      const { saved, problem, warning } = await send(current, sound)
+      const { saved, problem, warning } = await send(id, current, sound)
       note = PROBLEMS[problem || warning] || ''
       await refresh()
       if (saved && !warning) current = nextOpen()?.id ?? current
@@ -178,9 +181,8 @@ function draw(host) {
     mode = 'speaking'
     paint()
     try {
-      const { result } = await api('/api/tools/studio.voice', { method: 'POST', body: { by: 'user', input: { script: SAMPLE, take: 1 + Math.floor(Math.random() * 1000) } } })
-      const [folder, file] = [result.file.slice(0, result.file.lastIndexOf('/')), result.file.slice(result.file.lastIndexOf('/') + 1)]
-      await play(`/api/media/raw?project=${encodeURIComponent(folder)}&path=${encodeURIComponent(file)}`)
+      player?.pause()
+      await playSample(voice.name, 1 + Math.floor(Math.random() * MAX_TAKE))
     } finally {
       mode = 'idle'
       paint()
@@ -189,7 +191,7 @@ function draw(host) {
 
   const acts = {
     record: () => mode === 'recording' ? finish() : mode === 'idle' ? record() : null,
-    hear: () => play(`/api/myvoice/take?line=${current}&v=${voice.takes[current].at}`),
+    hear: () => play(`/api/myvoice/take?voice=${id}&line=${current}&v=${voice.takes[current].at}`),
     next() {
       current = LINES[(LINES.findIndex(({ id }) => id === current) + 1) % LINES.length].id
       note = ''
@@ -198,8 +200,9 @@ function draw(host) {
     choose: useMicrophone,
     try: speakSample,
     async remove() {
-      if (!await confirmBox('Delete my voice?', 'All recordings', 'Delete')) return
-      await run(api('/api/myvoice/remove', { method: 'POST', body: {} }), 'Deleted')
+      if (!await confirmBox(`Delete ${voice.name}?`, 'All recordings of this voice', 'Delete')) return
+      await run(api('/api/myvoice/remove', { method: 'POST', body: { id } }), 'Deleted')
+      if (id !== FIRST.id) return
       current = LINES[0].id
       await refresh()
       paint()

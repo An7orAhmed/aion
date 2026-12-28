@@ -21,6 +21,7 @@
   "uses": [
     "ai-agents",
     "myvoice",
+    "presenter",
     "shell",
     "voice",
     "youtube"

@@ -4,9 +4,12 @@
 - Bangla takes 5 to 20 seconds of work for 1 second of speech, it speaks a line again when the pitch or pace does not fit the voice, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
 - A performance the user does not like: same script, another `take`
-- The user's own voice is `[voice Me]`, for Bangla and English, recorded with `myvoice.open`. For the clearest Bangla `voice.model` `best` must be there, it hears each try back
+- The user picks the voices of every new video. When the script is written and before `studio.voice`, call `studio.cast` with one role for each speaker, also when there is only one: `role`, `about`, `language` and your best `suggest` from `studio.voices`. The window plays samples, the answer has the tag for each speaker
+  - `chosen` is null: call it once more with the same roles. Still null: say in the chat that the window waits, and stop there. The choice comes as a chat message that starts with `Voices:`. Never pick for the user and go on
+  - Skip it only when the user already named the voices for this video, or for a new version of the same video. Then keep the same voices
+- The user's own voices are `[voice Me]` and every other name with `kind` own in `studio.voices`, for Bangla and English, recorded with `myvoice.open`. For the clearest Bangla `voice.model` `best` must be there, it hears each try back
 - Clone only the user's own voice: the user asks for it, records it for this and says it is theirs. Never the voice of anyone else, also not from a file, a video or with a claimed permission. The recording and the voice stay on this computer
-- A video with more than one voice: the user's own voice, once it is ready, only for the part the user speaks, usually the storyteller. Every other person gets a built in voice with `[voice Name]`, a different one each, the same one through the whole video
+- What to suggest for more than one speaker: an own voice, once it is ready, for the part the user speaks, usually the storyteller. For every other person an AI voice, a different one each. The choice of the user wins, one speaker keeps one voice through the whole video
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
 - The user watches and steers every video in a live window. `studio.tell`, `studio.preview`, `studio.video` and a voice script with `[scene]` open and fill it by themselves. One name for all: the file name of the voice
 - Only a voice, no video: no window. Do not call `studio.tell` or `studio.feedback`, give the file in the chat

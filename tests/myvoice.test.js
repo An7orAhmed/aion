@@ -69,13 +69,36 @@ test('takes are kept only after the own voice line, private, and can be deleted'
   assert.equal(fs.statSync(file).mode & 0o777, 0o600)
   assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700)
   assert.ok(isSecret(file), 'no tool can read it or send it away')
+
+  const news = await store.addVoice('  News   desk ')
+  assert.equal(news.name, 'News desk')
+  for (const name of ['news DESK', 'Riya', 'me', '', '../x', 'a]b', 'x'.repeat(25)]) await assert.rejects(store.addVoice(name), /voice/, name)
+  await assert.rejects(store.saveTake('happy-1', wav(7), news.id), /own voice/, 'every voice starts with the own voice line')
+  await assert.rejects(store.saveTake('own-1', wav(7), '../..'), /gone/)
+  await store.saveTake('own-1', wav(7), news.id)
+  assert.deepEqual((await store.allVoices()).map(({ name, done, ready }) => [name, done, ready]), [['Me', 7, true], ['News desk', 1, false]])
+  assert.equal(await store.recordings(news.id), null)
+  await assert.rejects(store.renameVoice('me', 'Other'), /keeps/)
+  await store.renameVoice(news.id, 'গল্পকার')
+  assert.equal((await store.voiceNamed('গল্পকার')).id, news.id)
+
+  fs.mkdirSync(store.SAMPLES_DIR, { recursive: true })
+  for (const name of [`me-aa.m4a`, `${news.id}-aa.m4a`]) fs.writeFileSync(path.join(store.SAMPLES_DIR, name), 'x')
   await store.removeVoice()
-  assert.equal(fs.existsSync(inHome('.aion/myvoice')), false)
+  assert.deepEqual((await store.allVoices()).map(({ name, done }) => [name, done]), [['Me', 0], ['গল্পকার', 1]], 'the other voice stays')
+  assert.ok((await store.takeOf('own-1', news.id)).length)
+  assert.deepEqual(fs.readdirSync(store.SAMPLES_DIR), [`${news.id}-aa.m4a`])
+  await store.removeVoice(news.id)
+  assert.deepEqual((await store.allVoices()).map(({ name }) => name), ['Me'])
+  assert.deepEqual(fs.readdirSync(inHome('.aion/myvoice'), { recursive: true }).filter(name => name.endsWith('.wav')), [])
 })
 
 test('[voice Me] speaks both languages, other people keep the built in voices', () => {
   const { lines } = readScript('[voice Me] আমি বলছি।\nI am speaking. [voice Riya] আমি রিয়া।\nAnd you? [voice me] আবার আমি।')
   assert.deepEqual(lines.map(({ voice, engine }) => [voice, engine]), [['Me', 'me'], ['Me', 'me'], ['Riya', 'bn'], ['Ryan', 'en'], ['Me', 'me']])
+  const { lines: more } = readScript('[voice গল্পকার] শুরু করি। [voice news desk] Hello. [voice Arnav] আমি।', ['Me', 'গল্পকার', 'News desk'])
+  assert.deepEqual(more.map(({ voice, engine }) => [voice, engine]), [['গল্পকার', 'me'], ['News desk', 'me'], ['Arnav', 'bn']])
+  assert.throws(() => readScript('[voice News desk] Hi.'), /No voice/)
 })
 
 test('a Bangla letter cut in two by the speech reader is read whole', { skip: !await which('python3') && 'no python3' }, () => {

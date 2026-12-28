@@ -39,9 +39,9 @@ test('the user reads the script in a Presenter window', { skip: NO_BROWSER, time
   const modeIs = mode => until(() => run(`return document.querySelector('.mv')?.dataset.mode === '${mode}'`), mode)
   const text = () => run('return document.querySelector(".mv-text").textContent')
 
-  await go(`${hub.url}/#/studio`)
+  await go(`${hub.url}/#/studio/~voices`)
   await run(FAKE)
-  await click('[data-act=workVoice]')
+  await click('[data-act=voiceRecord][data-id=me]')
   await until(() => run('return Boolean(document.querySelector(".mv-text"))'), 'the window')
   await new Promise(resolve => setTimeout(resolve, 400))
   assert.equal(await text(), LINES[0].text)
@@ -86,12 +86,13 @@ test('the user reads the script in a Presenter window', { skip: NO_BROWSER, time
 
   const bytes = Buffer.from(await (await call(`/api/myvoice/take?line=${LINES[0].id}`)).arrayBuffer())
   for (const { id } of LINES.slice(1, 6)) assert.equal((await (await call(`/api/myvoice/take?line=${id}`, { method: 'POST', body: bytes })).json()).saved, true, id)
-  const status = await (await call('/api/myvoice/status')).json()
-  assert.deepEqual([status.ready, status.done, status.takes], [true, 6, undefined])
+  const { voices: [mine] } = await (await call('/api/myvoice/status')).json()
+  assert.deepEqual([mine.name, mine.ready, mine.done, mine.takes], ['Me', true, 6, undefined])
+  await until(() => run('return document.querySelector(\'[data-voice-card="Me"]\').textContent.includes("6/28")'), 'the page follows the recorder')
 
   await run('document.querySelector("[data-show=my-voice] [data-act=close]").click()')
   await until(() => run('return !document.querySelector(".mv") && window.stream.getTracks().every(({ readyState }) => readyState === "ended")'), 'the microphone goes off with the window')
-  await run('window.asked = null; window.opened = 0; document.querySelector("[data-act=workVoice]").click()')
+  await run('window.asked = null; window.opened = 0; document.querySelector("[data-act=voiceRecord][data-id=me]").click()')
   await click('[data-do=choose]')
   await until(async () => await run('return Boolean(document.querySelector("[data-microphone]"))') && await chosen() === 'USB <Mic>', 'the choice is kept')
   assert.deepEqual(await run('return [window.opened, window.asked.deviceId.exact]'), [2, 'two'], 'names are hidden at first, so it opens again with the kept one')

@@ -17,7 +17,7 @@ const SEEN_MS = 6000
 const SIZE = { width: [240, 2400], height: [160, 1600] }
 
 const within = (value, [low, high]) => Math.round(Math.min(high, Math.max(low, value)))
-const publicShow = ({ id, title, view, version, width, height, at, isSeen, media = {} }) => ({ id, title, ...(view ? { view } : {}), version, width, height, at, isSeen, media: Object.keys(media) })
+const publicShow = ({ id, title, view, data, version, width, height, at, isSeen, media = {} }) => ({ id, title, ...(view ? { view, data } : {}), version, width, height, at, isSeen, media: Object.keys(media) })
 
 export function createShows({ dir, tell, isWatched, tellChat, seenMs = SEEN_MS }) {
   const shows = new Map()

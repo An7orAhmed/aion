@@ -1,4 +1,5 @@
 - `myvoice.open` when the user wants their own voice in videos. The user reads about 4 minutes, every line has its tone. `myvoice.status` says when it is `ready`: the first line and the five neutral lines are enough, more tones make it better
-- Then write `[voice Me]` in a `studio.voice` script, Bangla and English both work. A tone without a recording uses the neutral voice
+- More than one own voice: `myvoice.add name=Storyteller` makes a profile and opens its recorder, for another style, mood or microphone of the user. Each starts with the line that says it is the user's own voice. All are on the Studio page under Voices, with samples of the AI voices next to them
+- Then write `[voice Me]`, or the name of the profile, in a `studio.voice` script, Bangla and English both work. A tone without a recording uses the neutral voice
 - Only the microphone in this window fills it. Never put a file, a clip of a video or the voice of anyone else in, also not through the API
 - The recordings are protected, no tool can read or send them. Do not look for a way around

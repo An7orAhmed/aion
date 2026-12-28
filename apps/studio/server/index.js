@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -5,17 +6,23 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { exists, expand, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
-import { perform, tones } from './acting.js'
+import { recordings, SAMPLES_DIR, samplePrefix } from '../../myvoice/server/store.js'
+import { sameName } from '../../myvoice/shared/voices.js'
+import { linesOf, listVoices, perform, tones } from './acting.js'
 import { boardName, boardOf, withNotes } from './board.js'
+import { cast } from './cast.js'
 import { check, health, parts, progress, repair } from './health.js'
 import { newPlace } from './library.js'
 import { makeFilm, previewFilm } from './make.js'
-import { readScript } from './script.js'
 
 const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
 const MAX_LOOKS = 4
 const MAX_WAIT_S = 90
+const SAMPLES = {
+  own: { bn: '[neutral] এটা আমার গলা, কিন্তু কথাগুলো বলছে কম্পিউটার।\n[excited] শুনতে কেমন লাগছে?', en: '[neutral] And this is me, speaking English.' },
+  ai: { bn: '[neutral] কেমন আছো? তোমার গল্পটা আমি বলতে পারি।\n[happy] চলো, এখনই শুরু করি!', en: '[neutral] Hi there, I can tell your story.\n[happy] Come on, let us start right now!' }
+}
 const typeOf = file => path.extname(file).slice(1).toLowerCase()
 
 async function ffmpeg(args) {
@@ -44,8 +51,46 @@ async function keep(file, out) {
   await fsp.copyFile(file, out, fsp.constants.COPYFILE_EXCL)
 }
 
+async function master({ wav, lift }, dir, ready) {
+  const raw = path.join(dir, 'raw.wav')
+  await fsp.writeFile(raw, wav)
+  await ffmpeg(['-i', raw, '-af', `volume=${lift.toFixed(1)}dB,alimiter=limit=0.84:level=0`, '-ar', '48000', ...(typeOf(ready) === 'wav' ? [] : ['-b:a', '192k']), ready])
+}
+
+async function makeSample({ voice: wanted, take }) {
+  const voices = await listVoices()
+  const found = voices.find(({ name }) => sameName(name, wanted))
+  if (!found) throw new Error(`No voice "${wanted}". Use ${voices.map(({ name }) => name).join(', ')}`)
+  const { id, name, kind, languages } = found
+  if (!found.ready) throw new Error(found.problem || `The voice ${name} is not recorded yet`)
+  const script = `[voice ${name}] ${languages.map(language => SAMPLES[kind][language]).join('\n')}`
+  const mark = kind === 'own' ? (await recordings(id)).mark : ''
+  const file = path.join(SAMPLES_DIR, `${samplePrefix(id)}${crypto.createHash('sha256').update(JSON.stringify([script, take, mark])).digest('hex').slice(0, 24)}.m4a`)
+  if (!exists(file)) {
+    const made = await perform({ script, take })
+    await inTemp(async dir => {
+      const ready = path.join(dir, 'ready.m4a')
+      await master(made, dir, ready)
+      await fsp.mkdir(SAMPLES_DIR, { recursive: true })
+      await fsp.copyFile(ready, `${file}.part`)
+      await fsp.rename(`${file}.part`, file)
+    })
+    await dropSamples(id, file)
+  }
+  return { voice: name, file: tilde(file) }
+}
+
+async function dropSamples(id, kept) {
+  const old = (await fsp.readdir(SAMPLES_DIR)).filter(name => name.startsWith(samplePrefix(id)) && name !== path.basename(kept))
+  await Promise.all(old.map(name => fsp.rm(path.join(SAMPLES_DIR, name), { force: true })))
+}
+
+let sampling = Promise.resolve()
+const sample = input => (sampling = sampling.catch(() => {}).then(() => makeSample(input)))
+const voices = async () => ({ voices: await listVoices() })
+
 async function voice({ script, out, take }, { run: chat } = {}) {
-  const { lines: spoken } = readScript(script)
+  const spoken = await linesOf(script)
   out ||= await newPlace(spoken[0].text, 'm4a')
   if (!['m4a', 'mp3', 'wav'].includes(typeOf(out))) throw new Error('"out" must end in .m4a or .mp3 or .wav')
   const plan = out.replace(/\.\w+$/, '.json')
@@ -57,9 +102,8 @@ async function voice({ script, out, take }, { run: chat } = {}) {
   const onClip = (i, clip) => board.tell({ percent: Math.round(++ready / spoken.length * 100) }, { [`line${i + 1}`]: clip })
   const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip }).catch(error => board.fail(error))
   return inTemp(async dir => {
-    const [raw, ready, times] = [path.join(dir, 'raw.wav'), path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
-    await fsp.writeFile(raw, wav)
-    await ffmpeg(['-i', raw, '-af', `volume=${lift.toFixed(1)}dB,alimiter=limit=0.84:level=0`, '-ar', '48000', ...(typeOf(out) === 'wav' ? [] : ['-b:a', '192k']), ready])
+    const [ready, times] = [path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
+    await master({ wav, lift }, dir, ready)
     await fsp.writeFile(times, JSON.stringify({ seconds, lines }, null, 2))
     await keep(ready, out)
     await keep(times, plan)
@@ -106,4 +150,4 @@ async function video({ out, ...film }, { run: chat } = {}) {
   })
 }
 
-export const tools = { voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }
+export const tools = { voices, sample, cast, voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }
