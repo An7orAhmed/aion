@@ -4,6 +4,7 @@ import path from 'node:path'
 
 process.env.HOME = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'aion-test-')))
 delete process.env.AION_HOST_PORT
+delete process.env.AION_RENDER
 process.on('exit', () => fs.rmSync(process.env.HOME, { recursive: true, force: true }))
 
 export const inHome = name => path.join(process.env.HOME, name)

@@ -4,7 +4,7 @@
 <dict>
   <key>CFBundleIdentifier</key><string>local.aion.render</string>
   <key>CFBundleName</key><string>AION Render</string>
-  <key>LSUIElement</key><true/>
+  <key>LSBackgroundOnly</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 </dict>
 </plist>

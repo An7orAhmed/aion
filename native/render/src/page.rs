@@ -17,6 +17,7 @@ use crate::window::{hidden_window, HiddenWindow};
 
 type Answer = Result<Value, String>;
 const POINTS_PER_MM: f64 = 72.0 / 25.4;
+const AUDIO_MUTED: usize = 1;
 const NOT_FOUND: usize = isize::MAX as usize;
 
 struct Page {
@@ -145,9 +146,11 @@ fn open(mtm: MainThreadMarker, configuration: &WKWebViewConfiguration, size: NSS
     if view.respondsToSelector(sel!(_setWindowOcclusionDetectionEnabled:)) {
       let _: () = msg_send![&view, _setWindowOcclusionDetectionEnabled: false];
     }
+    if view.respondsToSelector(sel!(_setPageMuted:)) {
+      let _: () = msg_send![&view, _setPageMuted: AUDIO_MUTED];
+    }
   }
   window.setContentView(Some(&view));
-  window.orderBack(None);
   window.makeFirstResponder(Some(&view));
   PAGES.with_borrow_mut(|pages| pages.insert(number, Page { view, window, delegate }));
   number
@@ -156,7 +159,6 @@ fn open(mtm: MainThreadMarker, configuration: &WKWebViewConfiguration, size: NSS
 fn close(number: u64) {
   if let Some(page) = PAGES.with_borrow_mut(|pages| pages.remove(&number)) {
     page.delegate.loaded(Err("The page was closed".into()));
-    page.window.orderOut(None);
     page.window.setContentView(None);
   }
 }
