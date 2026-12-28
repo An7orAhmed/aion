@@ -1,5 +1,6 @@
 import { inHome } from './home.js'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
@@ -55,12 +56,12 @@ test('the user makes voices, listens and picks one for each speaker', { skip: NO
   await until(async () => (await cards())[1] === 'News', 'the new name')
 
   fs.mkdirSync(SAMPLES_DIR, { recursive: true })
-  fs.writeFileSync(path.join(SAMPLES_DIR, 'riya-abc.m4a'), 'sound')
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=20', '-c:a', 'aac', path.join(SAMPLES_DIR, 'riya-abc.m4a')])
   assert.equal((await fetch(`${hub.url}/api/myvoice/sample?file=..%2F..%2Fsettings.json`)).status, 400)
   await run(`
     const real = window.fetch
     window.asked = []
-    window.Audio = class extends EventTarget { constructor(src) { super(); window.audio = this; this.src = src } play() { this.isOn = true; return Promise.resolve() } pause() { this.isOn = false } }
+    window.Audio = class extends Audio { constructor(src) { super(src); window.audio = this } }
     const answer = result => Promise.resolve(new Response(JSON.stringify({ result }), { headers: { 'content-type': 'application/json' } }))
     window.fetch = (url, options) => {
       if (url === '/api/tools/studio.voices') return answer({ voices: ${JSON.stringify(VOICES)} })
@@ -75,7 +76,7 @@ test('the user makes voices, listens and picks one for each speaker', { skip: NO
   const options = await run('return [...document.querySelectorAll(".cast section")].map(el => [...el.querySelectorAll("[data-pick]")].map(({ dataset }) => dataset.pick))')
   assert.deepEqual(options, [['Me', 'Tapan', 'Riya'], ['Me', 'Tapan', 'Riya'], ['Me', 'Ryan']], 'only ready voices of the right language')
   await click('.cast [data-act=voiceSample][data-voice=Riya]')
-  await until(() => run('return window.audio?.isOn && document.querySelector(".cast [data-voice=Riya]").dataset.state === "playing"'), 'the sample')
+  await until(() => run('return window.audio?.currentTime > 0 && !window.audio.paused && document.querySelector(".cast [data-voice=Riya]").dataset.state === "playing"'), 'the sample')
   await run('window.audio.dispatchEvent(new Event("ended"))')
   assert.equal(await run('return document.querySelector(".cast [data-voice=Riya]").dataset.state'), 'idle')
   await click('.cast [data-role=Storyteller][data-pick=Me]')

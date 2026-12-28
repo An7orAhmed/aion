@@ -4,7 +4,6 @@ import { on } from '../../shell/ui/shared.js'
 
 const FACES = { making: ['refresh', 'Speaking'], playing: ['stop', 'Stop'], idle: ['play', 'Listen'] }
 let player = null
-let address = ''
 let current = { name: '', state: 'idle' }
 
 const stateOf = name => name === current.name ? current.state : 'idle'
@@ -25,29 +24,24 @@ function become(name, state) {
 export function stopSample() {
   player?.pause()
   player = null
-  URL.revokeObjectURL(address)
   become('', 'idle')
 }
 
 export async function playSample(name, take = 1) {
   stopSample()
   become(name, 'making')
-  const isWanted = () => current.name === name && current.state === 'making'
+  const turn = current
   try {
     const { result } = await api('/api/tools/studio.sample', { method: 'POST', body: { by: 'user', input: { voice: name, take } } })
-    if (!isWanted()) return
-    const res = await fetch(`/api/myvoice/sample?file=${encodeURIComponent(result.file.split('/').at(-1))}`)
-    if (!res.ok) throw new Error('The sample did not load')
-    const sound = await res.blob()
-    if (!isWanted()) return
-    address = URL.createObjectURL(sound)
-    player = new Audio(address)
+    if (current !== turn) return
+    player = new Audio(`/api/myvoice/sample?file=${encodeURIComponent(result.file.split('/').at(-1))}`)
     player.addEventListener('ended', stopSample)
-    become(name, 'playing')
     await player.play()
+    if (current === turn) become(name, 'playing')
   } catch (error) {
-    if (current.name === name) stopSample()
-    throw error
+    if (current !== turn) return
+    stopSample()
+    throw error.name === 'NotSupportedError' ? new Error('The sample did not load') : error
   }
 }
 
