@@ -13,6 +13,7 @@ import { IS_MAC, which } from '../../../core/platform.js'
 
 const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
+const QUIET_MS = 60 * 1000
 const MODELS_DIR = path.join(LIBRARY_DIR, 'speech')
 const SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
 const MODELS = {
@@ -117,28 +118,38 @@ async function subtitle({ file, srt, out, language }) {
   })
 }
 
-async function model({ size }) {
-  const [name, wanted] = MODELS[size]
-  const file = path.join(MODELS_DIR, name)
-  if (exists(file)) return { file: tilde(file), note: 'It is there already' }
-  await fsp.mkdir(MODELS_DIR, { recursive: true })
+export async function download(url, file, wanted, quietMs = QUIET_MS) {
+  await fsp.mkdir(path.dirname(file), { recursive: true })
   const part = `${file}.${process.pid}.part`
   const hash = crypto.createHash('sha256')
+  const stop = new AbortController()
+  const quiet = setTimeout(() => stop.abort(new Error('The download stopped moving. Check the internet and try again')), quietMs)
   const watch = new Transform({
     transform(chunk, _, next) {
+      quiet.refresh()
       hash.update(chunk)
       next(null, chunk)
     }
   })
   try {
-    const res = await fetch(SOURCE + name, { signal: AbortSignal.timeout(WAIT_MS) })
+    const res = await fetch(url, { signal: stop.signal })
     if (!res.ok) throw new Error(`The download answered ${res.status}`)
     await pipeline(Readable.fromWeb(res.body), watch, fs.createWriteStream(part))
     if (hash.digest('hex') !== wanted) throw new Error('The download is not the known file, it was removed')
     await fsp.rename(part, file)
+  } catch (error) {
+    throw stop.signal.aborted ? stop.signal.reason : error
   } finally {
+    clearTimeout(quiet)
     await fsp.rm(part, { force: true })
   }
+}
+
+async function model({ size }) {
+  const [name, wanted] = MODELS[size]
+  const file = path.join(MODELS_DIR, name)
+  if (exists(file)) return { file: tilde(file), note: 'It is there already' }
+  await download(SOURCE + name, file, wanted)
   return { file: tilde(file), MB: Math.round((await fsp.stat(file)).size / 1048576) }
 }
 
