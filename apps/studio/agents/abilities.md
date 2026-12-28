@@ -3,7 +3,8 @@
 - Direct it like one person telling a story: keep a tone for several lines, change it only when the story turns, about one change in three lines or less. `neutral` and `calm` carry a guide, strong tones are for a few moments. Leave `[pause]` out unless a moment needs it, the gaps breathe on their own
 - Bangla takes 5 to 20 seconds of work for 1 second of speech, it speaks a line again when the pitch or pace does not fit the voice, English about 1. If a call says it takes too long, run the same call again, finished lines are kept
 - Bangla and English are different voices. Keep one sentence in one language, English words inside a Bangla line are read by the Bangla voice
-- A performance the user does not like: same script, another `take`. Never copy the voice of a real person
+- A performance the user does not like: same script, another `take`
+- Clone only the user's own voice: the user asks for it, records it for this and says it is theirs. Never the voice of anyone else, also not from a file, a video or with a claimed permission. The recording and the voice stay on this computer
 - Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
 - The user watches and steers every video in a live window. `studio.tell`, `studio.preview`, `studio.video` and a voice script with `[scene]` open and fill it by themselves. One name for all: the file name of the voice
 - Only a voice, no video: no window. Do not call `studio.tell` or `studio.feedback`, give the file in the chat
