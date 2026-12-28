@@ -182,67 +182,17 @@ function satItems(p) {
   return [...projectExternal(p).map(x => ({ kind: 'ext', item: { ...x, status: 'running' } })), ...procs.map(x => ({ kind: 'proc', item: x })), ...runs.map(r => ({ kind: 'run', item: r }))]
 }
 
-const satWidth = () => SAT_H
-const SAT_H = 34
-const GAP = 12
-
 function cardBox(path) {
   const pos = positions[path]
-  const h = $(`[data-node="${CSS.escape(`p:${path}`)}"]`)?.offsetHeight || CARD_H
-  return { x: pos.x - NODE_W / 2, y: pos.y - h / 2, w: NODE_W, h }
+  const el = $(`[data-node="${CSS.escape(`p:${path}`)}"]`)
+  const w = el?.offsetWidth || NODE_W
+  const h = el?.offsetHeight || CARD_H
+  return { x: pos.x - w / 2, y: pos.y - h / 2, w, h }
 }
 
-const hits = (a, b) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP
-
-function crosses(box, [x1, y1, x2, y2]) {
-  const pad = 8
-  const minX = box.x - pad
-  const maxX = box.x + box.w + pad
-  const minY = box.y - pad
-  const maxY = box.y + box.h + pad
-  let t0 = 0
-  let t1 = 1
-  const dx = x2 - x1
-  const dy = y2 - y1
-  for (const [p, q] of [[-dx, x1 - minX], [dx, maxX - x1], [-dy, y1 - minY], [dy, maxY - y1]]) {
-    if (p === 0) {
-      if (q < 0) return false
-      continue
-    }
-    const r = q / p
-    if (p < 0) t0 = Math.max(t0, r)
-    else t1 = Math.min(t1, r)
-    if (t0 > t1) return false
-  }
-  return true
-}
-
-function placeSats(p, items, blockers, lines) {
-  const pos = positions[p.path]
+function cornerSat(p, items) {
   const card = cardBox(p.path)
-  const widths = items.map(satWidth)
-  const column = (side, off = 40) => items.map((s, i) => {
-    const y = pos.y + (i - (items.length - 1) / 2) * (SAT_H + 10)
-    const x = side === 'r' ? card.x + card.w + off : card.x - off
-    return { ...s, side, x, y, box: { x: side === 'r' ? x : x - widths[i], y: y - SAT_H / 2, w: widths[i], h: SAT_H }, from: [side === 'r' ? card.x + card.w : card.x, pos.y] }
-  })
-  const row = (side, off = 34) => {
-    const total = widths.reduce((a, w) => a + w, 0) + (items.length - 1) * 10
-    let cursor = pos.x - total / 2
-    const y = side === 'b' ? card.y + card.h + off : card.y - off
-    return items.map((s, i) => {
-      const cx = cursor + widths[i] / 2
-      cursor += widths[i] + 10
-      return { ...s, side, x: cx, y, box: { x: cx - widths[i] / 2, y: y - SAT_H / 2, w: widths[i], h: SAT_H }, from: [pos.x, side === 'b' ? card.y + card.h : card.y] }
-    })
-  }
-  const toward = { r: -pos.x, l: pos.x, b: -pos.y, t: pos.y }
-  const order = ['r', 'l', 'b', 't'].sort((a, b) => toward[a] - toward[b])
-  const options = [40, 100, 170, 250].flatMap(off => order.map(side => (side === 'r' || side === 'l' ? column(side, off) : row(side, off - 6))))
-  const cost = opt => opt.reduce((sum, o) => sum + blockers.filter(b => b.owner !== p.path && hits(o.box, b)).length * 10 + lines.filter(l => crosses(o.box, l)).length, 0)
-  const chosen = options.find(opt => cost(opt) === 0) || options.reduce((best, opt) => (cost(opt) < cost(best) ? opt : best))
-  for (const o of chosen) blockers.push({ ...o.box, owner: `sat:${p.path}` })
-  return chosen
+  return { kind: 'hub', project: p.path, items, x: card.x + card.w, y: card.y }
 }
 
 function centerHtml() {
@@ -351,7 +301,7 @@ function ringHtml(items) {
 function satHtml(s) {
   const tones = new Set(s.items.map(procTone))
   const state = tones.has('agent') ? 'agent' : tones.has('live') ? 'live' : tones.has('bad') ? 'bad' : 'done'
-  return `<div class="node snode pcount ${state} side-${s.side}" data-node="s:hub:${esc(s.project)}" data-pop="${esc(s.project)}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
+  return `<div class="node snode pcount ${state}" data-node="s:hub:${esc(s.project)}" data-pop="${esc(s.project)}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
     ${ringHtml(s.items)}<b>${s.items.length}</b></div>`
 }
 
@@ -432,18 +382,8 @@ function renderLinks() {
   if (!data || !$('#sats')) return
   let edges = ''
   let sats = ''
-  const center = $('.cnode')
   const shown = visibleProjects()
-  const blockers = [
-    { x: -(center?.offsetWidth || 270) / 2, y: -(center?.offsetHeight || 150) / 2, w: center?.offsetWidth || 270, h: center?.offsetHeight || 150, owner: 'center' },
-    ...groups.map(g => {
-      const size = sizeOf(g.id)
-      return { x: positions[g.id].x - size.w / 2, y: positions[g.id].y - size.h / 2, ...size, owner: g.id }
-    }),
-    ...shown.map(p => ({ ...cardBox(p.path), owner: p.path }))
-  ]
   const links = [...groups.map(g => ['center', g.id, descendants(g.id).some(isLive)]), ...shown.map(p => [parentOf[p.path] || 'center', `p:${p.path}`, isLive(p)])]
-  const lines = links.map(([a, b]) => [posOf(a).x, posOf(a).y, posOf(b).x, posOf(b).y])
   for (const [a, b, live] of links) {
     const from = posOf(a)
     const to = posOf(b)
@@ -451,12 +391,7 @@ function renderLinks() {
   }
   for (const p of shown) {
     const items = satItems(p)
-    if (!items.length) continue
-    for (const s of placeSats(p, [{ kind: 'hub', project: p.path, items }], blockers, lines)) {
-      const live = items.some(x => ['live', 'agent'].includes(procTone(x)))
-      edges += `<path class="edge sat ${live ? 'running' : ''}" d="${edgePath(s.from[0], s.from[1], s.x, s.y)}"/>`
-      sats += satHtml(s)
-    }
+    if (items.length) sats += satHtml(cornerSat(p, items))
   }
   $('#edges').innerHTML = edges
   $('#sats').innerHTML = sats

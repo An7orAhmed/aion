@@ -138,10 +138,9 @@ body.has-dock .home .ppanel { display: none; }
 .snode.side-r { transform: translate(0, -50%); }
 .snode.side-l { transform: translate(-100%, -50%); }
 #sats .snode { z-index: 1; }
+#sats .snode.pcount { z-index: 6; }
 .snode.side-b, .snode.side-t { transform: translate(-50%, -50%); }
 .snode.pcount { position: absolute; width: 34px; height: 34px; padding: 0; max-width: none; justify-content: center; border-radius: 50%; background: var(--panel); border: 0; box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
-.snode.pcount.side-r { transform: translate(0, -50%); }
-.snode.pcount.side-l { transform: translate(-100%, -50%); }
 .snode.pcount:hover { box-shadow: 0 0 0 3px var(--accent-soft), 0 2px 10px rgba(0, 0, 0, .25); }
 .snode.pcount b { position: relative; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pring { position: absolute; inset: 0; width: 34px; height: 34px; transform: rotate(-90deg); }

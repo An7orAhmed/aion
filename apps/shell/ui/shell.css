@@ -949,8 +949,6 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .viewport { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; background-color: var(--bg); background-image: radial-gradient(circle, color-mix(in srgb, var(--text) 13%, transparent) 1px, transparent 1.2px); }
 .viewport.panning { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.world.animate { transition: transform .3s ease; }
-.viewport:has(> .world.animate) { transition: background-position .3s ease, background-size .3s ease; }
 .edge.live { stroke: var(--good); stroke-width: 2; stroke-dasharray: 6 6; animation: flow 1s linear infinite; }
 @keyframes flow { to { stroke-dashoffset: -12; } }
 .pnode.git-ahead { border-left: 3px solid var(--accent); }

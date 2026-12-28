@@ -9,11 +9,12 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
   let pinch = null
 
   let lastWidth = viewport.clientWidth
-  let settle = 0
+  let tween = 0
 
   const apply = () => {
     lastWidth = viewport.clientWidth
-    world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`
+    world.style.zoom = view.k
+    world.style.transform = `translate(${view.x / view.k}px, ${view.y / view.k}px)`
     const size = 24 * view.k
     viewport.style.backgroundSize = `${size}px ${size}px`
     viewport.style.backgroundPosition = `${view.x}px ${view.y}px`
@@ -25,14 +26,32 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
     return { x: (cx - r.left - view.x) / view.k, y: (cy - r.top - view.y) / view.k }
   }
 
-  function zoomAt(cx, cy, factor) {
+  const ease = t => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2)
+
+  function animateTo(goal, ms = 300) {
+    cancelAnimationFrame(tween)
+    const from = { ...view }
+    const start = performance.now()
+    const step = now => {
+      const t = ease(Math.min(1, (now - start) / ms))
+      for (const key of ['x', 'y', 'k']) view[key] = from[key] + (goal[key] - from[key]) * t
+      apply()
+      tween = t < 1 ? requestAnimationFrame(step) : 0
+    }
+    tween = requestAnimationFrame(step)
+  }
+
+  function zoomGoal(cx, cy, factor) {
     const r = viewport.getBoundingClientRect()
     const k = Math.min(MAX, Math.max(MIN, view.k * factor))
     const px = cx - r.left
     const py = cy - r.top
-    view.x = px - ((px - view.x) * k) / view.k
-    view.y = py - ((py - view.y) * k) / view.k
-    view.k = k
+    return { x: px - ((px - view.x) * k) / view.k, y: py - ((py - view.y) * k) / view.k, k }
+  }
+
+  function zoomAt(cx, cy, factor) {
+    cancelAnimationFrame(tween)
+    Object.assign(view, zoomGoal(cx, cy, factor))
     apply()
   }
 
@@ -46,6 +65,7 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
   viewport.addEventListener('pointerdown', e => {
     if (e.button !== 0 && e.pointerType === 'mouse') return
     if (e.target.closest('button, a, input, textarea, select, [data-nodrag]')) return
+    cancelAnimationFrame(tween)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     viewport.setPointerCapture(e.pointerId)
     if (pointers.size === 2) {
@@ -123,19 +143,12 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
 
   function focus(x, y, k = Math.max(view.k, 0.9), at = 0.5) {
     const r = viewport.getBoundingClientRect()
-    view.k = k
-    view.x = r.width / 2 - x * k
-    view.y = r.height * at - y * k
-    world.classList.add('animate')
-    apply()
-    setTimeout(() => world.classList.remove('animate'), 350)
+    animateTo({ k, x: r.width / 2 - x * k, y: r.height * at - y * k })
   }
 
   const zoomBy = factor => {
     const r = viewport.getBoundingClientRect()
-    world.classList.add('animate')
-    zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor)
-    setTimeout(() => world.classList.remove('animate'), 250)
+    animateTo(zoomGoal(r.left + r.width / 2, r.top + r.height / 2, factor), 250)
   }
 
   new ResizeObserver(() => {
@@ -143,12 +156,7 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
     const shift = (width - lastWidth) / 2
     lastWidth = width
     if (!width || !shift) return
-    const smooth = Math.abs(shift) > 60
-    if (smooth) {
-      world.classList.add('animate')
-      clearTimeout(settle)
-      settle = setTimeout(() => world.classList.remove('animate'), 350)
-    }
+    if (Math.abs(shift) > 60) return animateTo({ ...view, x: view.x + shift }, 350)
     view.x += shift
     apply()
   }).observe(viewport)
