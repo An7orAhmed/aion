@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc, api, toast, loading, empty, debounce, modal } from '../../shell/ui/core.js'
+import { $, esc, api, toast, loading, empty, debounce, modal, run, saveAs } from '../../shell/ui/core.js'
 import { bomGroups, quote } from '../shared/bom.js'
 import { kindOf, matchesPart, parseValue, searchText } from '../shared/partmatch.js'
 
@@ -257,11 +257,7 @@ export function openBom({ project, getParts, change }) {
 
   $('[data-csv="copy"]', m).addEventListener('click', () => navigator.clipboard?.writeText(csvText()).then(() => toast('BOM copied')))
   $('[data-csv="save"]', m).addEventListener('click', () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([csvText()], { type: 'text/csv' }))
-    link.download = `${project.split('/').pop() || 'board'}-bom.csv`
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    run(saveAs(new Blob([csvText()], { type: 'text/csv' }), `${project.split('/').pop() || 'board'}-bom.csv`, project)).catch(() => {})
   })
 
   showTable()

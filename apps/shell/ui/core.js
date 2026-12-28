@@ -19,6 +19,20 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
+function downloadBlob(blob, name) {
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name })
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+}
+
+export async function saveAs(blob, name, start) {
+  const res = await fetch(`/api/save-as?${new URLSearchParams({ name, start })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-aion': '1' }, body: blob })
+  const out = await res.json().catch(() => ({}))
+  if (out.unavailable) return downloadBlob(blob, name)
+  if (!res.ok || out.error) throw new Error(out.error || res.statusText)
+  if (out.short) toast(`Saved ${out.short}`)
+}
+
 export function fmt(n) {
   if (n == null) return '0'
   const abs = Math.abs(n)

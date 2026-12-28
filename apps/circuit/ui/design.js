@@ -2188,10 +2188,9 @@ function createView(host, project, file) {
       await Promise.all(views.map(other => other.flush()))
       openExportDialog({
         project,
-        name: currentFiles[0].replace(/\.ah(sch|pcb)$/, ''),
         hasBoard: currentFiles.some(name => name.endsWith('.ahpcb')),
         pdfLabel: kind === 'sch' ? 'Schematic PDF' : 'PCB PDF',
-        openPdf: () => openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''), { currentSheet: kind === 'sch' ? activeSheet().id : '', version: versionName })
+        openPdf: () => openPdfExport(view.design, file.split('/').pop().replace(/\.ah(sch|pcb)$/, ''), { project, currentSheet: kind === 'sch' ? activeSheet().id : '', version: versionName })
       })
     },
     issues: () => {
@@ -2227,7 +2226,10 @@ function createView(host, project, file) {
     const unmark = event.target.closest('[data-unmark]')
     if (unmark) return change(design => removeItems(design, [unmark.dataset.unmark]))
     const action = event.target.closest('[data-do]')
-    if (action) actions[action.dataset.do](event)
+    if (!action) return
+    const act = actions[action.dataset.do]
+    if (view.design) return act(event)
+    load().then(() => view.design && act(event))
   }
   host.addEventListener('click', onAction)
   statusEl.addEventListener('click', onAction)

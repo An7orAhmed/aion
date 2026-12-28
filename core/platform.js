@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { HOME, expand, tilde } from './files.js'
+import { HOME, atomicWrite, expand, isSecret, tilde } from './files.js'
 
 const run = promisify(execFile)
 export const SEARCH_PATH = ['~/.local/bin', '/opt/homebrew/bin', '/usr/local/bin', '~/.bun/bin', '~/.npm-global/bin', '~/.cargo/bin', '/usr/bin'].map(expand)
@@ -12,7 +12,7 @@ export const ENV_PATH = [...new Set([...SEARCH_PATH, ...(process.env.PATH || '')
 export const IS_WIN = process.platform === 'win32'
 
 export function childEnv(extra = {}) {
-  const { PORT, AION_SHELL, ...rest } = process.env
+  const { PORT, AION_SHELL, AION_HOST_PORT, ...rest } = process.env
   return { ...rest, ...extra }
 }
 export const IS_MAC = process.platform === 'darwin'
@@ -103,13 +103,24 @@ export async function which(bin) {
 }
 
 const PICK_TITLES = { project: 'Choose a project folder', export: 'Choose where to save' }
-const MAC_PICKER = ['on run {pickTitle, startFolder}', 'set startAt to POSIX file startFolder as alias', 'tell application "System Events"', 'activate', 'set picked to choose folder with prompt pickTitle default location startAt', 'end tell', 'POSIX path of picked', 'end run']
+const SAVE_TITLE = 'Save as'
+const MAC_CANCELLED = '(-128)'
+const macScript = (names, choose) => [`on run {${names}}`, 'set startAt to POSIX file startFolder as alias', 'tell application "System Events"', 'activate', `set picked to ${choose} default location startAt`, 'end tell', 'POSIX path of picked', 'end run'].flatMap(line => ['-e', line])
+const MAC_PICKER = macScript('pickTitle, startFolder', 'choose folder with prompt pickTitle')
+const MAC_SAVER = macScript('pickTitle, startFolder, fileName', 'choose file name with prompt pickTitle default name fileName')
 const WIN_PICKER = 'Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.Description = $env:PICK_TITLE; $d.SelectedPath = $env:PICK_START; if ($d.ShowDialog() -eq "OK") { $d.SelectedPath }'
+const WIN_SAVER = 'Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.SaveFileDialog; $d.Title = $env:PICK_TITLE; $d.InitialDirectory = $env:PICK_START; $d.FileName = $env:PICK_NAME; if ($d.ShowDialog() -eq "OK") { $d.FileName }'
+const powershell = script => ['powershell.exe', ['-NoProfile', '-STA', '-Command', script]]
 
 const PICKERS = {
-  darwin: (title, start) => [['osascript', [...MAC_PICKER.flatMap(line => ['-e', line]), title, start]]],
+  darwin: (title, start) => [['osascript', [...MAC_PICKER, title, start]]],
   linux: (title, start) => [['zenity', ['--file-selection', '--directory', `--title=${title}`, `--filename=${start}/`]], ['kdialog', ['--getexistingdirectory', start]]],
-  win32: () => [['powershell.exe', ['-NoProfile', '-STA', '-Command', WIN_PICKER]]]
+  win32: () => [powershell(WIN_PICKER)]
+}
+const SAVERS = {
+  darwin: (title, start, name) => [['osascript', [...MAC_SAVER, title, start, name]]],
+  linux: (title, start, name) => [['zenity', ['--file-selection', '--save', '--confirm-overwrite', `--title=${title}`, `--filename=${path.join(start, name)}`]], ['kdialog', ['--getsavefilename', path.join(start, name)]]],
+  win32: () => [powershell(WIN_SAVER)]
 }
 
 async function startFolder(wanted) {
@@ -118,18 +129,37 @@ async function startFolder(wanted) {
   return stat?.isDirectory() ? path.resolve(full) : HOME
 }
 
-export async function pickFolder({ purpose, start } = {}) {
-  const title = PICK_TITLES[purpose] || PICK_TITLES.project
+async function askDialog(dialogs, title, start, name = '') {
   const from = await startFolder(start)
-  for (const [bin, args] of (PICKERS[process.platform] || (() => []))(title, from)) {
+  for (const [bin, args] of (dialogs[process.platform] || (() => []))(title, from, name)) {
     try {
-      const { stdout } = await run(bin, args, { timeout: 300000, env: { ...process.env, PICK_TITLE: title, PICK_START: from } })
+      const { stdout } = await run(bin, args, { timeout: 300000, env: { ...process.env, PICK_TITLE: title, PICK_START: from, PICK_NAME: name } })
       const picked = stdout.trim().replace(/(?<=.)\/$/, '')
       return picked ? { path: picked, short: tilde(picked) } : { cancelled: true }
-    } catch (e) {
-      if (e.code === 'ENOENT') continue
+    } catch (error) {
+      if (error.code === 'ENOENT') continue
+      if (IS_MAC && !error.killed && !String(error.stderr).includes(MAC_CANCELLED)) return { error: `The dialog did not open: ${String(error.stderr).trim() || error.message}` }
       return { cancelled: true }
     }
   }
-  return { error: 'No folder dialog available on this system' }
+  return { error: 'No file dialog available on this system', unavailable: true }
+}
+
+export const pickFolder = ({ purpose, start } = {}) => askDialog(PICKERS, PICK_TITLES[purpose] || PICK_TITLES.project, start)
+
+export async function saveAs({ name, start, content }) {
+  const clean = path.basename(String(name || '').replace(/[\\/:\0-\x1f]+/g, '-')) || 'file'
+  const picked = await askDialog(SAVERS, SAVE_TITLE, start, clean)
+  if (!picked.path) return picked
+  const end = path.extname(clean)
+  const hasEnd = path.extname(picked.path).toLowerCase() === end.toLowerCase()
+  const full = hasEnd ? picked.path : picked.path + end
+  if (!hasEnd && fs.existsSync(full)) return { error: `${path.basename(full)} is already there` }
+  if (isSecret(full)) return { error: 'Protected name' }
+  try {
+    await atomicWrite(full, content)
+  } catch (error) {
+    return { error: `Cannot save in ${tilde(path.dirname(full))}: ${error.code || error.message}` }
+  }
+  return { path: full, short: tilde(full) }
 }

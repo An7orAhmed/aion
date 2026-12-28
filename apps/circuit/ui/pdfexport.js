@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, esc, toast, modal, loading } from '../../shell/ui/core.js'
+import { $, $$, esc, toast, modal, loading, saveAs } from '../../shell/ui/core.js'
 import { AS_DRAWN, PCB_DEFAULTS, PCB_PRESETS, SCH_DEFAULTS, boardArt, fillCopies, layoutBoard, layoutSheets, printForms, printLayers } from '../shared/print.js'
 import { PAPERS } from '../shared/sheets.js'
 import { formsSvg, pageSvg, renderPdf } from '../shared/pdf.js'
@@ -11,7 +11,6 @@ const DECIMALS = ['gap', 'margin', 'scale']
 const ZOOM_STEP = 1.25
 const MAX_ZOOM = 8
 const PREVIEW_PADDING = 32
-const URL_LIFETIME = 10000
 const PRESETS = [['review', 'eye', 'Review'], ['toner', 'printer', 'Toner'], ['film', 'compare', 'UV film'], ['assembly', 'partAdd', 'Assembly'], ['layers', 'layers', 'All layers']]
 const storeKey = kind => `design-pdf-${kind}`
 
@@ -61,7 +60,7 @@ const boardGroups = design => `
   ${group('settings', 'Style', `
     ${switches([['mono', 'Black only'], ['negative', 'Negative'], ['outline', 'Board outline'], ['overlay', 'Silk on copper'], ['crop', 'Cut marks'], ['ruler', '50 mm ruler'], ['caption', 'Caption']])}`)}`
 
-export function openPdfExport(design, name, { currentSheet = '', version = '' } = {}) {
+export function openPdfExport(design, name, { project, currentSheet = '', version = '' }) {
   const { kind } = design
   const isBoard = kind === 'pcb'
   const title = [name, version].filter(Boolean).join(' ')
@@ -71,7 +70,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
   const presetOf = id => ({ ...structuredClone(PCB_PRESETS[id]), layers: PCB_PRESETS[id].layers.filter(layer => onBoard.includes(layer)) })
   if (isBoard) options.layers = options.layers.filter(layer => onBoard.includes(layer))
   else options.sheets = allSheets()
-  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${isBoard ? boardGroups(design) : sheetGroups(design.sheets)}</div><div class="cv-pdf-side"><div class="cv-pdf-bar"><div class="chips" data-info></div><button type="button" class="btn icon" data-zoom="out" title="Zoom out" aria-label="Zoom out">${icon('minus')}</button><span class="mono small" data-zoomtext></span><button type="button" class="btn icon" data-zoom="in" title="Zoom in" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="btn icon" data-zoom="fit" title="Whole page" aria-label="Whole page">${icon('expand')}</button></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" data-reset>${icon('restore')}Reset</button><button class="btn" id="pdfview" disabled>${icon('eye')}Open</button><button class="btn" id="pdfprint" disabled>${icon('printer')}Print</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Download</button>`)
+  const box = modal(`${isBoard ? 'PCB' : 'Schematic'} PDF`, `<div class="cv-pdf"><div class="cv-pdf-form">${isBoard ? boardGroups(design) : sheetGroups(design.sheets)}</div><div class="cv-pdf-side"><div class="cv-pdf-bar"><div class="chips" data-info></div><button type="button" class="btn icon" data-zoom="out" title="Zoom out" aria-label="Zoom out">${icon('minus')}</button><span class="mono small" data-zoomtext></span><button type="button" class="btn icon" data-zoom="in" title="Zoom in" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="btn icon" data-zoom="fit" title="Whole page" aria-label="Whole page">${icon('expand')}</button></div><div class="cv-pdf-pages">${loading()}</div></div></div>`, `<button class="btn" data-reset>${icon('restore')}Reset</button><button class="btn" id="pdfview" disabled>${icon('eye')}Open</button><button class="btn" id="pdfprint" disabled>${icon('printer')}Print</button><button class="btn primary" id="pdfsave" disabled>${icon('download')}Save as</button>`)
   box.classList.add('cv-pdf-modal')
   const form = $('.cv-pdf-form', box)
   const pages = $('.cv-pdf-pages', box)
@@ -93,7 +92,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
   const makePdf = async print => {
     setReady(false)
     try {
-      return URL.createObjectURL(await renderPdf(formsNow(), layout, `${title} ${isBoard ? 'PCB' : 'schematic'}`, { print }))
+      return await renderPdf(formsNow(), layout, `${title} ${isBoard ? 'PCB' : 'schematic'}`, { print })
     } finally {
       setReady(layout.pages.length > 0)
     }
@@ -103,7 +102,7 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
     const tab = window.open('', '_blank')
     if (!tab) return toast('Allow popups to see the PDF', 'warn')
     try {
-      tab.location.href = await makePdf(print)
+      tab.location.href = URL.createObjectURL(await makePdf(print))
     } catch (error) {
       tab.close()
       toast(error.message, 'bad')
@@ -234,14 +233,13 @@ export function openPdfExport(design, name, { currentSheet = '', version = '' } 
   $('#pdfprint', box).addEventListener('click', () => openPdf(true))
   $('#pdfsave', box).addEventListener('click', async () => {
     try {
-      const link = document.createElement('a')
-      link.href = await makePdf()
-      link.download = `${[name, version, kind].filter(Boolean).join('-')}.pdf`
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), URL_LIFETIME)
-      toast('PDF saved')
+      const pdf = await makePdf()
+      setReady(false)
+      await saveAs(pdf, `${[name, version, kind].filter(Boolean).join('-')}.pdf`, project)
     } catch (error) {
       toast(error.message, 'bad')
+    } finally {
+      setReady(layout.pages.length > 0)
     }
   })
 

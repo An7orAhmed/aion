@@ -69,7 +69,7 @@ function readyRoute(method, pathname) {
   throw httpError(404, 'Not found')
 }
 
-async function readBody(req, limit = DEFAULT_BODY) {
+export async function readBytes(req, limit = DEFAULT_BODY) {
   const chunks = []
   let size = 0
   for await (const chunk of req) {
@@ -77,7 +77,11 @@ async function readBody(req, limit = DEFAULT_BODY) {
     if (size > limit) throw httpError(413, 'Body too large')
     chunks.push(chunk)
   }
-  const raw = Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
+}
+
+async function readBody(req, limit) {
+  const raw = (await readBytes(req, limit)).toString('utf8')
   if (!raw) return {}
   try {
     return JSON.parse(raw)

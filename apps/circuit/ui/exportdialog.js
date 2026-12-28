@@ -1,7 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, api, esc, modal, run, toast } from '../../shell/ui/core.js'
-import { browseFolder } from '../../git/ui/clone.js'
-import { exportFolder, trimFolder } from '../shared/exportpath.js'
 
 const FORMATS = {
   kicad: { icon: 'pcbMode', label: 'KiCad', hint: 'Project files' },
@@ -37,18 +35,20 @@ function showResults(results) {
   })
 }
 
-export function openExportDialog({ project, name, hasBoard, pdfLabel, openPdf }) {
+async function exportTo(project, formats) {
+  const place = await api('/api/pick-folder', { method: 'POST', body: { purpose: 'export', start: project } })
+  if (place.error && !place.unavailable) throw new Error(place.error)
+  if (place.cancelled) return null
+  return api('/api/circuit/export', { method: 'POST', body: { project, formats, folder: place.short || project } })
+}
+
+export function openExportDialog({ project, hasBoard, pdfLabel, openPdf }) {
   const usable = Object.keys(FORMATS).filter(id => hasBoard || !FORMATS[id].needsBoard)
   const picked = savedFormats(usable)
   const box = modal('Export', `
-    <div class="exp-cards">${Object.keys(FORMATS).map(id => formatCard(id, usable.includes(id))).join('')}</div>
-    <div class="field"><label for="expfolder">${icon('folder')} Save in</label>
-      <div class="exp-folder"><input class="input mono" id="expfolder" value="${esc(project)}" autocomplete="off" spellcheck="false" data-nodraft><button type="button" class="btn" data-browse>${icon('folderOpen')}Browse</button><button type="button" class="btn icon" data-home title="Project folder" aria-label="Project folder">${icon('restore')}</button></div>
-    </div>
-    <div class="exp-paths" aria-live="polite"></div>`,
-  `<button class="btn" data-pdf>${icon('printer')}${pdfLabel}</button><button class="btn primary" data-export>${icon('download')}Export</button>`)
+    <div class="exp-cards">${Object.keys(FORMATS).map(id => formatCard(id, usable.includes(id))).join('')}</div>`,
+  `<button class="btn" data-pdf>${icon('printer')}${pdfLabel}</button><button class="btn primary" data-export>${icon('download')}Save as</button>`)
   box.classList.add('exp-modal')
-  const folder = $('#expfolder', box)
   const exportButton = $('[data-export]', box)
 
   const refresh = () => {
@@ -57,17 +57,15 @@ export function openExportDialog({ project, name, hasBoard, pdfLabel, openPdf })
       card.classList.toggle('on', on)
       card.setAttribute('aria-pressed', String(on))
     })
-    $('[data-home]', box).disabled = trimFolder(folder.value) === project
-    exportButton.disabled = !picked.size || !trimFolder(folder.value)
-    $('.exp-paths', box).innerHTML = exportButton.disabled ? '' : usable.filter(id => picked.has(id)).map(id => `<div>${icon(FORMATS[id].icon)}<span class="mono small ellipsis">${esc(exportFolder(folder.value, project, id, name))}</span></div>`).join('')
+    exportButton.disabled = !picked.size
   }
 
   const save = async () => {
-    if (exportButton.disabled) return
     const label = exportButton.innerHTML
+    const formats = [...picked]
     exportButton.disabled = true
-    exportButton.innerHTML = '<span class="spin sm"></span>Exporting'
-    const out = await run(api('/api/circuit/export', { method: 'POST', body: { project, formats: [...picked], folder: folder.value } })).catch(() => null)
+    exportButton.innerHTML = '<span class="spin sm"></span>Saving'
+    const out = await run(exportTo(project, formats)).catch(() => null)
     if (!box.isConnected) return out && toast('Export done')
     if (out) return showResults(out.results)
     exportButton.innerHTML = label
@@ -79,13 +77,6 @@ export function openExportDialog({ project, name, hasBoard, pdfLabel, openPdf })
     if (!id) return
     if (!picked.delete(id)) picked.add(id)
     localStorage.setItem(PICKED_KEY, [...picked].join())
-    refresh()
-  })
-  folder.addEventListener('input', refresh)
-  folder.addEventListener('keydown', event => event.key === 'Enter' && save())
-  $('[data-browse]', box).addEventListener('click', event => browseFolder(event.currentTarget, folder, 'export'))
-  $('[data-home]', box).addEventListener('click', () => {
-    folder.value = project
     refresh()
   })
   $('[data-pdf]', box).addEventListener('click', openPdf)
