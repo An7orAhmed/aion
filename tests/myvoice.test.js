@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { execFileSync } from 'node:child_process'
 import { writeWav } from '../core/wav.js'
 import { isSecret } from '../core/files.js'
+import { which } from '../core/platform.js'
 import { LINES, PARTS } from '../apps/myvoice/shared/lines.js'
 import { TONES, readScript } from '../apps/studio/server/script.js'
 const { judge } = await import('../apps/myvoice/server/judge.js')
@@ -74,4 +76,21 @@ test('takes are kept only after the own voice line, private, and can be deleted'
 test('[voice Me] speaks both languages, other people keep the built in voices', () => {
   const { lines } = readScript('[voice Me] আমি বলছি।\nI am speaking. [voice Riya] আমি রিয়া।\nAnd you? [voice me] আবার আমি।')
   assert.deepEqual(lines.map(({ voice, engine }) => [voice, engine]), [['Me', 'me'], ['Me', 'me'], ['Riya', 'bn'], ['Ryan', 'en'], ['Me', 'me']])
+})
+
+test('a Bangla letter cut in two by the speech reader is read whole', { skip: !await which('python3') && 'no python3' }, () => {
+  const folder = inHome('heard')
+  fs.mkdirSync(folder, { recursive: true })
+  const [first, second] = [Buffer.from(' আমি বা'), Buffer.from('জারে যাই')]
+  fs.writeFileSync(`${folder}/cut.txt`, Buffer.concat([first, second.subarray(0, 2), Buffer.from('\n'), second.subarray(2), Buffer.from('\n')]))
+  fs.writeFileSync(`${folder}/broken.txt`, Buffer.concat([first, second.subarray(0, 2)]))
+  const code = `import sys, json
+from unittest.mock import MagicMock
+for name in ("numpy", "soundfile", "mlx_audio", "mlx_audio.tts", "mlx_audio.tts.utils", "mlx_audio.utils"): sys.modules[name] = MagicMock()
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import me
+print(json.dumps([me.heard_in(f"{sys.argv[2]}/{name}.txt") for name in ("cut", "broken", "none")]))`
+  const out = execFileSync('python3', ['-c', code, path.resolve('apps/studio/engine'), folder], { encoding: 'utf8' })
+  assert.deepEqual(JSON.parse(out), [' আমি বাজারে যাই', ' আমি বা', ''])
 })

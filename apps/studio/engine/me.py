@@ -35,6 +35,13 @@ def wrong_share(wanted, heard):
   return row[-1] / max(1, len(wanted))
 
 
+def heard_in(file):
+  if not os.path.exists(file):
+    return ""
+  with open(file, "rb") as text:
+    return text.read().replace(b"\n", b"").decode("utf-8", "ignore")
+
+
 def hear(sounds, language, ear):
   if not ear or not sounds:
     return [None] * len(sounds)
@@ -46,7 +53,7 @@ def hear(sounds, language, ear):
     done = subprocess.run([ear["bin"], "-m", ear["model"], "-l", language, "-np", "-otxt", *(part for file in files for part in ("-f", file))], capture_output=True, timeout=HEARING_S)
     if done.returncode:
       return [None] * len(sounds)
-    return [open(f"{file}.txt", encoding="utf-8").read() if os.path.exists(f"{file}.txt") else "" for file in files]
+    return [heard_in(f"{file}.txt") for file in files]
 
 
 @cache
