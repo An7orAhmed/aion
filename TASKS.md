@@ -589,6 +589,9 @@
 - [x] `studio.video`: scenes start with their line, captions, points, pictures, clips, own animation
 - [x] Optional app Studio: switch in Settings, health check, own repair, tested with a broken copy
 - [ ] English voice heard and approved
+- [x] Rule: only the user's own voice may be cloned, other people in a video keep the built in voices
+- [ ] Own voice: find a model that speaks Bangla, runs on this Mac and may be used in paid videos
+- [ ] Own voice: record on the Studio page, `[voice Me]` in a script next to the built in voices, word check, listening test
 - [x] Bangla voice runs: six voices, memory 18 GB down to 3 GB, load 33 s down to 1 s
 - [ ] Bangla accent and tones heard and approved
 - [ ] Bangla faster than 4 s of work for 1 s of speech
