@@ -118,6 +118,16 @@ export function boardOf(name, { run, opens = true } = {}) {
   return board
 }
 
+export async function boardPictures(name) {
+  const own = `${idOf(name)}-`
+  return (await fsp.readdir(PICTURES).catch(() => [])).filter(file => file.startsWith(own)).map(file => path.join(PICTURES, file))
+}
+
+export async function forgetBoard(name) {
+  boards.delete(name)
+  if (PORT) await hub('POST', 'delete', { id: idOf(name) }).catch(() => {})
+}
+
 export async function withNotes(board, result) {
   await board.flush()
   const feedback = await board.notes().catch(() => [])

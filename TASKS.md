@@ -695,3 +695,4 @@
 - [x] Circuit PDF, Gerber, KiCad and BOM open a save dialog in the project folder, `tests/save-as.test.js`
 - [x] `tests/skill-install.test.js` brings its own agents, it needed Claude in the home folder
 - [x] Skills page: Share puts every skill once in `~/.agents/skills` and links it into every installed agent, New skill button removed, `tests/skill-share.test.js`
+- [x] Studio card menu: open, Finder, copy, clear resources, `tests/studio-menu.test.js`

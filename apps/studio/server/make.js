@@ -4,13 +4,13 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { openBrowser } from '../../../core/browser.js'
-import { DATA_DIR, exists, expand, isSecret, tilde } from '../../../core/files.js'
+import { exists, expand, isSecret, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { wordAt } from './captions.js'
 import { sceneHtml } from './scene.js'
+import { PARTS_DIR, rememberParts } from './clean.js'
 import { flatPage, worldPage } from './world.js'
 
-const PARTS_DIR = path.join(DATA_DIR, 'cache', 'video')
 const KEEP_PARTS_MS = 7 * 24 * 3600 * 1000
 export const FPS = 30
 const TAIL = 0.5
@@ -394,9 +394,10 @@ async function gainTo(target, file, ffmpeg) {
   return heard > -60 ? Math.max(-MAX_GAIN, Math.min(MAX_GAIN, target - heard)) : 0
 }
 
-export async function makeFilm(film, { ready, dir, ffmpeg, board }) {
+export async function makeFilm(film, { name, ready, dir, ffmpeg, board }) {
   const { voice, music } = film
   const { scenes, plan, planned, heard, width, height } = await prepare(film)
+  await rememberParts(name, [voice, music, film.effects, ...planned.map(({ part }) => part)])
   const faces = facesOf(scenes, planned)
   board.tell({ step: 'scenes', done: false, ask: false, text: 'Drawing the scenes', lines: plan.lines, scenes: faces, width, height }, { voice, ...readyClips(planned) }, oldMedia(planned))
   await drawAll(planned, { dir, width, height, ffmpeg, bin: await which('ffmpeg'), onFrame: followDrawing(board, planned, faces) })

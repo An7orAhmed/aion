@@ -412,6 +412,27 @@
     "words": "create generate make video film explainer reel short voice over voiceover narration sync animation slides captions",
     "seconds": 285
   },
+  "clean": {
+    "kind": "act",
+    "does": "clears what a finished video was made from: voice file, times, drafts and drawn scenes. Keeps the video, its pictures and the music credit. The voice goes to the trash of AION",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "File name of the video in ~/Movies/AION without its ending",
+        "need": true
+      },
+      "look": {
+        "type": "yes",
+        "does": "Only tell what would go and its size",
+        "default": false
+      }
+    },
+    "example": {
+      "name": "hello",
+      "look": true
+    },
+    "words": "clear resources free space cache leftover"
+  },
   "tell": {
     "kind": "act",
     "does": "says in the live window of a video what you do right now, with pictures of drafts",

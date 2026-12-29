@@ -1,6 +1,8 @@
 import { icon } from '../../shell/ui/icons.js'
-import { ago, api, bytes, confirmBox, empty, esc, run } from '../../shell/ui/core.js'
+import { $, ago, api, bytes, confirmBox, empty, esc, run, toast } from '../../shell/ui/core.js'
 import { nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
+import { openPopMenu } from '../../shell/ui/popmenu.js'
+import { copyFiles } from '../../files/ui/fileclip.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { addNavBadge } from '../../shell/ui/navbadge.js'
 import { uploadsBadge } from '../../shell/shared/badges.js'
@@ -15,6 +17,7 @@ const THUMB_WIDTH = 480
 const place = file => `project=${encodeURIComponent(LIBRARY)}&path=${encodeURIComponent(file)}`
 const rawUrl = file => `/api/media/raw?${place(file)}`
 const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
+const FOLDER_APP = /Mac/.test(navigator.platform) ? 'Finder' : 'folder'
 let works = []
 let shownName
 
@@ -72,15 +75,54 @@ pages.studio = async (main, name) => {
   main.innerHTML = `${headHtml('')}
     ${open ? playerHtml(open) : ''}
     ${works.length ? `<div class="works">${works.map(work => cardHtml(work, work === open)).join('')}</div>` : empty('film', 'No videos yet')}`
+  $('.works', main)?.addEventListener('contextmenu', openWorkMenu)
   if (open && name !== shownName) main.scrollTop = 0
   shownName = name
   if (open?.video) refreshUploads()
 }
 
-on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))
-on('workDelete', async ({ dataset: { name } }) => {
+const showFile = (path, how) => run(api('/api/fs/show', { method: 'POST', body: { project: LIBRARY, path, how } })).catch(() => {})
+const clean = input => run(api('/api/tools/studio.clean', { method: 'POST', body: { by: 'user', input } })).then(({ result }) => result)
+
+async function copyPath(file) {
+  await run(navigator.clipboard.writeText(`${LIBRARY}/${file}`), 'Path copied')
+}
+
+async function clearResources(name) {
+  const { bytes: size } = await clean({ name, look: true })
+  if (!size) return toast('Nothing to clear')
+  if (!await confirmBox('Clear resources?', `${bytes(size)} · the video stays`, 'Clear')) return
+  await clean({ name })
+  toast('Cleared')
+  nav.route()
+}
+
+async function deleteWork(name) {
   const work = works.find(item => item.name === name)
   if (!work || !await confirmBox('Move to trash?', titleOf(name))) return
   await run(api('/api/media/op', { method: 'POST', body: { op: 'delete', items: work.files.map(path => ({ project: LIBRARY, path })) } }), 'Moved to trash')
   nav.route()
-})
+}
+
+function openWorkMenu(event) {
+  const name = event.target.closest('.work')?.dataset.name
+  const work = works.find(item => item.name === name)
+  if (!work) return
+  event.preventDefault()
+  const { video, audio } = work
+  const file = (video || audio).name
+  openPopMenu(event, [
+    { icon: 'play', label: 'Play', run: () => { location.hash = `#/studio/${encodeURIComponent(name)}` } },
+    { icon: 'external', label: 'Open in player', run: () => showFile(file, 'open') },
+    { icon: 'folder', label: `Show in ${FOLDER_APP}`, run: () => showFile(file, 'reveal') },
+    null,
+    { icon: 'copy', label: video ? 'Copy video' : 'Copy voice', run: () => copyFiles('copy', LIBRARY, [file]) },
+    { icon: 'link', label: 'Copy path', run: () => copyPath(file).catch(() => {}) },
+    null,
+    ...(video ? [{ icon: 'broom', label: 'Clear resources', run: () => clearResources(name).catch(() => {}) }] : []),
+    { icon: 'trash', label: 'Delete', danger: true, run: () => deleteWork(name).catch(() => {}) }
+  ])
+}
+
+on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))
+on('workDelete', ({ dataset: { name } }) => deleteWork(name))

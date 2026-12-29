@@ -4,13 +4,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { DATA_DIR, exists, expand, tilde } from '../../../core/files.js'
+import { exists, expand, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { recordings, SAMPLES_DIR, samplePrefix } from '../../myvoice/server/store.js'
 import { sameName } from '../../myvoice/shared/voices.js'
 import { linesOf, listVoices, perform, tones } from './acting.js'
-import { boardName, boardOf, withNotes } from './board.js'
+import { boardName, boardOf, boardPictures, forgetBoard, withNotes } from './board.js'
 import { cast } from './cast.js'
+import { cleanWork, DRAFTS_DIR, whileMaking } from './clean.js'
 import { check, health, parts, progress, repair } from './health.js'
 import { newPlace } from './library.js'
 import { filmGuide, planFilm, rememberLook } from './film.js'
@@ -22,7 +23,6 @@ const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
 const MAX_LOOKS = 4
 const MAX_WAIT_S = 90
-const DRAFTS_DIR = path.join(DATA_DIR, 'cache', 'drafts')
 const MAX_TIMES = 12
 const MAX_SILENT_S = 60
 const DRAWS = ['jpg', 'jpeg', 'mp4']
@@ -148,7 +148,7 @@ async function video({ out, ...film }, { run: chat } = {}) {
   const board = boardOf(boardName(film.voice), { run: chat })
   return inTemp(async dir => {
     const ready = path.join(dir, 'ready.mp4')
-    const made = await makeFilm(film, { ready, dir, ffmpeg, board }).catch(error => board.fail(error))
+    const made = await makeFilm(film, { name: boardName(out), ready, dir, ffmpeg, board }).catch(error => board.fail(error))
     await keep(ready, out)
     const credits = made['must be credited']
     if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
@@ -178,7 +178,7 @@ async function film({ film: given, out, size, draft }, { run: chat } = {}) {
       return withNotes(board, { sheet: tilde(sheet), ...made, ...extra })
     }
     const ready = path.join(dir, 'ready.mp4')
-    const made = await makeFilm(planned.film, { ready, dir, ffmpeg, board }).catch(error => board.fail(error))
+    const made = await makeFilm(planned.film, { name, ready, dir, ffmpeg, board }).catch(error => board.fail(error))
     await keep(ready, out)
     const credits = made['must be credited']
     if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
@@ -205,4 +205,7 @@ async function draw3d({ world, seconds, times, size, out }) {
   })
 }
 
-export const tools = { guide, film, draw3d, keep3d, voices, sample, cast, voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }
+const clean = ({ name, look }) => cleanWork(name, { look, pictures: () => boardPictures(name), forget: () => forgetBoard(name) })
+const busy = work => (input, context) => whileMaking([input.out, input.voice].filter(file => typeof file === 'string').map(boardName), () => work(input, context))
+
+export const tools = { guide, film: busy(film), draw3d, keep3d, voices, sample, cast, voice: busy(voice), preview: busy(preview), video: busy(video), clean, tell, feedback, tones, health, check, repair, parts, progress }

@@ -53,6 +53,12 @@ export function openCommand(target, app) {
   return ['xdg-open', [target]]
 }
 
+export function revealCommand(file) {
+  if (IS_MAC) return ['open', ['-R', file]]
+  if (IS_WIN) return ['explorer.exe', [`/select,${file}`]]
+  return ['xdg-open', [path.dirname(file)]]
+}
+
 async function walkSize(p, deadline) {
   const st = await fsp.lstat(p).catch(() => null)
   if (!st) return 0
