@@ -5,6 +5,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, DATA_DIR, expand, tilde, httpError, readJson, atomicWrite, setProjectRoots } from '../../../core/files.js'
+import { outputRoot } from '../../../core/output.js'
 import { IS_MAC, IS_WIN, IS_LINUX, shellArgs, openCommand, diskInfo, shQuote } from '../../../core/platform.js'
 import { projects as trackerProjects, logProjects, clearProjectsCache } from '../../ai-agents/server/tracker.js'
 import { listSessions } from '../../ai-agents/server/sessions.js'
@@ -612,6 +613,7 @@ export async function scanComputer({ maxDepth = 6, budgetMs = 20000 } = {}) {
   const [{ list }, w] = await Promise.all([knownProjects(), loadWorkspace()])
   const known = new Set(list.map(p => p.path))
   const isHidden = hiddenCheck(w)
+  const output = outputRoot()
   const found = []
   let dirs = 0
   let truncated = false
@@ -635,7 +637,7 @@ export async function scanComputer({ maxDepth = 6, budgetMs = 20000 } = {}) {
     }
     if (depth >= maxDepth) continue
     for (const e of entries) {
-      if (!e.isDirectory() || e.name.startsWith('.') || skipDir(dir, e.name) || e.name.endsWith('.app')) continue
+      if (!e.isDirectory() || e.name.startsWith('.') || skipDir(dir, e.name) || path.join(dir, e.name) === output || e.name.endsWith('.app')) continue
       queue.push([path.join(dir, e.name), depth + 1])
     }
   }

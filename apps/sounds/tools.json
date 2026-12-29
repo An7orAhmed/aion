@@ -18,7 +18,7 @@
       "id": { "type": "text", "does": "The id from sounds.find", "need": true },
       "out": { "type": "path", "does": "New .m4a, .mp3 or .wav file", "need": true }
     },
-    "example": { "id": "commons:12345", "out": "~/Movies/music.m4a" },
+    "example": { "id": "commons:12345", "out": "{{files}}/music.m4a" },
     "words": "download music effect credit",
     "seconds": 280
   },
@@ -36,7 +36,7 @@
       "name": { "type": "text", "does": "Name from sounds.effects", "need": true },
       "out": { "type": "path", "does": "New .wav file", "need": true }
     },
-    "example": { "name": "whoosh", "out": "~/Movies/whoosh.wav" },
+    "example": { "name": "whoosh", "out": "{{files}}/whoosh.wav" },
     "words": "whoosh pop click ding riser hit sfx transition"
   }
 }

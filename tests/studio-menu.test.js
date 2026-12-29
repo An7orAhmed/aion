@@ -5,9 +5,11 @@ import path from 'node:path'
 import test, { after, beforeEach } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
-const { WORKS_DIR } = await import('../core/data.js')
+const { placeOf } = await import('../core/output.js')
+const WORKS_DIR = placeOf('studio')
 const { TRASH_DIR } = await import('../core/trash.js')
-const { DRAFTS_DIR, PARTS_DIR, rememberParts, whileMaking } = await import('../apps/studio/server/clean.js')
+const [DRAFTS_DIR, PARTS_DIR] = [placeOf('drafts'), placeOf('parts')]
+const { rememberParts, whileMaking } = await import('../apps/studio/server/clean.js')
 const { tools } = await import('../apps/studio/server/index.js')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
@@ -101,7 +103,7 @@ test('the right click menu works on a card', { skip, timeout: 60000 }, async () 
     await until(() => log().includes(`copy ${film}\n`), 'the copied file')
   }
   await pick('my tale', 'Copy path')
-  await until(() => run('return window.copied === "~/Movies/AION/my tale.mp4"'), 'the path')
+  await until(() => run('return window.copied === "~/Public/AION/Studio/my tale.mp4"'), 'the path')
   await pick('my tale', 'Clear resources')
   await until(() => run('return document.querySelector(".modal #ok")?.textContent === "Clear"'), 'the question')
   assert.ok(fs.existsSync(path.join(WORKS_DIR, 'my tale.m4a')), 'it asks first')
@@ -110,7 +112,7 @@ test('the right click menu works on a card', { skip, timeout: 60000 }, async () 
   assert.ok(fs.existsSync(film))
   await pick('my tale', 'Play')
   await until(() => run('return document.querySelector(".work-player video")?.duration > 0'), 'the player')
-  const show = body => fetch(`${hub.url}/api/fs/show`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify({ project: '~/Movies/AION', ...body }) }).then(({ status }) => status)
+  const show = body => fetch(`${hub.url}/api/fs/show`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify({ project: '~/Public/AION/Studio', ...body }) }).then(({ status }) => status)
   assert.equal(await show({ path: '../../called.txt', how: 'reveal' }), 400)
   assert.equal(await show({ path: 'none.mp4', how: 'open' }), 404)
   assert.equal(await show({ path: 'my tale.mp4', how: 'run' }), 400)

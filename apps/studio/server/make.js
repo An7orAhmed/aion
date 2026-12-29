@@ -8,7 +8,7 @@ import { exists, expand, isSecret, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { wordAt } from './captions.js'
 import { sceneHtml } from './scene.js'
-import { PARTS_DIR, rememberParts } from './clean.js'
+import { partsDir, rememberParts } from './clean.js'
 import { flatPage, worldPage } from './world.js'
 
 const KEEP_PARTS_MS = 7 * 24 * 3600 * 1000
@@ -91,7 +91,7 @@ async function planScenes({ scenes, plan, palette, font, beat, seed = 1, look, c
     const clip = scene.clip && await fsp.stat(scene.clip).catch(() => null)
     if (scene.clip && !clip?.isFile()) throw new Error(`No file ${tilde(scene.clip)}`)
     const key = crypto.createHash('sha256').update(JSON.stringify([html, frames, width, height, lines, scene.clip, clip?.size, clip?.mtimeMs])).digest('hex').slice(0, 32)
-    return { number: i + 1, isWorld: Boolean(world || flat), words, from, html, frames, lines, clip: scene.clip, part: path.join(PARTS_DIR, `${key}.mp4`) }
+    return { number: i + 1, isWorld: Boolean(world || flat), words, from, html, frames, lines, clip: scene.clip, part: path.join(partsDir(), `${key}.mp4`) }
   }))
 }
 
@@ -229,9 +229,9 @@ export async function drawWorld({ world, seconds, times, out, size }, { dir, ffm
   const input = await worldPage(world, { seconds, pictureOf: dataOf })
   const html = sceneHtml({ scene: {}, look: 'dark', width, height, world: input, seconds, cues: [], captions: false })
   if (!times) {
-    await fsp.mkdir(PARTS_DIR, { recursive: true })
+    await fsp.mkdir(partsDir(), { recursive: true })
     const key = crypto.createHash('sha256').update(JSON.stringify([html, width, height])).digest('hex').slice(0, 32)
-    const scene = { number: 1, isWorld: true, html, frames: Math.round(seconds * FPS), lines: [], part: path.join(PARTS_DIR, `${key}.mp4`) }
+    const scene = { number: 1, isWorld: true, html, frames: Math.round(seconds * FPS), lines: [], part: path.join(partsDir(), `${key}.mp4`) }
     await drawAll([scene], { dir, width, height, ffmpeg, bin: await which('ffmpeg'), onFrame: () => {} })
     await fsp.copyFile(scene.part, out)
     return { seconds }
@@ -315,8 +315,8 @@ export async function sheetFilm(film, { dir, ffmpeg, out }) {
 }
 
 async function dropOldParts() {
-  for (const name of await fsp.readdir(PARTS_DIR)) {
-    const file = path.join(PARTS_DIR, name)
+  for (const name of await fsp.readdir(partsDir())) {
+    const file = path.join(partsDir(), name)
     const stat = await fsp.stat(file)
     if (Date.now() - stat.mtimeMs > KEEP_PARTS_MS) await fsp.rm(file, { force: true })
   }
@@ -348,7 +348,7 @@ async function prepare({ voice, plan: ready, palette, font, beat, seed, scenes: 
   const plan = ready || await readTimes(voice)
   const wanted = plan.lines.at(-1).scene + 1
   if (scenes.length !== wanted) throw new Error(`The voice has ${wanted} scenes, "scenes" has ${scenes.length}. Put [scene] into the voice script where the picture changes`)
-  await fsp.mkdir(PARTS_DIR, { recursive: true })
+  await fsp.mkdir(partsDir(), { recursive: true })
   const planned = await planScenes({ scenes, plan, palette, font, beat, seed, look, captions, words: captions && words, width, height })
   return { scenes, plan, planned, heard, width, height }
 }

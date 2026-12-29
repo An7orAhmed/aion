@@ -1,10 +1,10 @@
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { LIBRARY_DIR } from '../../../core/data.js'
 import { HOME, exists, isSecret, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { ENV_PATH, IS_MAC, killTree, which } from '../../../core/platform.js'
 
 const exec = promisify(execFile)
@@ -112,7 +112,7 @@ async function run({ kit, code, folder, out, seconds }) {
   const home = await fsp.realpath(HOME)
   if (source && (isSecret(source) || `${home}/`.startsWith(`${source}/`) || path.relative(home, source).startsWith('.'))) throw new Error('Give one project folder, not a whole home or a hidden folder')
   const limit = Math.min(Math.max(1, seconds), MAX_SECONDS)
-  const work = await fsp.realpath(await fsp.mkdtemp(path.join(os.tmpdir(), 'science-')))
+  const work = await fsp.realpath(await tempDir('science'))
   try {
     const kitDir = await fsp.realpath(path.join(KITS_DIR, kit))
     const python = path.dirname(path.dirname(await fsp.realpath(pythonOf(kit))))

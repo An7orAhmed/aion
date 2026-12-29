@@ -6,16 +6,17 @@ import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 const { newPlace } = await import('../apps/studio/server/library.js')
-const { WORKS_DIR } = await import('../core/data.js')
+const { placeOf } = await import('../core/output.js')
+const WORKS_DIR = placeOf('studio')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
 
 test('new work gets a readable free name in the library', async () => {
-  assert.equal(WORKS_DIR, inHome('Movies/AION'))
-  assert.equal(await newPlace('We did it! Now, what is next for all of us?', 'm4a'), path.join(WORKS_DIR, 'we-did-it-now-what-is.m4a'))
+  assert.equal(WORKS_DIR, inHome('Public/AION/Studio'))
+  assert.equal(await newPlace('We did it! Now, what is next for all of us?', 'm4a'), path.join(WORKS_DIR, 'we-did-it-now-what-is', 'we-did-it-now-what-is.m4a'))
   assert.equal(path.basename(await newPlace('আমার সোনার বাংলা', 'm4a')), 'আমার-সোনার-বাংলা.m4a')
-  assert.equal(path.dirname(await newPlace('../../etc/passwd', 'm4a')), WORKS_DIR)
+  assert.equal(path.dirname(path.dirname(await newPlace('../../etc/passwd', 'm4a'))), WORKS_DIR)
   fs.mkdirSync(WORKS_DIR, { recursive: true })
   fs.writeFileSync(path.join(WORKS_DIR, 'tale.json'), '{}')
   assert.equal(path.basename(await newPlace('Tale', 'm4a')), 'tale-2.m4a')
@@ -31,11 +32,11 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   const { run, go } = browser
   await go(`${hub.url}/#/studio`)
   await until(() => run('return Boolean(document.querySelector("#nav-studio.on") && document.querySelector("#main .empty"))'), 'the empty page')
-  fs.mkdirSync(path.join(WORKS_DIR, 'music'), { recursive: true })
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:duration=3', '-f', 'lavfi', '-i', 'sine=duration=3', '-pix_fmt', 'yuv420p', path.join(WORKS_DIR, 'my-tale.mp4')])
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=3', path.join(WORKS_DIR, 'my-tale.m4a')])
+  for (const name of ['music', 'my-tale']) fs.mkdirSync(path.join(WORKS_DIR, name), { recursive: true })
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:duration=3', '-f', 'lavfi', '-i', 'sine=duration=3', '-pix_fmt', 'yuv420p', path.join(WORKS_DIR, 'my-tale/my-tale.mp4')])
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=3', path.join(WORKS_DIR, 'my-tale/my-tale.m4a')])
   execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=2', path.join(WORKS_DIR, 'only voice #1.m4a')])
-  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale.json'), JSON.stringify({ seconds: 3, lines: [{ text: 'Hello <b>there</b>', start: 0, end: 1 }, { text: 'Second line', start: 2, end: 3 }] }))
+  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale/my-tale.json'), JSON.stringify({ seconds: 3, lines: [{ text: 'Hello <b>there</b>', start: 0, end: 1 }, { text: 'Second line', start: 2, end: 3 }] }))
   await run('document.querySelector("[data-act=refresh]").click()')
   const names = () => run('return [...document.querySelectorAll(".work")].map(el => el.dataset.name).sort()')
   await until(async () => (await names()).length === 2, 'two works')
@@ -74,13 +75,13 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   await until(() => run('return Boolean(document.querySelector(".pop-menu .danger"))'), 'the menu')
   await run('window.playing = document.querySelector(".work-player audio"); document.querySelector(".pop-menu .danger").click()')
   await until(() => run('return Boolean(document.querySelector(".modal #ok"))'), 'the question')
-  assert.ok(fs.existsSync(path.join(WORKS_DIR, 'my-tale.mp4')), 'it asks first')
+  assert.ok(fs.existsSync(path.join(WORKS_DIR, 'my-tale/my-tale.mp4')), 'it asks first')
   await run('document.querySelector(".modal #ok").click()')
   await until(async () => (await names()).length === 0, 'the deletion')
   assert.equal(await run('return window.playing.isConnected'), true, 'the open one plays on')
   assert.deepEqual(fs.readdirSync(WORKS_DIR).sort(), ['music', 'only voice #1.m4a'])
   const [trashed] = await (await fetch(`${hub.url}/api/trash`)).json()
-  assert.equal(trashed.items.length, 3)
+  assert.equal(trashed.items.length, 1)
   assert.equal((await fetch(`${hub.url}/api/media/list?project=${encodeURIComponent('~/Movies')}`)).status, 404)
 })
 

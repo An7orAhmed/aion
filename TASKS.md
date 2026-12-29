@@ -699,3 +699,4 @@
 - [x] Studio page like YouTube: thumbnail grid with length, search, filter and silent preview, watch page with more videos and a script to jump in, `tests/studio-page.test.js`
 - [x] Every finished video gets a title, description and tags in the chat and as `<name>.txt`, `apps/studio/agents/abilities.md`
 - [x] Home brings its side dock back after another page: project tab, My PC, chat and file, `tests/home-dock.test.js`
+- [x] One output folder `~/Public/AION` for videos, voices, notes, presenter and temp, changed in Settings, one folder per video, old files move at start, `tests/output.test.js`

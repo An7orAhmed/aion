@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { expand, httpError, isSecret } from '../../../core/files.js'
+import { currentPlace } from '../../../core/output.js'
 import { PORT } from '../../../core/http.js'
 
 const MAX_BYTES = 20 * 1024 * 1024
@@ -23,7 +24,7 @@ export const PAGE_HEADERS = {
 }
 
 async function load(file) {
-  const real = await fsp.realpath(expand(file)).catch(() => null)
+  const real = await fsp.realpath(currentPlace(path.resolve(expand(file)))).catch(() => null)
   const stat = real && await fsp.stat(real)
   if (!stat?.isFile()) throw httpError(404, `No file ${file}`)
   if (isSecret(real)) throw httpError(403, 'Protected file')
@@ -40,7 +41,7 @@ async function addressOf(file) {
 export async function mediaAt(file) {
   const type = typeOf(file)
   if (!type || !/^(image|audio|video)\//.test(type)) throw httpError(400, `"media" is a video, sound or picture, not ${file}`)
-  const real = await fsp.realpath(expand(file)).catch(() => null)
+  const real = await fsp.realpath(currentPlace(path.resolve(expand(file)))).catch(() => null)
   const stat = real && await fsp.stat(real)
   if (!stat?.isFile()) throw httpError(404, `No file ${file}`)
   if (isSecret(real)) throw httpError(403, 'Protected file')

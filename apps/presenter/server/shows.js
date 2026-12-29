@@ -23,11 +23,11 @@ export function createShows({ dir, tell, isWatched, tellChat, seenMs = SEEN_MS }
   const shows = new Map()
   const waiting = new Set()
   let ready
-  const fileOf = id => path.join(dir, `${id}.json`)
+  const fileOf = id => path.join(dir(), `${id}.json`)
   const live = show => Object.assign(show, { replies: [], errors: [], isSeen: Boolean(show.isSeen), readers: 0 })
   const load = () => ready ??= (async () => {
-    const names = (await fsp.readdir(dir).catch(() => [])).filter(name => name.endsWith('.json'))
-    const list = await Promise.all(names.map(name => fsp.readFile(path.join(dir, name), 'utf8').then(JSON.parse).catch(() => null)))
+    const names = (await fsp.readdir(dir()).catch(() => [])).filter(name => name.endsWith('.json'))
+    const list = await Promise.all(names.map(name => fsp.readFile(path.join(dir(), name), 'utf8').then(JSON.parse).catch(() => null)))
     list.filter(Boolean).sort((a, b) => a.at - b.at).forEach(show => shows.set(show.id, live(show)))
   })()
   const save = ({ replies, errors, readers, ...show }) => atomicWrite(fileOf(show.id), JSON.stringify(show))

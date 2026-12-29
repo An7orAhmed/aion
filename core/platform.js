@@ -108,7 +108,7 @@ export async function which(bin) {
   return null
 }
 
-const PICK_TITLES = { project: 'Choose a project folder', export: 'Choose where to save' }
+const PICK_TITLES = { project: 'Choose a project folder', export: 'Choose where to save', output: 'Choose where AION keeps its files' }
 const SAVE_TITLE = 'Save as'
 const MAC_CANCELLED = '(-128)'
 const macScript = (names, choose) => [`on run {${names}}`, 'set startAt to POSIX file startFolder as alias', 'tell application "System Events"', 'activate', `set picked to ${choose} default location startAt`, 'end tell', 'POSIX path of picked', 'end run'].flatMap(line => ['-e', line])

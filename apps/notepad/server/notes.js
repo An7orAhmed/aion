@@ -1,20 +1,21 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { DATA_DIR, atomicWrite, backup, httpError } from '../../../core/files.js'
+import { atomicWrite, backup, httpError } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { moveToTrash } from '../../../core/trash.js'
 
-const NOTES_DIR = path.join(DATA_DIR, 'notes')
+const notesDir = () => placeOf('notes')
 const NOTE_NAME = /^[^./\\\0][^/\\\0]*\.(md|markdown|txt)$/i
 const MAX_SIZE = 2 * 1024 * 1024
 const EXCERPT_LENGTH = 90
 const BACKUP_EVERY_MS = 10 * 60 * 1000
 const lastBackup = new Map()
 
-export const ensureNotesDir = () => fsp.mkdir(NOTES_DIR, { recursive: true })
+export const ensureNotesDir = () => fsp.mkdir(notesDir(), { recursive: true })
 
 function fileOf(id) {
   if (!NOTE_NAME.test(id)) throw httpError(400, 'Bad note name')
-  return path.join(NOTES_DIR, id)
+  return path.join(notesDir(), id)
 }
 
 const statNote = async file => {
@@ -31,9 +32,9 @@ function summary(id, content, mtime) {
 
 export async function listNotes(query) {
   const wanted = String(query || '').trim().toLowerCase()
-  const names = (await fsp.readdir(NOTES_DIR).catch(() => [])).filter(name => NOTE_NAME.test(name))
+  const names = (await fsp.readdir(notesDir()).catch(() => [])).filter(name => NOTE_NAME.test(name))
   const notes = await Promise.all(names.map(async name => {
-    const file = path.join(NOTES_DIR, name)
+    const file = path.join(notesDir(), name)
     const stat = await statNote(file)
     if (!stat || stat.size > MAX_SIZE) return null
     const content = await fsp.readFile(file, 'utf8').catch(() => null)

@@ -47,7 +47,7 @@ function open(id, entry) {
   return host
 }
 
-export function callHost(id, entry, name, input, { timeout = CALL_MS, context = {} } = {}) {
+export function callHost(id, entry, name, input, { timeout = CALL_MS, context = {}, isWork = false } = {}) {
   const host = hosts.get(id) || open(id, entry)
   clearTimeout(host.idle)
   return new Promise((resolve, reject) => {
@@ -56,7 +56,7 @@ export function callHost(id, entry, name, input, { timeout = CALL_MS, context = 
       host.child.kill('SIGKILL')
       close(id, host, `${name} took longer than ${Math.round(timeout / 1000)} s`)
     }, timeout)
-    host.calls.set(call, { resolve, reject, timer })
+    host.calls.set(call, { resolve, reject, timer, isWork })
     host.child.send({ call, name, input, context }, error => error && close(id, host, error.message))
   })
 }
@@ -68,4 +68,5 @@ export function stopHost(id) {
   host.child.kill()
 }
 
+export const isHostBusy = () => [...hosts.values()].some(({ calls }) => [...calls.values()].some(({ isWork }) => isWork))
 export const stopAllHosts = () => [...hosts.keys()].forEach(stopHost)

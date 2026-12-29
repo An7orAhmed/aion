@@ -2,11 +2,11 @@ import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DATA_DIR } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { PORT, hub } from './hub.js'
 
 const PAGE = fileURLToPath(new URL('./board.html', import.meta.url))
-const PICTURES = path.join(DATA_DIR, 'cache', 'board')
+const picturesDir = () => placeOf('board')
 const GAP_MS = 700
 const SAME_WORK_MS = 6 * 3600 * 1000
 const PAUSE_MS = 2 * 60 * 1000
@@ -20,8 +20,8 @@ const idOf = name => `studio-${crypto.createHash('sha1').update(name.normalize('
 export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 
 async function dropOldPictures() {
-  for (const name of await fsp.readdir(PICTURES).catch(() => [])) {
-    const file = path.join(PICTURES, name)
+  for (const name of await fsp.readdir(picturesDir()).catch(() => [])) {
+    const file = path.join(picturesDir(), name)
     const stat = await fsp.stat(file).catch(() => null)
     if (stat && Date.now() - stat.mtimeMs > KEEP_MS) await fsp.rm(file, { force: true })
   }
@@ -85,8 +85,8 @@ function createBoard(name) {
     },
     flush: push,
     async picture(key, bytes) {
-      await fsp.mkdir(PICTURES, { recursive: true })
-      const file = path.join(PICTURES, `${id}-${key}.jpg`)
+      await fsp.mkdir(picturesDir(), { recursive: true })
+      const file = path.join(picturesDir(), `${id}-${key}.jpg`)
       await fsp.writeFile(`${file}.part`, bytes)
       await fsp.rename(`${file}.part`, file)
       this.tell({}, { [key]: file })
@@ -120,7 +120,7 @@ export function boardOf(name, { run, opens = true } = {}) {
 
 export async function boardPictures(name) {
   const own = `${idOf(name)}-`
-  return (await fsp.readdir(PICTURES).catch(() => [])).filter(file => file.startsWith(own)).map(file => path.join(PICTURES, file))
+  return (await fsp.readdir(picturesDir()).catch(() => [])).filter(file => file.startsWith(own)).map(file => path.join(picturesDir(), file))
 }
 
 export async function forgetBoard(name) {

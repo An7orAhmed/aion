@@ -1,4 +1,9 @@
 {
+  "works": {
+    "kind": "sense",
+    "does": "videos and voices made so far, newest first, each with its own folder and files",
+    "words": "library list videos made"
+  },
   "voices": {
     "kind": "sense",
     "does": "every voice for a script: the own voices of the user and the AI voices, their language, man or woman, and if they are ready",
@@ -78,7 +83,7 @@
       },
       "out": {
         "type": "path",
-        "does": "New .m4a, .mp3 or .wav file, the times go to the same name with .json. Left out: named by its first words in ~/Movies/AION, shown on the Studio page"
+        "does": "New .m4a, .mp3 or .wav file, the times go to the same name with .json. Left out: named by its first words in {{studio}}/<name>, shown on the Studio page"
       },
       "take": {
         "type": "number",
@@ -88,7 +93,7 @@
     },
     "example": {
       "script": "[excited] We did it! [pause 0.8] [scared] Wait, what was that?",
-      "out": "~/Movies/AION/story.m4a"
+      "out": "{{studio}}/story/story.m4a"
     },
     "words": "emotion emotional feeling happy sad angry fear voice over voiceover narration tts bangla bengali human natural story speech",
     "seconds": 285
@@ -123,7 +128,7 @@
       },
       "out": {
         "type": "path",
-        "does": "New .mp4 in ~/Movies/AION. Its name also picks the melody",
+        "does": "New .mp4 in {{studio}}/<name>. Its name also picks the melody",
         "need": true
       },
       "size": {
@@ -164,7 +169,7 @@
           }
         ]
       },
-      "out": "~/Movies/AION/hello.mp4",
+      "out": "{{studio}}/hello/hello.mp4",
       "draft": true
     },
     "words": "create make reel short video film trailer advert product motion graphics vfx cgi 3d 2d music beat compose animation",
@@ -227,7 +232,7 @@
           "orbit"
         ]
       },
-      "out": "~/Movies/AION/drafts/house.jpg"
+      "out": "{{drafts}}/house.jpg"
     },
     "words": "3d render model product scene animation shadow light camera picture reel test check",
     "seconds": 285
@@ -322,7 +327,7 @@
       }
     },
     "example": {
-      "voice": "~/Movies/AION/story.m4a",
+      "voice": "{{studio}}/story/story.m4a",
       "scenes": [
         {
           "title": "Meet AION"
@@ -355,7 +360,7 @@
       },
       "out": {
         "type": "path",
-        "does": "New .mp4 file. Left out: named like the voice in ~/Movies/AION, shown on the Studio page"
+        "does": "New .mp4 file. Left out: named like the voice in {{studio}}/<name>, shown on the Studio page"
       },
       "size": {
         "type": "choice",
@@ -394,7 +399,7 @@
       }
     },
     "example": {
-      "voice": "~/Movies/AION/story.m4a",
+      "voice": "{{studio}}/story/story.m4a",
       "scenes": [
         {
           "title": "Meet AION"
@@ -407,7 +412,7 @@
           ]
         }
       ],
-      "out": "~/Movies/AION/story.mp4"
+      "out": "{{studio}}/story/story.mp4"
     },
     "words": "create generate make video film explainer reel short voice over voiceover narration sync animation slides captions",
     "seconds": 285
@@ -418,7 +423,7 @@
     "input": {
       "name": {
         "type": "text",
-        "does": "File name of the video in ~/Movies/AION without its ending",
+        "does": "File name of the video in {{studio}}/<name> without its ending",
         "need": true
       },
       "look": {

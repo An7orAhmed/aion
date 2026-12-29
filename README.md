@@ -89,7 +89,7 @@ node server.js               # then open http://localhost:9999
 
 Linux and Windows are partly supported this way, without screenshots, PDF and video.
 
-Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings.
+Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings. Videos, voices, notes, presenter pages and temp files are in `~/Public/AION`, Settings, General changes the place.
 
 ## Structure
 

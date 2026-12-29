@@ -20,7 +20,7 @@
       "mb": { "type": "number", "does": "Largest file size in MB, mp4 and mov only" },
       "mute": { "type": "yes", "does": "Leave the sound out", "default": false }
     },
-    "example": { "file": "~/Movies/demo.mp4", "out": "~/Movies/demo-small.mp4", "mb": 10 },
+    "example": { "file": "~/Movies/demo.mp4", "out": "{{files}}/demo-small.mp4", "mb": 10 },
     "words": "video audio compress trim cut convert gif mp3 mp4 sound extract shrink",
     "seconds": 285
   },
@@ -34,7 +34,7 @@
       "count": { "type": "number", "does": "Pictures on the sheet, up to 36", "default": 9 },
       "width": { "type": "number", "does": "Width of each picture", "default": 480 }
     },
-    "example": { "file": "~/Movies/demo.mp4", "out": "~/Movies/demo.png" },
+    "example": { "file": "~/Movies/demo.mp4", "out": "{{files}}/demo.png" },
     "words": "video frame thumbnail screenshot watch look contact sheet",
     "seconds": 285
   }

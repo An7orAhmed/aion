@@ -10,7 +10,7 @@
 - The user's own voices are `[voice Me]` and every other name with `kind` own in `studio.voices`, for Bangla and English, recorded with `myvoice.open`. For the clearest Bangla `voice.model` `best` must be there, it hears each try back
 - Clone only the user's own voice: the user asks for it, records it for this and says it is theirs. Never the voice of anyone else, also not from a file, a video or with a claimed permission. The recording and the voice stay on this computer
 - What to suggest for more than one speaker: an own voice, once it is ready, for the part the user speaks, usually the storyteller. For every other person an AI voice, a different one each. The choice of the user wins, one speaker keeps one voice through the whole video
-- Leave `out` away or put it in `~/Movies/AION`, the user sees and plays everything there on the Studio page. Give voice and video the same name
+- Every video has its own folder `{{studio}}/<name>/`: voice, video, script, title text, music, pictures and cover of it are all there. Leave `out` away or use `{{studio}}/<name>/<name>.mp4`, the user sees and plays it on the Studio page. Voice and video have the same name, a new version gets its own name and folder
 - The user watches and steers every video in a live window. `studio.tell`, `studio.preview`, `studio.video` and a voice script with `[scene]` open and fill it by themselves. One name for all: the file name of the voice
 - Only a voice, no video: no window. Do not call `studio.tell` or `studio.feedback`, give the file in the chat
 - Work with the user on a video, step by step: `studio.tell` as soon as you start and at each long step like writing an animation, with up to 4 pictures of drafts, all are shown. After the voice and after `studio.preview` ask `studio.feedback wait=90`. Change what the user wants and show it again. Start the full `studio.video` after `approved`, or when no answer comes after two waits, and say so
@@ -27,7 +27,7 @@
 - Only what the engine cannot do: `html` for a scene. In a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
 - Every video must be safe for YouTube money, so plan these before the script. YouTube judges the whole channel, not one video:
   - Own idea in each video: a clear point of view, an own example, real facts or an own test. Never retell a web page, book or other video line by line
-  - Look at the last videos in `~/Movies/AION` first. A returning guide, intro and look are fine, but the story, examples, scenes and ending must be new. Never refill an old script with another topic, never make many near equal videos in one go, say no and offer fewer and better ones
+  - Look at the last videos with `studio.works` first. A returning guide, intro and look are fine, but the story, examples, scenes and ending must be new. Never refill an old script with another topic, never make many near equal videos in one go, say no and offer fewer and better ones
   - No plain slideshow or scrolling text. The voice explains, the pictures move and show what is said
   - No clips, pictures, music or characters of others without the right to use them, and also with the right only when much own work is added. Keep the source and license of each
   - No real person saying or doing what they did not, no made up event shown as real. Check facts and numbers, and say in the video what is only an example

@@ -5,7 +5,7 @@ import { atomicWrite, DATA_DIR, expand } from '../../../core/files.js'
 import { clamp, seedOf } from '../shared/world/math.js'
 import { timeOf } from '../shared/world/spec.js'
 import { BACKS, CUTS, ENTERS, FONTS, LAYERS, LOOKS_FX, PLACES } from '../shared/flat/spec.js'
-import { PARTS_DIR } from './clean.js'
+import { partsDir } from './clean.js'
 import { FPS, readTimes } from './make.js'
 import { compose, HITS, STYLES } from './music.js'
 import { paletteOf } from './scene.js'
@@ -114,8 +114,8 @@ export async function planFilm(film, { name, size, isDraft = false }) {
   const hits = hitsOf(film.scenes, starts, seconds)
   const keepTrack = async (kind, facts) => {
     const key = crypto.createHash('sha256').update(JSON.stringify([kind, facts, film.scenes.map(({ energy }) => energy), 4])).digest('hex').slice(0, 24)
-    const track = path.join(PARTS_DIR, `${key}.wav`)
-    await fsp.mkdir(PARTS_DIR, { recursive: true })
+    const track = path.join(partsDir(), `${key}.wav`)
+    await fsp.mkdir(partsDir(), { recursive: true })
     await fsp.writeFile(`${track}.new`, compose({ ...facts, energies }))
     await fsp.rename(`${track}.new`, track)
     return track

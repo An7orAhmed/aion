@@ -10,7 +10,7 @@
     "does": "title and needed sound credits for a video file",
     "api": "GET /api/youtube/draft",
     "input": { "file": { "type": "path", "does": "The video", "need": true } },
-    "example": { "file": "~/Movies/AION/my-tale.mp4" },
+    "example": { "file": "{{studio}}/my-tale/my-tale.mp4" },
     "words": "youtube title credit description"
   },
   "upload": {
@@ -29,7 +29,7 @@
       "ai": { "type": "yes", "does": "Yes when it shows realistic people, places or events that are made or changed by AI, or when AI music is the main thing", "default": false },
       "picture": { "type": "path", "does": "Thumbnail, png or jpg up to 2 MB" }
     },
-    "example": { "file": "~/Movies/AION/my-tale.mp4", "title": "My tale", "description": "A short story", "tags": ["story", "bangla"], "kids": "no" },
+    "example": { "file": "{{studio}}/my-tale/my-tale.mp4", "title": "My tale", "description": "A short story", "tags": ["story", "bangla"], "kids": "no" },
     "words": "youtube publish post video channel share"
   },
   "uploads": {

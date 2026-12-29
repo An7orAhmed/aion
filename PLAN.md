@@ -37,7 +37,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 |---|---|
 | `~/.aion/knowledge/` | Facts the AI learned, one file per topic |
 | `~/.aion/lessons/` | Short lessons, one file per app |
-| `~/.aion/notes/` | Notepad notes, one Markdown file each |
+| `~/Public/AION/` | Output folder, changed in Settings, General: `Studio/<name>/` one folder per video, `Files/<name>/`, `Notes`, `Presenter`, `Drafts`, `Cache`, `Temp` |
 | `~/.aion/agents/<app>/<name>.md` | Own instructions, added after the shipped `apps/<app>/agents/<name>.md` |
 | `~/.aion/libraries/symbols` `footprints` `models` | Own SCH, PCB and 3D parts |
 | `~/.aion/libraries/kicad` | KiCad libraries |
@@ -55,7 +55,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/studio/server/board.js` `board.html` | Live window of a video in Presenter, by voice file name. Studio runs in its own process and talks to Presenter over HTTP with `AION_HOST_PORT`. No window never stops a video. Only video work opens it: a voice without `[scene]` and a failed call do not. `drop` in `send` takes old media away, `notes` in the data keeps what the user wrote and if it was read. `AION_RUN` in the agent's environment says which chat gets the notes |
 | `apps/myvoice/` | The user's own voice. `shared/lines.js` is the script with tones, `ui/recorder.js` takes raw sound from the microphone, `server/judge.js` checks a take, `server/store.js` keeps the voice Me in `~/.aion/myvoice` and every other profile in `more/<id>`, names in `voices.json` (only for the user, `isSecret` hides it from every tool). The window is a Presenter show with `view`, own AION code instead of a sandboxed page, which can never use the microphone |
 | `apps/studio/engine/me.py` | Speaks `[voice Me]` with ZONOS3-Mini. The voice is half the recorded tone, half the neutral lines. whisper reads each try back (`best` or `small` for Bangla), without it only the likeness counts |
-| `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
+| `apps/studio/ui/` | Studio page: plays the works of `/api/media/works` through the media routes of Files. One folder in `Studio` = one work, the file named like the folder is the main one |
 | `apps/studio/shared/world/` | 3D engine in own WebGL2: `spec.js` (JSON language, checks, guide), `kit.js` (person, robot, city...), `looks.js` (materials, lights), `camera.js`, `timeline.js`, `effects.js`, `render.js` (many jittered passes per frame give soft shadows, area lights, blur and clean edges), `stage.js` joins them. Runs in the page and in Node |
 | `apps/studio/shared/flat/` | 2D layers, cuts and picture effects as pure functions of time |
 | `apps/studio/server/film.js` `music.js` `world.js` | `studio.film`: one JSON to a full video. Music and hits made in code per film name, sound brought to -14 LUFS, risks for YouTube as `notes`. `world.js` bundles the engine into the page. Models and AION designs come through `models.js` `designs.js` |
@@ -76,6 +76,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/system/ui/backups.js` | Backups and Trash tabs: card grid, search, pages |
 | `apps/system/ui/settingspage.js` | Settings: General, Appearance, AI, Runs (with cache engine), Notifications (with toasts) |
 | `core/trash.js` | Restorable trash in `~/.aion/trash` with a manifest per entry |
+| `core/output.js` | Output folder: `placeOf(name)`, `tempDir`, `currentPlace` turns an old path into the one of now, `prepareOutput` brings old files over at start, `moveOutput` moves all or nothing. Never keep a path from it in a constant, it can change |
 | `core/settings.js` | Budgets and live window in `~/.aion/settings.json` |
 | `apps/projects/server/layouts.js` | Named Home canvas layouts in `~/.aion/layouts.json` |
 | `apps/firmware/server/embedded.js` | Embedded tool lookup, firmware build and flash commands, serial ports |

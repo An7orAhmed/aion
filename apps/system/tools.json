@@ -46,6 +46,28 @@
     },
     "words": "undo undelete"
   },
+  "output": {
+    "kind": "sense",
+    "does": "folder where AION keeps videos, voices, notes, presenter data and temp files",
+    "api": "GET /api/output",
+    "words": "storage location save place"
+  },
+  "output-move": {
+    "kind": "act",
+    "does": "moves the AION output folder with all its files to another place",
+    "api": "POST /api/output",
+    "input": {
+      "dir": {
+        "type": "text",
+        "does": "Folder that gets the AION folder. Left out: back to ~/Public"
+      }
+    },
+    "example": {
+      "dir": "~/Documents"
+    },
+    "words": "storage location change save place",
+    "ask": true
+  },
   "studio": {
     "kind": "sense",
     "does": "is the Studio (voices with emotion, video maker) on, and is every part healthy",

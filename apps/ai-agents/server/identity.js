@@ -3,6 +3,7 @@ import { readActiveManifests } from '../../../core/apps.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR, ROOT_DIR } from '../../../core/data.js'
 import { tilde } from '../../../core/files.js'
 import { PORT } from '../../../core/http.js'
+import { outputState } from '../../../core/output.js'
 import { allTools } from '../../../core/tools.js'
 import { fill, findInstructions, instructions } from '../../../core/instructions.js'
 
@@ -29,7 +30,7 @@ export async function runPersona() {
     instructions('ai-agents', 'projects'),
     `Built in apps. API paths are on http://localhost:{{port}}, every call except GET needs the header \`x-aion: 1\` and a JSON body:\n${(await builtInApps()).map(app => appGuide(app, tools)).join('\n')}`
   ].join('\n\n')
-  return fill(text, { knowledge: tilde(KNOWLEDGE_DIR), lessons: tilde(LESSONS_DIR), root: ROOT_DIR, port: PORT })
+  return fill(text, { ...outputState().folders, knowledge: tilde(KNOWLEDGE_DIR), lessons: tilde(LESSONS_DIR), root: ROOT_DIR, port: PORT })
 }
 
 export const personaKey = text => crypto.createHash('sha1').update(text).digest('hex').slice(0, 12)

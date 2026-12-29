@@ -1,6 +1,6 @@
 import { api } from '../../shell/ui/core.js'
 
-export const LIBRARY = '~/Movies/AION'
+export let LIBRARY = ''
 const THUMB_WIDTH = 480
 const place = file => `project=${encodeURIComponent(LIBRARY)}&path=${encodeURIComponent(file)}`
 
@@ -17,27 +17,15 @@ export function clock(seconds) {
 }
 
 export async function readWorks() {
-  const { items } = await api(`/api/media/list?project=${encodeURIComponent(LIBRARY)}&path=`).catch(error => {
-    if (/not found/i.test(error.message)) return { items: [] }
-    throw error
-  })
-  const byName = new Map()
-  for (const item of items.filter(({ dir }) => !dir)) {
-    const name = item.name.replace(/(\.[^.]+\.credit)?\.[^.]+$/, '')
-    const work = byName.get(name) || { name, files: [], at: 0 }
-    work.files.push(item.name)
-    if (item.kind === 'video' || item.kind === 'audio') {
-      work[item.kind] = item
-      work.at = Math.max(work.at, item.mtime)
-    }
-    byName.set(name, work)
-  }
-  return [...byName.values()].filter(mainOf).sort((a, b) => b.at - a.at)
+  const [{ folders }, { works }] = await Promise.all([api('/api/output'), api('/api/media/works')])
+  LIBRARY = folders.studio
+  return works
 }
 
-export async function readLines({ name, files }) {
-  if (!files.includes(`${name}.json`)) return []
-  const response = await fetch(rawUrl(`${name}.json`))
+export async function readLines(work) {
+  const plan = mainOf(work).name.replace(/\.[^.]+$/, '.json')
+  if (!work.files.includes(plan)) return []
+  const response = await fetch(rawUrl(plan))
   const { lines } = response.ok ? await response.json() : {}
   return Array.isArray(lines) ? lines.filter(({ text, start }) => typeof text === 'string' && Number.isFinite(start)) : []
 }

@@ -1,7 +1,6 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { Readable, Transform } from 'node:stream'
@@ -9,6 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { LIBRARY_DIR } from '../../../core/data.js'
 import { exists, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { IS_MAC, which } from '../../../core/platform.js'
 
 const run = promisify(execFile)
@@ -38,7 +38,7 @@ async function program(name, args) {
 const ffmpeg = args => program('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file', ...args])
 
 async function inTemp(work) {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'voice-'))
+  const dir = await tempDir('voice')
   try {
     return await work(dir)
   } finally {

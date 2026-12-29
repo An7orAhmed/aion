@@ -1,7 +1,6 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { DATA_DIR } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { broadcast, clientCount } from '../../../core/ws.js'
 import { reply } from '../../ai-agents/server/runs.js'
 import { PAGE_HEADERS } from './page.js'
@@ -9,7 +8,7 @@ import { createShows } from './shows.js'
 
 const BIG_PAGE = 30 * 1024 * 1024
 
-export const shows = createShows({ dir: path.join(DATA_DIR, 'presenter'), tell: message => broadcast({ type: 'presenter', ...message }), isWatched: () => clientCount() > 0, tellChat: reply })
+export const shows = createShows({ dir: () => placeOf('presenter'), tell: message => broadcast({ type: 'presenter', ...message }), isWatched: () => clientCount() > 0, tellChat: reply })
 
 async function sendPage({ res, query }) {
   const body = Buffer.from(await shows.page(query.get('id'), query.get('theme')))

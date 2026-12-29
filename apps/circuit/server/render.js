@@ -1,9 +1,9 @@
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { atomicWrite } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { PCB_DEFAULTS, PCB_PRESETS, SCH_DEFAULTS, boardArt, layoutBoard, layoutSheets, printForms, printLayers } from '../shared/print.js'
 import { boardFrame } from '../shared/board3d.js'
 import { renderPdf } from '../shared/pdf.js'
@@ -18,7 +18,7 @@ async function pdfOf(source, layout, options, name) {
 
 async function toPng(pdf) {
   if (process.platform !== 'darwin') throw new Error('PNG works on macOS only, use a .pdf name')
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'design-render-'))
+  const dir = await tempDir('design')
   try {
     const file = path.join(dir, 'page.pdf')
     await fsp.writeFile(file, pdf)

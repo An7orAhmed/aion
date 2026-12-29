@@ -3,11 +3,11 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
-import { DATA_DIR, atomicWrite, isSecret, tilde } from '../../../core/files.js'
+import { atomicWrite, isSecret, tilde } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { secretsIn } from '../../security/server/secrets.js'
 
 const run = promisify(execFile)
-const NOTES_DIR = path.join(DATA_DIR, 'notes')
 const SKIP = /^(\.|node_modules$|vendor$|build$|dist$|Pods$|managed_components$)/
 const MAX_BYTES = 1024 * 1024
 const MAX_FILES = 2000
@@ -49,7 +49,7 @@ function piecesOf(file, text) {
 async function search({ q, folder, limit }) {
   const wanted = [...new Set(wordsOf(q))]
   if (!wanted.length) throw new Error('"q" needs a word to find')
-  const files = (await Promise.all([NOTES_DIR, KNOWLEDGE_DIR, LESSONS_DIR, ...(folder ? [folder] : [])].map(dir => markdownIn(dir)))).flat()
+  const files = (await Promise.all([placeOf('notes'), KNOWLEDGE_DIR, LESSONS_DIR, ...(folder ? [folder] : [])].map(dir => markdownIn(dir)))).flat()
   const pieces = (await Promise.all([...new Set(files)].map(async file => (await fsp.stat(file)).size > MAX_BYTES ? [] : piecesOf(file, await fsp.readFile(file, 'utf8'))))).flat()
     .map(piece => ({ ...piece, words: wordsOf(piece.text), head: wordsOf(`${piece.title} ${path.basename(piece.file)}`) }))
   const hits = (list, word) => list.filter(item => item === word || word.length > 3 && item.startsWith(word)).length

@@ -3,6 +3,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { atomicWrite, expand, httpError, isSecret, readJson, tilde } from '../../../core/files.js'
+import { currentPlace } from '../../../core/output.js'
 import { creditsOf, readDetails } from './details.js'
 import { lost, sendFile, sendPicture } from './send.js'
 
@@ -59,6 +60,8 @@ export function createUploads({ file: store, auth, onChange = () => {}, pause = 
   }
 
   async function send(item, signal) {
+    item.file = currentPlace(item.file)
+    if (item.picture) item.picture.picture = currentPlace(item.picture.picture)
     const stat = await fsp.stat(item.file).catch(() => null)
     if (stat?.size !== item.size || stat.mtimeMs !== item.mtime) throw lost('The video changed or is gone, upload it again')
     const video = await sendFile({

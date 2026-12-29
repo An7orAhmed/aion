@@ -1,9 +1,9 @@
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { exists, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { which } from '../../../core/platform.js'
 
 const run = promisify(execFile)
@@ -67,7 +67,7 @@ const isNew = out => {
 async function intoNew(out, work) {
   isNew(out)
   await fsp.mkdir(path.dirname(out), { recursive: true })
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'video-'))
+  const dir = await tempDir('video')
   try {
     const ready = path.join(dir, `ready${path.extname(out).toLowerCase()}`)
     const result = await work(ready, dir)

@@ -1,19 +1,19 @@
 import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { exists, expand, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { which } from '../../../core/platform.js'
 import { recordings, SAMPLES_DIR, samplePrefix } from '../../myvoice/server/store.js'
 import { sameName } from '../../myvoice/shared/voices.js'
 import { linesOf, listVoices, perform, tones } from './acting.js'
 import { boardName, boardOf, boardPictures, forgetBoard, withNotes } from './board.js'
 import { cast } from './cast.js'
-import { cleanWork, DRAFTS_DIR, whileMaking } from './clean.js'
+import { cleanWork, draftsDir, whileMaking } from './clean.js'
 import { check, health, parts, progress, repair } from './health.js'
-import { newPlace } from './library.js'
+import { listWorks, newPlace } from './library.js'
 import { filmGuide, planFilm, rememberLook } from './film.js'
 import { keepThing, savedThings } from './library3d.js'
 import { drawWorld, makeFilm, previewFilm, sheetFilm } from './make.js'
@@ -45,7 +45,7 @@ function needNew(file) {
 }
 
 async function inTemp(work) {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'studio-'))
+  const dir = await tempDir('studio')
   try {
     return await work(dir)
   } finally {
@@ -170,9 +170,9 @@ async function film({ film: given, out, size, draft }, { run: chat } = {}) {
   const board = boardOf(name, { run: chat })
   return inTemp(async dir => {
     if (draft) {
-      const [ready, sheet] = [path.join(dir, 'ready.jpg'), path.join(DRAFTS_DIR, `${name}.jpg`)]
+      const [ready, sheet] = [path.join(dir, 'ready.jpg'), path.join(draftsDir(), `${name}.jpg`)]
       const made = await sheetFilm(planned.film, { dir, ffmpeg, out: ready })
-      await fsp.mkdir(DRAFTS_DIR, { recursive: true })
+      await fsp.mkdir(draftsDir(), { recursive: true })
       await fsp.copyFile(ready, sheet)
       board.tell({ step: 'plan', done: false, text: 'Draft of all scenes', percent: -1, looks: 1, at: 0 }, { look1: sheet })
       return withNotes(board, { sheet: tilde(sheet), ...made, ...extra })
@@ -208,4 +208,4 @@ async function draw3d({ world, seconds, times, size, out }) {
 const clean = ({ name, look }) => cleanWork(name, { look, pictures: () => boardPictures(name), forget: () => forgetBoard(name) })
 const busy = work => (input, context) => whileMaking([input.out, input.voice].filter(file => typeof file === 'string').map(boardName), () => work(input, context))
 
-export const tools = { guide, film: busy(film), draw3d, keep3d, voices, sample, cast, voice: busy(voice), preview: busy(preview), video: busy(video), clean, tell, feedback, tones, health, check, repair, parts, progress }
+export const tools = { works: listWorks, guide, film: busy(film), draw3d, keep3d, voices, sample, cast, voice: busy(voice), preview: busy(preview), video: busy(video), clean, tell, feedback, tones, health, check, repair, parts, progress }

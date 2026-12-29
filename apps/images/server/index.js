@@ -1,9 +1,9 @@
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { atomicWrite, backup, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { IS_MAC, which } from '../../../core/platform.js'
 
 const run = promisify(execFile)
@@ -38,7 +38,7 @@ async function change({ file, out, width, height, fit, rotate, quality }) {
   if (!(quality >= 1 && quality <= 100)) throw new Error('"quality" is 1 to 100')
   const before = await info({ file })
   const [wide, high] = rotate % 180 ? [before.height, before.width] : [before.width, before.height]
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'images-'))
+  const dir = await tempDir('images')
   try {
     const work = path.join(dir, 'work.png')
     await sips('-s', 'format', 'png', ...(rotate ? ['-r', String(rotate)] : []), file, '--out', work)

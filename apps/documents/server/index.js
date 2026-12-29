@@ -1,9 +1,9 @@
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { atomicWrite, backup, exists, expand, isSecret, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { withPage } from '../../../core/browser.js'
 import { which } from '../../../core/platform.js'
 import { makeSheet, readSheets, readSlides, readWord } from './office.js'
@@ -25,7 +25,7 @@ async function program(name) {
 }
 
 async function inTemp(work) {
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'documents-'))
+  const dir = await tempDir('documents')
   try {
     return await work(dir)
   } finally {

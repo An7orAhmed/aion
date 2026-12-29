@@ -5,11 +5,12 @@ import { readActiveManifests, readManifests } from './apps.js'
 import { DATA_DIR, atomicWrite, expand, httpError, isSecret, tilde } from './files.js'
 import { callHost } from './host.js'
 import { callRoute } from './http.js'
+import { fill } from './instructions.js'
+import { currentPlace, outputState, placeOf } from './output.js'
 import { broadcast } from './ws.js'
 
 const APPS = new URL('../apps/', import.meta.url)
 const LOG_FILE = path.join(DATA_DIR, 'logs', 'tools.jsonl')
-const OUT_DIR = path.join(DATA_DIR, 'tmp', 'tools')
 const LOG_MAX = 2 * 1024 * 1024
 const APPROVAL_MS = 30 * 60 * 1000
 const KEEP_MS = 10 * 60 * 1000
@@ -24,7 +25,8 @@ async function toolsOf(app) {
     if (error.code === 'ENOENT') return '{}'
     throw error
   })
-  return Object.entries(JSON.parse(text)).map(([name, spec]) => ({ input: {}, ...spec, id: `${app.id}.${name}`, name, app }))
+  const places = Object.fromEntries(Object.entries(outputState().folders).map(([name, dir]) => [name, JSON.stringify(dir).slice(1, -1)]))
+  return Object.entries(JSON.parse(fill(text, places))).map(([name, spec]) => ({ input: {}, ...spec, id: `${app.id}.${name}`, name, app }))
 }
 
 export const allTools = async () => (await Promise.all((await readActiveManifests()).map(toolsOf))).flat()
@@ -94,7 +96,7 @@ const READERS = {
     const full = expand(String(value))
     if (!path.isAbsolute(full)) throw new Error('must be a full path or start with ~')
     if (isSecret(full)) throw new Error('is a protected file')
-    return path.resolve(full)
+    return currentPlace(path.resolve(full))
   },
   project: value => tilde(READERS.path(value)),
   list: value => {
@@ -151,7 +153,7 @@ function trim(value, { take, keep, find }, input) {
 
 async function saveRaw({ data, type }, tool) {
   if (!Buffer.isBuffer(data)) return String(data)
-  const file = path.join(OUT_DIR, `${tool.id}-${Date.now()}.${type.split('/')[1].split(/[;+]/)[0]}`)
+  const file = path.join(placeOf('temp'), 'tools', `${tool.id}-${Date.now()}.${type.split('/')[1].split(/[;+]/)[0]}`)
   await atomicWrite(file, data)
   return { file }
 }
@@ -190,7 +192,7 @@ async function perform(tool, input, by, run) {
   const at = Date.now()
   const done = (ok, error) => log({ at, tool: tool.id, kind: tool.kind, by, ok, ms: Date.now() - at, input: safe(input), ...(error ? { error: clip(error) } : {}) }).catch(console.error)
   try {
-    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined, context: { run } }) : await runRoute(tool, input)
+    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined, context: { run }, isWork: tool.kind === 'act' }) : await runRoute(tool, input)
     done(true)
     return trim(raw, tool, input)
   } catch (error) {

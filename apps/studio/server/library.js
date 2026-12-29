@@ -1,17 +1,54 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { WORKS_DIR } from '../../../core/data.js'
+import { placeOf, workName } from '../../../core/output.js'
 
 const NAME_WORDS = 6
 const MAX_NAME = 60
+const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i
+const AUDIO = /\.(m4a|mp3|wav)$/i
 
 const nameOf = text => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || ['story']).slice(0, NAME_WORDS).join('-').slice(0, MAX_NAME)
 
+async function filesIn(dir, within = '') {
+  const entries = await fsp.readdir(path.join(dir, within), { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (!entries) return { files: [], folders: [] }
+  const files = await Promise.all(entries.filter(entry => entry.isFile() && !entry.name.startsWith('.')).map(async ({ name }) => {
+    const stat = await fsp.stat(path.join(dir, within, name)).catch(() => null)
+    return stat && { name: path.posix.join(within, name), size: stat.size, mtime: stat.mtimeMs }
+  }))
+  return { files: files.filter(Boolean), folders: entries.filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).map(({ name }) => name) }
+}
+
+function mainOf(files, type, name) {
+  const fitting = files.filter(file => type.test(file.name)).sort((a, b) => b.mtime - a.mtime)
+  return fitting.find(file => workName(file.name) === name) || fitting[0]
+}
+
+function workOf(name, files, folder) {
+  const [video, audio] = [mainOf(files, VIDEO, name), mainOf(files, AUDIO, name)]
+  return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), ...(video ? { video } : {}), ...(audio ? { audio } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
+}
+
+export async function listWorks() {
+  const studio = placeOf('studio')
+  const { files, folders } = await filesIn(studio)
+  const inFolders = await Promise.all(folders.map(async folder => workOf(folder, (await filesIn(studio, folder)).files, folder)))
+  const loose = Object.entries(Object.groupBy(files, file => workName(file.name))).filter(([name]) => !folders.includes(name)).map(([name, own]) => workOf(name, own))
+  return { works: [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at) }
+}
+
 export async function newPlace(text, type) {
-  const files = await fsp.readdir(WORKS_DIR).catch(() => [])
-  const taken = new Set(files.filter(file => type !== 'mp4' || file.endsWith('.mp4')).map(file => path.parse(file).name))
+  const studio = placeOf('studio')
+  const { files, folders } = await filesIn(studio)
+  const isTaken = async name => {
+    const own = [...files, ...folders.includes(name) ? (await filesIn(studio, name)).files : []].filter(file => workName(file.name) === name)
+    return type === 'mp4' ? own.some(file => VIDEO.test(file.name)) : own.length > 0 || folders.includes(name)
+  }
   const name = nameOf(text)
   let free = name
-  for (let i = 2; taken.has(free); i++) free = `${name}-${i}`
-  return path.join(WORKS_DIR, `${free}.${type}`)
+  for (let i = 2; await isTaken(free); i++) free = `${name}-${i}`
+  return path.join(studio, free, `${free}.${type}`)
 }

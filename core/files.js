@@ -6,6 +6,7 @@ import os from 'node:os'
 export const HOME = os.homedir()
 export const DATA_DIR = path.join(HOME, '.aion')
 export const BACKUP_DIR = path.join(DATA_DIR, 'backups')
+const OUTSIDE_HOME = '_root'
 const MAX_SIZE = 2 * 1024 * 1024
 
 const SECRET_PATTERNS = [
@@ -101,7 +102,7 @@ export function validate(full, content) {
 export async function backup(full) {
   if (!fs.existsSync(full)) return null
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const dest = path.join(BACKUP_DIR, stamp, path.relative(HOME, full))
+  const dest = path.join(BACKUP_DIR, stamp, full.startsWith(HOME + path.sep) ? path.relative(HOME, full) : path.join(OUTSIDE_HOME, full))
   await fsp.mkdir(path.dirname(dest), { recursive: true })
   await fsp.copyFile(full, dest)
   return dest
@@ -154,6 +155,8 @@ export async function listTree(root, { depth = 3, skip = [] } = {}) {
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+const originalOf = rel => rel.startsWith(OUTSIDE_HOME + path.sep) ? path.resolve(path.sep, path.relative(OUTSIDE_HOME, rel)) : path.join(HOME, rel)
+
 export async function listBackups() {
   const stamps = await fsp.readdir(BACKUP_DIR).catch(() => [])
   const found = await Promise.all(stamps.sort().reverse().map(async stamp => {
@@ -162,7 +165,7 @@ export async function listBackups() {
     return Promise.all(files.map(async full => ({
       id: path.relative(BACKUP_DIR, full),
       stamp,
-      original: '~/' + path.relative(root, full),
+      original: tilde(originalOf(path.relative(root, full))),
       size: (await fsp.stat(full).catch(() => null))?.size || 0
     })))
   }))
@@ -194,7 +197,7 @@ export async function restoreBackup(id) {
   const src = backupFile(id)
   if (isSecret(src)) throw httpError(403, 'Protected file')
   const [stamp, ...rest] = path.relative(BACKUP_DIR, src).split(path.sep)
-  const target = path.join(HOME, ...rest)
+  const target = originalOf(path.join(...rest))
   if (!stamp) throw httpError(400, 'Bad backup id')
   return writeText(target, await fsp.readFile(src, 'utf8'), { trusted: true })
 }

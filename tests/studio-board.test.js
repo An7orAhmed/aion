@@ -14,7 +14,7 @@ after(() => Promise.all(open.map(({ stop }) => stop())))
 test('a note goes to the chat, or waits for the agent', async () => {
   const chat = []
   let isChatThere = true
-  const shows = createShows({ dir: inHome('shows'), tell: () => {}, isWatched: () => false, tellChat: async (run, text) => isChatThere ? chat.push([run, text]) : Promise.reject(new Error('gone')) })
+  const shows = createShows({ dir: () => inHome('shows'), tell: () => {}, isWatched: () => false, tellChat: async (run, text) => isChatThere ? chat.push([run, text]) : Promise.reject(new Error('gone')) })
   await shows.show({ id: 'a', title: 'Tale', html: 'x', run: 'abc123def' })
   const [{ version }] = await shows.list()
   const say = reply => shows.hear({ id: 'a', version, reply })
@@ -34,7 +34,7 @@ test('a note goes to the chat, or waits for the agent', async () => {
 
 test('notes stay in the window and say when they were read', async () => {
   const told = []
-  const make = () => createShows({ dir: inHome('shows3'), tell: item => told.push(item), isWatched: () => false })
+  const make = () => createShows({ dir: () => inHome('shows3'), tell: item => told.push(item), isWatched: () => false })
   const shows = make()
   await shows.show({ id: 'n', title: 'N', html: 'x', data: { notes: [] } })
   const [{ version }] = await shows.list()
@@ -48,7 +48,7 @@ test('notes stay in the window and say when they were read', async () => {
 
 test('old pictures and films leave the window', async () => {
   const told = []
-  const shows = createShows({ dir: inHome('shows4'), tell: item => told.push(item), isWatched: () => false })
+  const shows = createShows({ dir: () => inHome('shows4'), tell: item => told.push(item), isWatched: () => false })
   for (const name of ['old.mp4', 'new.mp4']) fs.writeFileSync(inHome(name), name)
   await shows.show({ id: 'd', title: 'D', html: 'x', media: { film: inHome('old.mp4'), clip1: inHome('old.mp4') } })
   await shows.send({ id: 'd', drop: ['film', 'clip1', 'clip9'], media: { clip1: inHome('new.mp4') } })
@@ -66,7 +66,7 @@ test('a program started by an app does not reach the AION of the user', () => {
 })
 
 test('media is checked', async () => {
-  const shows = createShows({ dir: inHome('shows2'), tell: () => {}, isWatched: () => false })
+  const shows = createShows({ dir: () => inHome('shows2'), tell: () => {}, isWatched: () => false })
   fs.writeFileSync(inHome('a.mp4'), 'film')
   fs.writeFileSync(inHome('.env'), 'KEY=1')
   fs.symlinkSync(inHome('.env'), inHome('trick.png'))
@@ -157,7 +157,7 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
     await shot('film')
   })
   await t.test('the page itself plays what it gets', async () => {
-    const res = await fetch(`${hub.url}/api/presenter/show`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify({ id: 'probe', title: 'Probe', html: fs.readFileSync(page, 'utf8') + probe, width: 1000, height: 700, data: { step: 'film', done: true, text: 'Ready', lines: [line('এক', 0, 0, 2.5)], scenes: [{ state: 'ready', percent: 100 }] }, media: { voice, film: inHome('film.mp4'), scene1: path.join(inHome('.aion/cache/board'), fs.readdirSync(inHome('.aion/cache/board')).find(name => name.endsWith('scene1.jpg'))) } }) }).then(res => res.json())
+    const res = await fetch(`${hub.url}/api/presenter/show`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify({ id: 'probe', title: 'Probe', html: fs.readFileSync(page, 'utf8') + probe, width: 1000, height: 700, data: { step: 'film', done: true, text: 'Ready', lines: [line('এক', 0, 0, 2.5)], scenes: [{ state: 'ready', percent: 100 }] }, media: { voice, film: inHome('film.mp4'), scene1: path.join(inHome('Public/AION/Cache/Board'), fs.readdirSync(inHome('Public/AION/Cache/Board')).find(name => name.endsWith('scene1.jpg'))) } }) }).then(res => res.json())
     assert.deepEqual([res.works, res.errors], [true, []])
     const facts = await until(async () => (await fetch(`${hub.url}/api/presenter/read?id=probe&wait=2`).then(res => res.json())).answers.map(({ value }) => value.facts).filter(Boolean).find(({ video, pictures, sound }) => video && pictures && sound), 'film, picture and sound')
     assert.deepEqual([facts.video, facts.pictures, Math.round(facts.sound), facts.canApprove], [640, 1, 6, false])
@@ -165,8 +165,8 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
   await t.test('the draft plays with its voice, scene by scene', async () => {
     const call = (name, body) => fetch(`${hub.url}/api/presenter/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) }).then(res => res.json())
     await call('close', { id: 'probe' })
-    const pictures = fs.readdirSync(inHome('.aion/cache/board'))
-    const pictureOf = number => path.join(inHome('.aion/cache/board'), pictures.find(name => name.endsWith(`scene${number}.jpg`)))
+    const pictures = fs.readdirSync(inHome('Public/AION/Cache/Board'))
+    const pictureOf = number => path.join(inHome('Public/AION/Cache/Board'), pictures.find(name => name.endsWith(`scene${number}.jpg`)))
     const watch = `<script>
       const spot = el => { const { x, y, width, height } = el.getBoundingClientRect(); return [x + width / 2, y + height / 2] }
       setInterval(() => $('player').hidden || aion.reply({ look: { time: sound.currentTime, isPlaying: !sound.paused, tag: $('tag').textContent, line: [...$('lines').children].findIndex(el => el.classList.contains('playing')), picked, marks: $('marks').children.length, looks: $('looks').children.length, play: spot($('play')), scene2: $('scenes').children[1] && spot($('scenes').children[1]), chip: $('chips').firstChild && spot($('chips').firstChild), text: $('text').textContent, isVideoGone: film.hidden } }), 150)

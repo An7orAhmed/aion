@@ -3,11 +3,13 @@ import { eachServer, helloAll, loadApps, openSocket, site } from './core/apps.js
 import { ensureDataDirs } from './core/data.js'
 import { stopAllHosts } from './core/host.js'
 import { ALLOWED_HOSTS, HOST, PORT, requestHandler } from './core/http.js'
+import { prepareOutput } from './core/output.js'
 import { handleUpgrade } from './core/ws.js'
 
 const EXIT_DELAY_MS = 300
 
 await ensureDataDirs()
+await prepareOutput()
 await loadApps()
 
 const server = http.createServer(requestHandler(site))

@@ -1,13 +1,13 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
-import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
 import { DATA_DIR, atomicWrite, exists, tilde } from '../../../core/files.js'
+import { tempDir } from '../../../core/output.js'
 import { which } from '../../../core/platform.js'
 import { writeWav } from '../../../core/wav.js'
 import { AGENT, fetchJson, withQuery } from '../../../core/web.js'
@@ -118,7 +118,7 @@ async function get({ id, out }) {
   if (!item) throw new Error('This sound is gone, or its license is not free enough')
   const [ffmpeg, ffprobe] = await Promise.all(['ffmpeg', 'ffprobe'].map(name => which(name)))
   if (!ffmpeg || !ffprobe) throw new Error('ffmpeg is missing. Ask the user to install it: brew install ffmpeg')
-  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'sounds-'))
+  const dir = await tempDir('sounds')
   try {
     const [raw, ready] = [path.join(dir, 'raw'), path.join(dir, `ready.${typeOf(out)}`)]
     await download(item.url, raw)

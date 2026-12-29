@@ -88,7 +88,7 @@ async function clearResources(name) {
 async function deleteWork(name) {
   const work = works.find(item => item.name === name)
   if (!work || !await confirmBox('Move to trash?', titleOf(name))) return
-  await run(api('/api/media/op', { method: 'POST', body: { op: 'delete', items: work.files.map(path => ({ project: LIBRARY, path })) } }), 'Moved to trash')
+  await run(api('/api/media/op', { method: 'POST', body: { op: 'delete', items: (work.folder ? [work.folder] : work.files).map(path => ({ project: LIBRARY, path })) } }), 'Moved to trash')
   works = works.filter(item => item !== work)
   if (name === openName) location.hash = '#/studio'
   else if (openName) drawWorks()

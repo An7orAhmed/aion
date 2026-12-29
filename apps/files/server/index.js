@@ -2,11 +2,13 @@ import { pruneThumbs } from './thumbs.js'
 import { mediaList, mediaOp, streamMedia, streamThumb, uploadMedia } from './media.js'
 import { listDir, resolve, searchFiles, readFile, rawFile, writeFile } from './fsbrowse.js'
 import { searchText } from './textsearch.js'
+import { listWorks } from '../../studio/server/library.js'
 import { showFile } from './show.js'
 import { clipInfo, copyToClip } from './clipboard.js'
 
 export function routes(route) {
   route('GET', '/api/media/list', ({ query }) => mediaList(query.get('project'), query.get('path')))
+  route('GET', '/api/media/works', () => listWorks())
   route('POST', '/api/media/op', ({ body }) => mediaOp(body))
   route('GET', '/api/clipboard', () => clipInfo())
   route('POST', '/api/clipboard', ({ body }) => copyToClip(body))

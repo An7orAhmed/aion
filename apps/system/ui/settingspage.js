@@ -94,6 +94,34 @@ async function loadGeneral() {
     ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
 }
 
+const OUTPUT_PARTS = [['film', 'Videos'], ['volume', 'Voices'], ['file', 'Files'], ['notebook', 'Notes'], ['laptop', 'Presenter'], ['clock', 'Temp']]
+
+async function loadOutput() {
+  const now = await api('/api/output').catch(error => ({ error: error.message }))
+  const el = $('#outputset')
+  if (!el?.isConnected) return
+  if (now.error) return (el.innerHTML = `${head('folder', 'Storage')}<div class="small muted">${esc(now.error)}</div>`)
+  el.dataset.dir = now.dir
+  el.innerHTML = `${head('folder', 'Storage')}
+    <div class="set-row"><span class="set-ic">${icon('folder')}</span><span class="set-label ellipsis" title="${esc(now.dir)}">${esc(now.dir)}</span>${now.isDefault ? '' : '<button class="btn sm" data-act="outputReset">Reset</button>'}<button class="btn sm" data-act="outputOpen">${icon('external')}Open</button><button class="btn sm" data-act="outputPick">${icon('pencil')}Change</button></div>
+    <div class="chips set-uses">${OUTPUT_PARTS.map(([glyph, label]) => `<span class="chip">${icon(glyph)}${label}</span>`).join('')}</div>`
+}
+
+async function moveOutput(dir, shown) {
+  if (!await confirmBox('Move AION files?', shown, 'Move')) return
+  const buttons = [...document.querySelectorAll('#outputset button')]
+  buttons.forEach(button => { button.disabled = true })
+  await run(api('/api/output', { method: 'POST', body: { dir } }), 'Moved').catch(() => {})
+  loadOutput()
+}
+on('outputOpen', () => run(api('/api/output/open', { method: 'POST' })).catch(() => {}))
+on('outputReset', () => moveOutput('', '~/Public/AION'))
+on('outputPick', async () => {
+  const picked = await api('/api/pick-folder', { method: 'POST', body: { purpose: 'output', start: $('#outputset').dataset.dir } }).catch(error => ({ error: error.message }))
+  if (picked.error) return toast(picked.error, 'bad')
+  if (picked.path) moveOutput(picked.path, /[\\/]AION$/.test(picked.path) ? picked.short : `${picked.short}/AION`)
+})
+
 const STUDIO_LOOK_MS = 1500
 let studioTurn = 0
 
@@ -261,13 +289,14 @@ function bindSection(main) {
   if (section === 'ai') loadAi()
   if (section === 'general') {
     loadGeneral()
+    loadOutput()
     loadPhone($('#phoneset'))
     loadStudio()
   }
 }
 
 const BODIES = {
-  general: () => waiting('genset', 'pulse', 'Service') + waiting('phoneset', 'phone', 'Phone') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
+  general: () => waiting('genset', 'pulse', 'Service') + waiting('phoneset', 'phone', 'Phone') + waiting('outputset', 'folder', 'Storage') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
   appearance: appearanceHtml,
   ai: () => waiting('aiset', 'sparkles', 'Default AI') + waiting('bizaiset', 'store', 'Business AI'),
   runs: () => waiting('runsset', 'bot', 'Runs') + waiting('engine', 'zap', 'Cache engine'),

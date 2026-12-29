@@ -5,17 +5,18 @@ import path from 'node:path'
 import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
-const { WORKS_DIR } = await import('../core/data.js')
+const { placeOf } = await import('../core/output.js')
+const WORKS_DIR = placeOf('studio')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
 
 test('connect and upload from the Studio page, and an agent must ask', { skip, timeout: 60000 }, async () => {
   fs.mkdirSync(inHome('.aion'), { recursive: true })
-  fs.mkdirSync(WORKS_DIR, { recursive: true })
+  fs.mkdirSync(path.join(WORKS_DIR, 'my-tale'), { recursive: true })
   fs.writeFileSync(inHome('.aion/settings.json'), JSON.stringify({ studioEnabled: true }))
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:duration=2', '-pix_fmt', 'yuv420p', path.join(WORKS_DIR, 'my-tale.mp4')])
-  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale.mp4.credit.json'), JSON.stringify({ credit: 'Song by Ann, CC BY 4.0' }))
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x180:duration=2', '-pix_fmt', 'yuv420p', path.join(WORKS_DIR, 'my-tale/my-tale.mp4')])
+  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale/my-tale.mp4.credit.json'), JSON.stringify({ credit: 'Song by Ann, CC BY 4.0' }))
   process.env.NODE_OPTIONS = `--import=${new URL('./fake-google.js', import.meta.url)}`
   const hub = await startAion()
   delete process.env.NODE_OPTIONS
@@ -55,7 +56,7 @@ test('connect and upload from the Studio page, and an agent must ask', { skip, t
   assert.equal(await run('return Boolean(document.querySelector(".modal"))'), false)
 
   const description = 'word '.repeat(200).trim()
-  const { approval } = await (await post('/api/tools/youtube.upload', { input: { file: '~/Movies/AION/my-tale.mp4', title: 'Again', description, kids: 'no' } })).json()
+  const { approval } = await (await post('/api/tools/youtube.upload', { input: { file: '~/Public/AION/Studio/my-tale/my-tale.mp4', title: 'Again', description, kids: 'no' } })).json()
   assert.ok(approval, 'an agent has to ask')
   await shows('[data-act=approve]', 'the question')
   assert.ok((await run('return document.querySelector(".gw-pairs").textContent')).includes(description), 'the user sees the whole text')

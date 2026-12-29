@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { DATA_DIR, readJson, atomicWrite, httpError } from './files.js'
 
-const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json')
+export const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json')
 const UNITS = ['usd', 'tokens']
 const PERIODS = ['daily', 'weekly', 'monthly']
 const listeners = new Set()
@@ -18,7 +18,9 @@ export const DEFAULT_SETTINGS = {
   ai: { agent: 'claude', providerId: '', model: '', effort: '', commitModel: '' },
   businessAi: { agent: '', providerId: '', model: '', effort: '' },
   businessEnabled: true,
-  studioEnabled: false
+  studioEnabled: false,
+  outputDir: '',
+  outputPast: []
 }
 
 const AI_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['minimal', 'low', 'medium', 'high', 'xhigh'], antigravity: ['low', 'medium', 'high', 'xhigh', 'max'] }
@@ -88,4 +90,5 @@ async function save(next) {
   return next
 }
 
+export const setOutput = async (outputDir, outputPast) => save({ ...await getSettings(), outputDir, outputPast })
 export const setStudio = async isOn => save({ ...await getSettings(), studioEnabled: Boolean(isOn) })

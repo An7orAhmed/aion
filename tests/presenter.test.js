@@ -25,7 +25,7 @@ test('build and wrap', async () => {
 test('store', async () => {
   const told = []
   let isWatched = false
-  const make = () => createShows({ dir: inHome('shows'), tell: item => told.push(item), isWatched: () => isWatched, seenMs: 30 })
+  const make = () => createShows({ dir: () => inHome('shows'), tell: item => told.push(item), isWatched: () => isWatched, seenMs: 30 })
   const shows = make()
   const first = await shows.show({ title: 'A', html: 'a', id: 'a', data: { x: 1 } })
   assert.deepEqual([first.works, told.length], [false, 0])
