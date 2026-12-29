@@ -69,6 +69,18 @@ test('every layer and every cut draws', options, async () => {
   assert.deepEqual(made.warnings, [])
 })
 
+test('a title keeps the low parts of Bangla letters', options, async () => {
+  const lowestRow = async how => {
+    const out = inHome(`low-${how}.mp4`)
+    await tools.film({ film: { font: 'clean', colors, music: false, scenes: [{ seconds: 3, back: '#000000', layers: [{ show: 'title', text: 'দীর্ঘ আয়ু', in: how, at: 'center', size: 20 }] }] }, out, size: '640x360' })
+    const picture = spawnSync('ffmpeg', ['-v', 'error', '-ss', '2', '-i', out, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'gray', '-']).stdout
+    return Math.floor(picture.findLastIndex(light => light > 90) / 640)
+  }
+  const whole = await lowestRow('fade')
+  assert.ok(whole > 180)
+  for (const how of ['words', 'letters', 'rise']) assert.equal(await lowestRow(how), whole, how)
+})
+
 test('a film has every scene on the beat, music and YouTube loudness', options, async () => {
   const out = inHome('film.mp4')
   const film = { colors, beat: 120, music: 'pulse', scenes: [{ beats: 4, world: { light: 'product', things: [{ kit: 'robot' }], quality: 'draft' }, layers: [{ show: 'title', text: 'Robot' }] }, words('Two', { beats: 4, back: '#ffffff' }), words('Three', { beats: 4, cut: 'cut', back: '#000000' })] }

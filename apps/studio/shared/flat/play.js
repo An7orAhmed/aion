@@ -51,7 +51,7 @@ function enterBits(bits, how, age, stagger) {
       bit.style.transform = `translateX(${(1 - out(k)) * -1.2}em)`
       bit.style.opacity = clamp(k * 2.4)
     } else {
-      bit.style.transform = `translateY(${(1 - out(k)) * 115}%)`
+      bit.style.transform = `translateY(calc(${1 - out(k)} * (115% + .5em)))`
       bit.style.opacity = k > 0 ? 1 : 0
     }
   })

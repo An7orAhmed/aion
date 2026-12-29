@@ -26,7 +26,7 @@ ${Object.entries(FACES).map(([name, face]) => `.f-font-${name}{font-family:${fac
 .tall .f-left,.tall .f-right{max-width:70vw}
 .f-text{display:block;max-width:100%}
 .f-word{display:inline-block;white-space:nowrap;vertical-align:top}
-.f-masked .f-word{padding:.12em .04em .16em;margin:-.12em -.04em -.16em;clip-path:inset(-1em -1em 0 -1em)}
+.f-masked .f-word{padding:.12em .04em .5em;margin:-.12em -.04em -.5em;clip-path:inset(-1em -1em 0 -1em)}
 .f-bit{display:inline-block;will-change:transform}
 .f-mark{color:var(--accent)}
 .f-title{font-size:11.5vmin;font-weight:800;line-height:1.04;letter-spacing:-.018em}
