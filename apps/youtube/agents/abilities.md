@@ -1,5 +1,5 @@
 - `youtube.status` first. Not connected: tell the user to press the YouTube button of a video on the Studio page
-- Write title, description and tags from the script of the video, in its language. Ask the user if it is made for kids, never answer that yourself
+- Use the title, description and tags in `<name>.txt` next to the video. Not there: write them from the script of the video, in its language, and save them there. Ask the user if it is made for kids, never answer that yourself
 - It goes up as private unless the user asks for another privacy. The user sees everything and allows each upload
 - `youtube.upload` comes back at once. Look at `youtube.uploads` until it is `done`, then give the link
 - `paused`: `youtube.resume`, never a second upload of the same video
