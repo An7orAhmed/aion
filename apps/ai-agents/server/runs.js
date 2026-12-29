@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { DATA_DIR, HOME, expand, tilde, httpError, readJson } from '../../../core/files.js'
 import { providerRuntime, listProviders, resolveAntigravityModel } from './providers.js'
 import { getSettings } from '../../../core/settings.js'
+import { outputRoot, placeOf } from '../../../core/output.js'
 import { costOf, loadPrices } from './pricing.js'
 import { recordClaudeRateLimit, recordCodexRateLimits, invalidateQuota, refreshClaudeSoon } from './quotas.js'
 import { broadcast } from '../../../core/ws.js'
@@ -208,7 +209,7 @@ async function buildCommand(run, prompt, files = []) {
   const runtime = await providerRuntime(run.providerId, run.agent)
   const resume = Boolean(run.sessionId)
   if (run.agent === 'claude') {
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR]
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR, ...(run.isChat ? [outputRoot()] : [])]
     if (run.model) args.push('--model', run.model)
     if (run.effort) args.push('--effort', run.effort)
     if (resume) args.push('--resume', run.sessionId)
@@ -614,11 +615,25 @@ async function pump() {
 
 async function validDir(dir) {
   const full = path.resolve(expand(String(dir || '')))
+  if (full === placeOf('chats')) {
+    await fsp.mkdir(full, { recursive: true })
+    return full
+  }
   if (full !== HOME && !full.startsWith(HOME + path.sep)) throw httpError(400, 'Project must be inside your home folder')
   const st = await fsp.stat(full).catch(() => null)
   if (!st?.isDirectory()) throw httpError(400, 'Project folder not found')
   return full
 }
+
+async function followChats(run) {
+  if (!run.isChat) return
+  const cwd = await validDir(placeOf('chats'))
+  if (run.cwd === cwd) return
+  const handoff = run.sessionId ? shortHandoff(await readEvents(run.id), run.agent) : run.handoff
+  Object.assign(run, { cwd, project: tilde(cwd), cwdActual: null, sessionId: null, resumed: false, context: null, cleared: true, handoff })
+}
+
+export const hasActiveChat = () => [...runs.values()].some(run => run.isChat && ACTIVE.has(run.status))
 
 export async function createRun(body) {
   const agent = body?.agent
@@ -648,6 +663,7 @@ export async function createRun(body) {
     worktree: Boolean(body.worktree) && !resume,
     cwd,
     project: tilde(cwd),
+    isChat: cwd === placeOf('chats'),
     title: clip(String(body.title || prompt).split('\n')[0], 90),
     source: body.source && typeof body.source === 'object' ? { kind: String(body.source.kind || ''), label: clip(body.source.label, 200), file: body.source.file || null, line: body.source.line ?? null } : null,
     status: 'queued',
@@ -777,6 +793,7 @@ export async function reply(id, text, attachments) {
     update(run, {})
     return publicRun(run)
   }
+  await followChats(run)
   run.cleared = false
   emit(run, { kind: 'user', text: clip(prompt, 20000), files: fileRefs(files) })
   run.pending = prompt
@@ -850,6 +867,7 @@ export async function editAndResend(id, { t, text }) {
   if (!prompt) throw httpError(400, 'Write a message')
   if (prompt.length > 100000) throw httpError(400, 'Message is too long')
   await checkBudget()
+  await followChats(run)
   const all = await readEvents(id)
   const targetT = Number(t)
   let idx = -1

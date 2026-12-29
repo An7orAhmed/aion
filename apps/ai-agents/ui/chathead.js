@@ -96,7 +96,7 @@ async function start(project, prompt) {
 }
 
 function askPick(candidates, prompt) {
-  const chips = [...candidates, PC].map(path => `<button class="chip ch-pick" data-chpick="${esc(path)}">${icon(path === PC ? 'laptop' : 'folder')}${esc(nameOf(path))}</button>`).join('')
+  const chips = candidates.map(path => `<button class="chip ch-pick" data-chpick="${esc(path)}">${icon(getProjects().some(p => p.path === path) ? 'folder' : 'msg')}${esc(nameOf(path))}</button>`).join('')
   setStatus(`<div class="ch-ask">${icon('alert')}<span>Which one?</span></div><div class="chips">${chips}</div>`)
   root.pendingPrompt = prompt
   busy = false
@@ -122,7 +122,6 @@ async function send() {
     return setStatus(`<span class="bad">${esc(r.error)}</span>`)
   }
   if (r.project) return start(r.project, prompt)
-  if (r.general) return start(PC, prompt)
   askPick(r.candidates || [], prompt)
 }
 

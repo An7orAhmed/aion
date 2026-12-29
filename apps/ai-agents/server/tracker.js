@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { expand, tilde, httpError, writeText, readJson, DATA_DIR } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { listSessions } from './sessions.js'
 
 const LOG_ROOT = expand('~/.agents/conversations')
@@ -208,7 +209,8 @@ async function loadProjects() {
     p.agents[e.tool] ??= 0
   }
   const home = tilde(expand('~'))
-  const list = [...map.values()].filter(p => p.path !== home && p.path !== '~')
+  const chats = tilde(placeOf('chats'))
+  const list = [...map.values()].filter(p => p.path !== home && p.path !== '~' && p.path !== chats)
   await Promise.all(list.map(async p => {
     Object.assign(p, await projectInfo(p.path))
     p.open += (p.followups || []).filter(f => !f.done).length

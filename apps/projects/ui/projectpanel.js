@@ -448,7 +448,7 @@ function projectRunsHtml(p) {
   return runs.length ? `<div class="list">${runs.map(runItemHtml).join('')}</div>` : '<div class="small muted">No runs yet</div>'
 }
 
-const isHomeRun = r => r.project === '~' || r.project === '~/'
+const isHomeRun = r => r.isChat || r.project === '~' || r.project === '~/'
 
 function pcChatsHtml() {
   const runs = allRuns().filter(isHomeRun).slice(0, 12)

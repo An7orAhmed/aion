@@ -9,6 +9,7 @@ import { listJobs, getJob } from '../../../core/jobs.js'
 import { isHostBusy } from '../../../core/host.js'
 import { moveOutput, outputRoot, outputState } from '../../../core/output.js'
 import { readText, writeText, httpError, listBackups, readBackup, restoreBackup } from '../../../core/files.js'
+import { hasActiveChat } from '../../ai-agents/server/runs.js'
 import { quickScan, quickClean } from './quickclean.js'
 import { scanCleaner, runCleaner } from './cleaner.js'
 import { studioState, switchStudio } from './studio.js'
@@ -20,6 +21,7 @@ const managed = () => process.env.XPC_SERVICE_NAME === SERVICE_LABEL || process.
 
 async function changeOutput({ dir } = {}) {
   if (isHostBusy()) throw httpError(409, 'A tool is working right now, try again when it is done')
+  if (hasActiveChat()) throw httpError(409, 'A chat is working right now, try again when it is done')
   return moveOutput(dir)
 }
 

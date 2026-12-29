@@ -5,7 +5,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, DATA_DIR, expand, tilde, httpError, readJson, atomicWrite, setProjectRoots } from '../../../core/files.js'
-import { outputRoot } from '../../../core/output.js'
+import { outputRoot, placeOf } from '../../../core/output.js'
 import { IS_MAC, IS_WIN, IS_LINUX, shellArgs, openCommand, diskInfo, shQuote } from '../../../core/platform.js'
 import { projects as trackerProjects, logProjects, clearProjectsCache } from '../../ai-agents/server/tracker.js'
 import { listSessions } from '../../ai-agents/server/sessions.js'
@@ -339,6 +339,7 @@ export async function knownProjectPaths() {
   for (const dir of [...logged, ...w.pinned]) keys.add(dir)
   keys.delete(home)
   keys.delete('~')
+  keys.delete(tilde(placeOf('chats')))
   const candidates = [...keys].filter(k => !isHidden(k))
   const checks = await Promise.all(candidates.map(p => fsp.access(expand(p)).then(() => p, () => null)))
   const list = checks.filter(Boolean).map(p => ({ path: p, name: path.basename(p) }))

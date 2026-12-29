@@ -37,7 +37,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 |---|---|
 | `~/.aion/knowledge/` | Facts the AI learned, one file per topic |
 | `~/.aion/lessons/` | Short lessons, one file per app |
-| `~/Public/AION/` | Output folder, changed in Settings, General: `Studio/<name>/` one folder per video, `Files/<name>/`, `Notes`, `Presenter`, `Drafts`, `Cache`, `Temp` |
+| `~/Public/AION/` | Output folder, changed in Settings, General: `Studio/<name>/` one folder per video, `Files/<name>/`, `Chats` where chats without a project run, `Notes`, `Presenter`, `Drafts`, `Cache`, `Temp` |
 | `~/.aion/agents/<app>/<name>.md` | Own instructions, added after the shipped `apps/<app>/agents/<name>.md` |
 | `~/.aion/libraries/symbols` `footprints` `models` | Own SCH, PCB and 3D parts |
 | `~/.aion/libraries/kicad` | KiCad libraries |

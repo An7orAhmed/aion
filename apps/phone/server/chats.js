@@ -1,6 +1,7 @@
 import { routeChat } from '../../ai-agents/server/chatroute.js'
 import { answerRun, createRun, getRun, listRuns, reply, stopRun } from '../../ai-agents/server/runs.js'
-import { httpError } from '../../../core/files.js'
+import { httpError, tilde } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { getSettings } from '../../../core/settings.js'
 import { projectList } from './projects.js'
 
@@ -34,10 +35,10 @@ async function startChat({ project, text }) {
   let place = String(project || '')
   if (!place) {
     const found = await routeChat({ prompt, projects: known })
-    if (!found.project && !found.general) return { candidates: [...found.candidates, PC] }
-    place = found.project || PC
+    if (!found.project) return { candidates: found.candidates }
+    place = found.project
   }
-  if (place !== PC && !known.some(({ path }) => path === place)) throw httpError(404, 'Project not found')
+  if (place !== PC && place !== tilde(placeOf('chats')) && !known.some(({ path }) => path === place)) throw httpError(404, 'Project not found')
   const { ai } = await getSettings()
   const run = await createRun({ project: place, prompt, agent: ai.agent, providerId: ai.providerId, model: ai.model, effort: ai.effort, permission: 'auto', source: { kind: 'chathead', label: 'Phone' } })
   return { id: run.id }

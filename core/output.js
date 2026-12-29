@@ -10,6 +10,7 @@ const ROOT_NAME = 'AION'
 const FOLDERS = {
   studio: 'Studio',
   files: 'Files',
+  chats: 'Chats',
   notes: 'Notes',
   presenter: 'Presenter',
   drafts: 'Drafts',
