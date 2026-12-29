@@ -1,7 +1,6 @@
 import { $, $$, esc, api, bytes, run, toast, modal, closeLayer, loading } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { on } from '../../shell/ui/shared.js'
-import { addNotice } from '../../shell/ui/notices.js'
 
 function row({ value, group, checked, ic, title, sub = '', size, tip = '' }) {
   return `<label class="item" title="${esc(tip)}"><input type="checkbox" data-group="${group}" value="${esc(value)}" ${checked ? 'checked' : ''}>${icon(ic)}
@@ -34,7 +33,6 @@ on('quickClean', async () => {
     if (box.isConnected) closeLayer()
     if (!out) return
     const summary = [`${bytes(out.freed)} disk`, `${bytes(out.memory)} RAM`, `${out.killed} stopped`, out.isPurged && 'memory cache purged'].filter(Boolean).join(' · ')
-    addNotice({ key: `clean:${Date.now()}`, title: 'Cleanup done', body: summary, kind: 'ok', icon: 'broom' })
     toast(`Cleaned · ${summary}`)
   }
 })

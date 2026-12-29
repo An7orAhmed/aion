@@ -9,7 +9,7 @@ import { which } from '../../../core/platform.js'
 import { recordings, SAMPLES_DIR, samplePrefix } from '../../myvoice/server/store.js'
 import { sameName } from '../../myvoice/shared/voices.js'
 import { linesOf, listVoices, perform, tones } from './acting.js'
-import { boardName, boardOf, boardPictures, forgetBoard, withNotes } from './board.js'
+import { boardName, boardOf, boardPictures, finishBoard, forgetBoard, withNotes } from './board.js'
 import { cast } from './cast.js'
 import { cleanWork, draftsDir, whileMaking } from './clean.js'
 import { check, health, parts, progress, repair } from './health.js'
@@ -105,8 +105,8 @@ async function voice({ script, out, take }, { run: chat } = {}) {
   needNew(plan)
   const board = boardOf(boardName(out), { run: chat, opens: spoken.at(-1).scene > 0 })
   let ready = 0
-  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, scenes: [], lines: all.map(({ text, tone, voice, scene }) => ({ text, tone, voice, scene })) }, {}, ['film', 'voice', ...all.map((_, i) => `line${i + 1}`)])
-  const onClip = (i, clip) => board.tell({ percent: Math.round(++ready / spoken.length * 100) }, { [`line${i + 1}`]: clip })
+  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, spoken: 0, scenes: [], lines: all.map(({ text, tone, voice, scene }) => ({ text, tone, voice, scene })) }, {}, ['film', 'voice', ...all.map((_, i) => `line${i + 1}`)])
+  const onClip = (i, clip) => board.tell({ spoken: ++ready, percent: Math.round(ready / spoken.length * 100) }, { [`line${i + 1}`]: clip })
   const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip }).catch(error => board.fail(error))
   return inTemp(async dir => {
     const [ready, times] = [path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
@@ -136,8 +136,11 @@ async function tell({ name, text, pictures = [] }, { run: chat } = {}) {
 
 async function feedback({ name, wait }, { run: chat } = {}) {
   const board = boardOf(name, { run: chat })
+  if (!await board.isOpen()) return { feedback: [], approved: false, note: 'No window is open for this video. It closes when the video is ready, then ask in the chat' }
   await board.flush()
-  const notes = await board.notes(Math.min(MAX_WAIT_S, Math.max(0, wait)))
+  const seconds = Math.min(MAX_WAIT_S, Math.max(0, wait))
+  if (seconds) await board.waitUntil(Date.now() + seconds * 1000)
+  const notes = await board.notes(seconds).finally(() => seconds && board.waitUntil(0))
   return { feedback: notes, approved: notes.some(({ ok }) => ok), ...(notes.length ? {} : { note: 'Nothing yet' }) }
 }
 
@@ -152,8 +155,7 @@ async function video({ out, ...film }, { run: chat } = {}) {
     await keep(ready, out)
     const credits = made['must be credited']
     if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
-    board.tell({ step: 'film', done: true, text: 'Ready', ask: false }, { film: out })
-    return withNotes(board, { file: tilde(out), ...made })
+    return finishBoard(boardName(film.voice), board, { file: tilde(out), ...made })
   })
 }
 
@@ -183,8 +185,7 @@ async function film({ film: given, out, size, draft }, { run: chat } = {}) {
     const credits = made['must be credited']
     if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
     await rememberLook(given, name)
-    board.tell({ step: 'film', done: true, text: 'Ready', ask: false }, { film: out })
-    return withNotes(board, { file: tilde(out), ...made, ...extra })
+    return finishBoard(name, board, { file: tilde(out), ...made, ...extra })
   })
 }
 

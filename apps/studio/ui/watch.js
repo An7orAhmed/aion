@@ -1,6 +1,7 @@
 import { $, $$, ago, bytes, esc } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { youtubeSlot } from '../../youtube/ui/index.js'
+import { flagHtml } from './cards.js'
 import { clock, LIBRARY, mainOf, rawUrl, readLines, titleOf } from './library.js'
 
 const saveLink = (item, label) => item ? `<a class="btn" href="${rawUrl(item.name)}&dl=1" download>${icon('download')}${label}</a>` : ''
@@ -14,7 +15,7 @@ export function watchHtml(work) {
       ${video ? `<video controls autoplay playsinline src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}
       <h2>${esc(titleOf(name))}</h2>
       <div class="watch-acts"><span class="muted">${ago(at)} · ${bytes(mainOf(work).size)}</span>
-        ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${saveLink(video, 'Video')}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
+        ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn')}${saveLink(video, 'Video')}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
       <details class="work-script" open hidden><summary>${icon('list')}Script</summary><div class="work-lines"></div></details>
     </section>
     <aside class="works beside" aria-label="More videos"></aside>

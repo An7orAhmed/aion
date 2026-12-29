@@ -1,7 +1,7 @@
 import { toast, shortPath } from './core.js'
-import { subscribe, ACTIVE } from './live.js'
+import { subscribe, isReadSince, ACTIVE } from './live.js'
 import { agentName } from './shared.js'
-import { addNotice, openTarget, seenAt, markSeen } from './notices.js'
+import { addNotice, dropNotices, openTarget, seeNotice, seenAt, markSeen } from './notices.js'
 import { prefs } from './prefs.js'
 
 const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
@@ -53,15 +53,17 @@ export function tung(ok = true) {
 
 function record({ target, title, body, status, at = Date.now(), mark = at }) {
   const [label, kind, pref] = FINAL[status]
-  if (!prefs()[pref]) return
-  addNotice({ key: `${target.id}:${status}:${mark}`, title: `${label} · ${title}`, body, kind: status === 'asking' ? 'ask' : kind, icon: ICONS[status], target, at })
+  if (!prefs()[pref] || (status !== 'asking' && isReadSince(target.id, at))) return
+  const key = `${target.id}:${status}:${mark}`
+  addNotice({ key, title: `${label} · ${title}`, body, kind: status === 'asking' ? 'ask' : kind, icon: ICONS[status], target, at })
+  return key
 }
 
 function notify(event) {
   const { target, title, body, status } = event
   const [label, kind, pref] = FINAL[status]
   const p = prefs()
-  record(event)
+  const key = record(event)
   markSeen()
   if (!p[pref]) return
   if (p.sound) tung(kind === 'ok')
@@ -70,12 +72,13 @@ function notify(event) {
     const n = new Notification(`${label} · ${title}`, { body, tag: target.id, icon: '/favicon.svg' })
     n.onclick = () => {
       window.focus()
+      seeNotice(key)
       openTarget(target)
       n.close()
     }
     return
   }
-  toast(`${label} · ${title}`, kind)
+  toast(`${label} · ${title}`, kind, null, () => seeNotice(key))
 }
 
 function track(id, status, onFinal) {
@@ -95,8 +98,21 @@ function recordMissed(runs, procs) {
   markSeen()
 }
 
+const askKey = (r, ask) => `${r.id}:asking:${ask.id}`
+const recordAsks = r => prefs().fromRuns && r.asks?.forEach(({ id }) => record({ ...runEvent(r, 'asking'), at: Date.now(), mark: id }))
+
+function dropAnswered(runs, isOurs = () => true) {
+  const waiting = new Set(runs.flatMap(r => (r.asks || []).map(ask => askKey(r, ask))))
+  dropNotices(n => n.kind === 'ask' && n.target?.type === 'run' && isOurs(n.target.id) && !waiting.has(n.key))
+}
+
 subscribe('hello', ({ runs = [], procs = [] }) => {
-  for (const r of runs) last.set(r.id, r.status)
+  dropAnswered(runs)
+  for (const r of runs) {
+    last.set(r.id, r.status)
+    asking.set(r.id, r.asks?.length || 0)
+    recordAsks(r)
+  }
   for (const p of procs) last.set(p.id, p.status)
   recordMissed(runs, procs)
 })
@@ -109,6 +125,10 @@ subscribe('run.update', ({ run: r }) => {
   const count = r.asks?.length || 0
   const prev = asking.get(r.id) || 0
   asking.set(r.id, count)
+  if (count !== prev) {
+    dropAnswered([r], id => id === r.id)
+    recordAsks(r)
+  }
   if (count > prev && prefs().fromRuns) notify({ ...runEvent(r, 'asking'), at: Date.now(), mark: r.asks.at(-1).id })
 })
 

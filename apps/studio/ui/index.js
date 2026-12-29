@@ -9,7 +9,7 @@ import { uploadsBadge } from '../../shell/shared/badges.js'
 import '../../myvoice/ui/index.js'
 import './cast.js'
 import { voicesPage } from './voices.js'
-import { bindPreviews, cardHtml, showLengths } from './cards.js'
+import { bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
 import { LIBRARY, pageUrl, readWorks, titleOf } from './library.js'
 import { bindScript, watchHtml } from './watch.js'
 import { allUploads, refreshUploads } from '../../youtube/ui/index.js'
@@ -76,6 +76,14 @@ async function copyPath(file) {
   await run(navigator.clipboard.writeText(`${LIBRARY}/${file}`), 'Path copied')
 }
 
+async function markUploaded(name) {
+  const work = works.find(item => item.name === name)
+  if (!work) return
+  const { isUploaded } = await run(api('/api/media/works/uploaded', { method: 'POST', body: { name, isUploaded: !work.isUploaded } }))
+  work.isUploaded = isUploaded
+  drawFlags(work)
+}
+
 async function clearResources(name) {
   const { bytes: size } = await clean({ name, look: true })
   if (!size) return toast('Nothing to clear')
@@ -115,12 +123,13 @@ function openWorkMenu(event, name) {
     { icon: 'copy', label: video ? 'Copy video' : 'Copy voice', run: () => copyFiles('copy', LIBRARY, [file]) },
     { icon: 'link', label: 'Copy path', run: () => copyPath(file).catch(() => {}) },
     null,
-    ...(video ? [{ icon: 'broom', label: 'Clear resources', run: () => clearResources(name).catch(() => {}) }] : []),
+    ...(video ? [{ icon: 'upload', label: work.isUploaded ? 'Not uploaded' : 'Mark as uploaded', run: () => markUploaded(name).catch(() => {}) }, { icon: 'broom', label: 'Clear resources', run: () => clearResources(name).catch(() => {}) }] : []),
     { icon: 'trash', label: 'Delete', danger: true, run: () => deleteWork(name).catch(() => {}) }
   ])
 }
 
 on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))
+on('workUploaded', el => markUploaded(el.dataset.name).catch(() => {}))
 on('workMenu', el => {
   const { right, bottom } = el.getBoundingClientRect()
   openWorkMenu({ target: el, clientX: right, clientY: bottom + 4 }, el.dataset.name)

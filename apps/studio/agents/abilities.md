@@ -16,6 +16,7 @@
 - Work with the user on a video, step by step: `studio.tell` as soon as you start and at each long step like writing an animation, with up to 4 pictures of drafts, all are shown. After the voice and after `studio.preview` ask `studio.feedback wait=90`. Change what the user wants and show it again. Start the full `studio.video` after `approved`, or when no answer comes after two waits, and say so
 - `feedback` in any answer, or a chat message that starts with `[name of the video]`, comes from that window. Act on it first. Only scenes that changed are drawn again
 - Own sound work or an own mix: put the final sound and its `.json` in place of the voice before `studio.video`, so the window plays what the user will get
+- When `studio.video` or `studio.film` has made the full video, its window is deleted by itself, the user watches it on the Studio page. Do not call `studio.tell` or `studio.feedback` after it, talk in the chat
 - New video: `studio.film`, one JSON for 3D, 2D, cuts, effects, music and sound. Read `studio.guide about=film` once, and `about=3d` for the worlds, never write shaders or an own renderer. With a voice put `[scene]` into the script where the picture changes and give the path as `voice`
   - `draft=yes` first: all scenes as pictures with warnings in seconds. Look at the sheet, fix, then the full film. It takes about 5 to 8 times the length of the video, unchanged scenes are kept
   - A product made in AION: `shape: design` with its `.ahcase` or `.ahpcb` shows the real case, board and parts. Never draw a real product from memory

@@ -91,7 +91,7 @@ function dismiss(el) {
   }, 180)
 }
 
-export function toast(text, kind = 'ok', action = null) {
+export function toast(text, kind = 'ok', action = null, onSeen = null) {
   const p = prefs()
   const box = $('#toasts')
   const el = document.createElement('div')
@@ -102,6 +102,7 @@ export function toast(text, kind = 'ok', action = null) {
     dismiss(el)
     action.fn()
   }
+  if (onSeen) for (const type of ['pointerenter', 'focusin']) el.addEventListener(type, onSeen, { once: true })
   box.append(el)
   const live = [...box.children].filter(t => !t.classList.contains('out'))
   live.slice(0, Math.max(0, live.length - p.maxToasts)).forEach(dismiss)

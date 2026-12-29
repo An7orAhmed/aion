@@ -12,6 +12,7 @@ const SAME_WORK_MS = 6 * 3600 * 1000
 const PAUSE_MS = 2 * 60 * 1000
 const KEEP_MS = 7 * 24 * 3600 * 1000
 const SIZE = { width: 1040, height: 760 }
+const NO_WINDOW = /^No window/
 const LATE = /too long for one call/
 const boards = new Map()
 
@@ -39,8 +40,10 @@ function createBoard(name) {
   let isThere = false
   let shouldOpen = false
   let mayOpen = false
+  let isClosed = false
 
   async function deliver() {
+    if (isClosed) return
     const { data, media, drop } = waiting
     waiting = { data: {}, media: {}, drop: [] }
     const isOpening = shouldOpen
@@ -70,6 +73,7 @@ function createBoard(name) {
       shouldOpen ||= opens && Date.now() - toldAt > PAUSE_MS
     },
     tell(told, media = {}, drop = []) {
+      if (isClosed) return
       const data = { failed: false, ...told }
       toldAt = Date.now()
       for (const name of drop) {
@@ -84,6 +88,14 @@ function createBoard(name) {
       timer ??= setTimeout(push, GAP_MS)
     },
     flush: push,
+    isOpen: () => hub('GET', 'meta', { id }).then(() => true, () => false),
+    waitUntil: at => hub('POST', 'send', { id, data: { waitUntil: at } }).catch(() => {}),
+    async close() {
+      isClosed = true
+      clearTimeout(timer)
+      await work
+      await hub('POST', 'delete', { id })
+    },
     async picture(key, bytes) {
       await fsp.mkdir(picturesDir(), { recursive: true })
       const file = path.join(picturesDir(), `${id}-${key}.jpg`)
@@ -105,7 +117,7 @@ function createBoard(name) {
   }
 }
 
-const quiet = { state: {}, tell() {}, fail: async error => { throw error }, flush: async () => {}, picture: async () => {}, notes: async () => [] }
+const quiet = { state: {}, tell() {}, fail: async error => { throw error }, flush: async () => {}, isOpen: async () => false, waitUntil: async () => {}, picture: async () => {}, notes: async () => [] }
 
 export function boardOf(name, { run, opens = true } = {}) {
   if (!PORT) return quiet
@@ -124,12 +136,22 @@ export async function boardPictures(name) {
 }
 
 export async function forgetBoard(name) {
+  if (!PORT) return
+  const board = boards.get(name) || createBoard(name)
   boards.delete(name)
-  if (PORT) await hub('POST', 'delete', { id: idOf(name) }).catch(() => {})
+  await board.close().catch(error => {
+    if (!NO_WINDOW.test(error.message)) console.error(`Studio window: ${error.message}`)
+  })
 }
 
 export async function withNotes(board, result) {
   await board.flush()
   const feedback = await board.notes().catch(() => [])
   return feedback.length ? { ...result, feedback, 'feedback note': 'The user wrote this in the live window. Act on it before you go on' } : result
+}
+
+export async function finishBoard(name, board, result) {
+  const last = await withNotes(board, result)
+  await forgetBoard(name)
+  return last
 }

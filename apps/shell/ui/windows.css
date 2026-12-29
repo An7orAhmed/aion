@@ -557,9 +557,8 @@ body.popout-mode .popout-live-box {
 .nt-open time { flex: none; font-size: 11px; color: var(--muted); }
 .nt-acts { display: none; flex: none; }
 .nt-item:is(:hover, :focus-within) .nt-acts { display: flex; }
-.nt-item:is(:hover, :focus-within) time { display: none; }
+.nt-item:not(.ask):is(:hover, :focus-within) time { display: none; }
 .nt-acts .tb-x { opacity: 1; }
-.nt-acts [data-act="noticeRead"]:hover { background: var(--accent-soft); color: var(--accent); }
 .nt-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 0; color: var(--muted); font-size: 13px; }
 .nt-empty svg.i { width: 24px; height: 24px; }
 @media (max-width: 900px) {

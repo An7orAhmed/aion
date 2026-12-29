@@ -1,7 +1,9 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { DATA_DIR, atomicWrite, httpError } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
 
+const UPLOADED_FILE = path.join(DATA_DIR, 'uploaded.json')
 const NAME_WORDS = 6
 const MAX_NAME = 60
 const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i
@@ -32,13 +34,39 @@ function workOf(name, files, folder) {
   return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), ...(video ? { video } : {}), ...(audio ? { audio } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
 }
 
+async function readUploaded() {
+  const text = await fsp.readFile(UPLOADED_FILE, 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return '{}'
+    throw error
+  })
+  return JSON.parse(text)
+}
+
+const withFlag = (work, uploaded) => work.video && Object.hasOwn(uploaded, work.name) && uploaded[work.name] >= work.video.mtime ? { ...work, isUploaded: true } : work
+
 export async function listWorks() {
   const studio = placeOf('studio')
   const { files, folders } = await filesIn(studio)
   const inFolders = await Promise.all(folders.map(async folder => workOf(folder, (await filesIn(studio, folder)).files, folder)))
   const loose = Object.entries(Object.groupBy(files, file => workName(file.name))).filter(([name]) => !folders.includes(name)).map(([name, own]) => workOf(name, own))
-  return { works: [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at) }
+  const uploaded = await readUploaded().catch(error => {
+    console.error(`Uploaded marks: ${error.message}`)
+    return {}
+  })
+  return { works: [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at).map(work => withFlag(work, uploaded)) }
 }
+
+let marking = Promise.resolve()
+
+async function saveMark(name, isUploaded) {
+  const work = (await listWorks()).works.find(item => item.name === name)
+  if (!work?.video) throw httpError(404, `No video "${name}" in the Studio library`)
+  const { [name]: old, ...others } = await readUploaded()
+  await atomicWrite(UPLOADED_FILE, JSON.stringify(isUploaded ? { ...others, [name]: Math.max(Date.now(), work.video.mtime) } : others))
+  return { name, isUploaded }
+}
+
+export const markUploaded = ({ name, isUploaded }) => (marking = marking.catch(() => {}).then(() => saveMark(name, Boolean(isUploaded))))
 
 export async function newPlace(text, type) {
   const studio = placeOf('studio')

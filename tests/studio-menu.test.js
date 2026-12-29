@@ -93,7 +93,7 @@ test('the right click menu works on a card', { skip, timeout: 60000 }, async () 
   await run('Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async text => { window.copied = text } } })')
   assert.ok(!(await labels('voice')).includes('Clear resources'))
   const all = await labels('my tale')
-  assert.equal(all.length, 7)
+  assert.equal(all.length, 8)
   if (process.platform === 'darwin') {
     await pick('my tale', 'Show in Finder')
     await until(() => log().includes(`open -R ${film}\n`), 'Finder')

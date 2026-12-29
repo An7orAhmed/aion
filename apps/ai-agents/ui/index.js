@@ -1,5 +1,4 @@
-import { addNotice } from '../../shell/ui/notices.js'
-import { toast } from '../../shell/ui/core.js'
+import { noticeToast } from '../../shell/ui/notices.js'
 import { allRuns, getRunMeta, isRead, subscribe } from '../../shell/ui/live.js'
 import { addNavBadge } from '../../shell/ui/navbadge.js'
 import { runsBadge } from '../../shell/shared/badges.js'
@@ -18,8 +17,7 @@ setGlobalAi(state.settings.ai)
 addNavBadge('ai', () => runsBadge(allRuns(), isRead), ['hello', 'run.update', 'run.delete', 'seen'])
 
 subscribe('models', ({ added }) => {
-  addNotice({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' })
-  toast(`New models: ${added.join(', ')}`)
+  noticeToast({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' }, `New models: ${added.join(', ')}`)
 })
 
 function waitForRun(id, ms = 4000) {

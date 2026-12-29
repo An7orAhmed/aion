@@ -28,6 +28,7 @@ export function markRead(id) {
   setTimeout(() => dispatch({ type: 'read', id }), CLEAR_MS)
 }
 export const isRead = id => reads.has(id)
+export const isReadSince = (id, at) => reads.get(id) >= at
 export const cleared = id => reads.has(id) && Date.now() - reads.get(id) >= CLEAR_MS
 
 export function subscribe(type, fn) {

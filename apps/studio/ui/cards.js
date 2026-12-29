@@ -13,12 +13,31 @@ const timeHtml = file => {
   return `<span class="work-time" data-file="${esc(file.name)}" data-stamp="${esc(stamp(file))}" ${seconds ? '' : 'hidden'}>${seconds ? clock(Math.round(seconds)) : ''}</span>`
 }
 
+const flagFace = isUploaded => ({ html: `${icon(isUploaded ? 'check' : 'upload')}<span>${isUploaded ? 'Uploaded' : 'Mark uploaded'}</span>`, title: isUploaded ? 'Uploaded, press to undo' : 'Mark as uploaded' })
+
+export function flagHtml({ name, video, isUploaded = false }, classes = 'work-flag') {
+  if (!video) return ''
+  const { html, title } = flagFace(isUploaded)
+  return `<button class="${classes}" data-act="workUploaded" data-name="${esc(name)}" aria-pressed="${isUploaded}" title="${title}" aria-label="${title}">${html}</button>`
+}
+
+export function drawFlags({ name, isUploaded }) {
+  const { html, title } = flagFace(isUploaded)
+  for (const flag of $$('[data-act="workUploaded"]').filter(({ dataset }) => dataset.name === name)) {
+    flag.innerHTML = html
+    flag.title = title
+    flag.setAttribute('aria-label', title)
+    flag.setAttribute('aria-pressed', isUploaded)
+  }
+}
+
 export function cardHtml(work) {
   const { name, video, at } = work
   const main = mainOf(work)
   const title = esc(titleOf(name))
   return `<article class="work" data-name="${esc(name)}">
     <a class="work-face" href="${pageUrl(name)}" aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${video ? `<img loading="lazy" alt="" src="${thumbUrl(video)}">` : icon('volume')}${timeHtml(main)}</a>
+    ${flagHtml(work)}
     <div class="work-foot">
       <a class="work-about" href="${pageUrl(name)}" tabindex="-1"><b title="${title}">${title}</b><small>${ago(at)} · ${bytes(main.size)}</small></a>
       <button class="work-more" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More for ${title}">${icon('more')}</button>

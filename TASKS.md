@@ -701,3 +701,6 @@
 - [x] Home brings its side dock back after another page: project tab, My PC, chat and file, `tests/home-dock.test.js`
 - [x] One output folder `~/Public/AION` for videos, voices, notes, presenter and temp, changed in Settings, one folder per video, old files move at start, `tests/output.test.js`
 - [x] Chats without a project run in `Chats` of the output folder and show on the My PC card, calling AION by name no longer picks the project aion, `tests/chats-folder.test.js`
+- [x] Studio window: deleted when the full video is ready, spoken lines as `3 / 12`, countdown while it waits for feedback, `tests/studio-board.test.js`
+- [x] Notification center keeps only what was missed and what waits for an answer, `tests/notices.test.js`
+- [x] Uploaded mark on every video of the Studio page, set by hand, `tests/studio-page.test.js`

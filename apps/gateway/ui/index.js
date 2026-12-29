@@ -1,5 +1,5 @@
 import { $, api, closeLayer, esc, modal, run, toast } from '../../shell/ui/core.js'
-import { addNotice } from '../../shell/ui/notices.js'
+import { addNotice, dropNotices } from '../../shell/ui/notices.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { on, openers } from '../../shell/ui/shared.js'
 
@@ -11,8 +11,11 @@ function askApproval({ id, tool, does, input, by }) {
   $('.actions [data-act="close"]', box).textContent = 'Later'
 }
 
+const keep = ({ id, tool, does, at }) => addNotice({ key: `approval:${id}`, title: `Allow ${tool}?`, body: does, kind: 'ask', icon: 'lock', target: { type: 'approval', id }, at })
+const drop = isGone => dropNotices(({ target }) => target?.type === 'approval' && isGone(target.id))
+
 function announce(approval) {
-  addNotice({ key: `approval:${approval.id}`, title: `Allow ${approval.tool}?`, body: approval.does, kind: 'ok', icon: 'lock', target: { type: 'approval', id: approval.id } })
+  keep(approval)
   if ($('#layer').innerHTML) toast(`${approval.tool} needs you`, 'ok', { label: 'Open', fn: () => askApproval(approval) })
   else askApproval(approval)
 }
@@ -29,5 +32,13 @@ on('approve', async el => {
 })
 openers.approval = { dock: ({ id }) => openApproval(id) }
 
-subscribe('approval', ({ approval }) => approval.status === 'waiting' && announce(approval))
-waiting().then(list => list.forEach(announce)).catch(console.error)
+async function refresh() {
+  const list = await waiting()
+  drop(id => !list.some(approval => approval.id === id))
+  list.forEach(keep)
+  return list
+}
+
+subscribe('approval', ({ approval }) => approval.status === 'waiting' ? announce(approval) : drop(id => id === approval.id))
+subscribe('hello', () => refresh().catch(console.error))
+refresh().then(list => list.forEach(announce)).catch(console.error)
