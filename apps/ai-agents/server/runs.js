@@ -20,6 +20,7 @@ import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
 import { personaKey, runPersona, withPersona } from './identity.js'
 import { pointBefore } from './runpoint.js'
 import { checkAfter } from './runcheck.js'
+import { canOffer, onlyThisCommand } from './agypermit.js'
 import { overBudget } from './insights.js'
 import { AGENT_NAMES, fullHandoff, shortHandoff } from './handoff.js'
 import { CODEX_POLICY, appServerArgs, rpcClient, codexInput, changeText, makeWorktree } from './codexapp.js'
@@ -60,7 +61,7 @@ const summary = input => {
 }
 
 const cacheInfo = r => r.context?.tokens ? { ...r.context, at: Math.max(r.context.at || 0, r.warmedAt || 0), ...restoreCost(r.context.tokens, r.context.model || r.liveModel || r.model || codexDefault, keepInfo(r).ttl), ...keepInfo(r) } : null
-const publicRun = ({ pending, pendingFiles, inbox, codexTurn, turnCost, stopping, pid, failure, context, costSince, costVersion, agyUsage, handoff, ...r }) => ({ ...r, handoff: Boolean(handoff), inboxCount: inbox?.length || 0, cache: cacheInfo({ ...r, context }), running: procs.has(r.id) })
+const publicRun = ({ pending, pendingFiles, inbox, codexTurn, turnCost, stopping, pid, failure, context, costSince, costVersion, agyUsage, handoff, refused, allowOnce, ...r }) => ({ ...r, handoff: Boolean(handoff), inboxCount: inbox?.length || 0, cache: cacheInfo({ ...r, context }), running: procs.has(r.id) })
 
 async function refreshContext(run) {
   if (!run.sessionId) return
@@ -80,7 +81,7 @@ function save(run) {
   const prev = writes.get(run.id) || Promise.resolve()
   const next = prev.then(async () => {
     await fsp.mkdir(RUNS_DIR, { recursive: true })
-    const { pending, pendingFiles, inbox, asks, codexTurn, turnCost, stopping, ...data } = run
+    const { pending, pendingFiles, inbox, asks, codexTurn, turnCost, stopping, refused, allowOnce, ...data } = run
     await fsp.writeFile(metaFile(run.id), JSON.stringify(data))
   }).catch(() => {}).finally(() => {
     if (writes.get(run.id) === next) writes.delete(run.id)
@@ -165,6 +166,22 @@ function dropAsk(run, askId) {
   update(run, { asks: (run.asks || []).filter(a => a.id !== askId) })
 }
 
+function clearAsks(run) {
+  for (const { id } of run.asks || []) askHandlers.delete(id)
+  run.asks = []
+}
+
+function askRefused(run) {
+  const command = run.refused
+  run.refused = null
+  if (!canOffer(command)) return
+  addAsk(run, { id: `agy-${newId()}`, kind: 'tool', name: 'Bash', text: command }, ({ allow }) => {
+    if (!allow) return true
+    continueRun(run, `The user allows this command once. Run it exactly like this, then go on with the task:\n${command}`, [], command)
+    return true
+  })
+}
+
 const askQuestions = list => (Array.isArray(list) ? list : []).map(q => ({
   question: clip(q.question, 1000),
   header: clip(q.header, 40),
@@ -224,6 +241,8 @@ async function buildCommand(run, prompt, files = []) {
     if (model) args.push('--model', model)
     if (run.effort) args.push('--effort', run.effort)
     if (resume) args.push('--conversation', run.sessionId)
+    if (run.allowOnce) args.push('--settings', JSON.stringify(await onlyThisCommand(run.allowOnce)))
+    run.allowOnce = null
     const identity = await runPersona()
     const known = resume && run.personaKey === personaKey(identity)
     run.personaKey = personaKey(identity)
@@ -313,6 +332,7 @@ function antigravityLine(run, o) {
     if (d.step_type !== 'tool') return
     const info = d.tool_info || {}
     if (d.state === 'ACTIVE') return emit(run, { kind: 'tool', name: d.tool_name || info.name, text: summary(info.parameters) })
+    if (d.state === 'ERROR' && /^permission check failed/.test(info.error?.message)) run.refused = info.parameters?.CommandLine
     if (d.state === 'ERROR') return emit(run, { kind: 'result', text: clip(info.error?.message || 'Tool failed', 2000), error: true })
     if (info.output) emit(run, { kind: 'result', text: clip(info.output, 2000), error: false })
     return
@@ -330,8 +350,8 @@ function antigravityLine(run, o) {
     const cost = costOf(tokens, run.liveModel || run.model) || 0
     update(run, addUsage(run, tokens, cost))
     const denied = (d.denied_actions || []).map(a => a.display_name || a.action).filter(Boolean)
-    if (denied.length) emit(run, { kind: 'status', text: `Blocked: ${[...new Set(denied)].join(', ')}. Use Full access to allow.` })
     if (d.status !== 'SUCCESS') run.failure = clip(d.error || d.response || d.status || 'Antigravity run failed', 1000)
+    else if (denied.length) run.failure = `Blocked: ${[...new Set(denied)].join(', ')} needs your OK`
     invalidateQuota('antigravity')
     if (!run.asks?.length) closeInput(run)
     emit(run, { kind: 'done', cost, error: run.failure || null, ms: Math.round(Math.max(0, (d.duration_seconds || 0) - (prev.duration_seconds || 0)) * 1000) })
@@ -487,6 +507,7 @@ async function start(run) {
   run.pendingFiles = null
   run.inbox = []
   run.failure = null
+  run.refused = null
   run.turnCost = 0
   let cmd
   try {
@@ -545,8 +566,7 @@ async function start(run) {
     procs.delete(run.id)
     inputs.delete(run.id)
     agyText.delete(run.id)
-    for (const a of run.asks || []) askHandlers.delete(a.id)
-    run.asks = []
+    clearAsks(run)
     const tail = stderr.trim().split('\n').slice(-6).join('\n')
     const ok = code === 0 && !run.failure
     if (run.stopping) {
@@ -565,6 +585,7 @@ async function start(run) {
       const error = run.failure || tail || `Exited with code ${code}`
       emit(run, { kind: 'error', text: clip(error, 2000) })
       update(run, { status: 'failed', error: clip(error, 500), endedAt: Date.now() })
+      askRefused(run)
     }
     refreshContext(run)
     pump()
@@ -795,13 +816,19 @@ export async function reply(id, text, attachments) {
   }
   await followChats(run)
   run.cleared = false
+  continueRun(run, prompt, files)
+  return publicRun(run)
+}
+
+function continueRun(run, prompt, files = [], allowOnce = null) {
+  clearAsks(run)
+  run.allowOnce = allowOnce
   emit(run, { kind: 'user', text: clip(prompt, 20000), files: fileRefs(files) })
   run.pending = prompt
   run.pendingFiles = files
   update(run, { status: 'queued', error: null, endedAt: null })
   queue.push(run.id)
   pump()
-  return publicRun(run)
 }
 
 const killGroup = killTree
@@ -895,6 +922,8 @@ export async function editAndResend(id, { t, text }) {
   const handoff = fullHandoff(kept, run.agent, run.agent)
   const nextEvent = { kind: 'user', text: clip(prompt, 20000), ...(orig.files?.length ? { files: orig.files } : {}), t: Date.now() }
   await fsp.appendFile(eventsFile(id), `${JSON.stringify(nextEvent)}\n`)
+  clearAsks(run)
+  run.allowOnce = null
   run.sessionId = null
   run.resumed = false
   run.context = null
@@ -922,6 +951,7 @@ export async function configureRun(id, body) {
   if (effort && !EFFORTS[agent].includes(effort)) throw httpError(400, 'Bad think level')
   const patch = { model, effort, liveModel: model === run.model && !switching ? run.liveModel : null }
   if (switching) {
+    clearAsks(run)
     const { providers } = await listProviders()
     const provider = providers.find(p => p.id === body.providerId && p.agent === agent) || providers.find(p => p.agent === agent && p.builtin && !p.local)
     const handoff = fullHandoff(await readEvents(id), run.agent, agent)
