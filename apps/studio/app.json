@@ -20,6 +20,8 @@
   ],
   "uses": [
     "ai-agents",
+    "circuit",
+    "enclosure",
     "myvoice",
     "presenter",
     "shell",

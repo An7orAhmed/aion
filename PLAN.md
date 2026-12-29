@@ -56,6 +56,9 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `apps/myvoice/` | The user's own voice. `shared/lines.js` is the script with tones, `ui/recorder.js` takes raw sound from the microphone, `server/judge.js` checks a take, `server/store.js` keeps the voice Me in `~/.aion/myvoice` and every other profile in `more/<id>`, names in `voices.json` (only for the user, `isSecret` hides it from every tool). The window is a Presenter show with `view`, own AION code instead of a sandboxed page, which can never use the microphone |
 | `apps/studio/engine/me.py` | Speaks `[voice Me]` with ZONOS3-Mini. The voice is half the recorded tone, half the neutral lines. whisper reads each try back (`best` or `small` for Bangla), without it only the likeness counts |
 | `apps/studio/ui/` | Studio page: plays what is in `WORKS_DIR` (`~/Movies/AION`) through the media routes of Files. Same name = one work: `.mp4`, `.m4a`, `.json` |
+| `apps/studio/shared/world/` | 3D engine in own WebGL2: `spec.js` (JSON language, checks, guide), `kit.js` (person, robot, city...), `looks.js` (materials, lights), `camera.js`, `timeline.js`, `effects.js`, `render.js` (many jittered passes per frame give soft shadows, area lights, blur and clean edges), `stage.js` joins them. Runs in the page and in Node |
+| `apps/studio/shared/flat/` | 2D layers, cuts and picture effects as pure functions of time |
+| `apps/studio/server/film.js` `music.js` `world.js` | `studio.film`: one JSON to a full video. Music and hits made in code per film name, sound brought to -14 LUFS, risks for YouTube as `notes`. `world.js` bundles the engine into the page. Models and AION designs come through `models.js` `designs.js` |
 | `apps/sounds/` | Free music and effects with license check, own effects |
 | `core/files.js` | Safe read, atomic write, backups, secret file blocklist |
 | `apps/ai-agents/server/toml.js` | Small TOML reader for Codex MCP |

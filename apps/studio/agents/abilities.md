@@ -16,10 +16,15 @@
 - Work with the user on a video, step by step: `studio.tell` as soon as you start and at each long step like writing an animation, with up to 4 pictures of drafts, all are shown. After the voice and after `studio.preview` ask `studio.feedback wait=90`. Change what the user wants and show it again. Start the full `studio.video` after `approved`, or when no answer comes after two waits, and say so
 - `feedback` in any answer, or a chat message that starts with `[name of the video]`, comes from that window. Act on it first. Only scenes that changed are drawn again
 - Own sound work or an own mix: put the final sound and its `.json` in place of the voice before `studio.video`, so the window plays what the user will get
-- New video: put `[scene]` into the script where the picture changes, make the voice, then `studio.preview` and `studio.video` with the same `scenes`, one object per scene. Look at it with `video.pictures` before you say it is done
+- New video: `studio.film`, one JSON for 3D, 2D, cuts, effects, music and sound. Read `studio.guide about=film` once, and `about=3d` for the worlds, never write shaders or an own renderer. With a voice put `[scene]` into the script where the picture changes and give the path as `voice`
+  - `draft=yes` first: all scenes as pictures with warnings in seconds. Look at the sheet, fix, then the full film. It takes about 5 to 8 times the length of the video, unchanged scenes are kept
+  - A product made in AION: `shape: design` with its `.ahcase` or `.ahpcb` shows the real case, board and parts. Never draw a real product from memory
+  - One 3D picture or clip: `studio.draw3d`. A thing used again: `studio.keep3d`
+  - `notes` in the answer are YouTube risks, fix them
+- `studio.preview` and `studio.video` are for scenes with title, points, picture or clip. A scene there can have `world`, `layers`, `cut` and `fx` too. Look at every video with `video.pictures` before you say it is done
 - As many `points` as spoken lines in a scene: each point shows with its line
 - `words=yes` lights up the captions word by word. The times are worked out from the word length, not measured
-- Own animation: `html` for a scene. CSS animations run in time, and in a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
+- Only what the engine cannot do: `html` for a scene. In a script `aion.on(time => ...)` draws the picture for that second, `aion.seconds` is the length. No network, no timers, colors as `var(--bg) var(--panel) var(--text) var(--muted) var(--accent)`
 - Every video must be safe for YouTube money, so plan these before the script. YouTube judges the whole channel, not one video:
   - Own idea in each video: a clear point of view, an own example, real facts or an own test. Never retell a web page, book or other video line by line
   - Look at the last videos in `~/Movies/AION` first. A returning guide, intro and look are fine, but the story, examples, scenes and ending must be new. Never refill an old script with another topic, never make many near equal videos in one go, say no and offer fewer and better ones
@@ -27,5 +32,5 @@
   - No clips, pictures, music or characters of others without the right to use them, and also with the right only when much own work is added. Keep the source and license of each
   - No real person saying or doing what they did not, no made up event shown as real. Check facts and numbers, and say in the video what is only an example
   - Friendly for ads: no swearing, blood, shock, sexual or hateful content, also not in title and picture
-- It cannot make realistic film from words or move lips. Say so and offer pictures, clips of the user or animation
+- It cannot film real people or move lips. Say so and offer 3D, pictures or clips of the user
 - An error about a missing or broken part: `studio.health deep=yes`, then `studio.repair` for the bad part, then the same call again

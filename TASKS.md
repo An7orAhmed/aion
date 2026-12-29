@@ -609,6 +609,10 @@
 - [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
 - [x] Live window for every video: steps, lines to hear, scenes as they are drawn, notes per scene, `tests/studio-board.test.js`
 - [x] `studio.preview`: one picture of every scene before the full video, `studio.tell`, `studio.feedback`
+- [x] 3D engine: soft shadows, area lights, reflections, glass, depth and motion blur, 16 camera moves, 7 effects, kits with poses and moods, real AION designs, `tests/studio-world.test.js`
+- [x] `studio.film`: 3D, 2D, cuts, effects, own music and sound in one JSON, draft in seconds, `tests/studio-film.test.js`
+- [ ] Studio 3D: characters with elbows and knees, moods for the person kit
+- [ ] Studio 3D: faster big cities, 12 towers take about twice as long
 - [x] A note reaches the chat that makes the video, also when its turn is over
 - [x] Live window plays the draft with its voice, one player for draft and film, quick notes, read marks, time left, old films leave
 - [x] Presenter only for video: no window for a plain voice, a failed call or a test

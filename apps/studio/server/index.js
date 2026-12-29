@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { exists, expand, tilde } from '../../../core/files.js'
+import { DATA_DIR, exists, expand, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { recordings, SAMPLES_DIR, samplePrefix } from '../../myvoice/server/store.js'
 import { sameName } from '../../myvoice/shared/voices.js'
@@ -13,12 +13,19 @@ import { boardName, boardOf, withNotes } from './board.js'
 import { cast } from './cast.js'
 import { check, health, parts, progress, repair } from './health.js'
 import { newPlace } from './library.js'
-import { makeFilm, previewFilm } from './make.js'
+import { filmGuide, planFilm, rememberLook } from './film.js'
+import { keepThing, savedThings } from './library3d.js'
+import { drawWorld, makeFilm, previewFilm, sheetFilm } from './make.js'
+import { guide as worldGuide } from '../shared/world/spec.js'
 
 const run = promisify(execFile)
 const WAIT_MS = 270 * 1000
 const MAX_LOOKS = 4
 const MAX_WAIT_S = 90
+const DRAFTS_DIR = path.join(DATA_DIR, 'cache', 'drafts')
+const MAX_TIMES = 12
+const MAX_SILENT_S = 60
+const DRAWS = ['jpg', 'jpeg', 'mp4']
 const SAMPLES = {
   own: { bn: '[neutral] এটা আমার গলা, কিন্তু কথাগুলো বলছে কম্পিউটার।\n[excited] শুনতে কেমন লাগছে?', en: '[neutral] And this is me, speaking English.' },
   ai: { bn: '[neutral] কেমন আছো? তোমার গল্পটা আমি বলতে পারি।\n[happy] চলো, এখনই শুরু করি!', en: '[neutral] Hi there, I can tell your story.\n[happy] Come on, let us start right now!' }
@@ -150,4 +157,52 @@ async function video({ out, ...film }, { run: chat } = {}) {
   })
 }
 
-export const tools = { voices, sample, cast, voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }
+const guide = async ({ about }) => about === '3d' ? { guide: worldGuide(), 'own things kept with studio.keep3d': await savedThings() } : { guide: filmGuide() }
+const keep3d = input => keepThing(input)
+
+async function film({ film: given, out, size, draft }, { run: chat } = {}) {
+  const name = boardName(out)
+  const type = typeOf(out)
+  if (!draft && type !== 'mp4') throw new Error('"out" must end in .mp4')
+  if (!draft) needNew(out)
+  const planned = await planFilm(given, { name, size, isDraft: draft })
+  const extra = { seconds: Math.round(planned.seconds * 10) / 10, ...(planned.notes.length ? { notes: planned.notes } : {}) }
+  const board = boardOf(name, { run: chat })
+  return inTemp(async dir => {
+    if (draft) {
+      const [ready, sheet] = [path.join(dir, 'ready.jpg'), path.join(DRAFTS_DIR, `${name}.jpg`)]
+      const made = await sheetFilm(planned.film, { dir, ffmpeg, out: ready })
+      await fsp.mkdir(DRAFTS_DIR, { recursive: true })
+      await fsp.copyFile(ready, sheet)
+      board.tell({ step: 'plan', done: false, text: 'Draft of all scenes', percent: -1, looks: 1, at: 0 }, { look1: sheet })
+      return withNotes(board, { sheet: tilde(sheet), ...made, ...extra })
+    }
+    const ready = path.join(dir, 'ready.mp4')
+    const made = await makeFilm(planned.film, { ready, dir, ffmpeg, board }).catch(error => board.fail(error))
+    await keep(ready, out)
+    const credits = made['must be credited']
+    if (credits) await fsp.writeFile(`${out}.credit.json`, JSON.stringify({ credit: credits.join('\n') }, null, 2))
+    await rememberLook(given, name)
+    board.tell({ step: 'film', done: true, text: 'Ready', ask: false }, { film: out })
+    return withNotes(board, { file: tilde(out), ...made, ...extra })
+  })
+}
+
+async function draw3d({ world, seconds, times, size, out }) {
+  const type = typeOf(out)
+  if (!DRAWS.includes(type)) throw new Error('"out" must end in .jpg for pictures or .mp4 for a video without sound')
+  if (!(seconds > 0 && seconds <= MAX_SILENT_S)) throw new Error(`"seconds" must be up to ${MAX_SILENT_S}`)
+  const isFilm = type === 'mp4'
+  const marks = times?.length ? times.map(Number) : [0.12, 0.37, 0.62, 0.87].map(part => Math.round(part * seconds * 100) / 100)
+  if (!isFilm && (marks.length > MAX_TIMES || marks.some(time => !(time >= 0 && time <= seconds)))) throw new Error(`"times" is a list of up to ${MAX_TIMES} seconds from 0 to ${seconds}`)
+  if (isFilm) needNew(out)
+  return inTemp(async dir => {
+    const ready = path.join(dir, `ready.${type}`)
+    const made = await drawWorld({ world, seconds, times: isFilm ? null : marks, out: ready, size }, { dir, ffmpeg })
+    await fsp.mkdir(path.dirname(out), { recursive: true })
+    await fsp.copyFile(ready, out)
+    return { file: tilde(out), ...made }
+  })
+}
+
+export const tools = { guide, film, draw3d, keep3d, voices, sample, cast, voice, preview, video, tell, feedback, tones, health, check, repair, parts, progress }

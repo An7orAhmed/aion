@@ -93,6 +93,188 @@
     "words": "emotion emotional feeling happy sad angry fear voice over voiceover narration tts bangla bengali human natural story speech",
     "seconds": 285
   },
+  "guide": {
+    "kind": "sense",
+    "does": "how to write a whole film or a 3D world in a few lines: scenes, layers, cuts, effects, music, camera, light. Read it once before the first one",
+    "input": {
+      "about": {
+        "type": "choice",
+        "does": "The film with 2D and sound, or the 3D world inside a scene",
+        "options": [
+          "film",
+          "3d"
+        ],
+        "default": "film"
+      }
+    },
+    "example": {
+      "about": "film"
+    },
+    "words": "help 3d 2d world scene render engine camera light shadow material motion vfx cgi film reel"
+  },
+  "film": {
+    "kind": "act",
+    "does": "makes a whole film from one object: 3D, 2D motion, transitions, effects, own music and sound effects on the beat, with or without a voice",
+    "input": {
+      "film": {
+        "type": "object",
+        "does": "The film, see studio.guide",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "New .mp4 in ~/Movies/AION. Its name also picks the melody",
+        "need": true
+      },
+      "size": {
+        "type": "choice",
+        "does": "Tall for reels, wide or square",
+        "options": [
+          "1920x1080",
+          "1280x720",
+          "1080x1920",
+          "1080x1080",
+          "640x360"
+        ],
+        "default": "1080x1920"
+      },
+      "draft": {
+        "type": "yes",
+        "does": "Only one sheet of pictures from every scene, with warnings, in seconds",
+        "default": false
+      }
+    },
+    "example": {
+      "film": {
+        "colors": {
+          "bg": "#101820",
+          "accent": "#ffb000"
+        },
+        "music": "tech",
+        "scenes": [
+          {
+            "beats": 4,
+            "back": "aurora",
+            "layers": [
+              {
+                "show": "title",
+                "text": "HELLO *WORLD*"
+              }
+            ]
+          }
+        ]
+      },
+      "out": "~/Movies/AION/hello.mp4",
+      "draft": true
+    },
+    "words": "create make reel short video film trailer advert product motion graphics vfx cgi 3d 2d music beat compose animation",
+    "seconds": 285
+  },
+  "draw3d": {
+    "kind": "act",
+    "does": "draws a 3D world without a voice: pictures at chosen times in one .jpg with warnings about camera and light, or a silent .mp4",
+    "input": {
+      "world": {
+        "type": "object",
+        "does": "The 3D world, see studio.guide about=3d",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "A .jpg for pictures, written again each time, or a new .mp4",
+        "need": true
+      },
+      "seconds": {
+        "type": "number",
+        "does": "Length of the scene, up to 60",
+        "default": 6
+      },
+      "times": {
+        "type": "numbers",
+        "does": "Seconds to draw, up to 12. Left out: four over the length"
+      },
+      "size": {
+        "type": "choice",
+        "does": "Size of one picture or the video",
+        "options": [
+          "1920x1080",
+          "1280x720",
+          "1080x1920",
+          "1080x1080",
+          "640x360"
+        ],
+        "default": "640x360"
+      }
+    },
+    "example": {
+      "world": {
+        "light": "sunset",
+        "things": [
+          {
+            "kit": "house"
+          },
+          {
+            "kit": "tree",
+            "at": [
+              3,
+              0,
+              0
+            ]
+          }
+        ],
+        "camera": [
+          "reveal",
+          "orbit"
+        ]
+      },
+      "out": "~/Movies/AION/drafts/house.jpg"
+    },
+    "words": "3d render model product scene animation shadow light camera picture reel test check",
+    "seconds": 285
+  },
+  "keep3d": {
+    "kind": "act",
+    "does": "keeps an own 3D thing for later films, used with {\"use\": name}",
+    "input": {
+      "name": {
+        "type": "text",
+        "does": "Small letters, like tea-stall",
+        "need": true
+      },
+      "parts": {
+        "type": "list",
+        "does": "The parts, like in define",
+        "need": true
+      }
+    },
+    "example": {
+      "name": "signpost",
+      "parts": [
+        {
+          "shape": "cylinder",
+          "size": [
+            0.1,
+            2,
+            0.1
+          ]
+        },
+        {
+          "shape": "panel",
+          "size": [
+            0.8,
+            0.4,
+            0.05
+          ],
+          "at": [
+            0,
+            1.6,
+            0.05
+          ]
+        }
+      ]
+    },
+    "words": "save own model asset library reuse 3d"
+  },
   "preview": {
     "kind": "act",
     "does": "draws one picture of every scene in seconds and shows them in the live window, so the user can say what to change before the full video",
@@ -104,7 +286,7 @@
       },
       "scenes": {
         "type": "list",
-        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), or html",
+        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), html, or the scene fields of studio.guide: world, layers, back, cut, fx",
         "need": true
       },
       "size": {
@@ -168,7 +350,7 @@
       },
       "scenes": {
         "type": "list",
-        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), or html",
+        "does": "One object per scene: title, text, points (list, each shows with its line), picture, clip, sound that plays at its start (full paths), html, or the scene fields of studio.guide: world, layers, back, cut, fx",
         "need": true
       },
       "out": {
