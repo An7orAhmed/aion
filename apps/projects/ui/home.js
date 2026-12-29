@@ -1,9 +1,9 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, ago, bytes, run, modal, drawer, closeLayer, empty, toast, confirmBox, loading } from '../../shell/ui/core.js'
-import { on, state, dot, agentOf, pages } from '../../shell/ui/shared.js'
+import { on, openFile, state, dot, agentOf, pages } from '../../shell/ui/shared.js'
 import { typeBadge } from '../../shell/ui/types.js'
 import { createCanvas } from '../../shell/ui/canvas.js'
-import { subscribe, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from '../../shell/ui/live.js'
+import { subscribe, getRunMeta, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from '../../shell/ui/live.js'
 import { TERMINAL_ACT, focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
@@ -26,6 +26,7 @@ let refreshTimer = null
 let groups = []
 let parentOf = {}
 let collapsed = new Set()
+let leftDock = null
 
 const readLayout = () => {
   try {
@@ -515,11 +516,34 @@ addEventListener('dock:redock', e => {
   if (e.detail?.kind !== 'project') return
   if (onHome()) openPanel(e.detail.project ?? null, e.detail.tab, { forceDock: true })
   else {
-    state.ui.homeSel = e.detail.project ?? '__pc__'
-    state.ui.homeTab = e.detail.tab
+    leftDock = { panel: { path: e.detail.project || null, tab: e.detail.tab }, drawer: null }
     location.hash = '#/home'
   }
 })
+
+function dockedDrawer() {
+  const { run: id, filePath, fileReadonly, fileTitle } = $('#layer .drawer.docked')?.dataset || {}
+  if (id) return { id }
+  return filePath ? { file: filePath, readonly: fileReadonly === '1', title: fileTitle } : null
+}
+
+export function rememberDock() {
+  if (leftDock) return
+  const panel = $('#ppanel')
+  const isOpen = panel && !panel.hidden
+  leftDock = { panel: isOpen ? { path: panel.dataset.project || null, tab: panel.dataset.tab } : null, drawer: dockedDrawer() }
+}
+
+function restoreDock() {
+  if (!leftDock) return
+  const { panel } = leftDock
+  const drawn = dockedDrawer() || leftDock.drawer
+  leftDock = null
+  if (panel && $('#ppanel').hidden) openPanel(panel.path, panel.tab, { forceDock: true })
+  if (!drawn || $('#layer').innerHTML) return
+  if (drawn.file) openFile(drawn.file, { readonly: drawn.readonly, title: drawn.title, forceDock: true })
+  else if (getRunMeta(drawn.id)) openRunDrawer(drawn.id, { forceDock: true })
+}
 
 function closePanel() {
   state.ui.homeSel = null
@@ -566,6 +590,7 @@ function themeToggleHtml() {
 }
 
 pages.home = async main => {
+  if (onHome()) rememberDock()
   positions = readLayout()
   collapsed = readCollapsed()
   main.innerHTML = `<div class="home">
@@ -680,6 +705,7 @@ pages.home = async main => {
     $('#nodes').innerHTML = empty('alert', e.message)
     return
   }
+  if (!vp.isConnected) return
   const loader = $('#cload')
   if (loader) {
     loader.classList.add('done')
@@ -689,9 +715,7 @@ pages.home = async main => {
     Object.assign(canvas.view, restore, { x: restore.x + vp.clientWidth / 2 })
     canvas.apply()
   } else canvas.fit(bbox())
-  const { homeSel, homeTab } = state.ui
-  state.ui.homeTab = null
-  if (homeSel) openPanel(homeSel, homeTab)
+  restoreDock()
 }
 
 const onHome = () => Boolean($('.home'))

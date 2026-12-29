@@ -38,7 +38,7 @@ test('the user makes voices, listens and picks one for each speaker', { skip: NO
 
   assert.deepEqual((await tool('voices', {})).voices.filter(({ ready }) => ready), [], 'no engine in the test home')
   await go(`${hub.url}/#/studio`)
-  await click('.studio-tabs a[href="#/studio/~voices"]')
+  await click('.studio-chips a[href="#/studio/~voices"]')
   await until(async () => (await cards()).length === 11, 'all voices')
   await click('[data-act=voiceNew]')
   await run('document.querySelector("#voice-name").value = "Story <b>"')

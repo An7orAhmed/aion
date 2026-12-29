@@ -696,3 +696,6 @@
 - [x] `tests/skill-install.test.js` brings its own agents, it needed Claude in the home folder
 - [x] Skills page: Share puts every skill once in `~/.agents/skills` and links it into every installed agent, New skill button removed, `tests/skill-share.test.js`
 - [x] Studio card menu: open, Finder, copy, clear resources, `tests/studio-menu.test.js`
+- [x] Studio page like YouTube: thumbnail grid with length, search, filter and silent preview, watch page with more videos and a script to jump in, `tests/studio-page.test.js`
+- [x] Every finished video gets a title, description and tags in the chat and as `<name>.txt`, `apps/studio/agents/abilities.md`
+- [x] Home brings its side dock back after another page: project tab, My PC, chat and file, `tests/home-dock.test.js`

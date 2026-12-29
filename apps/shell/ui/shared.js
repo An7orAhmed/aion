@@ -176,7 +176,7 @@ export function bindWrap(btn, editor, path) {
   }
 }
 
-export async function openFile(path, { readonly = false, title, deletable = false, newWindow = false, line = 0 } = {}) {
+export async function openFile(path, { readonly = false, title, deletable = false, newWindow = false, forceDock = false, line = 0 } = {}) {
   if (focusWindowByKey(`file:${path}`)) {
     if (line > 0) {
       const existing = $(`#win-stage .drawer[data-file-path="${CSS.escape(path)}"]`)
@@ -184,7 +184,7 @@ export async function openFile(path, { readonly = false, title, deletable = fals
     }
     return
   }
-  const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true, newWindow })
+  const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true, newWindow, forceDock })
   let file
   try {
     file = await api(`/api/file?path=${encodeURIComponent(path)}`)
@@ -233,6 +233,7 @@ export async function openFile(path, { readonly = false, title, deletable = fals
       sub: esc(file.path),
       docked: true,
       newWindow,
+      forceDock,
       onClose: onCloseGuard
     })
   }

@@ -556,11 +556,11 @@ document.addEventListener('change', e => {
   if (el) changeConfig(el)
 })
 
-export async function openRunDrawer(id) {
+export async function openRunDrawer(id, { forceDock = false } = {}) {
   if (focusWindowByKey(`run:${id}`)) return
   const r = getRunMeta(id)
   if (!r) return toast('Run not found', 'bad')
-  const d = drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer' })
+  const d = drawer(r.title, loading(), { sub: esc(agentName(r.agent)), docked: true, cls: 'run-drawer', forceDock })
   d.dataset.run = id
   renderTaskbar()
   await Promise.all([loadEvents(id).catch(() => {}), loadOptions().catch(() => null)])

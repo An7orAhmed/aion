@@ -143,9 +143,9 @@ export function closeLayer() {
   renderTaskbar()
 }
 
-export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '', newWindow = false } = {}) {
+export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '', newWindow = false, forceDock = false } = {}) {
   const stage = $('#win-stage')
-  const openAsWindow = Boolean(stage && (newWindow || (docked && hasFloatingWindows() && !$('#layer .drawer'))))
+  const openAsWindow = Boolean(stage && (newWindow || (docked && !forceDock && hasFloatingWindows() && !$('#layer .drawer'))))
   if (openAsWindow) {
     const tmp = document.createElement('div')
     tmp.innerHTML = `<aside class="drawer docked ${cls}" role="dialog" aria-label="${esc(title)}">

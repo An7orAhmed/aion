@@ -95,7 +95,10 @@ function keepsDock({ oldURL, newURL }) {
 }
 
 window.addEventListener('hashchange', event => {
-  if (!keepsDock(event)) closeLayer()
+  if (!keepsDock(event)) {
+    pageOptions[lastPage]?.onLeave?.()
+    closeLayer()
+  }
   route()
 })
 window.addEventListener('resize', debounce(() => {
