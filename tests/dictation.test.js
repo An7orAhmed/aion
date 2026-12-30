@@ -60,6 +60,20 @@ test('opens a page by voice without an AI', () => {
   assert.deepEqual(['ধন্যবাদ', 'কেমন আছো?', 'কী খবর।', 'হ্যালো আইওন'].map(smallTalk), ['thanks', 'mood', 'news', 'hello'])
 })
 
+test('finds the engine when the Mac app starts AION with the short system path', { timeout: 60000 }, async t => {
+  fakeSpeech()
+  const aion = await startAion(undefined, { PATH: '/usr/bin:/bin:/usr/sbin:/sbin' })
+  t.after(aion.stop)
+  const call = (method, body) => fetch(`${aion.url}/api/dictation`, { method, headers: { 'x-aion': '1' }, body: body && JSON.stringify(body) }).then(res => res.json())
+  await call('POST', { on: true })
+  const state = await until(async () => {
+    const now = await call('GET')
+    return !now.working && now
+  }, 'the switch')
+  assert.deepEqual([state.on, state.parts.find(({ id }) => id === 'engine').ok], [true, true])
+  await call('POST', { on: false })
+})
+
 test('optional, off by default, and the agent gets the note while the chat shows the clean words', { timeout: 60000 }, async t => {
   fakeSpeech({ models: ['base', 'best'] })
   fs.writeFileSync(inHome('.local/bin/claude'), FAKE_CLAUDE, { mode: 0o755 })

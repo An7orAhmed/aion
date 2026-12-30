@@ -25,9 +25,9 @@ const freePort = () => new Promise(resolve => {
   })
 })
 
-export async function startAion(port) {
+export async function startAion(port, env = {}) {
   port ||= await freePort()
-  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' })
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], { env: { ...process.env, ...env, PORT: String(port) }, stdio: 'ignore' })
   const url = `http://localhost:${port}`
   await until(() => fetch(`${url}/api/tools`).then(res => res.ok), 'AION')
   const stop = () => new Promise(resolve => {

@@ -4,9 +4,12 @@ import { ensureDataDirs } from './core/data.js'
 import { stopAllHosts } from './core/host.js'
 import { ALLOWED_HOSTS, HOST, PORT, requestHandler } from './core/http.js'
 import { prepareOutput } from './core/output.js'
+import { ENV_PATH, IS_WIN } from './core/platform.js'
 import { handleUpgrade } from './core/ws.js'
 
 const EXIT_DELAY_MS = 300
+
+if (!IS_WIN) process.env.PATH = [...new Set(`${process.env.PATH || ''}:${ENV_PATH}`.split(':').filter(Boolean))].join(':')
 
 await ensureDataDirs()
 await prepareOutput()
