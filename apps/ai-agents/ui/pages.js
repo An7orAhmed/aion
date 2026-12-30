@@ -630,10 +630,12 @@ on('csv', () => {
 })
 
 async function keepScroll(fn) {
-  const y = scrollY
+  const main = $('#main')
+  const y = main ? main.scrollTop : scrollY
   fn()
   await route()
-  scrollTo(0, y)
+  if (main) main.scrollTop = y
+  else scrollTo(0, y)
 }
 
 on('range', el => keepScroll(() => {

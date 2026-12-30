@@ -70,13 +70,15 @@ async function route() {
   await loadOwner('pages', page).catch(error => toast(error.message, 'bad'))
   if (location.hash !== hash) return
   const known = pages[page] ? page : 'home'
-  if (page !== lastPage) {
+  const changedPage = page !== lastPage
+  if (changedPage) {
     state.ui.q = ''
     lastPage = page
   }
   renderSide(page)
   const main = $('#main')
   main.className = ['main', pageOptions[known]?.layout?.()].filter(Boolean).join(' ')
+  if (changedPage) main.scrollTop = 0
   try {
     await pages[known](main, arg && decodeURIComponent(arg))
   } catch (e) {
@@ -123,9 +125,11 @@ subscribe('changed', ({ topic }) => {
     const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
     if (typing || $('#layer').innerHTML) return
     lastRefresh = Date.now()
-    const y = scrollY
+    const main = $('#main')
+    const y = main ? main.scrollTop : scrollY
     await route()
-    scrollTo(0, y)
+    if (main) main.scrollTop = y
+    else scrollTo(0, y)
   }, Math.max(1500, 15000 - (Date.now() - lastRefresh)))
 })
 

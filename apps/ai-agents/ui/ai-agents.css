@@ -120,14 +120,18 @@
   transition: right .2s ease, bottom .18s ease;
 }
 body.has-taskbar:not(.popout-mode) .chathead { bottom: calc(64px + var(--term-h, 0px)); }
-body.has-dock:not(.dock-floating) .chathead,
-body:has(.home.with-panel:not(.panel-floating)) .chathead,
-body:has(.biz-canvas.with-panel:not(.panel-floating)) .chathead { right: calc(min(var(--dock-w, 520px), 100vw) + 18px); }
+body:not(.has-dock):has(.home.with-panel:not(.panel-floating)) .chathead,
+body.has-dock.dock-floating:has(.home.with-panel:not(.panel-floating)) .chathead { right: calc(min(var(--dock-w, 520px), 100vw) + 18px); }
+body:not(.has-dock):has(.biz-canvas.with-panel:not(.panel-floating)) .chathead,
+body.has-dock.dock-floating:has(.biz-canvas.with-panel:not(.panel-floating)) .chathead { right: calc(min(var(--dock-w, min(540px, 46vw)), 100vw) + 18px); }
+body.has-dock:not(.dock-floating) .chathead { right: calc(min(var(--dock-w, 640px), 100vw) + 18px); }
 @media (max-width: 900px) {
   body.has-taskbar:not(.popout-mode) .chathead { bottom: calc(116px + var(--term-h, 0px)); }
-  body.has-dock:not(.dock-floating) .chathead,
-  body:has(.home.with-panel:not(.panel-floating)) .chathead,
-  body:has(.biz-canvas.with-panel:not(.panel-floating)) .chathead { right: 18px; }
+  body:not(.has-dock):has(.home.with-panel:not(.panel-floating)) .chathead,
+  body.has-dock.dock-floating:has(.home.with-panel:not(.panel-floating)) .chathead,
+  body:not(.has-dock):has(.biz-canvas.with-panel:not(.panel-floating)) .chathead,
+  body.has-dock.dock-floating:has(.biz-canvas.with-panel:not(.panel-floating)) .chathead,
+  body.has-dock:not(.dock-floating) .chathead { right: 18px; }
 }
 .ch-fab {
   --fab-a: var(--series-1);

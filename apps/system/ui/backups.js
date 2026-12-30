@@ -108,7 +108,9 @@ const reload = () => location.hash.startsWith('#/backups') && pages.backups($('#
 on('bkPage', el => {
   pageNumber = Number(el.dataset.page)
   refreshGrid()
-  scrollTo(0, 0)
+  const main = $('#main')
+  if (main) main.scrollTop = 0
+  else scrollTo(0, 0)
   $('.bk-page.on')?.focus({ preventScroll: true })
 })
 

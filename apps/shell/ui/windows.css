@@ -88,7 +88,7 @@ body.dw-busy { user-select: none; -webkit-user-select: none; }
 .dw-se { bottom: -4px; right: -4px; width: 13px; height: 13px; cursor: nwse-resize; }
 .dw-sw { bottom: -4px; left: -4px; width: 13px; height: 13px; cursor: nesw-resize; }
 
-body.has-dock.dock-floating .main:not(.canvas-page) { padding-right: 24px; }
+body.has-dock.dock-floating .main.design-page { padding-right: 0; }
 
 .dw-capsule {
   display: inline-flex;
