@@ -52,7 +52,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   host.innerHTML = `<div class="cv-pane cv-3d-pane">
     <div class="cv-bar">
       ${lead}
-      ${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm" data-cam="${key}" title="${label} (${index + 1})">${label}</button>`).join('')}
+      <div class="cv-seg" role="group" aria-label="Camera views">${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm ${key === state.preset ? 'on' : ''}" data-cam="${key}" title="${label} (${index + 1})" aria-pressed="${key === state.preset}">${label}</button>`).join('')}</div>
       <button class="btn sm icon" data-tool="fit" title="Fit (F)" aria-label="Fit">${icon('expand')}</button>
       <span class="cv-sep"></span>
       <button class="btn sm primary" data-tool="parts" title="Components (C)" aria-pressed="true">Components</button>
@@ -66,12 +66,13 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     </div>
     <div class="cv-3d-body"><div class="cv-3d-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D board"></canvas><div class="cv-3d-tip" hidden></div></div>
       <aside class="cv-3d-parts" aria-label="Parts" hidden>
-        <div class="cv-3d-find"><input class="input" type="search" placeholder="Find" aria-label="Find parts" autocomplete="off" data-nodraft>
+        <div class="cv-3d-find"><input class="input" type="search" placeholder="Find part" aria-label="Find parts" autocomplete="off" data-nodraft>
           <button class="btn sm icon" data-every="show" title="Show all listed (Shift H)" aria-label="Show all listed">${icon('eye')}</button>
           <button class="btn sm icon" data-every="hide" title="Hide all listed" aria-label="Hide all listed">${icon('eyeOff')}</button></div>
         <div class="cv-3d-rows"></div>
+        <div class="cv-3d-empty" hidden>No matching parts</div>
       </aside></div>
-    <div class="cv-foot"><span class="small muted">Drag: orbit · Right drag: pan · Wheel: zoom · Double click: focus · H: hide part</span><span class="cv-grow"></span><span class="mono small muted" data-3d-angle></span></div>
+    <div class="cv-foot"><div class="cv-hints"><span class="cv-hint"><kbd>Drag</kbd>Orbit</span><span class="cv-hint"><kbd>Right drag</kbd>Pan</span><span class="cv-hint"><kbd>Scroll</kbd>Zoom</span><span class="cv-hint"><kbd>Dbl-click</kbd>Focus</span><span class="cv-hint"><kbd>H</kbd>Hide</span></div><span class="cv-grow"></span><span class="mono cv-angle-pill" data-3d-angle></span></div>
   </div>`
 
   const canvas = host.querySelector('.cv-3d-canvas')
@@ -79,6 +80,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   const tip = host.querySelector('.cv-3d-tip')
   const panel = host.querySelector('.cv-3d-parts')
   const rowsEl = host.querySelector('.cv-3d-rows')
+  const emptyEl = host.querySelector('.cv-3d-empty')
   const findEl = panel.querySelector('input')
   const countEl = host.querySelector('[data-3d-count]')
   const infoEl = host.querySelector('[data-3d-info]')
@@ -174,12 +176,21 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     goTo({ ...wanted, ...fitting(wanted, [boardBox(), ...(state.showParts ? scene.shown : [])]) }, instant)
   }
 
+  const setPreset = key => {
+    state.preset = key
+    for (const button of host.querySelectorAll('[data-cam]')) {
+      const on = button.dataset.cam === key
+      button.classList.toggle('on', on)
+      button.setAttribute('aria-pressed', String(on))
+    }
+  }
+
   const setSpin = on => {
     state.spinning = on
     tool('spin').classList.toggle('primary', on)
     tool('spin').setAttribute('aria-pressed', on)
     if (on) {
-      state.preset = null
+      setPreset(null)
       lastTick = performance.now()
     }
     schedule()
@@ -187,7 +198,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
 
   const showPreset = key => {
     setSpin(false)
-    state.preset = key
+    setPreset(key)
     fit(PRESETS[key])
   }
 
@@ -226,10 +237,14 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
 
   const filterRows = () => {
     const query = findEl.value.trim().toLowerCase()
+    let shown = 0
     for (const row of rowsEl.children) {
       const { ref, value, footprint } = boxOf(+row.dataset.part).part
-      row.hidden = !(String(ref).toLowerCase().startsWith(query) || query.length > 1 && `${value} ${footprint}`.toLowerCase().includes(query))
+      const hide = !(String(ref).toLowerCase().startsWith(query) || query.length > 1 && `${value} ${footprint}`.toLowerCase().includes(query))
+      row.hidden = hide
+      if (!hide) shown++
     }
+    emptyEl.hidden = shown > 0 || !rowsEl.children.length
   }
 
   const drawRows = () => {
@@ -338,7 +353,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
 
   const zoom = (factor, clientX, clientY) => {
     move = null
-    state.preset = null
+    setPreset(null)
     const next = clamp(pose.distance * factor, 4, scene.radius * 12)
     const rect = canvas.getBoundingClientRect()
     const shift = 1 - next / pose.distance
@@ -386,7 +401,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
       drag.moved = true
       choose(-1)
       setSpin(false)
-      state.preset = null
+      setPreset(null)
     }
     if (drag.pan) {
       slide(drag.target, dx, dy)
@@ -417,7 +432,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   canvas.addEventListener('dblclick', event => {
     const box = partAt(event)
     setSpin(false)
-    state.preset = null
+    setPreset(null)
     if (!box) return fit()
     choose(box.index, box.index)
     const near = fitting(pose, [box])
@@ -442,7 +457,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   }
 
   const nudge = (yaw, pitch) => {
-    state.preset = null
+    setPreset(null)
     move = null
     pose.yaw += yaw
     pose.pitch = clamp(pose.pitch + pitch, -POLE, POLE)

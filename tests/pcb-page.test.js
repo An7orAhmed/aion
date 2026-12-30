@@ -54,7 +54,8 @@ test('layers can be hidden, the tool and the check button validate the board', {
   await until(async () => !await has('.cv-layers'), 'the menu to close')
   await click('[data-do="layer"]')
   await click('.cv-layers [data-pick="B.Cu"]')
-  assert.deepEqual([await has('.cv-svg [data-id="t2"]'), await run('return document.querySelector("[data-do=layer]").textContent')], [true, 'B.Cu−2'])
+  assert.deepEqual([await has('.cv-svg [data-id="t2"]'), await run('return document.querySelector("[data-do=layer]").textContent')], [true, 'Bottom Copper−2'])
+  assert.equal(await has('.cv-layers .cv-stack-svg'), true)
   await click('.cv-layers [data-all]')
   assert.deepEqual([await has('.cv-svg .cv-pour-fill.in1'), await has('.cv-svg [data-id="n1"]')], [true, true])
 

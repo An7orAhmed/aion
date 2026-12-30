@@ -34,7 +34,7 @@ import { landsOn } from '../shared/overlap.js'
 import { netLengths } from '../shared/lengths.js'
 import { classEditor } from './classeditor.js'
 import { CHECK_COUNT, openCheckDialog, savedChecks } from './checkdialog.js'
-import { SILK, openLayerMenu } from './layermenu.js'
+import { SILK, layerLabel, layerMiniIcon, openLayerMenu } from './layermenu.js'
 import { askDelete, askDuplicate, askRename, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
 
 const POLL_MS = 1500
@@ -114,7 +114,10 @@ function showHelp() {
 
 function activate(view) {
   active = view
-  for (const other of views) other.statusEl.classList.toggle('on', other === view)
+  for (const other of views) {
+    other.statusEl.classList.toggle('on', other === view)
+    other.paneEl?.classList.toggle('active', other === view)
+  }
 }
 
 function setActiveNet(name) {
@@ -411,6 +414,7 @@ function createView(host, project, file) {
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
   </div>`
   const svg = $('svg.cv-svg', host)
+  view.paneEl = $('.cv-pane', host)
   const statusEl = document.createElement('div')
   statusEl.className = 'cv-status'
   statusEl.setAttribute('role', 'group')
@@ -868,7 +872,7 @@ function createView(host, project, file) {
       }
       out.push(`<g data-id="${OUTLINE}" class="${classes({ id: OUTLINE }, 'cv-edge')}"><path class="cv-outline" d="${boardPath}"/><path class="cv-hitline" style="stroke-width:1.2px" d="${boardPath}"/></g>`)
       const pourList = normalizePours(d)
-      const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${p.layer}(${p.net})`).join(' + ')}` : ''
+      const pourLabel = pourList.length ? ` · Pour ${pourList.map(p => `${layerLabel(p.layer)} (${p.net})`).join(' + ')}` : ''
       out.push(textSvg(ox + ow / 2, oy - 1.2, `${ow} × ${oh} mm${pourLabel}`, 1.2, 'cv-dim'))
     }
     const lineSvg = (item, base, width, hitW, smooth = false) => {
@@ -981,11 +985,11 @@ function createView(host, project, file) {
     $$('[data-tool]', host).forEach(button => button.classList.toggle('primary', button.dataset.tool === view.tool))
     const layerButton = $('[data-do="layer"]', host)
     if (layerButton) {
-      layerButton.innerHTML = `${esc(view.layer)}${view.hiddenLayers.size ? `<small>−${view.hiddenLayers.size}</small>` : ''}${icon('chevronDown')}`
+      layerButton.innerHTML = `${layerMiniIcon(view.layer)}<span>${esc(layerLabel(view.layer))}</span>${view.hiddenLayers.size ? `<small>−${view.hiddenLayers.size}</small>` : ''}${icon('chevronDown')}`
       layerButton.className = `btn sm ${layerClass(view.layer)}`
     }
     const widthButton = $('[data-do="width"]', host)
-    if (widthButton) widthButton.textContent = size(view.trackWidth)
+    if (widthButton) widthButton.innerHTML = `${icon('pcbTrack')}<span>${esc(size(view.trackWidth))}</span>`
     const styleButton = $('[data-do="trackStyle"]', host)
     if (styleButton) {
       const nets = selectedNets()
@@ -996,16 +1000,17 @@ function createView(host, project, file) {
     const pourButton = $('[data-do="pour"]', host)
     if (pourButton) {
       const pours = plainPours(d)
-      const label = pours.length ? `Pour ${pours.map(pour => pour.layer.split('.')[0]).join('+')}` : 'Pour'
+      const detail = pours.length ? pours.map(pour => layerLabel(pour.layer)).join(' + ') : 'off'
+      const label = pours.length > 1 ? `Pour (${pours.length})` : pours.length === 1 ? `Pour ${layerLabel(pours[0].layer).split(' ')[0]}` : 'Pour'
       const lbl = $('.cv-blbl', pourButton)
       if (lbl) lbl.textContent = label
-      pourButton.title = `Copper pour: ${label}`
+      pourButton.title = `Copper pour: ${detail}`
       pourButton.classList.toggle('primary', pours.length > 0)
     }
     const ratsButton = $('[data-do="rats"]', host)
     if (ratsButton) ratsButton.classList.toggle('primary', view.showRats)
     const gridButton = $('[data-do="grid"]', host)
-    if (gridButton) gridButton.textContent = size(view.grid)
+    if (gridButton) gridButton.innerHTML = `${icon('grid')}<span>${esc(size(view.grid))}</span>`
     $('[data-do="unit"]', host).textContent = unit
     renderSheets()
     renderDiff(diff)
@@ -1222,7 +1227,7 @@ function createView(host, project, file) {
     const m = modal('Copper zone', `
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label for="cvzn">Net</label><select class="input" id="cvzn">${nets.map(net => `<option ${net === now.net ? 'selected' : ''}>${esc(net)}</option>`).join('')}</select></div>
-        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${trackLayers(view.design).map(layer => `<option ${layer === now.layer ? 'selected' : ''}>${layer}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label for="cvzl">Layer</label><select class="input" id="cvzl">${trackLayers(view.design).map(layer => `<option value="${esc(layer)}" ${layer === now.layer ? 'selected' : ''}>${esc(layerLabel(layer))}</option>`).join('')}</select></div>
         <div class="field" style="flex:1"><label for="cvzt">Pads</label><select class="input" id="cvzt"><option value="thermal">Thermal</option><option value="solid" ${now.thermalRelief ? '' : 'selected'}>Solid</option></select></div>
       </div>
       <div class="row" style="gap:8px">${number('cvzc', 'Clearance (mm)', now.clearance)}${number('cvzw', 'Min width (mm)', now.minWidth)}</div>`, `<button class="btn primary" id="ok" aria-label="Save zone">${icon('check')}</button>`)
@@ -1888,7 +1893,7 @@ function createView(host, project, file) {
       <div class="row" style="gap:8px">
         <div class="field" style="flex:1"><label>Width (mm)</label><input class="input mono" id="cvtw" type="number" step="0.05" min="0.1" value="${line.width}" list="cvtws" data-nodraft><datalist id="cvtws">${TRACK_WIDTHS[unit].map(w => `<option value="${w}">`).join('')}</datalist></div>
         <div class="field" style="flex:1"><label>Corner radius (mm)</label><input class="input mono" id="cvtr" type="number" step="0.1" min="0" max="5" value="${trackCornerRadius(line)}" data-nodraft></div>
-        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${trackLayers(view.design).map(l => `<option ${l === line.layer ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="field" style="flex:1"><label>Layer</label><select class="input" id="cvtl">${trackLayers(view.design).map(l => `<option value="${esc(l)}" ${l === line.layer ? 'selected' : ''}>${esc(layerLabel(l))}</option>`).join('')}</select></div>
       </div>
       <div class="field"><label>Net</label><input class="input mono" id="cvtn" value="${esc(line.net || '')}" list="cvtns" data-nodraft><datalist id="cvtns">${Object.keys(d.nets || {}).map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
       <div class="small muted">Length ${tracks.reduce((s, t) => s + lineLength(t.points), 0).toFixed(2)} mm</div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
@@ -2396,7 +2401,7 @@ function createView(host, project, file) {
     if (hover !== view.hoverId) view.hoverId = hover
     if (!view.snapPin && hover) {
       const line = lineAt(hover)
-      if (line) view.hoverInfo = kind === 'pcb' ? `${line.net || 'no net'} · ${size(line.width)} · ${line.layer} · ${size(lineLength(line.points), COARSE[unit])}` : `Wire · ${size(lineLength(line.points), COARSE[unit])}`
+      if (line) view.hoverInfo = kind === 'pcb' ? `${line.net || 'no net'} · ${size(line.width)} · ${layerLabel(line.layer)} · ${size(lineLength(line.points), COARSE[unit])}` : `Wire · ${size(lineLength(line.points), COARSE[unit])}`
     }
     updateCoords()
     if (view.float) return floatMove()

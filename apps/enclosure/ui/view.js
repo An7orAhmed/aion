@@ -64,7 +64,7 @@ const query = (project, file, stamp) => `project=${encodeURIComponent(project)}&
 
 export function createCaseView(host, { project, file, lead = '', onSelect = () => {} }) {
   const view = { kind: 'case', file, doc: null, board: null, selected: null, issues: null, stats: [], hardware: [], facts: null }
-  const ui = { tool: 'select', explode: 0, section: null, axis: 1, flip: false, xray: false, board: true, hidden: new Set(), hover: -1, mode: 'move', dims: localStorage.getItem(DIMS_KEY) === '1' }
+  const ui = { tool: 'select', preset: 'iso', explode: 0, section: null, axis: 1, flip: false, xray: false, board: true, hidden: new Set(), hover: -1, mode: 'move', dims: localStorage.getItem(DIMS_KEY) === '1' }
   let stamp = ''
   let boardStamp = ''
   let pcb = null
@@ -91,10 +91,10 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       <button class="btn sm icon" data-do="undo" title="Undo (⌘Z)" aria-label="Undo">${icon('undo')}</button>
       <button class="btn sm icon" data-do="redo" title="Redo (⌘⇧Z)" aria-label="Redo">${icon('redo')}</button>
       <span class="cv-sep"></span>
-      ${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm" data-cam="${key}" title="${label} (${index + 1})">${label}</button>`).join('')}
+      <div class="cv-seg" role="group" aria-label="Camera views">${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm ${key === ui.preset ? 'on' : ''}" data-cam="${key}" title="${label} (${index + 1})" aria-pressed="${key === ui.preset}">${label}</button>`).join('')}</div>
       <button class="btn sm icon" data-do="fit" title="Fit (F)" aria-label="Fit">${icon('expand')}</button>
       <span class="cv-sep"></span>
-      <label class="cs-slide" title="Open up (X)">${icon('layers')}<input type="range" min="0" max="1" step="0.01" value="0" data-explode aria-label="Open up"></label>
+      <label class="cs-slide" title="Open up (X)">${icon('layers')}<input type="range" min="0" max="1" step="0.01" value="0" data-explode aria-label="Open up"><small class="mono" data-explode-val hidden></small></label>
       <button class="btn sm icon" data-do="section" title="Section (S)" aria-label="Section" aria-pressed="false">${icon('scissors')}</button>
       <input type="range" class="cs-range" min="0" max="1" step="0.005" value="0.5" data-section hidden aria-label="Section position">
       <button class="btn sm icon" data-do="sectionAxis" title="Section axis" aria-label="Section axis" hidden>Y</button>
@@ -105,7 +105,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       <button class="btn sm" data-hide="lid" title="Lid" aria-pressed="true">Lid</button>
       <button class="btn sm" data-hide="base" title="Base" aria-pressed="true">Base</button>
       <span class="cv-grow"></span>
-      <button class="btn sm" data-do="export" title="Export for printing">${icon('printer')}<span class="cv-blbl">Print</span></button>
+      <button class="btn sm cs-print" data-do="export" title="Export for printing">${icon('printer')}<span class="cv-blbl">Print</span></button>
     </div>
     <div class="cv-body">
       <div class="cv-rail" role="toolbar" aria-label="Case tools" aria-orientation="vertical">
@@ -388,6 +388,17 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     for (const name of ['[data-section]', '[data-do="sectionAxis"]', '[data-do="sectionFlip"]']) $(name, host).hidden = ui.section === null
     $('[data-do="sectionAxis"]', host).textContent = 'XYZ'[ui.axis]
     $('[data-do="feet"]', host).hidden = !view.doc?.shell
+    for (const button of $$('[data-cam]', host)) {
+      const on = button.dataset.cam === ui.preset
+      button.classList.toggle('on', on)
+      button.setAttribute('aria-pressed', String(on))
+    }
+    const explodeVal = $('[data-explode-val]', host)
+    if (explodeVal) {
+      const pct = Math.round(ui.explode * 100)
+      explodeVal.hidden = pct === 0
+      explodeVal.textContent = `${pct}%`
+    }
     $('[data-do="undo"]', host).disabled = !undo.length
     $('[data-do="redo"]', host).disabled = !redo.length
     canvas.classList.toggle('cs-placing', ui.tool !== 'select')
@@ -1131,7 +1142,11 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     const button = event.target.closest('.cv-bar [data-do], .cv-rail [data-do], [data-cam], [data-tool], [data-hide]')
     if (!button) return
     const { cam, tool, hide } = button.dataset
-    if (cam) return orbit.fit(bounds(), PRESETS[cam])
+    if (cam) {
+      ui.preset = cam
+      refreshButtons()
+      return orbit.fit(bounds(), PRESETS[cam])
+    }
     if (tool) return setTool(tool === ui.tool ? 'select' : tool)
     if (hide) {
       if (!ui.hidden.delete(hide)) ui.hidden.add(hide)
@@ -1142,6 +1157,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
   })
   $('[data-explode]', host).addEventListener('input', event => {
     ui.explode = Number(event.target.value)
+    refreshButtons()
     orbit.fit(bounds(), {}, true)
   })
   $('[data-section]', host).addEventListener('input', event => {
@@ -1200,7 +1216,11 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
       return false
     }
     if (event.altKey) return false
-    if (PRESET_KEYS[key]) return orbit.fit(bounds(), PRESETS[PRESET_KEYS[key]])
+    if (PRESET_KEYS[key]) {
+      ui.preset = PRESET_KEYS[key]
+      refreshButtons()
+      return orbit.fit(bounds(), PRESETS[ui.preset])
+    }
     if (TOOL_KEYS[key]) return setTool(TOOL_KEYS[key])
     const arrows = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, 1, 0], ArrowDown: [0, -1, 0], PageUp: [0, 0, 1], PageDown: [0, 0, -1] }
     if (arrows[key]) return nudge(...arrows[key], event.shiftKey)
@@ -1210,6 +1230,7 @@ export function createCaseView(host, { project, file, lead = '', onSelect = () =
     if (key === 'x') {
       ui.explode = ui.explode ? 0 : 1
       $('[data-explode]', host).value = ui.explode
+      refreshButtons()
       return orbit.fit(bounds())
     }
     if (key === 'Escape' && drag?.before) return cancelDrag()

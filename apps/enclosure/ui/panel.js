@@ -94,20 +94,34 @@ function listHtml({ doc, selected, issues }) {
     <button type="button" class="cs-pick" data-pick-item="${esc(item.id)}">${icon(SHAPES[item.type].icon)}<span class="ellipsis">${esc(labelOf(item))}</span>${flags.has(item.id) ? `<i class="cs-flag ${flags.get(item.id)}"></i>` : ''}<small>${item.op === 'add' ? '+' : '−'}</small></button>
     <button type="button" class="cs-eye" data-eye="${esc(item.id)}" title="${item.off ? 'Turn on' : 'Turn off'}" aria-label="${item.off ? 'Turn on' : 'Turn off'}" aria-pressed="${!item.off}">${icon('eye')}</button></div>`
   const inCase = doc.items.filter(item => SIDES[homeOf(item)])
-  return `${doc.shell ? `<button type="button" class="cs-part ${selected ? '' : 'on'}" data-pick-shell>${icon('box3d')}<b>Case</b><small>${inCase.length || ''}</small></button>${inCase.map(itemRow).join('')}` : ''}
+  return `<div class="cs-sec-title">Parts</div>${doc.shell ? `<button type="button" class="cs-part ${selected ? '' : 'on'}" data-pick-shell>${icon('box3d')}<b>Case</b><small>${inCase.length || ''}</small></button>${inCase.map(itemRow).join('')}` : ''}
     ${doc.parts.map(part => `<button type="button" class="cs-part ${isOn('part', part.id) ? 'on' : ''}" data-pick-part="${esc(part.id)}"><i class="cs-dot" style="background:${part.color}"></i><b class="ellipsis">${esc(part.name)}</b></button>${doc.items.filter(item => item.part === part.id).map(itemRow).join('')}`).join('')}
     <button type="button" class="btn sm cs-new" data-do="newPart">${icon('plus')}Part</button>`
 }
 
-const issuesHtml = issues => (issues || []).map(({ level, id, ref, text }) => {
-  const [glyph, tone] = LEVELS[level]
-  return `<button type="button" class="cs-issue ${tone}" ${id ? `data-pick-item="${esc(id)}"` : ref ? `data-pick-ref="${esc(ref)}"` : 'data-idle'}>${icon(glyph)}<span>${esc(text)}</span></button>`
-}).join('')
+function issuesHtml(issues, open) {
+  const list = issues || []
+  if (!list.length) return ''
+  const errors = list.filter(item => item.level === 'error').length
+  const warns = list.filter(item => item.level === 'warn').length
+  const infos = list.length - errors - warns
+  const badges = [
+    errors && `<span class="cs-ibadge bad">${errors}</span>`,
+    warns && `<span class="cs-ibadge warn">${warns}</span>`,
+    infos && `<span class="cs-ibadge info">${infos}</span>`
+  ].filter(Boolean).join('')
+  const rows = list.map(({ level, id, ref, text }) => {
+    const [glyph, tone] = LEVELS[level]
+    return `<button type="button" class="cs-issue ${tone}" ${id ? `data-pick-item="${esc(id)}"` : ref ? `data-pick-ref="${esc(ref)}"` : 'data-idle'}>${icon(glyph)}<span>${esc(text)}</span></button>`
+  }).join('')
+  return `<details class="cs-issues-box" ${open ? 'open' : ''}><summary><span>Checks</span><span class="cs-ibadges">${badges}</span>${icon('chevronDown')}</summary><div class="cs-issues-list">${rows}</div></details>`
+}
 
 export function createPanel(host, view) {
   host.innerHTML = '<div class="cs-issues" data-issues></div><div class="cs-props" data-props></div><div class="cs-items" data-items></div>'
   const [issuesEl, propsEl, itemsEl] = ['issues', 'props', 'items'].map(name => $(`[data-${name}]`, host))
   const closed = new Set(['Walls', 'Join', 'Print', 'Place'])
+  let issuesOpen = true
   let shown = ''
   let stale = false
 
@@ -127,7 +141,9 @@ export function createPanel(host, view) {
 
   const render = () => {
     if (!view.doc) return
-    issuesEl.innerHTML = issuesHtml(view.issues)
+    issuesEl.innerHTML = issuesHtml(view.issues, issuesOpen)
+    const box = $('.cs-issues-box', issuesEl)
+    if (box) box.addEventListener('toggle', () => (issuesOpen = box.open))
     itemsEl.innerHTML = listHtml(view)
     const now = target()
     const isTyping = propsEl.contains(document.activeElement) && document.activeElement.matches('input[type="number"], input[type="text"], .cs-name, input[type="color"]') && shown === now?.key
