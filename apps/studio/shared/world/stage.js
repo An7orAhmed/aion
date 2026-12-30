@@ -120,7 +120,7 @@ function particleAt(kind, { x, y, z, u }, time, reach) {
 }
 
 const PLATE = ['front', 'back', 'edge']
-const SMALL_SHARE = 0.3
+const SMALL_SHARE = { whole: 0.3, part: 0.05 }
 const burstOf = move => listOf(move).filter(({ explode }) => explode !== undefined).map(({ time, for: length, ease, explode }) => ({ time, for: length, ease, explode }))
 
 export async function openStage(world, { canvas, width, height, seconds, cues = [], hasWords = false, models = {}, pictures = {}, designs = {} }) {
@@ -631,7 +631,7 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
     const seen = corners.filter(({ deep, x, y }) => deep > 0 && x > -0.02 && x < 1.02 && y > -0.02 && y < 1.02).length
     if (!seen && (shot.zoom ?? 1) <= 1.5) notes.push(`${label} is out of the picture`)
     const share = seen && mains.some(({ thing }) => thing.shape === 'design') ? shareOf(corners) : 1
-    if (share < SMALL_SHARE) notes.push(`${label} fills only ${Math.round(share * 100)}% of the picture, aim at one part, go closer or turn its long side up`)
+    if (share < (names.some(name => name.includes('/')) ? SMALL_SHARE.part : SMALL_SHARE.whole)) notes.push(`${label} fills only ${Math.round(share * 100)}% of the picture, aim at one part, go closer or turn its long side up`)
     for (const node of mains) {
       if (!node.name || overrides.has(node.path)) continue
       const [low, high] = boundsIn(node, time)
