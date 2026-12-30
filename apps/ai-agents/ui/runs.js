@@ -7,6 +7,7 @@ import { askPrompt } from '../../shell/ui/editor.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { limitBuckets } from '../shared/limits.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
+import { pickProject } from './route.js'
 import { bindSlashCommands } from './slash.js'
 import { dockWinBtns, syncPopupBtns, focusWindowByKey, renderTaskbar, updateWindowMeta } from '../../shell/ui/dockwin.js'
 
@@ -755,7 +756,7 @@ const rowValue = row => Object.fromEntries($$('[data-f]', row).map(f => [f.datas
 
 export async function openNewRun(prefill = {}) {
   const [o, projects, sessions] = await Promise.all([loadOptions(true), api('/api/projects/known'), api('/api/sessions')])
-  const startProject = prefill.project || state.ui.lastProject || ''
+  const startProject = prefill.project || ''
   const savedRow = (project, agent) => agent ? agentPrefs(project, agent) : projectPrefs(project)
   const rows = (prefill.agents || [{ agent: prefill.agent }]).map(r => ({ ...savedRow(startProject, r.agent), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v)) }))
   const hasWrap = Boolean(prefill.preset || prefill.postset)
@@ -763,7 +764,7 @@ export async function openNewRun(prefill = {}) {
     ? `<div class="row small muted" style="gap:8px;margin-top:4px"><label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" id="rwrap" checked>Auto-add preset &amp; postset instructions on Start</label><button type="button" class="btn sm" id="rwrapview" style="padding:2px 8px">Preview</button></div><div id="rwrapprev" class="small mono muted" style="display:none;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:6px;max-height:140px;overflow:auto;white-space:pre-wrap">${prefill.preset ? `<b>[Preset]</b>\n${esc(prefill.preset)}` : ''}${prefill.preset && prefill.postset ? '\n\n' : ''}${prefill.postset ? `<b>[Postset]</b>\n${esc(prefill.postset)}` : ''}</div>`
     : ''
   const m = modal('New run', `
-    <div class="field"><label>${icon('folder')} Project</label><input class="input mono" id="rproject" list="rprojects" value="${esc(startProject)}" placeholder="~/MyWork/..."><datalist id="rprojects">${projects.filter(p => p.exists !== false).map(p => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('')}</datalist></div>
+    <div class="field"><label>${icon('folder')} Project</label><input class="input mono" id="rproject" list="rprojects" value="${esc(startProject)}" placeholder="Auto pick"><datalist id="rprojects">${projects.filter(p => p.exists !== false).map(p => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('')}</datalist><div class="chips" id="rpick" role="group" aria-label="Which project?" hidden></div></div>
     <div class="field"><label class="row" style="gap:6px">${icon('msg')} Prompt<span class="sp" style="flex:1"></span>${attachButton()}</label><textarea id="rprompt" rows="6" placeholder="${esc(prefill.placeholder || 'What should the agent do?')}">${esc(prefill.prompt || '')}</textarea>${attachList()}${wrapHint}</div>
     <div class="field"><label>${icon('bot')} Agents</label><div id="rrows">${rows.map(r => agentRow(o, r)).join('')}</div>
       <button type="button" class="btn sm" id="radd" style="width:fit-content;margin-top:6px">${icon('plus')}Add agent</button></div>
@@ -848,9 +849,34 @@ export async function openNewRun(prefill = {}) {
   }
   $('#rprompt', m).focus()
   const files = bindAttach({ button: $('.attach-btn', m), list: $('.attach-list', m), field: $('#rprompt', m), items: prefill.files || [] })
+  const askProject = candidates => {
+    const box = $('#rpick', m)
+    box.innerHTML = candidates.map(place => `<button type="button" class="chip ch-pick" data-place="${esc(place)}">${icon('folder')}${esc(place.split('/').pop())}</button>`).join('')
+    box.hidden = !candidates.length
+    toast('Pick a project', 'bad')
+  }
+  const findProject = async prompt => {
+    const typed = $('#rproject', m).value.trim()
+    if (typed || !prompt.trim()) return typed
+    const { project, candidates = [] } = await pickProject(prompt, projects.filter(({ exists }) => exists !== false))
+    if (!project) askProject(candidates)
+    return project
+  }
+  $('#rpick', m).addEventListener('click', e => {
+    const place = e.target.closest('[data-place]')?.dataset.place
+    if (!place) return
+    $('#rproject', m).value = place
+    $('#rpick', m).hidden = true
+    sync()
+    $('#ok', m).click()
+  })
   $('#ok', m).onclick = async () => {
     if (files.busy()) return toast('Still uploading', 'bad')
-    const project = $('#rproject', m).value.trim()
+    const start = $('#ok', m)
+    start.disabled = true
+    const project = await run(findProject($('#rprompt', m).value)).catch(() => null)
+    start.disabled = false
+    if (project === null || project === undefined) return
     const agents = $$('[data-row]', m).map(rowValue)
     const raw = $('#rprompt', m).value.trim()
     const useWrap = hasWrap && $('#rwrap', m).checked

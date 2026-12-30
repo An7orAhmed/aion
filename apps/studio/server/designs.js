@@ -1,4 +1,7 @@
+import crypto from 'node:crypto'
+import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { exists } from '../../../core/files.js'
 import { computeAllPours } from '../../circuit/shared/pour.js'
 import { boardPads } from '../../circuit/shared/core.js'
 import { MASKS, boardFrame, buildBoard } from '../../circuit/shared/board3d.js'
@@ -8,11 +11,13 @@ import { outlinePolygon, tessellateTrack, trackCornerRadius } from '../../circui
 import { buildFile, loadBoard, readCase } from '../../enclosure/server/files.js'
 import { boardCenter } from '../../enclosure/shared/board.js'
 import { meshOf, moveMesh, rgbOf, shadeMesh } from '../../enclosure/shared/mesh.js'
+import { partsDir } from './clean.js'
 
 const WORDS = 12
 const BIG = /^(U|M|J|BT|LCD|DS|AE|SW)\d/
 const MOST_NAMED = 24
 const LAYERS = { F: 'F.Cu', B: 'B.Cu' }
+const KEPT = /"@@design:([\da-f]{32})@@"/g
 
 const upright = (x, y, z) => [x, z, -y]
 const linear = value => value ** 2.2
@@ -41,6 +46,15 @@ function skinOf(pcb, { pads, pours }, frame, side, mask) {
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
 }
 
+function volumeOf(list) {
+  const [low, high] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]
+  for (let i = 0; i < list.length; i += 11) for (let axis = 0; axis < 3; axis++) {
+    low[axis] = Math.min(low[axis], list[i + axis])
+    high[axis] = Math.max(high[axis], list[i + axis])
+  }
+  return high.reduce((volume, value, axis) => volume * (value - low[axis]), 1)
+}
+
 const mixed = (a, b) => `#${[1, 3, 5].map(at => Math.round((parseInt(a.slice(at, at + 2), 16) * 0.6 + parseInt(b.slice(at, at + 2), 16) * 0.4)).toString(16).padStart(2, '0')).join('')}`
 
 function boardOf(pcb, middle, wanted) {
@@ -54,16 +68,15 @@ function boardOf(pcb, middle, wanted) {
   for (let i = 0; i < faces.length; i += 6) sides[faces[i + 3] > 0 ? 'F' : 'B'].push(...upright(faces[i], faces[i + 1], faces[i + 2] + middle), 0, faces[i + 3], 0, faces[i + 4], 1 - faces[i + 5], 1, 1, 1)
   const lift = vertices => Array.from(vertices, (value, i) => i % WORDS === 2 ? value + middle : value)
   const toBoard = boardCenter(pcb)
+  const bodies = pcb.parts.map(part => ({ ref: part.ref, vertices: buildParts({ ...pcb, parts: [part] }, toBoard).vertices }))
+    .filter(({ vertices }) => vertices.length)
+    .map(({ ref, vertices }) => ({ ref, list: listOf12(lift(vertices)) }))
+    .map(body => ({ ...body, isBig: BIG.test(body.ref), volume: volumeOf(body.list) }))
+    .sort((one, other) => other.isBig - one.isBig || other.volume - one.volume)
+  const named = bodies.slice(0, MOST_NAMED).map(({ ref, list }) => ({ name: ref, list, material: 'satin' }))
   const small = []
-  const named = []
-  for (const part of pcb.parts) {
-    const { vertices } = buildParts({ ...pcb, parts: [part] }, toBoard)
-    if (!vertices.length) continue
-    const list = listOf12(lift(vertices))
-    if (BIG.test(part.ref) && named.length < MOST_NAMED) named.push({ name: part.ref, list, material: 'satin' })
-    else for (const value of list) small.push(value)
-  }
-  return { name: 'board', parts: [
+  for (const { list } of bodies.slice(MOST_NAMED)) for (const value of list) small.push(value)
+  return { name: 'board', isBoard: true, parts: [
     { name: 'front', list: sides.F, material: 'gloss', picture: skinOf(pcb, { pads, pours }, frame, 'F', mask) },
     { name: 'back', list: sides.B, material: 'gloss', picture: skinOf(pcb, { pads, pours }, frame, 'B', mask) },
     { name: 'edge', list: listOf12(lift(walls)), material: 'satin' },
@@ -86,4 +99,23 @@ export async function readDesign(file, mask) {
   } finally {
     built.free()
   }
+}
+
+export async function keepDesign(file, mask) {
+  const text = JSON.stringify(await readDesign(file, mask)).replaceAll('<', '\\u003c')
+  const id = crypto.createHash('sha256').update(text).digest('hex').slice(0, 32)
+  const kept = path.join(partsDir(), `${id}.design`)
+  if (!exists(kept)) {
+    const fresh = `${kept}.${crypto.randomUUID()}.new`
+    await fsp.mkdir(partsDir(), { recursive: true })
+    await fsp.writeFile(fresh, text)
+    await fsp.rename(fresh, kept)
+  }
+  return `@@design:${id}@@`
+}
+
+export async function withDesigns(html) {
+  const ids = [...new Set([...html.matchAll(KEPT)].map(([, id]) => id))]
+  const texts = new Map(await Promise.all(ids.map(async id => [id, await fsp.readFile(path.join(partsDir(), `${id}.design`), 'utf8')])))
+  return ids.length ? html.replace(KEPT, (_, id) => texts.get(id)) : html
 }

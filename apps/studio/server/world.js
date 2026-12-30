@@ -4,7 +4,7 @@ import { expand, isSecret, tilde } from '../../../core/files.js'
 import { checkWorld } from '../shared/world/spec.js'
 import { checkFlat } from '../shared/flat/spec.js'
 import { flatStyle } from '../shared/flat/style.js'
-import { readDesign } from './designs.js'
+import { keepDesign } from './designs.js'
 import { withSaved } from './library3d.js'
 import { readModel } from './models.js'
 
@@ -19,9 +19,12 @@ const START = `async function aionWorld(input, canvas) {
     document.body.append(tag)
     return tag
   })
+  let crowded = []
+  aion.labelNotes = () => crowded
   aion.draw = (time, samples) => {
     stage.draw(time, samples)
-    stage.labelsAt(time).forEach(({ side, x, y, shown }, i) => {
+    crowded = []
+    stage.labelsAt(time).forEach(({ text, side, x, y, shown }, i) => {
       const [wide, tall] = [tags[i].offsetWidth, tags[i].offsetHeight]
       const gap = innerHeight / 45 * 2.6
       const [dx, dy] = side === 'up' ? [-wide / 2, -tall - gap] : [side === 'left' ? -wide - gap : gap, -tall / 2]
@@ -29,6 +32,7 @@ const START = `async function aionWorld(input, canvas) {
       const left = Math.min(innerWidth - wide - edge, Math.max(edge, x * innerWidth + dx))
       tags[i].style.transform = 'translate(' + left + 'px,' + (y * innerHeight + dy) + 'px)'
       tags[i].style.opacity = shown
+      if (shown > 0.5 && Math.abs(left - x * innerWidth - dx) > wide * 0.15) crowded.push('label "' + text + '" has no room on the ' + side + ' and covers its own part, use another side or aim the camera at the part')
     })
   }
 }`
@@ -69,7 +73,7 @@ const badFiles = files => files.flatMap(({ where: at, kind, file }) => {
   return kind === 'picture' && !PICTURES.test(file) ? [`${at}: "picture" must be png, jpg, webp, gif or svg`] : []
 })
 
-export async function worldPage(given, { seconds, cues = [], hasWords = false, where = 'World', pictureOf }) {
+export async function worldPage(given, { seconds, cues = [], hasWords = false, where = 'World', pictureOf, kept = new Map() }) {
   const world = await withSaved(given)
   const { problems, files } = checkWorld(world, { lines: cues.length })
   problems.push(...badFiles(files))
@@ -77,7 +81,11 @@ export async function worldPage(given, { seconds, cues = [], hasWords = false, w
   const load = async (kind, read) => Object.fromEntries(await Promise.all([...new Set(files.filter(item => item.kind === kind).map(({ file }) => file))].map(async file => [file, await read(expand(file)).catch(error => {
     throw new Error(`${where}: ${tilde(file)}: ${error.message}`)
   })])))
-  const designs = Object.fromEntries(await Promise.all([...new Map(files.filter(({ kind }) => kind === 'design').map(item => [`${item.file}|${item.mask}`, item])).entries()].map(async ([key, { file, mask }]) => [key, await readDesign(expand(file), mask).catch(error => {
+  const designOf = (key, file, mask) => {
+    if (!kept.has(key)) kept.set(key, keepDesign(expand(file), mask))
+    return kept.get(key)
+  }
+  const designs = Object.fromEntries(await Promise.all([...new Map(files.filter(({ kind }) => kind === 'design').map(item => [`${item.file}|${item.mask}`, item])).entries()].map(async ([key, { file, mask }]) => [key, await designOf(key, file, mask).catch(error => {
     throw new Error(`${where}: ${tilde(file)}: ${error.message}`)
   })])))
   const [models, pictures] = await Promise.all([load('model', readModel), load('picture', pictureOf)])

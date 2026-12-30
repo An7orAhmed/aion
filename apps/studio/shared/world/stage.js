@@ -119,6 +119,10 @@ function particleAt(kind, { x, y, z, u }, time, reach) {
   return { at: [Math.sin(turn) * push * age * z, Math.max(0, reach * (2.6 * age * (0.4 + u * 0.6) - 2.6 * age * age)), Math.cos(turn) * push * age * z], turn: [0, 0, 0], scale: 1 - age }
 }
 
+const PLATE = ['front', 'back', 'edge']
+const SMALL_SHARE = 0.3
+const burstOf = move => listOf(move).filter(({ explode }) => explode !== undefined).map(({ time, for: length, ease, explode }) => ({ time, for: length, ease, explode }))
+
 export async function openStage(world, { canvas, width, height, seconds, cues = [], hasWords = false, models = {}, pictures = {}, designs = {} }) {
   const clock = { seconds, cues }
   const renderer = openRenderer(canvas, { width, height })
@@ -152,7 +156,7 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
   const decoded = Object.fromEntries(Object.entries(models).map(([file, text]) => [file, new Float32Array(Uint8Array.from(atob(text), char => char.charCodeAt(0)).buffer)]))
   const partsOf = (parts, key) => parts.map((part, i) => {
     const file = `${key}/${i}`
-    if (part.parts) return { name: part.name, parts: partsOf(part.parts, file) }
+    if (part.parts) return { name: part.name, isBoard: part.isBoard, parts: partsOf(part.parts, file) }
     decoded[file] = new Float32Array(Uint8Array.from(atob(part.data), char => char.charCodeAt(0)).buffer)
     return { name: part.name, shape: 'raw', file, material: part.material, color: '#ffffff', picture: part.picture && file, art: part.picture }
   })
@@ -204,7 +208,8 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
     }
     const kit = thing.kit && KITS[thing.kit]
     const parts = design || (kit ? kit.make(thing.color || kit.color, { seed: seedOf(path || `${thing.kit}${serial}`), ...Object.fromEntries(KIT_PARTS.filter(key => thing[key] !== undefined).map(key => [key, thing[key]])) }) : thing.parts || world.define[thing.use])
-    node.children = parts.map(part => build(part, { path }))
+    const isWhole = design?.length === 1 && design[0].parts
+    node.children = parts.map(part => build(isWhole ? { ...part, move: burstOf(thing.move) } : part, { path }))
     node.bounds = joinBounds(node.children.map(child => boundsIn(child, 0)))
     node.unit = 1
     if (design || thing.size !== undefined) {
@@ -220,7 +225,24 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
     return node
   }
 
+  function spreadBoard({ children }) {
+    const plate = children.filter(({ name }) => PLATE.includes(name))
+    const [low, high] = joinBounds(plate.map(child => boundsIn(child, 0)))
+    const middle = (low[1] + high[1]) / 2
+    const reach = Math.max(high[0] - low[0], high[2] - low[2])
+    const heightOf = child => {
+      const [from, to] = boundsIn(child, 0)
+      return to[1] - from[1]
+    }
+    const rest = children.filter(child => !plate.includes(child)).sort((one, other) => heightOf(one) - heightOf(other))
+    rest.forEach((child, i) => {
+      const [from, to] = boundsIn(child, 0)
+      const side = from[1] + to[1] < middle * 2 ? -1 : 1
+      child.apart = [0, side * reach * (child.name === 'chips' ? 0.07 : 0.14 + 0.2 * i / rest.length), 0]
+    })
+  }
   function spread(node) {
+    if (node.thing.isBoard) return spreadBoard(node)
     const [low, high] = node.bounds
     const [wide, tall, deep] = sub(high, low)
     const center = scaled(add(low, high), 0.5)
@@ -587,6 +609,11 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
     return pose
   }
 
+  const shareOf = corners => {
+    const wide = [corners.map(({ x }) => clamp(x)), corners.map(({ y }) => clamp(y))].map(places => Math.max(...places) - Math.min(...places))
+    return wide[0] * wide[1]
+  }
+
   const notesAt = time => {
     const held = Math.max(0, camera.cutAt(time))
     const shot = camera.shots[held]
@@ -603,6 +630,8 @@ export async function openStage(world, { canvas, width, height, seconds, cues = 
     const corners = cornersOf(boundsOf(shot.on, time)).map(point => screenOf(point, pose))
     const seen = corners.filter(({ deep, x, y }) => deep > 0 && x > -0.02 && x < 1.02 && y > -0.02 && y < 1.02).length
     if (!seen && (shot.zoom ?? 1) <= 1.5) notes.push(`${label} is out of the picture`)
+    const share = seen && mains.some(({ thing }) => thing.shape === 'design') ? shareOf(corners) : 1
+    if (share < SMALL_SHARE) notes.push(`${label} fills only ${Math.round(share * 100)}% of the picture, aim at one part, go closer or turn its long side up`)
     for (const node of mains) {
       if (!node.name || overrides.has(node.path)) continue
       const [low, high] = boundsIn(node, time)

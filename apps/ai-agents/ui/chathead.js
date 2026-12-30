@@ -4,6 +4,7 @@ import { on, state, dot } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { projectPrefs } from './aiprefs.js'
+import { pickProject } from './route.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { answerSmallTalk, companionClick, companionHtml, moodButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
 import { faceHtml } from '../shared/face.js'
@@ -155,8 +156,7 @@ async function send() {
   react('thinking', 4000)
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Picking project</div>`)
   await ensureProjects()
-  const list = getProjects().map(p => ({ path: p.path, name: p.name, types: p.types }))
-  const r = await api('/api/chat/route', { method: 'POST', body: { prompt, projects: list, focus: state.ui.homeSel || '' } }).catch(e => ({ error: e.message }))
+  const r = await pickProject(prompt, getProjects()).catch(e => ({ error: e.message }))
   if (r.error) {
     busy = false
     react('worried', 4000)
@@ -168,9 +168,8 @@ async function send() {
 
 function openCustomize() {
   const prompt = $('textarea', root)?.value.trim() || ''
-  const project = target || state.ui.homeSel || ''
   toggle(false)
-  openNewRun({ project, prompt })
+  openNewRun({ project: target, prompt })
 }
 
 export function mountChatHead(host = document.body) {

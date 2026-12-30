@@ -47,6 +47,11 @@ export function fitDistance(bounds, dir, tangent, aspect, [, , wide, tall]) {
   return Math.max(far, 0.02)
 }
 
+export function shotStarts(given, clock) {
+  const list = listOf(given ?? 'orbit')
+  return list.map(({ time }, i) => time === undefined ? i / list.length * clock.seconds : timeOf(time, clock)).sort((one, other) => one - other)
+}
+
 export function planCamera(given, { clock, aspect, room, boundsOf, hasFloor, seed }) {
   const list = listOf(given ?? 'orbit').map(shot => typeof shot === 'string' ? { shot } : shot)
   const space = ROOM[room] || ROOM.none

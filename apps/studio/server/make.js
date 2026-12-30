@@ -8,7 +8,10 @@ import { exists, expand, isSecret, tilde } from '../../../core/files.js'
 import { which } from '../../../core/platform.js'
 import { wordAt } from './captions.js'
 import { sceneHtml } from './scene.js'
+import { mix } from '../shared/world/math.js'
+import { shotStarts } from '../shared/world/camera.js'
 import { partsDir, rememberParts } from './clean.js'
+import { withDesigns } from './designs.js'
 import { flatPage, worldPage } from './world.js'
 
 const KEEP_PARTS_MS = 7 * 24 * 3600 * 1000
@@ -17,8 +20,10 @@ const TAIL = 0.5
 const TABS = 3
 const PIECE = 150
 const STILL_AT = 0.6
+const MOST_STILLS = 36
 const TELL_MS = 1500
 const PAGE_READY = 'await aion.ready; await document.fonts.ready.then(() => Promise.all([...document.images].filter(image => image.src).map(image => image.decode())))'
+const notesOf = time => `return [...(aion.stage ? [...aion.stage.notesAt(${time}), ...aion.labelNotes()] : []), ...(aion.flatNotes ? aion.flatNotes() : [])]`
 const LIMIT_MS = 250 * 1000
 const MAX_SECONDS = 900
 const MAX_HTML = 2 * 1024 * 1024
@@ -77,6 +82,7 @@ async function dataOf(file) {
 async function planScenes({ scenes, plan, palette, font, beat, seed = 1, look, captions, words, width, height }) {
   const firsts = scenes.map((_, i) => plan.lines.find(({ scene }) => scene === i))
   const last = Math.ceil((plan.seconds + (plan.isSilent ? 0 : TAIL)) * FPS)
+  const kept = new Map()
   const starts = [...firsts.map(({ start }, i) => i ? Math.round(start * FPS) : 0), last]
   return Promise.all(scenes.map(async (scene, i) => {
     const from = starts[i] / FPS
@@ -85,13 +91,13 @@ async function planScenes({ scenes, plan, palette, font, beat, seed = 1, look, c
     const cues = plan.isSilent ? [] : lines.map(({ start }) => Math.max(0, start))
     const seconds = frames / FPS
     const hasWords = Boolean(scene.title || scene.text || scene.points?.length)
-    const world = scene.world && await worldPage(scene.world, { seconds, cues, hasWords, where: `Scene ${i + 1}`, pictureOf: dataOf })
+    const world = scene.world && await worldPage(scene.world, { seconds, cues, hasWords, where: `Scene ${i + 1}`, pictureOf: dataOf, kept })
     const flat = await flatPage(scene, { seconds, cues, cutOut: scenes[i + 1]?.cut, beat, seed: seed + i, font, where: `Scene ${i + 1}`, pictureOf: dataOf })
     const html = sceneHtml({ scene, look, palette, font, flat, width, height, world, seconds, cues, captions, words, picture: scene.picture && await dataOf(scene.picture) })
     const clip = scene.clip && await fsp.stat(scene.clip).catch(() => null)
     if (scene.clip && !clip?.isFile()) throw new Error(`No file ${tilde(scene.clip)}`)
     const key = crypto.createHash('sha256').update(JSON.stringify([html, frames, width, height, lines, scene.clip, clip?.size, clip?.mtimeMs])).digest('hex').slice(0, 32)
-    return { number: i + 1, isWorld: Boolean(world || flat), words, from, html, frames, lines, clip: scene.clip, part: path.join(partsDir(), `${key}.mp4`) }
+    return { number: i + 1, isWorld: Boolean(world || flat), shots: scene.world ? shotStarts(scene.world.camera, { seconds, cues }) : [], words, from, html, frames, lines, clip: scene.clip, part: path.join(partsDir(), `${key}.mp4`) }
   }))
 }
 
@@ -117,7 +123,7 @@ async function drawScene(scene, { browser, dir, width, height, ffmpeg, bin, isLa
     child.once('close', code => resolve(code ? problem || `ffmpeg ended with ${code}` : null))
   })
   try {
-    await page.write(scene.html)
+    await page.write(await withDesigns(scene.html))
     await page.run(PAGE_READY)
     let picture
     let shown
@@ -210,7 +216,7 @@ async function stillOf(scene, { browser, dir, width, height, ffmpeg }) {
   try {
     const frame = Math.floor(scene.frames * STILL_AT)
     const film = scene.clip && await clipFrames(scene, { dir: path.join(dir, `still${scene.number}`), width, height, ffmpeg })
-    await page.write(scene.html)
+    await page.write(await withDesigns(scene.html))
     await page.run(PAGE_READY)
     const time = frame / FPS
     await page.run(`await aion.show(${JSON.stringify({ time, caption: scene.lines.find(({ start, end }) => time >= start && time < end)?.text || '', word: -1, frame: film && (await film(frame)).data })})`)
@@ -239,13 +245,13 @@ export async function drawWorld({ world, seconds, times, out, size }, { dir, ffm
   const browser = await openBrowser()
   try {
     const page = await browser.openPage({ width, height })
-    await page.write(html)
+    await page.write(await withDesigns(html))
     await page.run(PAGE_READY)
     const notes = []
     for (const [i, time] of times.entries()) {
       await page.run(`await aion.show(${JSON.stringify({ time, caption: '', word: -1 })})`)
       await fsp.writeFile(path.join(dir, `${String(i).padStart(2, '0')}.jpg`), await page.shot())
-      for (const note of await page.run(`return aion.stage.notesAt(${time})`)) notes.push({ time, note })
+      for (const note of await page.run(notesOf(time))) notes.push({ time, note })
     }
     const across = sheetWidth(times.length, width / height)
     await ffmpeg(['-framerate', '1', '-i', path.join(dir, '%02d.jpg'), '-vf', `tile=${across}x${Math.ceil(times.length / across)}:padding=4`, '-frames:v', '1', '-q:v', '3', out])
@@ -273,12 +279,19 @@ async function drawStills(scenes, options, onStill) {
   }
 }
 
+function momentsOf({ shots, frames }, count) {
+  const seconds = frames / FPS
+  const parts = count > 12 ? [0.6] : [0.35, 0.8]
+  const moments = shots.length > 1 && count * shots.length <= MOST_STILLS ? shots.map((from, i) => mix(from, shots[i + 1] ?? seconds, 0.6)) : parts.map(part => seconds * part)
+  return moments.map(time => Math.floor(time * FPS) / FPS)
+}
+
 export async function sheetFilm(film, { dir, ffmpeg, out }) {
   const { planned, width, height } = await prepare(film)
   const [wide, tall] = width > height ? [640, Math.round(640 * height / width / 2) * 2] : [Math.round(640 * width / height / 2) * 2, 640]
   const small = (await prepare({ ...film, size: `${wide}x${tall}` })).planned
   const browser = await openBrowser()
-  const marks = small.flatMap((scene, i) => (small.length > 12 ? [0.6] : [0.35, 0.8]).map(part => ({ scene, i, time: Math.floor(scene.frames * part) / FPS })))
+  const marks = small.flatMap((scene, i) => momentsOf(scene, small.length).map(time => ({ scene, i, time })))
   const warnings = []
   const left = marks.map((mark, k) => ({ ...mark, k }))
   const worker = async () => {
@@ -289,13 +302,13 @@ export async function sheetFilm(film, { dir, ffmpeg, out }) {
       const page = await browser.openPage({ width: wide, height: tall })
       const film = scene.clip && await clipFrames(scene, { dir: path.join(dir, `sheet${i}`), width: wide, height: tall, ffmpeg })
       try {
-        await page.write(scene.html)
+        await page.write(await withDesigns(scene.html))
         await page.run(PAGE_READY)
         for (const [n, { time }] of own.entries()) {
           const caption = scene.lines.find(({ start, end }) => time >= start && time < end)?.text || ''
           await page.run(`await aion.show(${JSON.stringify({ time, caption, word: -1, frame: film && (await film(Math.round(time * FPS))).data })})`)
           await fsp.writeFile(path.join(dir, `sheet${String(k + n).padStart(3, '0')}.jpg`), await page.shot())
-          for (const note of await page.run(`return [...(aion.stage ? aion.stage.notesAt(${time}) : []), ...(aion.flatNotes ? aion.flatNotes() : [])]`)) warnings.push(`scene ${i + 1} at ${time.toFixed(1)} s: ${note}`)
+          for (const note of await page.run(notesOf(time))) warnings.push(`scene ${i + 1} at ${time.toFixed(1)} s: ${note}`)
         }
       } catch (error) {
         throw new Error(`Scene ${i + 1}: ${error.message}`)

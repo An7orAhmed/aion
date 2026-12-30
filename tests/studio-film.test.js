@@ -55,6 +55,15 @@ test('a slideshow and a refilled template are named as a risk', async () => {
   assert.deepEqual((await planFilm(fresh, { name: 'fresh', size: '640x360', isDraft: true })).notes, [])
 })
 
+test('a product reel with long far shots and a text slide is named as weak', async () => {
+  const things = [{ shape: 'design', file: '/tmp/demo.ahpcb', name: 'pcb' }]
+  const notesOf = async (name, scenes) => (await planFilm({ colors, scenes }, { name, size: '1080x1920', isDraft: true })).notes.join('; ')
+  const weak = await notesOf('weak', [{ beats: 8, world: { things, camera: 'orbit' } }, { beats: 8, world: { things, camera: [{ shot: 'arc', on: 'pcb' }, 'hero'] } }, words('FACTS')])
+  for (const wanted of [/Shots longer than 3.2 s in scene 1/, /3 of 3 shots show the whole product/, /Scene 3 has only words/]) assert.match(weak, wanted)
+  const close = part => ({ shot: 'push', on: `pcb/board/${part}` })
+  assert.equal(await notesOf('good', [{ beats: 4, world: { things, camera: 'arc' } }, { beats: 8, world: { things, camera: [close('U1'), close('K1')] } }]), '')
+})
+
 test('every layer and every cut draws', options, async () => {
   const facts = { text: 'Text', items: ['One', 'Two'], to: 50, by: 'me', path: 'M0 0 L50 50', size: 40 }
   const more = { bars: { items: [{ name: 'a', value: 3 }, { name: 'b', value: 5 }] }, line: { items: [1, 4, 2] } }

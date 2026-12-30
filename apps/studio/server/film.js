@@ -4,6 +4,7 @@ import path from 'node:path'
 import { atomicWrite, DATA_DIR, expand } from '../../../core/files.js'
 import { clamp, seedOf } from '../shared/world/math.js'
 import { timeOf } from '../shared/world/spec.js'
+import { shotStarts } from '../shared/world/camera.js'
 import { BACKS, CUTS, ENTERS, FONTS, LAYERS, LOOKS_FX, PLACES } from '../shared/flat/spec.js'
 import { partsDir } from './clean.js'
 import { FPS, readTimes } from './make.js'
@@ -14,6 +15,7 @@ const HISTORY = path.join(DATA_DIR, 'var', 'film-looks.json')
 const KEPT = 20
 const ALIKE = 4
 const MAX_SECONDS = 300
+const LONG_SHOT = 3.2
 const FILM = ['scenes', 'colors', 'font', 'beat', 'music', 'voice', 'captions']
 const OWN = ['beats', 'seconds', 'energy', 'hits']
 const HEX = /^#([\da-f]{3}|[\da-f]{6})$/i
@@ -73,9 +75,32 @@ const looksOf = ({ colors, font = 'bold', music, scenes }) => ({
   shots: scenes.map(({ world, back = '', layers = [] }) => `${world ? list(world.camera ?? 'orbit').map(shot => shot.shot || shot).join('+') : back}:${layers.map(({ show }) => show).join('+')}`).join()
 })
 
-async function advice(film, name, seconds) {
+const isDesign = ({ shape, parts }) => shape === 'design' || list(parts).some(isDesign)
+const hasDesign = ({ world }) => list(world?.things).some(isDesign)
+const isWide = ({ shot, on }) => shot !== 'macro' && !list(on).some(name => String(name).includes('/'))
+
+function productNotes(scenes, lengths) {
+  const shots = scenes.flatMap((scene, i) => {
+    if (!hasDesign(scene)) return []
+    const cameras = list(scene.world.camera ?? 'orbit').map(shot => typeof shot === 'string' ? { shot } : shot)
+    const starts = shotStarts(cameras, { seconds: lengths[i], cues: [] })
+    return cameras.map((camera, k) => ({ ...camera, scene: i + 1, length: (starts[k + 1] ?? lengths[i]) - starts[k] }))
+  })
+  if (!shots.length) return []
+  const notes = []
+  const slow = shots.filter(({ length }) => length > LONG_SHOT)
+  const wide = shots.filter(isWide)
+  const words = scenes.flatMap((scene, i) => scene.world || scene.clip || scene.picture || scene.html ? [] : [i + 1])
+  if (slow.length) notes.push(`Shots longer than ${LONG_SHOT} s in scene ${[...new Set(slow.map(({ scene }) => scene))].join(', ')}. A reel needs a new picture every 1 to 3 s, add shots of single parts`)
+  if (wide.length > 2 && wide.length > shots.length / 3) notes.push(`${wide.length} of ${shots.length} shots show the whole product. Keep that for the start, the explode and the end, aim the others at a part like "pcb/board/U1"`)
+  if (words.length) notes.push(`Scene ${words.join(', ')} has only words. Say each fact over a shot of the part it is about`)
+  return notes
+}
+
+async function advice(film, name, seconds, lengths) {
   const notes = []
   const { scenes, voice } = film
+  if (!voice) notes.push(...productNotes(scenes, lengths))
   const flat = scenes.filter(({ world, clip, html, picture }) => !world && !clip && !html && !picture)
   if (scenes.length > 2 && flat.length / scenes.length > 0.7) notes.push('Mostly words on a background. YouTube can see that as a slideshow, show the thing itself with world, clip or picture')
   if (!voice && seconds > 90) notes.push('Longer than 90 s without a voice. YouTube wants an own explanation, use a voice')
@@ -125,7 +150,7 @@ export async function planFilm(film, { name, size, isDraft = false }) {
     : [await keepTrack('all', { style, beat, seconds, name, hits })]
   const ownMusic = typeof music === 'string' && !style ? expand(music) : null
   const scenes = film.scenes.map(scene => Object.fromEntries(Object.entries({ back: scene.world || scene.clip || scene.picture || scene.html ? undefined : 'gradient', ...scene }).filter(([key, value]) => !OWN.includes(key) && value !== undefined)))
-  return { film: { voice: voice || track, plan, scenes, size, look: 'dark', palette: paletteOf(colors), font, beat, seed: seedOf(name) % 9973, captions, words: captions, music: ownMusic || (spoken && track) || null, effects: effects || null, musicLevel: spoken ? -22 : -15, loudness: -14 }, seconds, notes: await advice(film, name, seconds) }
+  return { film: { voice: voice || track, plan, scenes, size, look: 'dark', palette: paletteOf(colors), font, beat, seed: seedOf(name) % 9973, captions, words: captions, music: ownMusic || (spoken && track) || null, effects: effects || null, musicLevel: spoken ? -22 : -15, loudness: -14 }, seconds, notes: await advice(film, name, seconds, frames.map(count => count / FPS)) }
 }
 
 const EXAMPLE = {
@@ -145,6 +170,7 @@ ${Object.entries(LAYERS).map(([name, text]) => `  ${name}: ${text}`).join('\n')}
 Size 1080x1920 is for reels. Then keep words out of the lowest 15 percent.
 
 Good films: hook in the first 2 seconds, one idea per scene, 2 to 6 words at once, 1 to 4 seconds per shot, big and close shots next to wide ones, calm before the drop, end on the product or the answer.
+Product reel without a voice: 20 to 30 s, 10 to 14 shots of 1 to 3 s. Whole product at most 3 times: start, explode, end. Every other shot aims at one named part ("on": "pcb/board/K1", draw3d lists the names) and its fact appears there. In a tall picture turn the long side of the product up (side 60 to 90, height 40 to 60). No scene with only words. Clear every warning and note of the draft, or say why it stays.
 For YouTube: a new idea, story, colors, light, shots and music each time, never one template refilled. Show the real thing, explain with an own voice when it is longer than 90 s. Facts and numbers must be true and measured or have a source. Answers carry "notes" when something is a risk, fix them.
 Work order: studio.film draft=yes gives a sheet of pictures and warnings in seconds, fix, then the full film. Unchanged scenes are kept.
 Example: ${JSON.stringify(EXAMPLE)}`

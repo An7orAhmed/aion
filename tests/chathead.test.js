@@ -119,4 +119,39 @@ test('AION bubble in the page', { skip: NO_BROWSER, timeout: 60000 }, async t =>
     await page.go(`${aion.url}/?visit=${++visit}#/overview`)
     await until(() => page.run('return Boolean(document.querySelector(".ch-fab"))'), 'the global fab on overview')
   })
+  await t.test('Run AI never takes the last project, it picks by the words or asks', async () => {
+    const post = (url, body) => fetch(`${aion.url}/api/${url}`, { method: 'POST', headers: { 'x-aion': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    for (const name of ['aion', 'garden']) {
+      fs.mkdirSync(inHome(`Work/${name}`), { recursive: true })
+      assert.equal((await post('workspace/pin', { path: `~/Work/${name}` })).status, 200)
+    }
+    assert.equal((await post('runs', { agent: 'claude', project: '', prompt: 'Hello' })).status, 400)
+    const latest = async () => (await (await fetch(`${aion.url}/api/runs`)).json())[0]
+    const openDialog = async words => {
+      await page.go(`${aion.url}/?visit=${++visit}#/home`)
+      await until(() => page.run('return Boolean(document.querySelector(".ch-fab"))'), 'the bubble')
+      await page.run(`
+        const { state } = await import('/apps/shell/ui/shared.js')
+        Object.assign(state.ui, { lastProject: '~/Work/aion', homeSel: '~/Work/aion' })
+        if (!document.querySelector('.chathead').classList.contains('open')) document.querySelector('.ch-fab').click()
+        const target = document.querySelector('.ch-target')
+        target.value = ''
+        target.dispatchEvent(new Event('change', { bubbles: true }))
+        document.querySelector('.ch-form textarea').value = ${JSON.stringify(words)}
+        document.querySelector('[data-ch=runai]').click()`)
+      await until(() => page.run('return Boolean(document.querySelector("#layer .modal #rprompt"))'), 'the dialog')
+      assert.equal(await page.run('return document.querySelector("#rproject").value'), '')
+      await page.run('document.querySelector("#layer #ok").click()')
+    }
+    await openDialog('Water the garden')
+    await until(async () => (await latest()).title === 'Water the garden', 'the garden run')
+    assert.equal((await latest()).project, '~/Work/garden')
+    await openDialog('Something unclear')
+    await until(() => page.run('return document.querySelectorAll("#rpick:not([hidden]) [data-place]").length > 1'), 'the question')
+    assert.equal((await latest()).title, 'Water the garden')
+    if (process.env.AION_SHOT) fs.writeFileSync(process.env.AION_SHOT, await page.shot())
+    await page.run('[...document.querySelectorAll("#rpick [data-place]")].find(el => el.dataset.place.endsWith("/Chats")).click()')
+    await until(async () => (await latest()).title === 'Something unclear', 'the chat')
+    assert.match((await latest()).project, /AION\/Chats$/)
+  })
 })

@@ -635,6 +635,7 @@ async function pump() {
 }
 
 async function validDir(dir) {
+  if (!String(dir || '').trim()) throw httpError(400, 'Pick a project')
   const full = path.resolve(expand(String(dir || '')))
   if (full === placeOf('chats')) {
     await fsp.mkdir(full, { recursive: true })

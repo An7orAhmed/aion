@@ -101,3 +101,36 @@ test('an STL file and a thing kept for later can be used', options, async () => 
   assert.ok(reds > 100, `${reds} red points`)
   await assert.rejects(draw({ things: [{ shape: 'model', file: inHome('none.stl') }] }), /none\.stl|No file/)
 })
+
+const pads = [-2, 2].map((x, index) => ({ num: String(index + 1), x, y: 0, w: 1.6, h: 2.6, shape: 'rect' }))
+const boardFile = () => {
+  const file = inHome('demo.ahpcb')
+  fs.writeFileSync(file, JSON.stringify({
+    version: 1, kind: 'pcb', layers: 2, outline: { x: 0, y: 0, w: 40, h: 30 }, defs: { R_1206: { name: 'R_1206', draw: [], pads } }, vias: [], texts: [], tracks: [], pours: [], nets: {}, highlights: [],
+    parts: [['U1', 20, 15], ['R2', 8, 8], ['R10', 32, 8]].map(([ref, x, y], index) => ({ id: `p${index}`, ref, x, y, side: 'F', rot: 0, value: '10k', footprint: 'R_1206' }))
+  }))
+  return file
+}
+
+test('explode pulls the parts of a board file up', options, async () => {
+  const world = move => ({ light: 'studio', room: 'none', things: [{ shape: 'design', file: boardFile(), name: 'pcb', move }], camera: { shot: 'still', side: 30, height: 20 } })
+  const [still, apart] = [await draw(world(undefined)), await draw(world({ time: 0, for: 0.5, explode: 1 }))]
+  const change = apart.data.reduce((sum, value, i) => sum + Math.abs(value - still.data[i]), 0) / apart.data.length
+  assert.ok(change > 1, `only ${change}`)
+})
+
+test('a tiny product in the picture is named', options, async () => {
+  const world = zoom => ({ light: 'studio', room: 'none', things: [{ shape: 'design', file: boardFile(), name: 'pcb' }], camera: { shot: 'still', on: 'pcb', height: 50, zoom } })
+  assert.match((await draw(world(0.4))).warnings.join(), /pcb fills only \d+% of the picture/)
+  assert.deepEqual((await draw(world(1))).warnings, [])
+})
+
+test('a board is kept once, not in every scene', async () => {
+  const { worldPage } = await import('../apps/studio/server/world.js')
+  const { withDesigns } = await import('../apps/studio/server/designs.js')
+  const { input } = await worldPage({ things: [{ shape: 'design', file: boardFile(), name: 'pcb' }] }, { seconds: 2 })
+  const text = JSON.stringify(input)
+  assert.ok(text.length < 2000, `${text.length} letters in a scene`)
+  const [[board]] = Object.values(JSON.parse(await withDesigns(text)).designs)
+  assert.ok(board.isBoard && board.parts.some(({ name, data }) => name === 'U1' && data.length))
+})
