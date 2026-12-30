@@ -89,5 +89,52 @@
       "out": "~/Pictures/qr.svg"
     },
     "words": "qrcode label barcode"
+  },
+  "generate": {
+    "kind": "act",
+    "seconds": 180,
+    "does": "generates an AI image with Gemini Nano Banana 3 / Pro via Antigravity",
+    "input": {
+      "prompt": {
+        "type": "text",
+        "does": "What to draw: subject, style, text, colors and framing",
+        "need": true
+      },
+      "out": {
+        "type": "path",
+        "does": "Output image file ending in png, jpg or jpeg",
+        "need": true
+      },
+      "ratio": {
+        "type": "choice",
+        "does": "Aspect ratio",
+        "options": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:3",
+          "3:4"
+        ],
+        "default": "16:9"
+      },
+      "width": {
+        "type": "number",
+        "does": "Optional final width in pixels"
+      },
+      "height": {
+        "type": "number",
+        "does": "Optional final height in pixels"
+      },
+      "reference": {
+        "type": "path",
+        "does": "Optional reference image to guide style or subject"
+      }
+    },
+    "example": {
+      "prompt": "Bold 16:9 YouTube thumbnail, dark slate background, white headline 80% CHARGE, glowing smartphone on the right",
+      "out": "{{files}}/thumb.png",
+      "ratio": "16:9"
+    },
+    "words": "ai generate create picture photo thumbnail cover nano banana gemini"
   }
 }

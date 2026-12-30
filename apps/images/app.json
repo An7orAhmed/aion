@@ -1,6 +1,6 @@
 {
   "name": "Images",
-  "does": "image size, resize, convert, crop, rotate and QR codes",
+  "does": "AI image generation, size, resize, convert, crop, rotate and QR codes",
   "order": 67,
   "host": "process",
   "server": "server/index.js"

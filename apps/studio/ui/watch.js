@@ -66,10 +66,10 @@ function metaHtml(meta) {
 }
 
 export function watchHtml(work) {
-  const { name, video, audio, at } = work
+  const { name, video, audio, cover, at } = work
   return `<div class="watch-box"><div class="watch">
     <section class="work-player" data-name="${esc(name)}">
-      ${video ? `<video controls autoplay playsinline src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}
+      ${video ? `<video controls autoplay playsinline${cover ? ` poster="${rawUrl(cover.name)}"` : ''} src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}
       <h2>${esc(workTitle(work))}</h2>
       <div class="watch-acts"><span class="muted">${ago(at)} · ${bytes(mainOf(work).size)}</span>
         ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn')}${saveLink(video, 'Video')}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>

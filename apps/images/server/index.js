@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { atomicWrite, backup, tilde } from '../../../core/files.js'
 import { tempDir } from '../../../core/output.js'
 import { IS_MAC, which } from '../../../core/platform.js'
+import { generateImage } from './generate.js'
 
 const run = promisify(execFile)
 const FORMATS = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', heic: 'heic', tiff: 'tiff', tif: 'tiff', gif: 'gif' }
@@ -74,4 +75,6 @@ async function qr({ text, out, size }) {
   return { file: tilde(out), text, ...(saved ? { backup: tilde(saved) } : {}) }
 }
 
-export const tools = { info, change, qr }
+const generate = input => generateImage(input, { info, sips })
+
+export const tools = { info, change, qr, generate }

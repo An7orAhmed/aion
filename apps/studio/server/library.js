@@ -9,6 +9,7 @@ const NAME_WORDS = 6
 const MAX_NAME = 60
 const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i
 const AUDIO = /\.(m4a|mp3|wav)$/i
+const IMAGE = /\.(png|jpe?g|webp)$/i
 
 const nameOf = text => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || ['story']).slice(0, NAME_WORDS).join('-').slice(0, MAX_NAME)
 
@@ -30,9 +31,16 @@ function mainOf(files, type, name) {
   return fitting.find(file => workName(file.name) === name) || fitting[0]
 }
 
+function coverOf(files, name) {
+  const images = files.filter(file => IMAGE.test(file.name)).sort((a, b) => b.mtime - a.mtime)
+  return images.find(file => workName(file.name) === name)
+    || images.find(file => /^(thumbnail|cover)$/i.test(workName(file.name)))
+    || images.find(file => /(?:^|[-_])(thumb|thumbnail|cover)$/i.test(workName(file.name)))
+}
+
 function workOf(name, files, folder) {
-  const [video, audio] = [mainOf(files, VIDEO, name), mainOf(files, AUDIO, name)]
-  return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), ...(video ? { video } : {}), ...(audio ? { audio } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
+  const [video, audio, cover] = [mainOf(files, VIDEO, name), mainOf(files, AUDIO, name), coverOf(files, name)]
+  return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), ...(video ? { video } : {}), ...(audio ? { audio } : {}), ...(cover ? { cover } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
 }
 
 async function readUploaded() {

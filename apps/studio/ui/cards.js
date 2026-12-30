@@ -32,11 +32,12 @@ export function drawFlags({ name, isUploaded }) {
 }
 
 export function cardHtml(work) {
-  const { name, video, at } = work
+  const { name, video, cover, at } = work
   const main = mainOf(work)
+  const picture = cover || video
   const title = esc(workTitle(work))
   return `<article class="work" data-name="${esc(name)}">
-    <a class="work-face" href="${pageUrl(name)}" aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${video ? `<img loading="lazy" alt="" src="${thumbUrl(video)}">` : icon('volume')}${timeHtml(main)}</a>
+    <a class="work-face" href="${pageUrl(name)}" aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${picture ? `<img loading="lazy" alt="" src="${thumbUrl(picture)}">` : icon('volume')}${timeHtml(main)}</a>
     ${flagHtml(work)}
     <div class="work-foot">
       <a class="work-about" href="${pageUrl(name)}" tabindex="-1"><b title="${title}">${title}</b><small>${ago(at)} · ${bytes(main.size)}</small></a>
