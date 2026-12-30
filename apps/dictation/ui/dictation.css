@@ -1,4 +1,4 @@
-html:not([data-dictation]) .mic-btn { display: none; }
+html:not([data-dictation]) .mic-btn, html:not([data-dictation]) .mic-group { display: none; }
 .dict-wave { display: inline-flex; align-items: center; gap: 2px; height: 22px; }
 .dict-wave i { flex: none; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.12); will-change: transform; }
 .dict-time { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -30,6 +30,5 @@ html:not([data-dictation]) .mic-btn { display: none; }
 .wake-steps { display: flex; gap: 8px; }
 .wake-steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); }
 .wake-steps i.done { background: var(--series-1); }
-.mic-hold[data-hold="muted"] { color: var(--bad); }
 .mic-hold[data-hold="on"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--series-1), var(--series-3)); }
-.btngroup .mic-hold:has(+ [hidden]) { border-radius: 10px; }
+.mic-mute[data-muted="true"] { color: #fff; border-color: transparent; background: var(--bad); }

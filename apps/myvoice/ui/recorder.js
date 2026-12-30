@@ -103,7 +103,6 @@ export async function openMicrophone({ wanted, onLevel, onLost, sound = RAW, rat
       chunks = null
       return sound
     },
-    mute: isMuted => stream.getAudioTracks().forEach(track => (track.enabled = !isMuted)),
     close
   }
 }

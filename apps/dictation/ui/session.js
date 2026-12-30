@@ -1,3 +1,4 @@
+import { subscribe } from '../../shell/ui/live.js'
 import { openMicrophone } from '../../myvoice/ui/recorder.js'
 import { borrowMicrophone, isMicrophoneMuted } from './hold.js'
 import { chosenMicrophone } from './microphone.js'
@@ -78,3 +79,5 @@ export function startTalk({ onState, onLevel, onFull }) {
   onState('opening')
   return talk
 }
+
+subscribe('microphone', ({ isMuted }) => isMuted && current?.cancel())

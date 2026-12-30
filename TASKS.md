@@ -722,4 +722,5 @@
 - [x] Microphone button on Home keeps it connected, `tests/wake.test.js`
 - [x] Mute on the Home microphone button, stops Hey AION and talking until unmuted, `tests/wake.test.js`
 - [x] Teach my voice: the lines read there no longer open chats, `tests/wake.test.js`
+- [x] Mute on Home fully releases the microphone stream and splits hold and mute into separate clear buttons, `tests/wake.test.js`
 - [ ] Hey AION with the real microphone and real people in the room

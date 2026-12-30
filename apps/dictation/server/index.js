@@ -24,7 +24,7 @@ async function mute(isMuted) {
 
 async function changeMute({ body }) {
   await mute(Boolean(body?.on))
-  followSettings().catch(console.error)
+  await followSettings().catch(console.error)
   return { isMuted: Boolean(body?.on) }
 }
 
