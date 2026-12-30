@@ -33,8 +33,12 @@ h1 { margin: 0; font-size: 21px; font-weight: 600; text-align: center; }
 .face { width: 76px; height: 76px; }
 .face-ring { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 18 82; opacity: 0; transform-origin: 24px 24px; }
 .face-eyes { fill: #fff; transform-origin: 24px 21px; animation: blink 5.2s infinite; }
+.face-arcs, .face-brows { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: 0; }
+.face-cheeks { fill: rgba(255, 190, 210, .65); opacity: 0; }
+.face-fx > * { opacity: 0; }
 .face-mouth { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-[data-mood="busy"] .face-ring { opacity: .9; animation: turn 1.6s linear infinite; }
+[data-mood="busy"] .face-ring, [data-mood="focused"] .face-ring { opacity: .9; animation: turn 1.6s linear infinite; }
+[data-mood="tired"] .face-eyes { animation: none; transform: scaleY(.45); }
 [data-mood="offline"].orb { filter: grayscale(1); animation: none; }
 #news { width: 100%; }
 .news, .row { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; text-align: left; }

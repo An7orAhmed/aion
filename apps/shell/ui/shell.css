@@ -958,10 +958,6 @@ pre.code { margin: 0; padding: 12px; border-radius: 10px; background: var(--pane
 .stars svg.i { width: 14px; height: 14px; color: inherit; }
 .stars svg.i.on { fill: currentColor; }
 .snode.run.running, .snode.run.queued { border-color: var(--accent); }
-.home.with-panel:not(.panel-floating) .chathead { right: calc(min(var(--dock-w, 520px), 100vw) + 18px); }
-@media (max-width: 900px) {
-  .home.with-panel:not(.panel-floating) .chathead { right: 18px; }
-}
 .hud { position: absolute; display: flex; gap: 8px; align-items: center; z-index: 6; }
 .hud.tl { left: 16px; top: 16px; }
 .hud.tr { right: 16px; top: 16px; }

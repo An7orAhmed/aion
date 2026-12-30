@@ -7,6 +7,8 @@ import { setGlobalAi } from './aiprefs.js'
 import './insights.js'
 import './tracker.js'
 import { openRunDrawer } from './runs.js'
+import { mountChatHead } from './chathead.js'
+import { POPOUT } from '../../shell/ui/dockwin.js'
 import './pages.js'
 import './drop.js'
 
@@ -15,6 +17,7 @@ pageOptions.tracker = { refreshOn: ['sessions', 'tracker'] }
 
 setGlobalAi(state.settings.ai)
 addNavBadge('ai', () => runsBadge(allRuns(), isRead), ['hello', 'run.update', 'run.delete', 'seen'])
+if (!POPOUT) window.addEventListener('aion:ready', () => mountChatHead(document.body), { once: true })
 
 subscribe('models', ({ added }) => {
   noticeToast({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' }, `New models: ${added.join(', ')}`)

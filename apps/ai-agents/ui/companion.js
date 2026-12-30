@@ -1,10 +1,10 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, api, esc } from '../../shell/ui/core.js'
-import { handlers } from '../../shell/ui/shared.js'
+import { handlers, state } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getSystem, ACTIVE } from '../../shell/ui/live.js'
 import { awayNews, eventNews, greeting, isFresh, moodOf, newsOf, nextNews, smallTalk } from '../shared/companion.js'
 import { runsInUse } from '../shared/limits.js'
-import { MOUTHS } from '../shared/face.js'
+import { MOOD_LABELS, MOUTHS } from '../shared/face.js'
 import { openRunDrawer } from './runs.js'
 
 const KEY = 'aion.companion'
@@ -19,7 +19,33 @@ const OUTSIDE_MS = 5 * 60 * 1000
 const REACT_MS = 6000
 const KEEP_SAID_MS = 24 * 60 * 60 * 1000
 const LOOK_PX = 3
-const MOOD_LINES = { calm: 'All good here', busy: 'Busy and happy', asking: 'Waiting for you', sleepy: 'A bit sleepy', offline: 'Lost the connection' }
+const POKE_MOODS = [
+  ['playful', 'Hey, that tickles!'],
+  ['curious', 'Something on your mind?'],
+  ['excited', 'Ready whenever you are!'],
+  ['proud', 'Feeling sharp today'],
+  ['love', 'Glad we are building together'],
+  ['surprised', 'Whoa, caught me daydreaming!']
+]
+const MOOD_LINES = {
+  calm: 'All good here',
+  happy: 'Feeling bright and ready',
+  excited: 'Energized and ready to build!',
+  proud: 'Pretty proud of how things are going',
+  curious: 'Curious what we are making next',
+  thinking: 'Thinking it through',
+  focused: 'Locked in on the active chats',
+  busy: 'Busy and happy',
+  asking: 'Waiting for you',
+  playful: 'In a playful mood',
+  love: 'Feeling warm and appreciated',
+  surprised: 'Whoa, did not expect that!',
+  relieved: 'Back in sync and feeling good',
+  worried: 'Keeping an eye on a few things',
+  tired: 'Been a long stretch. Pace yourself',
+  sleepy: 'A bit sleepy',
+  offline: 'Lost the connection'
+}
 
 const read = () => {
   try {
@@ -40,6 +66,8 @@ let reactTimer = 0
 let hideTimer = 0
 let helloTimer = 0
 let lookFrame = 0
+let hoverCount = 0
+let pokeIndex = 0
 let shown = null
 let rows = []
 let outsideAt = 0
@@ -58,17 +86,21 @@ const isOpen = () => root.classList.contains('open')
 const endSentence = text => /[?!]$/.test(text) ? text : `${text}.`
 const turn = () => Math.floor(Date.now() / 60000)
 const world = (since = memory.sessionStart) => ({ now: Date.now(), runs: allRuns(), projects: getProjects(), system: getSystem(), since, sessionStart: memory.sessionStart, ...outside })
-const mood = () => moodOf({ online, runs: allRuns(), isIdle: Date.now() - lastMove > IDLE_MS })
+const mood = () => moodOf({ online, runs: allRuns(), isIdle: Date.now() - lastMove > IDLE_MS, now: Date.now(), sessionStart: memory.sessionStart })
 
 export const companionHtml = () => `<div class="ch-bubble" role="status" aria-live="polite" hidden></div>`
 export const quietButton = () => `<button class="btn sm icon ch-quiet" data-ch="quiet">${icon('bell')}</button>`
+export const moodButton = () => `<button type="button" class="ch-mood" data-ch="mood" title="AION mood">Calm</button>`
 
 function paintFace() {
   if (!root?.isConnected) return
   const now = reaction || mood()
   if (root.dataset.mood !== now) {
     root.dataset.mood = now
-    $('.face-mouth', root).setAttribute('d', MOUTHS[now])
+    const mouth = MOUTHS[now] || MOUTHS.calm
+    for (const el of root.querySelectorAll('.face-mouth')) el.setAttribute('d', mouth)
+    const pill = $('.ch-mood', root)
+    if (pill) pill.textContent = MOOD_LABELS[now] || 'Calm'
   }
   const working = allRuns().filter(run => ACTIVE.has(run.status)).length
   const badge = $('.ch-count', root)
@@ -76,14 +108,14 @@ function paintFace() {
   badge.hidden = !working
 }
 
-function react(next) {
+export function react(next, ms = REACT_MS) {
   clearTimeout(reactTimer)
   reaction = next
   paintFace()
   reactTimer = setTimeout(() => {
     reaction = null
     paintFace()
-  }, REACT_MS)
+  }, ms)
 }
 
 function hide() {
@@ -118,7 +150,14 @@ function say(item) {
 function act(item) {
   hide()
   if (item?.act?.type === 'run') return openRunDrawer(item.act.id)
-  if (item?.act?.type === 'project') return handlers.homeOpen?.({ dataset: { path: item.act.id } })
+  if (item?.act?.type === 'project') {
+    if (!$('#ppanel')) {
+      state.ui.homeSel = item.act.id
+      location.hash = '#/home'
+      return
+    }
+    return handlers.homeOpen?.({ dataset: { path: item.act.id } })
+  }
   return handlers.chatHeadOpen?.({ dataset: {} })
 }
 
@@ -214,6 +253,7 @@ function tellNews() {
   for (const item of news) memory.said[item.key] = now
   save()
   talk(news.length ? 'Here is what is going on' : 'All quiet. Nothing needs you', news)
+  react(news[0]?.mood || 'calm')
 }
 
 export function openTalk() {
@@ -221,17 +261,46 @@ export function openTalk() {
   const hello = greeting(Date.now(), turn())
   const news = newsOf(world()).slice(0, 2)
   talk(hello, news)
+  if (!reaction && mood() === 'calm') react('curious', 4500)
 }
 
 export function answerSmallTalk(text) {
   const kind = smallTalk(text)
   if (!kind) return false
   if (kind === 'news') tellNews()
-  if (kind === 'hello') openTalk()
-  if (kind === 'thanks') talk('Any time!')
-  if (kind === 'mood') talk(MOOD_LINES[mood()])
-  react(kind === 'thanks' || kind === 'hello' ? 'happy' : mood())
+  else if (kind === 'hello') {
+    openTalk()
+    react('happy')
+  } else if (kind === 'thanks') {
+    talk('Any time!')
+    react('happy')
+  } else if (kind === 'praise') {
+    talk('Glad to help! What is next?')
+    react('proud')
+  } else if (kind === 'love') {
+    talk('Right back at you!')
+    react('love')
+  } else if (kind === 'play') {
+    talk('Hehe, keeping things fun!')
+    react('playful')
+  } else if (kind === 'bye') {
+    talk('See you soon. I will watch over things')
+    react('relieved')
+  } else if (kind === 'tired') {
+    talk('Take a breather. I will hold the fort')
+    react('tired')
+  } else if (kind === 'mood') {
+    const current = reaction || mood()
+    talk(MOOD_LINES[current] || MOOD_LINES.calm)
+    react(current)
+  }
   return true
+}
+
+function nudgeMood() {
+  const [next, line] = POKE_MOODS[pokeIndex++ % POKE_MOODS.length]
+  react(next, 5000)
+  if (isOpen()) talk(line)
 }
 
 export function companionClick(target) {
@@ -244,6 +313,7 @@ export function companionClick(target) {
   if (action === 'act') act(shown)
   else if (action === 'hush') hide()
   else if (action === 'news') tellNews()
+  else if (action === 'mood') nudgeMood()
   else if (action === 'quiet') {
     memory.isQuiet = !memory.isQuiet
     save()
@@ -259,7 +329,10 @@ export function mountCompanion(host, projects) {
   const bubble = $('.ch-bubble', root)
   bubble.addEventListener('mouseenter', () => clearTimeout(hideTimer))
   bubble.addEventListener('mouseleave', hideLater)
-  $('.ch-fab', root).addEventListener('mouseenter', () => !reaction && mood() !== 'offline' && react('happy'))
+  $('.ch-fab', root).addEventListener('mouseenter', () => {
+    if (reaction || mood() === 'offline' || mood() === 'worried') return
+    react(++hoverCount % 3 === 0 ? 'curious' : 'happy', 3500)
+  })
   paintQuiet()
   paintFace()
   if (online) arriveSoon()
@@ -285,7 +358,9 @@ subscribe('run.delete', ({ id }) => {
 subscribe('schedule', loadPlans)
 subscribe('changed', ({ topic, agent }) => topic === 'quotas' && agent in outside.quotas && loadQuota(agent))
 subscribe('connection', message => {
+  const wasOffline = !online
   online = message.online
+  if (wasOffline && online) react('relieved', 4500)
   paintFace()
 })
 document.addEventListener('pointermove', look, { passive: true })

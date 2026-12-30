@@ -21,8 +21,13 @@ const GREETINGS = [
 const TALK = {
   hello: /^(hi|hey|hello|yo|salam|good (morning|afternoon|evening|night))( there)?$/,
   news: /^(what('?s| is) (up|new|going on|happening)|any (news|updates?)|updates|news)$/,
-  thanks: /^(thanks|thank you|thx|great|nice|good job|well done)( a lot| so much)?$/,
-  mood: /^how are you( doing| today)?$/
+  thanks: /^(thanks|thank you|thx)( a lot| so much)?$/,
+  praise: /^(great|nice|good job|well done|awesome|amazing|brilliant|you('?re| are) (the best|awesome|great))$/,
+  love: /^(love you|i love you|miss you|missed you|you('?re| are) cute|cute)$/,
+  play: /^(haha|hehe|lol|wink|boop|poke|surprise|cheer up|say cheese)$/,
+  bye: /^(bye|goodbye|see ya|see you|good ?night|gn|take care)$/,
+  tired: /^(i('?m| am) tired|so tired|exhausted|sleepy)$/,
+  mood: /^(how are you( doing| today)?|how do you feel)$/
 }
 
 const pick = (list, turn) => list[Math.abs(Math.trunc(turn)) % list.length]
@@ -72,7 +77,7 @@ function planNews(plans, now) {
 
 function restNews(now, sessionStart) {
   if (new Date(now).getHours() < 5) return [{ key: 'late', icon: 'moon', mood: 'sleepy', text: 'It is late. Rest soon?' }]
-  if (now - sessionStart >= BREAK_MS) return [{ key: 'break', icon: 'coffee', mood: 'calm', text: `${count(Math.floor((now - sessionStart) / HOUR), 'hour')} in. Short break?` }]
+  if (sessionStart > 0 && now - sessionStart >= BREAK_MS) return [{ key: 'break', icon: 'coffee', mood: 'tired', text: `${count(Math.floor((now - sessionStart) / HOUR), 'hour')} in. Short break?` }]
   return []
 }
 
@@ -113,12 +118,17 @@ export function eventNews(before, run) {
 export function awayNews({ runs, since }) {
   const ended = runs.filter(run => run.status === 'done' && run.endedAt >= since)
   if (ended.length < 2) return ended.length ? doneNews(ended[0]) : null
-  return { key: `away:${since}`, icon: 'check', mood: 'happy', text: `${count(ended.length, 'chat')} finished while you were away`, act: openRun(ended[0]) }
+  return { key: `away:${since}`, icon: 'check', mood: 'excited', text: `${count(ended.length, 'chat')} finished while you were away`, act: openRun(ended[0]) }
 }
 
-export function moodOf({ online, runs, isIdle }) {
+export function moodOf({ online, runs, isIdle, now, sessionStart }) {
   if (!online) return 'offline'
   if (runs.some(run => run.asks?.length)) return 'asking'
-  if (runs.some(isActive)) return 'busy'
-  return isIdle ? 'sleepy' : 'calm'
+  const active = runs.filter(isActive).length
+  if (active > 1) return 'focused'
+  if (active === 1) return 'busy'
+  if (isIdle) return 'sleepy'
+  if (now && new Date(now).getHours() < 5) return 'tired'
+  if (now && sessionStart && now - sessionStart >= BREAK_MS) return 'tired'
+  return 'calm'
 }

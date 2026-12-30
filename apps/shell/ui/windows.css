@@ -425,6 +425,7 @@ body.popout-mode .taskbar,
 body.popout-mode .terminal,
 body.popout-mode .appcenter,
 body.popout-mode .notices,
+body.popout-mode .chathead,
 body.popout-mode .win-stage { display: none; }
 body.popout-mode .app { display: block; width: 100vw; height: 100vh; padding: 0; }
 body.popout-mode .main { padding: 0; width: 100vw; height: 100vh; max-width: none; }

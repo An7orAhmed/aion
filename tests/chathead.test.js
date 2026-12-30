@@ -97,4 +97,26 @@ test('AION bubble in the page', { skip: NO_BROWSER, timeout: 60000 }, async t =>
     await page.run('document.querySelector(".ch-say").click()')
     assert.equal(await bubble(), '')
   })
+  await t.test('is available on other pages and opens the Run AI dialog with draft', async () => {
+    await page.run('location.hash = "#/settings"')
+    await until(() => page.run('return location.hash === "#/settings" && Boolean(document.querySelector(".ch-fab"))'), 'the global fab on settings')
+    await page.run('document.querySelector(".ch-fab").click()')
+    assert.equal(await isOpen(), true)
+    await page.run('document.querySelector("[data-ch=mood]").click()')
+    assert.notEqual(await page.run('return document.querySelector(".chathead").dataset.mood'), 'calm')
+    await page.run(`
+      const target = document.querySelector('.ch-target')
+      target.value = '~'
+      target.dispatchEvent(new Event('change', { bubbles: true }))
+      const ta = document.querySelector('.ch-form textarea')
+      ta.value = 'Custom task draft'
+      ta.dispatchEvent(new Event('input', { bubbles: true }))
+      document.querySelector('[data-ch=runai]').click()`)
+    await until(() => page.run('return Boolean(document.querySelector("#layer .modal #rprompt"))'), 'the Run AI modal')
+    assert.equal(await isOpen(), false)
+    assert.deepEqual(await page.run('return [document.querySelector("#rproject").value, document.querySelector("#rprompt").value]'), ['~', 'Custom task draft'])
+    await page.run('document.querySelector("#layer [data-act=close]").click()')
+    await page.go(`${aion.url}/?visit=${++visit}#/overview`)
+    await until(() => page.run('return Boolean(document.querySelector(".ch-fab"))'), 'the global fab on overview')
+  })
 })

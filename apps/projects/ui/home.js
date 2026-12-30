@@ -7,7 +7,7 @@ import { subscribe, getRunMeta, allRuns, allProcs, setProcs, getSystem, setSyste
 import { TERMINAL_ACT, focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
-import { mountChatHead } from '../../ai-agents/ui/chathead.js'
+import { setChatHeadProjects } from '../../ai-agents/ui/chathead.js'
 import { nextModeTheme, setTheme } from '../../system/ui/appearance.js'
 import '../../git/ui/clone.js'
 import { resetPopup, setPopup, hasFloatingWindows, focusWindowByKey, closeFloatingWindow, setTaskbarRunProvider, renderTaskbar } from '../../shell/ui/dockwin.js'
@@ -564,6 +564,7 @@ export function openHomePanel(path, tab) {
 async function load() {
   const w = await api('/api/workspace')
   data = w
+  setChatHeadProjects(w.projects)
   setProcs(w.procs)
   setExternal(w.external)
   renderTaskbar()
@@ -615,7 +616,6 @@ pages.home = async main => {
     <aside class="ppanel" id="ppanel" hidden></aside>
   </div>`
   main.classList.add('canvas-page')
-  mountChatHead($('.home'), () => data?.projects || [])
   const restore = savedView
   const vp = $('#vp')
   canvas = createCanvas(vp, $('#world'), {

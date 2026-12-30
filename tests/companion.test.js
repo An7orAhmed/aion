@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { awayNews, eventNews, greeting, moodOf, newsOf, nextNews, smallTalk } from '../apps/ai-agents/shared/companion.js'
+import { MOOD_LABELS, MOUTHS } from '../apps/ai-agents/shared/face.js'
 
 const MIN = 60 * 1000
 const HOUR = 60 * MIN
@@ -15,7 +16,23 @@ test('the greeting fits the hour', () => {
 })
 
 test('small talk is only a whole short message, a task goes to the AI', () => {
-  const kinds = { 'hi': 'hello', 'Hello AION!': 'hello', 'good morning': 'hello', "what's going on?": 'news', 'whats up': 'news', 'Any updates?': 'news', 'thanks': 'thanks', 'thank you aion': 'thanks', 'how are you?': 'mood' }
+  const kinds = {
+    'hi': 'hello',
+    'Hello AION!': 'hello',
+    'good morning': 'hello',
+    "what's going on?": 'news',
+    'whats up': 'news',
+    'Any updates?': 'news',
+    'thanks': 'thanks',
+    'thank you aion': 'thanks',
+    'good job': 'praise',
+    'love you': 'love',
+    'boop': 'play',
+    'goodbye': 'bye',
+    "i'm tired": 'tired',
+    'how are you?': 'mood',
+    'how do you feel': 'mood'
+  }
   for (const [text, kind] of Object.entries(kinds)) assert.equal(smallTalk(text), kind, text)
   for (const text of ['Say hi', 'hi, fix the login', 'update aion', 'status page is broken', 'thanks, now push', '']) assert.equal(smallTalk(text), null, text)
 })
@@ -33,6 +50,7 @@ test('news puts what needs the user first', () => {
 
 test('a quiet world has no news', () => {
   assert.deepEqual(newsOf(world()), [])
+  assert.deepEqual(newsOf(world({ sessionStart: 0 })), [])
   assert.deepEqual(newsOf(world({ system: { battery: { pct: 0.1, charging: true }, disk: null } })), [])
 })
 
@@ -60,7 +78,9 @@ test('a change of a chat is told once', () => {
 
 test('after a break it tells what ended meanwhile', () => {
   const runs = [run({ status: 'done', endedAt: at(13) + MIN }), run({ id: 'r2', status: 'done', endedAt: at(13) + 2 * MIN }), run({ id: 'r3', status: 'done', endedAt: at(9) })]
-  assert.match(awayNews(world({ runs })).text, /^2 chats/)
+  const many = awayNews(world({ runs }))
+  assert.match(many.text, /^2 chats/)
+  assert.equal(many.mood, 'excited')
   assert.deepEqual(awayNews(world({ runs: runs.slice(0, 1) })).act, { type: 'run', id: 'r1' })
   assert.equal(awayNews(world()), null)
 })
@@ -69,9 +89,13 @@ test('the face follows what matters most', () => {
   const face = part => moodOf({ online: true, runs: [], isIdle: false, ...part })
   assert.equal(face({}), 'calm')
   assert.equal(face({ runs: [run()] }), 'busy')
+  assert.equal(face({ runs: [run(), run({ id: 'r2' })] }), 'focused')
   assert.equal(face({ runs: [run({ asks: [{}] })], isIdle: true }), 'asking')
   assert.equal(face({ isIdle: true }), 'sleepy')
+  assert.equal(face({ now: at(2) }), 'tired')
+  assert.equal(face({ now: at(14), sessionStart: at(11) }), 'tired')
   assert.equal(face({ online: false, runs: [run()] }), 'offline')
+  assert.deepEqual(Object.keys(MOUTHS).sort(), Object.keys(MOOD_LABELS).sort())
 })
 
 const limits = (remaining, resetAt = at(16)) => ({ claude: { buckets: [{ window: '5h', remaining, resetAt }, { window: 'weekly', remaining: 60, resetAt: at(14) + 90 * HOUR }] } })
