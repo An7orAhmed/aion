@@ -54,8 +54,10 @@ export const lastAiTab = () => {
   }
 }
 
+export const navPage = page => aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
+
 export function renderSide(page) {
-  const active = aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
+  const active = navPage(page)
   const links = state.apps.flatMap(app => app.nav || []).sort((a, b) => a.order - b.order)
   const visiblePages = links.filter(p => !p.when || state[p.when] !== false)
   document.title = `${links.find(p => p.id === active)?.label || 'Home'} · AION`

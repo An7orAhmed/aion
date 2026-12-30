@@ -154,4 +154,63 @@ test('AION bubble in the page', { skip: NO_BROWSER, timeout: 60000 }, async t =>
     await until(async () => (await latest()).title === 'Something unclear', 'the chat')
     assert.match((await latest()).project, /AION\/Chats$/)
   })
+  await t.test('follows the open project and page, a hand picked project stays', async () => {
+    const long = `~/Work/${'very-long-project-name-'.repeat(3)}`
+    fs.mkdirSync(inHome(long.slice(2)), { recursive: true })
+    const post = (url, body) => fetch(`${aion.url}/api/${url}`, { method: 'POST', headers: { 'x-aion': '1', 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    await post('workspace/pin', { path: long })
+    await page.go(`${aion.url}/?visit=${++visit}#/home`)
+    await until(() => page.run('return Boolean(document.querySelector(".ch-fab"))'), 'the bubble')
+    const picked = () => page.run('return document.querySelector(".ch-target").value')
+    const openProject = path => until(() => page.run(`
+      const { handlers } = await import('/apps/shell/ui/shared.js')
+      handlers.homeOpen({ dataset: { path: '${path}' } })
+      return document.querySelector('#ppanel')?.dataset.project === '${path}'`), 'the project')
+    const shot = async name => {
+      if (!process.env.AION_SHOTS) return
+      await new Promise(resolve => setTimeout(resolve, 600))
+      fs.writeFileSync(`${process.env.AION_SHOTS}/${name}.png`, await page.shot())
+    }
+    await openProject('~/Work/garden')
+    if (!await isOpen()) await page.run('document.querySelector(".ch-fab").click()')
+    await until(async () => await picked() === '~/Work/garden', 'the garden')
+    assert.match(await text('.ch-recent'), /garden.*Water the garden/)
+    await shot('project')
+    const clickIdea = (typed, index) => page.run(`
+      const field = document.querySelector('.ch-form textarea')
+      if (${JSON.stringify(typed)} !== null) field.value = ${JSON.stringify(typed)}
+      document.querySelectorAll('[data-chidea]')[${index}].click()
+      return field.value`)
+    assert.equal(await clickIdea('', 0), 'What is left to do?')
+    assert.equal(await clickIdea(null, 1), 'Explain this project')
+    assert.equal(await clickIdea('My own words', 0), 'My own words\nWhat is left to do?')
+    await openProject(long)
+    await until(async () => await picked() === long, 'the next project')
+    await shot('long')
+    await page.run(`
+      const target = document.querySelector('.ch-target')
+      target.value = '~/Work/aion'
+      target.dispatchEvent(new Event('change', { bubbles: true }))`)
+    await openProject('~/Work/garden')
+    await until(async () => /Water the garden/.test(await text('.ch-recent')), 'the chats of the garden')
+    assert.equal(await picked(), '~/Work/aion')
+    await page.run('document.querySelector("[data-ch=close]").click(); location.hash = "#/settings"')
+    await until(() => page.run('return !document.querySelector("#ppanel")'), 'settings')
+    await page.run('document.querySelector(".ch-fab").click()')
+    assert.equal(await picked(), '')
+    assert.match(await text('.ch-ideas'), /settings/)
+    await shot('settings')
+    await page.run(`
+      const field = document.querySelector('.ch-form textarea')
+      field.value = 'Something about this page'
+      document.querySelector('.ch-form').requestSubmit()`)
+    await until(() => page.run('return document.querySelectorAll("[data-chpick]").length > 1'), 'the question')
+    await page.run('[...document.querySelectorAll("[data-chpick]")].find(el => el.dataset.chpick.endsWith("/Chats")).click()')
+    await until(async () => (await (await fetch(`${aion.url}/api/runs`)).json())[0].source?.page === 'settings', 'the chat of the page')
+    await until(async () => !await isOpen(), 'the closed bubble')
+    await page.run('document.querySelector("#layer [data-act=close]").click(); document.querySelector(".ch-fab").click()')
+    assert.match(await text('.ch-place'), /Settings/)
+    await page.resize(390, 800)
+    await shot('phone')
+  })
 })

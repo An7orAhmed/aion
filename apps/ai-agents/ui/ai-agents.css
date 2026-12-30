@@ -359,7 +359,9 @@ body.has-dock:not(.dock-floating) .chathead { right: calc(min(var(--dock-w, 640p
 .ch-runai { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); }
 .ch-runai:hover { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); }
 .ch-recent { display: flex; flex-direction: column; gap: 2px; max-height: 168px; overflow: auto; }
-.ch-recent:empty { display: none; }
+.ch-recent:empty, .ch-ideas:empty { display: none; }
+.ch-place { display: flex; align-items: center; gap: 6px; padding: 0 8px 2px; font-size: 11.5px; color: var(--muted); }
+.ch-place svg.i { width: 13px; height: 13px; }
 .ch-run { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; cursor: pointer; text-align: left; min-width: 0; font-size: 13px; }
 .ch-run:hover { background: var(--hover); }
 .ch-run .ellipsis { flex: 1; min-width: 0; }

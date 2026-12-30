@@ -1,6 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, api, toast } from '../../shell/ui/core.js'
-import { on, state, dot } from '../../shell/ui/shared.js'
+import { currentPage, dot, navPage, on, state } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
 import { openNewRun, openRunDrawer } from './runs.js'
 import { projectPrefs } from './aiprefs.js'
@@ -8,27 +8,51 @@ import { pickProject } from './route.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { answerSmallTalk, companionClick, companionHtml, moodButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
 import { faceHtml } from '../shared/face.js'
+import { PC, chatsOf, findPlace, ideasOf } from '../shared/place.js'
 
-const PC = '~'
 const AUTO = ''
+const FOLLOW_MS = 400
 let root = null
 let projects = []
 let loadingProjects = null
 let target = AUTO
+let isPicked = false
+let place = { project: '', page: 'home' }
+let followTimer = 0
 let draft = ''
+let lastIdea = ''
 let busy = false
 let files = null
 const attached = []
 
 const getProjects = () => projects
 const nameOf = path => path === PC ? 'My PC' : getProjects().find(p => p.path === path)?.name || path.split('/').pop()
-const chatRuns = () => allRuns().filter(r => r.source?.kind === 'chathead').slice(0, 6)
+
+function windowPlace(el) {
+  if (el.matches('.ppanel')) return el.matches('.biz-panel') ? {} : { project: el.dataset.project, isPc: !el.dataset.project }
+  return { inside: getRunMeta(el.dataset.run)?.project || el.dataset.filePath }
+}
+
+function currentPlace() {
+  const [page, arg = ''] = location.hash.replace(/^#\/?/, '').split('/')
+  const windows = [$('#win-stage .dw-active'), $('#layer .drawer.docked'), $('#ppanel:not([hidden])')].filter(Boolean).map(windowPlace)
+  return findPlace({ page: navPage(currentPage()), routeProject: ['design', 'media'].includes(page) ? decodeURIComponent(arg) : '', windows, projects })
+}
+
+function pageLink({ page }) {
+  return state.apps.flatMap(app => app.nav || []).find(({ id }) => id === page) || { label: 'Home', icon: 'laptop' }
+}
+
+function placeLabel() {
+  if (place.project) return `${icon(place.project === PC ? 'laptop' : 'folder')}${esc(nameOf(place.project))}`
+  const { label, icon: glyph } = pageLink(place)
+  return `${icon(glyph)}${esc(label)}`
+}
 
 export function setChatHeadProjects(list) {
   if (!Array.isArray(list)) return
   projects = list
-  const sel = root && $('.ch-target', root)
-  if (sel) sel.innerHTML = targetOptions()
+  if (root?.classList.contains('open')) follow(true)
 }
 
 async function ensureProjects() {
@@ -42,20 +66,40 @@ async function ensureProjects() {
 }
 
 function targetOptions() {
-  const list = getProjects().slice().sort((a, b) => a.name.localeCompare(b.name))
+  const known = getProjects()
+  const isKnown = [AUTO, PC].includes(target) || known.some(({ path }) => path === target)
+  const list = [...known, ...(isKnown ? [] : [{ path: target, name: nameOf(target) }])].sort((a, b) => a.name.localeCompare(b.name))
   return `<option value="${AUTO}" ${target === AUTO ? 'selected' : ''}>Auto pick</option>
     <option value="${PC}" ${target === PC ? 'selected' : ''}>My PC</option>
     ${list.map(p => `<option value="${esc(p.path)}" ${target === p.path ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}`
 }
 
-const recentHtml = () => {
-  const runs = chatRuns()
-  return runs.length ? runs.map(r => `<button class="ch-run" data-chrun="${r.id}">${dot(r.agent)}<span class="ellipsis">${esc(r.title)}</span><span class="chip">${esc(nameOf(r.project))}</span></button>`).join('') : ''
+function recentHtml() {
+  const { chats, isHere } = chatsOf(place, allRuns())
+  if (!chats.length) return ''
+  const rows = chats.map(r => `<button class="ch-run" data-chrun="${r.id}">${dot(r.agent)}<span class="ellipsis">${esc(r.title)}</span>${isHere && r.project === place.project ? '' : `<span class="chip">${esc(nameOf(r.project))}</span>`}</button>`)
+  return `<div class="ch-place">${isHere ? placeLabel() : `${icon('history')}Recent`}</div>${rows.join('')}`
 }
+
+const ideasHtml = () => ideasOf(place, getProjects()).map(text => `<button type="button" class="chip ch-pick" data-chidea="${esc(text)}">${icon('sparkles')}${esc(text.trim())}</button>`).join('')
 
 function paintRecent() {
   const box = root && $('.ch-recent', root)
   if (box) box.innerHTML = recentHtml()
+}
+
+function paintPlace() {
+  $('.ch-target', root).innerHTML = targetOptions()
+  $('.ch-ideas', root).innerHTML = ideasHtml()
+  paintRecent()
+}
+
+function follow(force = false) {
+  const next = currentPlace()
+  if (!force && next.project === place.project && next.page === place.page) return
+  place = next
+  if (!isPicked) target = place.project || AUTO
+  paintPlace()
 }
 
 function setStatus(html) {
@@ -78,7 +122,8 @@ function panelHtml() {
       <button type="button" class="chip ch-pick" data-ch="news">${icon('pulse')}What's going on?</button>
       <button type="button" class="chip ch-pick ch-runai" data-ch="runai" title="Choose agent, model and options">${icon('sliders')}Run AI</button>
     </div>
-    <div class="ch-recent">${recentHtml()}</div>
+    <div class="ch-recent"></div>
+    <div class="chips ch-ideas"></div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
       ${attachList()}
@@ -96,11 +141,14 @@ function panelHtml() {
 function toggle(open = !root.classList.contains('open')) {
   root.classList.toggle('open', open)
   state.ui.chatHeadOpen = open
-  if (!open) return
+  clearInterval(followTimer)
+  if (!open) {
+    isPicked = false
+    return
+  }
   ensureProjects()
-  const sel = $('.ch-target', root)
-  sel.innerHTML = targetOptions()
-  paintRecent()
+  follow(true)
+  followTimer = setInterval(follow, FOLLOW_MS)
   openTalk()
   setTimeout(() => $('textarea', root)?.focus(), 30)
 }
@@ -114,7 +162,7 @@ async function start(project, prompt) {
   const agent = { agent: prefs.agent, providerId: prefs.providerId || '', model: prefs.model || '', effort: prefs.effort || '', permission: prefs.permission || 'auto' }
   react('thinking', 4000)
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Starting in <b>${esc(nameOf(project))}</b></div>`)
-  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, attachments: files.paths(), agents: [agent], source: { kind: 'chathead', label: 'AION' } } }).catch(e => {
+  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, attachments: files.paths(), agents: [agent], source: { kind: 'chathead', label: 'AION', page: place.page } } }).catch(e => {
     toast(e.message, 'bad')
     return null
   })
@@ -169,7 +217,15 @@ async function send() {
 function openCustomize() {
   const prompt = $('textarea', root)?.value.trim() || ''
   toggle(false)
-  openNewRun({ project: target, prompt })
+  openNewRun({ project: target, prompt, source: { kind: 'chathead', label: 'AION', page: place.page } })
+}
+
+function useIdea(text) {
+  const field = $('textarea', root)
+  const typed = field.value.trim()
+  draft = field.value = typed && typed !== lastIdea ? `${typed}\n${text}` : text
+  lastIdea = text.trim()
+  field.focus()
 }
 
 export function mountChatHead(host = document.body) {
@@ -195,7 +251,10 @@ export function mountChatHead(host = document.body) {
     e.preventDefault()
     send()
   })
-  $('.ch-target', root).addEventListener('change', e => (target = e.target.value))
+  $('.ch-target', root).addEventListener('change', e => {
+    target = e.target.value
+    isPicked = true
+  })
   root.addEventListener('click', e => {
     if (companionClick(e.target)) return
     const ch = e.target.closest('[data-ch]')?.dataset.ch
@@ -209,6 +268,8 @@ export function mountChatHead(host = document.body) {
       root.pendingPrompt = null
       return start(pick.dataset.chpick, prompt)
     }
+    const idea = e.target.closest('[data-chidea]')?.dataset.chidea
+    if (idea) return useIdea(idea)
     const runBtn = e.target.closest('[data-chrun]')
     if (runBtn) openRunDrawer(runBtn.dataset.chrun)
   })
@@ -217,14 +278,17 @@ export function mountChatHead(host = document.body) {
   if (state.ui.chatHeadOpen) toggle(true)
 }
 
-export function openChatHead(project = target) {
+export function openChatHead(project) {
   if (!root?.isConnected) return false
-  target = project
+  if (project !== undefined) {
+    target = project
+    isPicked = true
+  }
   toggle(true)
   return true
 }
 
-on('chatHeadOpen', el => openChatHead(el.dataset.project ?? AUTO))
+on('chatHeadOpen', el => openChatHead(el.dataset.project))
 
 subscribe('run.update', paintRecent)
 subscribe('run.delete', paintRecent)

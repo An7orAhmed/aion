@@ -687,7 +687,7 @@ export async function createRun(body) {
     project: tilde(cwd),
     isChat: cwd === placeOf('chats'),
     title: clip(String(body.title || prompt).split('\n')[0], 90),
-    source: body.source && typeof body.source === 'object' ? { kind: String(body.source.kind || ''), label: clip(body.source.label, 200), file: body.source.file || null, line: body.source.line ?? null } : null,
+    source: body.source && typeof body.source === 'object' ? { kind: String(body.source.kind || ''), label: clip(body.source.label, 200), file: body.source.file || null, line: body.source.line ?? null, page: clip(body.source.page, 40) } : null,
     status: 'queued',
     sessionId: resume,
     resumed: Boolean(resume),

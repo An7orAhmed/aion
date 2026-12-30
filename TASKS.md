@@ -651,6 +651,7 @@
 - [x] Greeting after a break, news of chats, git, battery, disk and rest, each at most once in 4 hours
 - [x] Small talk answered in the page, switch for updates
 - [x] News from Schedule and AI limits: limit at 10% or less, planned check with a problem, reminder within the hour
+- [x] Bubble follows the open project or page: picks the project, shows its chats and ideas, `tests/place.test.js`
 
 ## Phone
 - [x] `http://aion.local` in the same Wi-Fi, pairing with QR or code, remove a phone in Settings
