@@ -1,0 +1,125 @@
+{
+  "status": {
+    "kind": "sense",
+    "does": "says if AION may work in other apps, and which apps and sites the user allowed",
+    "words": "desktop permission accessibility"
+  },
+  "windows": {
+    "kind": "sense",
+    "does": "every open window of every app with its id, title, place and size",
+    "words": "screen apps open windows desktop computer list"
+  },
+  "look": {
+    "kind": "sense",
+    "ask": "sometimes",
+    "does": "buttons, fields, links, tabs and rows in a window of any app or in a website in any browser, as short lines with an id and place",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "find": { "type": "text", "does": "Only what has these words, also text and parts not in view. Several searches with commas, like name, email, button save" },
+      "all": { "type": "yes", "default": false, "does": "Also what is scrolled out of view" },
+      "from": { "type": "number", "default": 0, "does": "Skip this many" },
+      "limit": { "type": "number", "default": 60, "does": "Up to 300" }
+    },
+    "example": { "window": "Safari", "find": "search" },
+    "words": "screen see ui element button app window website browser page computer use"
+  },
+  "read": {
+    "kind": "sense",
+    "ask": "sometimes",
+    "does": "the text in a window of any app or of the website in a browser",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "from": { "type": "number", "default": 0, "does": "Start at this character" },
+      "limit": { "type": "number", "default": 4000, "does": "Characters, up to 20000" }
+    },
+    "example": { "window": "Safari" },
+    "words": "text content app window website browser page message"
+  },
+  "open": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "opens an app, or a website in any browser on this Mac",
+    "input": {
+      "app": { "type": "text", "does": "App name like Safari, Google Chrome, Firefox or Notes. Empty: the usual browser" },
+      "url": { "type": "text", "does": "Website address" }
+    },
+    "example": { "app": "Safari", "url": "https://example.com" },
+    "words": "start launch app browser website safari chrome firefox edge brave"
+  },
+  "press": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "presses a button, link, tab, row or switch in any app or website, and says what changed",
+    "input": {
+      "id": { "type": "text", "need": true, "does": "Id from desktop.look, like e8. Several in order with commas, like e8,e12,e9" },
+      "how": { "type": "choice", "options": ["press", "open", "menu"], "default": "press", "does": "open is a double click, menu is a right click" }
+    },
+    "example": { "id": "e8" },
+    "words": "click tap button link app website browser"
+  },
+  "write": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "writes text in a field, picks a choice or sets a slider in any app or website. Replaces what was there",
+    "input": {
+      "id": { "type": "text", "need": true, "does": "Id from desktop.look, like e9" },
+      "text": { "type": "text", "need": true, "does": "Text, the name of the choice, or a number" },
+      "enter": { "type": "yes", "default": false, "does": "Press Enter after it" }
+    },
+    "example": { "id": "e9", "text": "invoice" },
+    "words": "type fill form field select keyboard app website browser"
+  },
+  "key": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "presses keys or a shortcut in an app",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "keys": { "type": "text", "need": true, "does": "Like cmd+t, tab, escape or shift+down" },
+      "times": { "type": "number", "default": 1, "does": "Up to 50" }
+    },
+    "example": { "window": "Safari", "keys": "cmd+t" },
+    "words": "keyboard shortcut hotkey app"
+  },
+  "scroll": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "scrolls a window, or scrolls an element into view",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Window id, app name, or an element id to bring into view" },
+      "to": { "type": "choice", "options": ["down", "up", "top", "bottom"], "default": "down", "does": "Where to" }
+    },
+    "example": { "window": "Safari", "to": "down" },
+    "words": "page down up move app website browser"
+  },
+  "menu": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "uses the menu bar of an app. An empty or half path lists what is there",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "path": { "type": "text", "default": "", "does": "Like File > New Folder" }
+    },
+    "example": { "window": "Finder", "path": "File > New Folder" },
+    "words": "menu bar command app"
+  },
+  "wait": {
+    "kind": "sense",
+    "ask": "sometimes",
+    "seconds": 90,
+    "does": "waits until something shows up or goes away in a window",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "find": { "type": "text", "need": true, "does": "Words to wait for" },
+      "gone": { "type": "yes", "default": false, "does": "Wait until it is gone" },
+      "seconds": { "type": "number", "default": 15, "does": "Up to 60" }
+    },
+    "example": { "window": "Safari", "find": "Download finished" },
+    "words": "until loaded ready appear app website"
+  },
+  "forget": {
+    "kind": "act",
+    "does": "takes back every app and site the user allowed",
+    "words": "revoke permission stop access"
+  }
+}

@@ -29,7 +29,7 @@ function show(value) {
   console.log(isFull || text.length <= MAX_CHARS ? text : `${text.slice(0, MAX_CHARS)}\n… ${text.length - MAX_CHARS} more characters. Narrow the input, or add --full`)
 }
 
-const line = ({ id, kind, does, ask }) => `${id}  [${kind}${ask ? ', asks the user' : ''}]  ${does}`
+const line = ({ id, kind, does, ask }) => `${id}  [${kind}${ask ? `, asks the user${ask === 'sometimes' ? ' when needed' : ''}` : ''}]  ${does}`
 
 function readInput(list) {
   const at = list.indexOf('--json')

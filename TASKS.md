@@ -712,3 +712,7 @@
 - [x] Microphone choice for Speak to AION in Settings, kept in this browser or app, `tests/dictation-page.test.js`
 - [ ] Speak to AION with the real microphone in the Mac app
 - [ ] Microphone on the phone page, needs https there
+- [x] Desktop: works in other Mac apps and in websites in Safari and Chrome without screenshots or the mouse, `tests/desktop.test.js`, `npm run desktop:check`
+- [x] English words inside Bangla speech stay in English letters, `tests/dictation.test.js`
+- [ ] Desktop in Firefox, Edge and Brave, they are not on this Mac
+- [ ] Desktop on Windows and Linux

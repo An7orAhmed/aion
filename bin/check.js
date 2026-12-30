@@ -63,11 +63,12 @@ for (const [id, manifest] of Object.entries(manifests)) {
     continue
   }
   const tools = JSON.parse(fs.readFileSync(file, 'utf8'))
-  const code = manifest.host === 'process' ? (await import(path.join(ROOT, 'apps', id, manifest.server))).tools : null
-  for (const [name, { kind, does, api, input = {}, example = {} }] of Object.entries(tools)) {
+  const { tools: code, asks } = manifest.host === 'process' ? await import(path.join(ROOT, 'apps', id, manifest.server)) : {}
+  for (const [name, { kind, does, api, ask, input = {}, example = {} }] of Object.entries(tools)) {
     const say = text => problems.push(`${id}.${name}: ${text}`)
     if (!['sense', 'act'].includes(kind)) say('kind must be sense or act')
     if (!does) say('add "does"')
+    if ((ask === 'sometimes') !== Boolean(asks?.[name])) say('"ask": "sometimes" and code in "asks" go together')
     if (code ? !code[name] : !api || !fits(api)) say(code ? 'no code' : `no route ${api}`)
     for (const [key, spec] of Object.entries(input)) {
       if (!TYPES.has(spec.type)) say(`${key} has a bad type`)

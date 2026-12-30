@@ -41,7 +41,7 @@ const isNear = (item, word) => word.length > 3 && item.length > 3 && (item.start
 const match = (list, word) => list.includes(word) ? 1 : list.some(item => isNear(item, word)) ? 0.6 : 0
 const hit = ({ strong, weak }, word) => Math.max(3 * match(strong, word), match(weak, word))
 
-const brief = ({ id, kind, does, ask }) => ({ id, kind, does, ...(ask ? { ask: true } : {}) })
+const brief = ({ id, kind, does, ask }) => ({ id, kind, does, ...(ask ? { ask } : {}) })
 const toolEntry = tool => ({ show: brief(tool), strong: words(`${tool.id} ${tool.words || ''}`), weak: words(`${tool.does} ${tool.app.name} ${tool.app.group || ''} ${Object.keys(tool.input).join(' ')}`) })
 const appEntry = ({ id, name, does, words: more }) => ({ show: { id, kind: 'app', does }, strong: words(`${id} ${name} ${more || ''}`), weak: words(does) })
 
@@ -188,11 +188,11 @@ async function log(entry) {
   await fsp.appendFile(LOG_FILE, `${JSON.stringify(entry)}\n`, { mode: 0o600 })
 }
 
-async function perform(tool, input, by, run) {
+async function perform(tool, input, by, run, allowed) {
   const at = Date.now()
   const done = (ok, error) => log({ at, tool: tool.id, kind: tool.kind, by, ok, ms: Date.now() - at, input: safe(input), ...(error ? { error: clip(error) } : {}) }).catch(console.error)
   try {
-    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined, context: { run }, isWork: tool.kind === 'act' }) : await runRoute(tool, input)
+    const raw = tool.app.host === 'process' ? await callHost(tool.app.id, tool.app.server, tool.name, input, { timeout: tool.seconds ? tool.seconds * 1000 : undefined, context: { run, allowed }, isWork: tool.kind === 'act' }) : await runRoute(tool, input)
     done(true)
     return trim(raw, tool, input)
   } catch (error) {
@@ -204,8 +204,8 @@ async function perform(tool, input, by, run) {
 const publicApproval = ({ id, tool, does, input, by, at, status, result, error }) => ({ id, tool, does, input, by, at, status, result, error })
 const announce = item => broadcast({ type: 'approval', approval: { ...forUser(item), result: undefined } })
 
-function askUser(tool, input, by, run) {
-  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: tool.does, showAll: tool.showAll, input, by, at: Date.now(), status: 'waiting' }
+function askUser(tool, input, by, run, reason) {
+  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: reason || tool.does, showAll: tool.showAll, input, by, at: Date.now(), status: 'waiting' }
   item.finished = new Promise(resolve => {
     item.finish = async allow => {
       clearTimeout(item.timer)
@@ -213,7 +213,7 @@ function askUser(tool, input, by, run) {
       announce(item)
       if (allow) {
         try {
-          item.result = await perform(tool, input, by, run)
+          item.result = await perform(tool, input, by, run, reason)
           item.status = 'done'
         } catch (error) {
           item.error = error.message
@@ -257,6 +257,7 @@ export function decide(id, allow) {
 export async function runTool(id, input, { by = 'agent', run } = {}) {
   const ready = await checkTool(id, input)
   const tool = (await allTools()).find(item => item.id === id)
-  if (tool.ask) return { approval: askUser(tool, ready, by, run).id }
+  const reason = tool.ask === 'sometimes' ? await callHost(tool.app.id, tool.app.server, tool.name, ready, { part: 'asks', context: { run } }) : null
+  if (reason || tool.ask === true) return { approval: askUser(tool, ready, by, run, reason).id }
   return { result: await perform(tool, ready, by, run) }
 }

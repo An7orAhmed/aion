@@ -18,6 +18,7 @@
 - **Presenter**: the live window of a video while Studio makes it: play the draft, pick a scene, say what to change.
 - **Film engine**: 3D worlds, 2D motion, cuts, effects and own music from one short JSON. Shows your real boards and cases, drafts in seconds.
 - **Speak to AION**: turn it on in Settings, General. Hold the AION bubble and say what to do, double tap it for a long message, or press the microphone in any chat box. Bangla and English, on your Mac, so listening costs no AI tokens. Drag the bubble anywhere.
+- **Desktop**: AION works in your other Mac apps and in websites in Safari, Chrome and other browsers. It reads short text about buttons and fields, so no screenshots and no moving mouse. Run `npm run desktop` once and allow "AION Desktop" in System Settings, Privacy & Security. You allow each app or site for 8 hours, it asks again before send, delete or pay, and Stop is in the menu bar.
 - **Voices**: read 28 short lines in 11 tones, then your videos speak with your own voice. Make several profiles, listen to them and the AI voices, and pick one for each speaker of a video. It stays on your Mac.
 - **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
 - **AION works in its own window**: say "dark theme", "open my shop project" or "show backups" in the chat bubble. Anything that can change something shows a question first.
@@ -78,6 +79,7 @@ The app runs AION live from the cloned folder, its place is in `~/.aion/source`.
 | `npm test` | all tests |
 | `npm run check` | app borders and tools |
 | `npm run app:check` | the built app: window, popups, downloads, start and stop |
+| `npm run desktop:check` | Desktop in the real Safari, Chrome and Calculator, on its own test page |
 | `npm run native` | only the page drawer and the Mac helper |
 
 ## Without the app
