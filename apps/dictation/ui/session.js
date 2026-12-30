@@ -1,4 +1,5 @@
 import { openMicrophone } from '../../myvoice/ui/recorder.js'
+import { chosenMicrophone } from './microphone.js'
 
 export const MAX_SECONDS = 300
 const SPEECH_RATE = 16000
@@ -6,7 +7,7 @@ const SPEECH = { echoCancellation: true, noiseSuppression: true, autoGainControl
 let current = null
 
 async function openForSpeech(events) {
-  const open = rate => openMicrophone({ ...events, sound: SPEECH, rate })
+  const open = rate => openMicrophone({ ...events, wanted: chosenMicrophone(), sound: SPEECH, rate })
   return open(SPEECH_RATE).catch(error => {
     if (error.name !== 'NotSupportedError') throw error
     return open()

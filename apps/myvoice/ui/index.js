@@ -4,19 +4,12 @@ import { views } from '../../presenter/ui/index.js'
 import { LINES, PARTS } from '../shared/lines.js'
 import { FIRST } from '../shared/voices.js'
 import { playSample, stopSample } from './samples.js'
-import { findMicrophone, listMicrophones, openMicrophone } from './recorder.js'
+import { findMicrophone, listMicrophones, openMicrophone, readMicrophone, saveMicrophone } from './recorder.js'
 
 const PROBLEMS = { short: 'Too short, read the whole line', long: 'Too long, try again', quiet: 'Too quiet, come closer', loud: 'Too loud, move back', noisy: 'Noisy room' }
 const MAX_TAKE = 1000
 const LEVEL_FALL = 0.85
 const MIC_KEY = 'aion.myvoice.microphone'
-const readChoice = () => {
-  try {
-    return JSON.parse(localStorage.getItem(MIC_KEY))
-  } catch {
-    return null
-  }
-}
 const partOf = id => PARTS.find(part => part.id === id)
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
@@ -34,7 +27,7 @@ function draw(host, { data }) {
   let mode = 'idle'
   let microphone = null
   let microphones = []
-  let choice = readChoice()
+  let choice = readMicrophone(MIC_KEY)
   let startedAt = 0
   let level = 0
   let note = ''
@@ -134,7 +127,7 @@ function draw(host, { data }) {
 
   async function changeMicrophone(id) {
     choice = microphones.find(item => item.id === id) || null
-    localStorage.setItem(MIC_KEY, JSON.stringify(choice))
+    saveMicrophone(MIC_KEY, choice)
     note = voice.done ? 'Use one microphone for all lines' : ''
     await closeMicrophone()
     await useMicrophone()

@@ -43,7 +43,7 @@ exit 0
 
 export const FAKE_MICROPHONE = `
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: Object.assign(new EventTarget(), {
-    enumerateDevices: async () => [],
+    enumerateDevices: async () => window.asked ? window.microphones || [] : [],
     async getUserMedia({ audio }) {
       if (window.denied) throw new DOMException('No', 'NotAllowedError')
       window.asked = audio

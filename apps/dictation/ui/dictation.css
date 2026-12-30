@@ -20,3 +20,6 @@ html:not([data-dictation]) .mic-btn { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .btn.icon.mic-btn[data-talk="listening"] { animation: none; box-shadow: none; }
 }
+.dict-mics { min-width: 0; max-width: min(280px, 100%); }
+.dict-mics .btn { max-width: 100%; }
+.set-main .dict-mics select { width: 100%; text-overflow: ellipsis; }

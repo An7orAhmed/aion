@@ -55,6 +55,41 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
 
   if (await has('.chathead.open')) await tap()
 
+  await t.test('the microphone is picked in Settings, used, and kept when it is unplugged', async () => {
+    const list = () => run('return [...document.querySelectorAll("[data-dictation-microphone] option")].map(({ textContent, selected }) => (selected ? "*" : "") + textContent)')
+    const plug = names => run(`window.microphones = ${JSON.stringify(names.map(([deviceId, label]) => ({ kind: 'audioinput', deviceId, label })))}; navigator.mediaDevices.dispatchEvent(new Event('devicechange'))`)
+    const both = [['m1', 'MacBook Microphone'], ['m2', 'Studio <b>USB</b> Condenser Microphone with a very long name']]
+    await plug(both)
+    await run('window.denied = true; document.querySelector("[data-act=dictationMicrophones]").click()')
+    await until(() => run('return document.querySelector(".toasts")?.textContent.includes("System Settings")'), 'the reason')
+    await run('window.denied = false; document.querySelector("[data-act=dictationMicrophones]").click()')
+    await see('[data-dictation-microphone]', 'the list')
+    assert.equal(await isOff(), true)
+    assert.deepEqual(await list(), ['*System default', both[0][1], both[1][1]])
+    await run('const select = document.querySelector("[data-dictation-microphone]"); select.value = "m2"; select.dispatchEvent(new Event("change", { bubbles: true }))')
+    const showCard = () => run('document.querySelector("#dictationset").scrollIntoView({ block: "center" })')
+    await showCard()
+    await shot('microphones')
+    await page.resize(390, 700)
+    await showCard()
+    await pause(200)
+    await shot('microphones-narrow')
+    assert.equal(await run('return document.querySelector("#dictationset").scrollWidth <= document.querySelector("#dictationset").clientWidth'), true)
+    await page.resize(1200, 800)
+    const asks = async () => {
+      await run('const { startTalk } = await import("/apps/dictation/ui/session.js"); const talk = startTalk({ onState() {}, onLevel() {}, onFull() {} }); await talk.ready; talk.cancel()')
+      return run('return window.asked.deviceId?.exact || ""')
+    }
+    assert.equal(await asks(), 'm2')
+    await plug(both.slice(0, 1))
+    await until(async () => (await list()).at(-1) === `*${both[1][1]} (not connected)`, 'the missing one')
+    assert.equal(await asks(), '', 'the system default steps in')
+    await plug([both[0], ['new', both[1][1]]])
+    assert.equal(await asks(), 'new', 'the same microphone with a new id')
+    await run('const select = document.querySelector("[data-dictation-microphone]"); select.value = ""; select.dispatchEvent(new Event("change", { bubbles: true }))')
+    assert.equal(await asks(), '')
+  })
+
   await t.test('hold, speak, let go: a page command opens the page, no AI', async () => {
     says('সেটিংস খোলো', 'hi (p = 0.8)')
     await open()

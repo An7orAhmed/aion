@@ -35,10 +35,32 @@ export async function listMicrophones() {
 
 export const findMicrophone = (list, wanted) => wanted && (list.find(({ id }) => id === wanted.id) || list.find(({ label }) => label === wanted.label))
 
-const listen = (id, sound) => navigator.mediaDevices.getUserMedia({ audio: { ...sound, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(error => {
-  throw new Error(PROBLEMS[error.name] || error.message)
-})
+export function readMicrophone(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+export const saveMicrophone = (key, choice) => localStorage.setItem(key, JSON.stringify(choice))
+
+async function listen(id, sound) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('No microphone here. Update the AION app, or open localhost:9999 in Safari')
+  return navigator.mediaDevices.getUserMedia({ audio: { ...sound, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(error => {
+    throw new Error(PROBLEMS[error.name] || error.message)
+  })
+}
 const silence = stream => stream.getTracks().forEach(track => track.stop())
+
+export async function allowMicrophones() {
+  const stream = await listen('', RAW)
+  try {
+    return await listMicrophones()
+  } finally {
+    silence(stream)
+  }
+}
 
 async function streamOf(wanted, sound) {
   const known = findMicrophone(await listMicrophones(), wanted)
@@ -51,7 +73,6 @@ async function streamOf(wanted, sound) {
 }
 
 export async function openMicrophone({ wanted, onLevel, onLost, sound = RAW, rate }) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('No microphone here. Update the AION app, or open localhost:9999 in Safari')
   const stream = await streamOf(wanted, sound)
   const context = new AudioContext(rate ? { sampleRate: rate } : {})
   let chunks = null

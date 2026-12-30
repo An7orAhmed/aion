@@ -6,6 +6,7 @@ import { prefs, setPref } from '../../shell/ui/prefs.js'
 import { tung, askPermission } from '../../shell/ui/notify.js'
 import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
 import { setGlobalAi } from '../../ai-agents/ui/aiprefs.js'
+import { microphoneSlot, showMicrophones } from '../../dictation/ui/microphone.js'
 import { loadPhone } from '../../phone/ui/index.js'
 import { allProcs, allRuns, ACTIVE } from '../../shell/ui/live.js'
 
@@ -150,7 +151,7 @@ function featureHtml(id, { on: isOn, working, problem, parts = [], left = [], la
   const notes = [problem, ...left].filter(Boolean)
   return `${head(mark, name, working ? '<span class="chip on"><span class="spin"></span>Checking</span>' : repair)}
     ${row(glyph, label, `<button type="button" class="switch ${isOn || working ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="${name}" data-act="featureToggle" data-feature="${id}" data-on="${Boolean(isOn)}" ${working ? 'disabled' : ''}></button>`)}
-    ${isOn && language ? languageRow(language) : ''}
+    ${isOn && language ? languageRow(language) + row('mic', 'Microphone', microphoneSlot()) : ''}
     ${working ? `<div class="set-row small muted" role="status">${esc(working)}</div>` : ''}
     ${!working && notes.length ? notes.map(note => `<div class="set-row small">${icon('alert')}<span class="set-label">${esc(note)}</span></div>`).join('') + `<div class="set-row"><span class="set-label"></span><button class="btn sm" data-act="featureAsk" data-feature="${id}">${icon('sparkles')}Let AION fix it</button></div>` : ''}
     ${!working && (isOn || problem) && chips ? `<div class="chips set-uses">${chips}</div>` : ''}`
@@ -168,6 +169,7 @@ async function loadFeature(id) {
       renderSide('settings')
     }
     el.innerHTML = featureHtml(id, now)
+    if (id === 'dictation') showMicrophones()
     el.featureNotes = [now.problem, ...(now.left || [])].filter(Boolean)
     if (!now.working) {
       if (wasWorking) toast(now.on ? `${name} is on` : now.problem || `${name} stays off`, now.on ? 'ok' : 'bad')
