@@ -58,7 +58,7 @@ export const AGENTS = [
       file('Config', '~/.gemini/config/config.json'),
       file('MCP', '~/.gemini/config/mcp_config.json'),
       file('CLI settings', '~/.gemini/antigravity-cli/settings.json'),
-      file('Instructions', '~/.gemini/GEMINI.md', 'context')
+      file('Instructions', '~/.gemini/config/AGENTS.md', 'context')
     ],
     mcp: { format: 'json', path: '~/.gemini/config/mcp_config.json', key: 'mcpServers' },
     skills: '~/.gemini/config/skills',

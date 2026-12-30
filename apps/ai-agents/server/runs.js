@@ -226,7 +226,7 @@ async function buildCommand(run, prompt, files = []) {
   const runtime = await providerRuntime(run.providerId, run.agent)
   const resume = Boolean(run.sessionId)
   if (run.agent === 'claude') {
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR, ...(run.isChat ? [outputRoot()] : [])]
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--permission-prompt-tool', 'stdio', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(run), '--add-dir', ATTACH_DIR, KNOWLEDGE_DIR, LESSONS_DIR, ...(run.isChat ? [outputRoot()] : [])]
     if (run.model) args.push('--model', run.model)
     if (run.effort) args.push('--effort', run.effort)
     if (resume) args.push('--resume', run.sessionId)
@@ -243,7 +243,7 @@ async function buildCommand(run, prompt, files = []) {
     if (resume) args.push('--conversation', run.sessionId)
     if (run.allowOnce) args.push('--settings', JSON.stringify(await onlyThisCommand(run.allowOnce)))
     run.allowOnce = null
-    const identity = await runPersona()
+    const identity = await runPersona(run)
     const known = resume && run.personaKey === personaKey(identity)
     run.personaKey = personaKey(identity)
     return { bin: 'agy', args, env: runtime.env, input: agyLine(known ? withFiles(prompt, files) : withPersona(withFiles(prompt, files), identity)) }
@@ -448,17 +448,21 @@ function codexLine(run, rpc, o) {
 async function startCodex(run, rpc, cmd) {
   await rpc.request('initialize', { clientInfo: { name: 'aion', version: '1.0.0' }, capabilities: { experimentalApi: true } })
   rpc.notify('initialized')
-  const opts = { cwd: run.cwdActual || run.cwd, ...CODEX_POLICY[run.permission], developerInstructions: await runPersona(), ...(run.model ? { model: run.model } : {}) }
+  const identity = await runPersona(run)
+  const known = !run.sessionId || run.personaKey === personaKey(identity)
+  const opts = { cwd: run.cwdActual || run.cwd, ...CODEX_POLICY[run.permission], developerInstructions: identity, ...(run.model ? { model: run.model } : {}) }
   const t = run.sessionId ? await rpc.request('thread/resume', { threadId: run.sessionId, ...opts }) : await rpc.request('thread/start', opts)
   update(run, { sessionId: t.thread.id, liveModel: t.model })
   emit(run, { kind: 'init', model: t.model, cwd: tilde(t.cwd || run.cwdActual || run.cwd) })
+  const prompt = withFiles(cmd.prompt, cmd.files.filter(f => !f.image))
   const turn = await rpc.request('turn/start', {
     threadId: t.thread.id,
-    input: codexInput(withFiles(cmd.prompt, cmd.files.filter(f => !f.image)), cmd.files.filter(f => f.image)),
+    input: codexInput(known ? prompt : withPersona(prompt, identity), cmd.files.filter(f => f.image)),
     ...(run.effort ? { effort: run.effort } : {}),
     collaborationMode: { mode: 'default', settings: { model: t.model, reasoning_effort: run.effort || null, developer_instructions: null } }
   })
   run.codexTurn = { threadId: t.thread.id, turnId: turn.turn.id }
+  update(run, { personaKey: personaKey(identity) })
 }
 
 function codexLive(run, rpc) {
@@ -599,7 +603,7 @@ const idleClaudeRuns = () => [...runs.values()].filter(r => r.agent === 'claude'
 
 async function pingRun(run) {
   const runtime = await providerRuntime(run.providerId, run.agent)
-  const args = ['-p', '--output-format', 'json', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(), '--resume', run.sessionId, '--fork-session', '--no-session-persistence', '--max-turns', '1']
+  const args = ['-p', '--output-format', 'json', '--permission-mode', run.permission, '--append-system-prompt', await runPersona(run), '--resume', run.sessionId, '--fork-session', '--no-session-persistence', '--max-turns', '1']
   if (run.model) args.push('--model', run.model)
   const { stdout } = await new Promise((resolve, reject) => {
     const child = spawn('claude', args, {

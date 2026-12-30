@@ -48,6 +48,7 @@ Old paths `public/` and `lib/` are local links for scripts in other projects, ig
 | `server.js` | HTTP server, routing, security checks |
 | `apps/ai-agents/server/registry.js` | Every agent: config files, context files, MCP location, skill dirs |
 | `apps/ai-agents/server/identity.js` | AION name, persona and the live app list, built for every message from `app.json` and `abilities.md`. Tool order (built in, installed, offer install) is in `agents/projects.md` |
+| `apps/ai-agents/server/projectrules.js` | Rules of the project for every chat, whichever agent: AION first (`agents/order.md`), then the project. Gives each agent only what it does not read itself: `CLAUDE.md` or `AGENTS.md`, Claude's project memory, skills in `.claude/skills` and `.agents/skills`. An open chat gets them again when they change |
 | `core/wav.js` | Read and write WAV files |
 | `core/browser.js` | Drives the page drawer in `native/render`: `withPage` for one page, `openBrowser` for pages drawn frame by frame |
 | `apps/studio/` | Optional app, `when: studioEnabled` in `app.json` hides it and its tools while off. `acting.js` speaks (`script.js` tags, `sound.js` exact pauses, `engine/` models), `make.js` and `scene.js` draw the video, `engines.js` pins versions and fingerprints, `health.js` checks and repairs each part |

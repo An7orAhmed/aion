@@ -707,3 +707,4 @@
 - [x] Uploaded mark on every video of the Studio page, set by hand, `tests/studio-page.test.js`
 - [x] Run AI picks the project by the words of the prompt and asks when unsure, an empty project is refused, `tests/chathead.test.js`
 - [x] Films with a big board: data kept once on disk, explode works on `.ahpcb`, draft names far, slow and text only shots, `tests/studio-world.test.js`, `tests/studio-film.test.js`
+- [x] Every chat follows AION first, then the project: rules, memory and skills reach Claude, Codex and Antigravity, `tests/projectrules.test.js`, `tests/codex-rules.test.js`
