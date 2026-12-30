@@ -6,11 +6,48 @@ import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 const { listWorks, markUploaded, newPlace } = await import('../apps/studio/server/library.js')
+const { hasMeta, metaFileOf, parseMeta } = await import('../apps/studio/shared/meta.js')
 const { placeOf } = await import('../core/output.js')
 const WORKS_DIR = placeOf('studio')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
+
+test('video metadata text is parsed cleanly', () => {
+  const sample = [
+    'TITLE',
+    '৮০% এর পর চার্জ ধীর কেন? <b>Test</b>',
+    '',
+    'DESCRIPTION',
+    'First line of hook.',
+    '',
+    'অধ্যায়সমূহ:',
+    '0:00 Intro',
+    '0:14 Main idea',
+    '',
+    'Sources: https://example.com/test.',
+    '#AI #বাংলা',
+    '',
+    'TAGS',
+    'AI বাংলা, battery, Battery, #fast charging'
+  ].join('\r\n')
+  assert.deepEqual(parseMeta(sample), {
+    title: '৮০% এর পর চার্জ ধীর কেন? <b>Test</b>',
+    description: 'First line of hook.\n\nঅধ্যায়সমূহ:\n0:00 Intro\n0:14 Main idea\n\nSources: https://example.com/test.\n#AI #বাংলা',
+    tags: ['AI বাংলা', 'battery', 'fast charging'],
+    hashtags: []
+  })
+  assert.deepEqual(parseMeta('TITLE: Quick clip\n## DESCRIPTION:\nShort note\n**HASHTAGS**\n#one #two'), {
+    title: 'Quick clip',
+    description: 'Short note',
+    tags: [],
+    hashtags: ['#one', '#two']
+  })
+  assert.deepEqual(parseMeta('Plain text only'), { title: '', description: 'Plain text only', tags: [], hashtags: [] })
+  assert.equal(hasMeta(parseMeta('   ')), false)
+  assert.equal(metaFileOf({ video: { name: 'clip/clip.mp4' }, files: ['clip/clip.mp4', 'clip/script.txt'] }), null)
+  assert.equal(metaFileOf({ video: { name: 'clip/clip.mp4' }, files: ['clip/clip.mp4', 'clip/script.txt', 'clip/clip.txt'] }), 'clip/clip.txt')
+})
 
 test('new work gets a readable free name in the library', async () => {
   assert.equal(WORKS_DIR, inHome('Public/AION/Studio'))
@@ -61,10 +98,28 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=3', path.join(WORKS_DIR, 'my-tale/my-tale.m4a')])
   execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=2', path.join(WORKS_DIR, 'only voice #1.m4a')])
   fs.writeFileSync(path.join(WORKS_DIR, 'my-tale/my-tale.json'), JSON.stringify({ seconds: 3, lines: [{ text: 'Hello <b>there</b>', start: 0, end: 1 }, { text: 'Second line', start: 2, end: 3 }] }))
+  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale/script.txt'), 'TITLE\nWrong script title\n')
+  fs.writeFileSync(path.join(WORKS_DIR, 'my-tale/my-tale.txt'), [
+    'TITLE',
+    'আমার <b>ভিডিও</b> শিরোনাম',
+    '',
+    'DESCRIPTION',
+    'First hook line for the viewer.',
+    'Second line with https://example.com/ref.',
+    'Chapters:',
+    '0:00 Start',
+    '0:02 Second part',
+    'Extra line to make this description long enough to collapse cleanly on the watch page.',
+    '#AI #বাংলা',
+    '',
+    'TAGS',
+    'AI বাংলা, <b>safe</b>, studio test'
+  ].join('\n'))
   await run('document.querySelector("[data-act=refresh]").click()')
   const names = () => run('return [...document.querySelectorAll(".work")].map(el => el.dataset.name).sort()')
   await until(async () => (await names()).length === 2, 'two works')
   assert.deepEqual(await names(), ['my-tale', 'only voice #1'])
+  assert.equal(await run('return document.querySelector(\'.work[data-name="my-tale"] .work-about b\').textContent'), 'আমার <b>ভিডিও</b> শিরোনাম')
   await until(() => run('return document.querySelector(".work img")?.naturalWidth > 0'), 'the thumbnail')
   await until(() => run('return document.querySelectorAll(".work-time:not([hidden])").length === 2'), 'the lengths')
   assert.equal(await run('return [...document.querySelectorAll(".work-time")].map(el => el.textContent).sort().join()'), '0:02,0:03')
@@ -76,6 +131,8 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   await run('document.querySelector("[data-act=refresh]").click()')
   await until(async () => (await flags())[0] === 'my-tale true', 'the kept mark')
   const search = text => run(`const box = document.querySelector('#q'); box.value = ${JSON.stringify(text)}; box.dispatchEvent(new Event('input', { bubbles: true }))`)
+  await search('শিরোনাম')
+  await until(async () => (await names()).join() === 'my-tale', 'the search by generated title')
   await search('ONLY')
   await until(async () => (await names()).join() === 'only voice #1', 'the search')
   await search('nothing like this')
@@ -97,7 +154,18 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   await until(async () => Math.abs(await length('video') - 3) < 0.2, 'the video')
   assert.deepEqual(await names(), ['only voice #1'], 'the open video is not in the list beside it')
   await until(() => run('return document.querySelectorAll(".work-line").length === 2'), 'the script')
+  await until(() => run('return !document.querySelector(".work-meta")?.hidden && document.querySelectorAll(".work-tag").length === 3'), 'the video details')
+  assert.equal(await run('return document.querySelector(".work-player h2").textContent'), 'আমার <b>ভিডিও</b> শিরোনাম')
+  assert.equal(await run('return document.querySelector(".work-player h2 b")'), null, 'title is escaped')
+  assert.deepEqual(await run('return [...document.querySelectorAll(".work-tag")].map(el => el.textContent)'), ['AI বাংলা', '<b>safe</b>', 'studio test'])
+  assert.equal(await run('return document.querySelector(".work-link")?.getAttribute("href")'), 'https://example.com/ref')
+  assert.equal(await run('return document.querySelector(".work-desc").classList.contains("collapsed")'), true)
+  await run('document.querySelector(".work-toggle").click()')
+  assert.equal(await run('return document.querySelector(".work-desc").classList.contains("collapsed")'), false)
   if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, 'watch.png'), await browser.shot())
+  await run('document.querySelector(".work-player video").pause(); [...document.querySelectorAll(".work-ts")].find(el => el.textContent === "0:02").click()')
+  await until(() => run('return document.querySelector(".work-player video").currentTime >= 2'), 'the chapter jump')
+  await run('document.querySelector(".work-player video").currentTime = 0')
   await run('window.film = document.querySelector(".work-player video"); document.querySelector(".watch-acts [data-act=workUploaded]").click()')
   await until(async () => (await flags())[0] === 'my-tale false', 'the mark is off')
   assert.equal(await run('return window.film.isConnected'), true, 'the video plays on')
@@ -106,6 +174,7 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   await until(() => run('return document.querySelector(".work-player video").currentTime >= 2 && document.querySelectorAll(".work-line")[1].classList.contains("on")'), 'the jump')
   await run('document.querySelector(\'.work[data-name="only voice #1"] a\').click()')
   await until(async () => Math.abs(await length('audio') - 2) < 0.2, 'the voice')
+  assert.equal(await run('return document.querySelector(".work-meta").hidden'), true, 'works without metadata hide the details box')
   await run('document.querySelector(\'.work[data-name="my-tale"] [data-act=workMenu]\').click()')
   await until(() => run('return Boolean(document.querySelector(".pop-menu .danger"))'), 'the menu')
   await run('window.playing = document.querySelector(".work-player audio"); document.querySelector(".pop-menu .danger").click()')

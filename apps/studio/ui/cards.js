@@ -1,6 +1,6 @@
 import { $$, ago, bytes, esc } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
-import { clock, mainOf, pageUrl, rawUrl, thumbUrl, titleOf } from './library.js'
+import { clock, mainOf, pageUrl, rawUrl, thumbUrl, workTitle } from './library.js'
 
 const PREVIEW_WAIT_MS = 400
 const lengths = new Map()
@@ -34,7 +34,7 @@ export function drawFlags({ name, isUploaded }) {
 export function cardHtml(work) {
   const { name, video, at } = work
   const main = mainOf(work)
-  const title = esc(titleOf(name))
+  const title = esc(workTitle(work))
   return `<article class="work" data-name="${esc(name)}">
     <a class="work-face" href="${pageUrl(name)}" aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${video ? `<img loading="lazy" alt="" src="${thumbUrl(video)}">` : icon('volume')}${timeHtml(main)}</a>
     ${flagHtml(work)}

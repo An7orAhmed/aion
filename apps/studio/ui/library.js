@@ -1,4 +1,5 @@
 import { api } from '../../shell/ui/core.js'
+import { metaFileOf, parseMeta } from '../shared/meta.js'
 
 export let LIBRARY = ''
 const THUMB_WIDTH = 480
@@ -8,6 +9,7 @@ export const rawUrl = file => `/api/media/raw?${place(file)}`
 export const thumbUrl = ({ name, mtime }) => `/api/media/thumb?${place(name)}&w=${THUMB_WIDTH}&v=${Math.round(mtime)}`
 export const pageUrl = name => `#/studio/${encodeURIComponent(name)}`
 export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
+export const workTitle = work => work.title || titleOf(work.name)
 export const mainOf = ({ video, audio }) => video || audio
 
 export function clock(seconds) {
@@ -28,4 +30,13 @@ export async function readLines(work) {
   const response = await fetch(rawUrl(plan))
   const { lines } = response.ok ? await response.json() : {}
   return Array.isArray(lines) ? lines.filter(({ text, start }) => typeof text === 'string' && Number.isFinite(start)) : []
+}
+
+export async function readMeta(work) {
+  const file = metaFileOf(work)
+  if (!file) return null
+  const response = await fetch(rawUrl(file))
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(response.statusText || 'Could not read video details')
+  return parseMeta(await response.text())
 }

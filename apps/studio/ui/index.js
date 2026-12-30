@@ -10,8 +10,8 @@ import '../../myvoice/ui/index.js'
 import './cast.js'
 import { voicesPage } from './voices.js'
 import { bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
-import { LIBRARY, pageUrl, readWorks, titleOf } from './library.js'
-import { bindScript, watchHtml } from './watch.js'
+import { LIBRARY, pageUrl, readWorks, titleOf, workTitle } from './library.js'
+import { bindMeta, bindScript, watchHtml } from './watch.js'
 import { allUploads, refreshUploads } from '../../youtube/ui/index.js'
 
 const VOICES = '~voices'
@@ -38,7 +38,7 @@ function chipsHtml(isVoices) {
 function drawWorks() {
   const host = $('#main .works')
   if (!host) return
-  const list = works.filter(work => work.name !== openName && (openName || isKind(work, kind)) && match(state.ui.q, titleOf(work.name), work.name))
+  const list = works.filter(work => work.name !== openName && (openName || isKind(work, kind)) && match(state.ui.q, workTitle(work), titleOf(work.name), work.name))
   host.innerHTML = list.length ? list.map(cardHtml).join('') : openName && !state.ui.q ? '' : empty(works.length ? 'search' : 'film', works.length ? 'Nothing found' : 'No videos yet')
   showLengths(host)
 }
@@ -66,7 +66,7 @@ pages.studio = async (main, name) => {
   if (isOther) main.scrollTop = 0
   if (!open) return
   if (open.video) refreshUploads()
-  await bindScript(open, main)
+  await Promise.all([bindMeta(open, main), bindScript(open, main)])
 }
 
 const showFile = (path, how) => run(api('/api/fs/show', { method: 'POST', body: { project: LIBRARY, path, how } })).catch(() => {})
@@ -95,7 +95,7 @@ async function clearResources(name) {
 
 async function deleteWork(name) {
   const work = works.find(item => item.name === name)
-  if (!work || !await confirmBox('Move to trash?', titleOf(name))) return
+  if (!work || !await confirmBox('Move to trash?', workTitle(work))) return
   await run(api('/api/media/op', { method: 'POST', body: { op: 'delete', items: (work.folder ? [work.folder] : work.files).map(path => ({ project: LIBRARY, path })) } }), 'Moved to trash')
   works = works.filter(item => item !== work)
   if (name === openName) location.hash = '#/studio'

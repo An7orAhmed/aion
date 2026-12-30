@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { DATA_DIR, atomicWrite, httpError } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
+import { metaFileOf, parseMeta } from '../shared/meta.js'
 
 const UPLOADED_FILE = path.join(DATA_DIR, 'uploaded.json')
 const NAME_WORDS = 6
@@ -44,6 +45,18 @@ async function readUploaded() {
 
 const withFlag = (work, uploaded) => work.video && Object.hasOwn(uploaded, work.name) && uploaded[work.name] >= work.video.mtime ? { ...work, isUploaded: true } : work
 
+async function withMeta(studio, work) {
+  const file = metaFileOf(work)
+  if (!file) return work
+  const text = await fsp.readFile(path.join(studio, file), 'utf8').catch(error => {
+    if (error.code === 'ENOENT') return ''
+    console.error(`Studio meta ${file}: ${error.message}`)
+    return ''
+  })
+  const { title } = parseMeta(text)
+  return title ? { ...work, title } : work
+}
+
 export async function listWorks() {
   const studio = placeOf('studio')
   const { files, folders } = await filesIn(studio)
@@ -53,7 +66,8 @@ export async function listWorks() {
     console.error(`Uploaded marks: ${error.message}`)
     return {}
   })
-  return { works: [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at).map(work => withFlag(work, uploaded)) }
+  const list = [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at).map(work => withFlag(work, uploaded))
+  return { works: await Promise.all(list.map(work => withMeta(studio, work))) }
 }
 
 let marking = Promise.resolve()
