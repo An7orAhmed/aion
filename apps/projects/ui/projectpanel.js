@@ -10,6 +10,7 @@ import { projectAgent, agentPrefs, saveAiPrefs } from '../../ai-agents/ui/aipref
 import { typeBadge, fileIcon } from '../../shell/ui/types.js'
 import { createEditor, askPrompt, detectLang } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
+import { wasDictated } from '../../dictation/ui/index.js'
 import { attachButton, attachList, bindAttach } from '../../ai-agents/ui/attach.js'
 import { uartTab, holdsUart, leaveUart, FIRMWARE } from '../../firmware/ui/uart.js'
 import { adbTargets, devicesTab, holdsDevices, leaveDevices, loadAdbTargets } from '../../devices/ui/devices.js'
@@ -541,7 +542,7 @@ async function aiTab(p, body) {
     const start = $('#ppaistart', form)
     if (start.disabled) return
     if (files.busy()) return toast('Still uploading', 'bad')
-    const body = { project: p.path, prompt: ta.value, attachments: files.paths(), worktree: form.worktree.checked, agents: [choice()] }
+    const body = { project: p.path, prompt: ta.value, spoken: wasDictated(ta.value), attachments: files.paths(), worktree: form.worktree.checked, agents: [choice()] }
     const label = start.innerHTML
     start.disabled = true
     start.innerHTML = `<span class="spin sm"></span>Starting`

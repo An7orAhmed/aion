@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import path from 'node:path'
 import { DATA_DIR, readJson, atomicWrite, httpError } from '../../../core/files.js'
+import { withSpokenNote } from '../../dictation/shared/note.js'
 import { askAI } from '../../ai-agents/server/askai.js'
 import {
   DEFAULT_CONFIG,
@@ -651,7 +652,7 @@ ${ACTION_SCHEMA_PROMPT}
 
 ${history ? `## RECENT CONVERSATION\n${history}\n` : ''}
 ## USER MESSAGE
-${text}`
+${withSpokenNote(text, body.spoken)}`
 
   const rawReply = await askAI(prompt, { task: 'business' })
   const { text: cleanReply, actions, memoryPatch } = parseActions(rawReply)

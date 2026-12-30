@@ -1,4 +1,5 @@
 export const MOUTHS = {
+  listening: 'M20.5 30.5a3.5 2.6 0 1 0 7 0a3.5 2.6 0 1 0-7 0',
   calm: 'M19 30q5 4 10 0',
   happy: 'M17 28q7 9 14 0z',
   excited: 'M16 27.5q8 11 16 0z',
@@ -19,6 +20,7 @@ export const MOUTHS = {
 }
 
 export const MOOD_LABELS = {
+  listening: 'Listening',
   calm: 'Calm',
   happy: 'Happy',
   excited: 'Excited',

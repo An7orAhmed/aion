@@ -6,7 +6,8 @@ import http from 'node:http'
 import path from 'node:path'
 import test from 'node:test'
 import { execFileSync } from 'node:child_process'
-const { tools: voice, download } = await import('../apps/voice/server/index.js')
+const { tools: voice } = await import('../apps/voice/server/index.js')
+const { download } = await import('../apps/voice/server/models.js')
 const { tools: video } = await import('../apps/video/server/index.js')
 const { which } = await import('../core/platform.js')
 const MODEL = process.env.AION_TEST_MODEL

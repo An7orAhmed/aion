@@ -20,13 +20,14 @@
       },
       "model": {
         "type": "choice",
-        "does": "best is slower and more exact, any takes what is there",
+        "does": "best is slower and more exact, any takes what is there, bangla for language bn",
         "options": [
           "any",
           "tiny",
           "base",
           "small",
-          "best"
+          "best",
+          "bangla"
         ],
         "default": "any"
       },
@@ -126,12 +127,13 @@
     "input": {
       "size": {
         "type": "choice",
-        "does": "tiny 75 MB, base 141 MB, small 465 MB, best 547 MB",
+        "does": "tiny 75 MB, base 141 MB, small 465 MB, best 547 MB, bangla 514 MB for Bangla only",
         "options": [
           "tiny",
           "base",
           "small",
-          "best"
+          "best",
+          "bangla"
         ],
         "default": "base"
       }

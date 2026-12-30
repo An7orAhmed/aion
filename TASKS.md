@@ -708,3 +708,6 @@
 - [x] Run AI picks the project by the words of the prompt and asks when unsure, an empty project is refused, `tests/chathead.test.js`
 - [x] Films with a big board: data kept once on disk, explode works on `.ahpcb`, draft names far, slow and text only shots, `tests/studio-world.test.js`, `tests/studio-film.test.js`
 - [x] Every chat follows AION first, then the project: rules, memory and skills reach Claude, Codex and Antigravity, `tests/projectrules.test.js`, `tests/codex-rules.test.js`
+- [x] Speak to AION: optional in Settings, mic in every chat box, bubble goes anywhere, hold to order, double tap for a long message, `tests/dictation.test.js`, `tests/dictation-page.test.js`
+- [ ] Speak to AION with the real microphone in the Mac app
+- [ ] Microphone on the phone page, needs https there

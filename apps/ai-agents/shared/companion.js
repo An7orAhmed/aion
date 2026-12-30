@@ -19,15 +19,15 @@ const GREETINGS = [
 ]
 
 const TALK = {
-  hello: /^(hi|hey|hello|yo|salam|good (morning|afternoon|evening|night))( there)?$/,
-  news: /^(what('?s| is) (up|new|going on|happening)|any (news|updates?)|updates|news)$/,
-  thanks: /^(thanks|thank you|thx)( a lot| so much)?$/,
+  hello: /^(hi|hey|hello|yo|salam|good (morning|afternoon|evening|night)|হাই|হ্যালো|হেলো|সালাম|আসসালামু আলাইকুম)( there)?$/,
+  news: /^(what('?s| is) (up|new|going on|happening)|any (news|updates?)|updates|news|(কি|কী) (খবর|চলছে|অবস্থা))$/,
+  thanks: /^(thanks|thank you|thx|থ্যাংক ইউ|থ্যাঙ্ক ইউ|(অনেক )?ধন্যবাদ)( a lot| so much)?$/,
   praise: /^(great|nice|good job|well done|awesome|amazing|brilliant|you('?re| are) (the best|awesome|great))$/,
   love: /^(love you|i love you|miss you|missed you|you('?re| are) cute|cute)$/,
   play: /^(haha|hehe|lol|wink|boop|poke|surprise|cheer up|say cheese)$/,
   bye: /^(bye|goodbye|see ya|see you|good ?night|gn|take care)$/,
   tired: /^(i('?m| am) tired|so tired|exhausted|sleepy)$/,
-  mood: /^(how are you( doing| today)?|how do you feel)$/
+  mood: /^(how are you( doing| today)?|how do you feel|কেমন আছো|কেমন আছেন|কেমন আছ)$/
 }
 
 const pick = (list, turn) => list[Math.abs(Math.trunc(turn)) % list.length]
@@ -40,7 +40,7 @@ const openProject = project => ({ type: 'project', id: project.path })
 export const greeting = (now, turn = 0) => pick(GREETINGS.find(([end]) => new Date(now).getHours() < end)[1], turn)
 
 export function smallTalk(text) {
-  const plain = String(text || '').toLowerCase().replace(/’/g, "'").replace(/[!?.,\s]+$/, '').replace(/[\s,]+aion$/, '').trim()
+  const plain = String(text || '').toLowerCase().replace(/’/g, "'").replace(/[!?.,।\s]+$/, '').replace(/[\s,]+(aion|আইওন|এআইওন)$/, '').trim()
   return Object.keys(TALK).find(kind => TALK[kind].test(plain)) || null
 }
 

@@ -4,6 +4,7 @@ import { on, state, agentName, dot } from '../../shell/ui/shared.js'
 import { subscribe, getRunMeta, ACTIVE, markRead } from '../../shell/ui/live.js'
 import { md } from '../../shell/ui/md.js'
 import { askPrompt } from '../../shell/ui/editor.js'
+import { micButton, wasDictated } from '../../dictation/ui/index.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
 import { limitBuckets } from '../shared/limits.js'
 import { agentPrefs, projectPrefs, saveAiPrefs } from './aiprefs.js'
@@ -491,7 +492,7 @@ function bindReply(root) {
       if ((!text && !files.count()) || btn.disabled) return
       if (files.busy()) return toast('Still uploading', 'bad')
       btn.disabled = true
-      const out = await run(api(`/api/runs/${form.dataset.id}/reply`, { method: 'POST', body: { text, attachments: files.paths() } })).catch(() => null)
+      const out = await run(api(`/api/runs/${form.dataset.id}/reply`, { method: 'POST', body: { text, spoken: wasDictated(text), attachments: files.paths() } })).catch(() => null)
       if (!out) return (btn.disabled = !canReply(getRunMeta(form.dataset.id) || {}))
       files.clear()
       ta.value = ''
@@ -689,6 +690,7 @@ on('msgEdit', el => {
   box.className = 'msg-edit-box'
   box.innerHTML = `<textarea class="input msg-edit-ta" rows="3"></textarea>
     <div class="msg-edit-bar">
+      ${micButton()}
       <button type="button" class="btn sm" data-edit-cancel>Cancel</button>
       <button type="submit" class="btn sm primary">${icon('send')}Resend</button>
     </div>`
@@ -714,7 +716,7 @@ on('msgEdit', el => {
     if (!nextText) return toast('Write a message', 'bad')
     const btn = $('button[type="submit"]', box)
     btn.disabled = true
-    const out = await run(api(`/api/runs/${id}/edit`, { method: 'POST', body: { t: entry.t, text: nextText } })).catch(() => null)
+    const out = await run(api(`/api/runs/${id}/edit`, { method: 'POST', body: { t: entry.t, text: nextText, spoken: wasDictated(nextText) } })).catch(() => null)
     if (!out) {
       btn.disabled = false
       return
@@ -881,7 +883,7 @@ export async function openNewRun(prefill = {}) {
     const raw = $('#rprompt', m).value.trim()
     const useWrap = hasWrap && $('#rwrap', m).checked
     const prompt = useWrap ? [prefill.preset, raw, prefill.postset].filter(Boolean).join('\n\n') : $('#rprompt', m).value
-    const body = { project, prompt, attachments: files.paths(), worktree: wt.classList.contains('on'), resume: agents.length === 1 ? $('#rresume', m).value || null : null, source: prefill.source || null, agents }
+    const body = { project, prompt, spoken: wasDictated(raw), attachments: files.paths(), worktree: wt.classList.contains('on'), resume: agents.length === 1 ? $('#rresume', m).value || null : null, source: prefill.source || null, agents }
     const out = await run(api('/api/runs', { method: 'POST', body })).catch(() => null)
     if (!out) return
     state.ui.lastProject = project

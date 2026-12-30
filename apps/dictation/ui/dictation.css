@@ -1,0 +1,22 @@
+html:not([data-dictation]) .mic-btn { display: none; }
+.dict-wave { display: inline-flex; align-items: center; gap: 2px; height: 22px; }
+.dict-wave i { flex: none; width: 3px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.12); will-change: transform; }
+.dict-time { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.btn.icon.mic-btn { transition: background .2s ease, color .2s ease, border-color .2s ease, box-shadow .12s linear; }
+.btn.icon.mic-btn[data-talk="listening"] {
+  width: auto;
+  padding: 0 9px;
+  gap: 7px;
+  border-color: transparent;
+  color: #fff;
+  background: linear-gradient(135deg, var(--series-1), var(--series-3));
+  box-shadow: 0 0 0 calc(var(--level, 0) * 6px) color-mix(in srgb, var(--series-1) 28%, transparent);
+  animation: dict-open .24s cubic-bezier(.3, 1.4, .5, 1);
+}
+.run-reply .btn.mic-btn[data-talk="listening"] { width: auto; }
+.mic-btn[data-talk="listening"] .dict-wave { height: 16px; }
+.mic-btn[data-talk="listening"] svg.i { width: 13px; height: 13px; }
+@keyframes dict-open { from { transform: scale(.7); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn.icon.mic-btn[data-talk="listening"] { animation: none; box-shadow: none; }
+}

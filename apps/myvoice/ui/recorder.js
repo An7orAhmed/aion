@@ -35,31 +35,33 @@ export async function listMicrophones() {
 
 export const findMicrophone = (list, wanted) => wanted && (list.find(({ id }) => id === wanted.id) || list.find(({ label }) => label === wanted.label))
 
-const listen = id => navigator.mediaDevices.getUserMedia({ audio: { ...RAW, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(error => {
+const listen = (id, sound) => navigator.mediaDevices.getUserMedia({ audio: { ...sound, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(error => {
   throw new Error(PROBLEMS[error.name] || error.message)
 })
 const silence = stream => stream.getTracks().forEach(track => track.stop())
 
-async function streamOf(wanted) {
+async function streamOf(wanted, sound) {
   const known = findMicrophone(await listMicrophones(), wanted)
-  const stream = await listen(known?.id)
+  const stream = await listen(known?.id, sound)
   if (known || !wanted) return stream
   const found = findMicrophone(await listMicrophones(), wanted)
   if (!found || found.id === stream.getAudioTracks()[0].getSettings().deviceId) return stream
   silence(stream)
-  return listen(found.id)
+  return listen(found.id, sound)
 }
 
-export async function openMicrophone({ wanted, onLevel, onLost }) {
+export async function openMicrophone({ wanted, onLevel, onLost, sound = RAW, rate }) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('No microphone here. Update the AION app, or open localhost:9999 in Safari')
-  const stream = await streamOf(wanted)
-  const context = new AudioContext()
+  const stream = await streamOf(wanted, sound)
+  const context = new AudioContext(rate ? { sampleRate: rate } : {})
   let chunks = null
   const close = async () => {
     silence(stream)
     if (context.state !== 'closed') await context.close()
   }
+  let source
   try {
+    source = context.createMediaStreamSource(stream)
     await context.audioWorklet.addModule(CAPTURE)
     await context.resume()
   } catch (error) {
@@ -71,7 +73,7 @@ export async function openMicrophone({ wanted, onLevel, onLost }) {
     chunks?.push(data)
     onLevel(data.reduce((most, value) => Math.max(most, Math.abs(value)), 0))
   }
-  context.createMediaStreamSource(stream).connect(node)
+  source.connect(node)
   stream.getAudioTracks()[0].addEventListener('ended', onLost)
   return {
     start: () => (chunks = []),

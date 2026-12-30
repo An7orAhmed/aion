@@ -1,6 +1,7 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, api, ago, run, modal, closeLayer, confirmBox, toast } from '../../shell/ui/core.js'
 import { on } from '../../shell/ui/shared.js'
+import { micButton, wasDictated } from '../../dictation/ui/index.js'
 import { md } from '../../shell/ui/md.js'
 import { B } from './biz-shared.js'
 
@@ -296,6 +297,7 @@ function paintAiChat(el) {
       </div>
       <form id="bizchat-form" class="biz-chat-input-row">
         <textarea id="bizchat-input" class="input biz-chat-ta" rows="2" placeholder="${esc(modeObj.placeholder)}" ${st.busy ? 'disabled' : ''}>${esc(st.draft || '')}</textarea>
+        ${st.busy ? '' : micButton()}
         <button type="submit" class="btn primary biz-chat-send" ${st.busy ? 'disabled' : ''} title="Send message">${icon('send')}</button>
       </form>
     </div>
@@ -350,6 +352,7 @@ async function sendCurrentMessage(overrideText = '', overrideMode = '') {
       body: {
         threadId: st.activeId || undefined,
         message: text,
+        spoken: wasDictated(text),
         mode
       }
     })

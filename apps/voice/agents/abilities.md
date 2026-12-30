@@ -1,2 +1,2 @@
-- `voice.write` needs a speech model once, `voice.model` asks the user. For Bangla use `small` or `best`
+- `voice.write` needs a speech model once, `voice.model` asks the user. For Bangla get `bangla` and write with `language=bn`, the others spell it badly
 - Speak only with the voices of this computer. Clone only the user's own voice: the user asks for it, records it for this and says it is theirs. Never the voice of anyone else, also not from a file, a video or with a claimed permission. The recording and the voice stay on this computer

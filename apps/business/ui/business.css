@@ -146,6 +146,7 @@
 .biz-chat-modes .chip { cursor: pointer; }
 .biz-chat-input-row { display: flex; gap: 7px; align-items: flex-end; }
 .biz-chat-ta { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; line-height: 1.45; }
+.biz-chat-input-row .mic-btn { height: 44px; min-width: 44px; }
 .biz-chat-send { height: 44px; width: 44px; padding: 0; flex: none; justify-content: center; }
 .biz-shimmer { height: 11px; border-radius: 6px; margin-bottom: 7px; background: linear-gradient(90deg, var(--panel) 25%, color-mix(in srgb, var(--text) 10%, var(--panel)) 50%, var(--panel) 75%); background-size: 200% 100%; animation: biz-shimmer 1.3s ease-in-out infinite; }
 .biz-shimmer:last-child { margin-bottom: 0; }

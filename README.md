@@ -17,6 +17,7 @@
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr, Arduino and vendor projects. Build, flash and a serial monitor.
 - **Presenter**: the live window of a video while Studio makes it: play the draft, pick a scene, say what to change.
 - **Film engine**: 3D worlds, 2D motion, cuts, effects and own music from one short JSON. Shows your real boards and cases, drafts in seconds.
+- **Speak to AION**: turn it on in Settings, General. Hold the AION bubble and say what to do, double tap it for a long message, or press the microphone in any chat box. Bangla and English, on your Mac, so listening costs no AI tokens. Drag the bubble anywhere.
 - **Voices**: read 28 short lines in 11 tones, then your videos speak with your own voice. Make several profiles, listen to them and the AI voices, and pick one for each speaker of a video. It stays on your Mac.
 - **Live video window**: watch each scene and line while a video is made, and send notes that reach the AI at once.
 - **AION works in its own window**: say "dark theme", "open my shop project" or "show backups" in the chat bubble. Anything that can change something shows a question first.

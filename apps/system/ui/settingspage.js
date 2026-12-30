@@ -122,49 +122,76 @@ on('outputPick', async () => {
   if (picked.path) moveOutput(picked.path, /[\\/]AION$/.test(picked.path) ? picked.short : `${picked.short}/AION`)
 })
 
-const STUDIO_LOOK_MS = 1500
-let studioTurn = 0
+const FEATURE_LOOK_MS = 1500
+const FEATURES = {
+  studio: {
+    box: 'studioset', name: 'Studio', icon: 'film', label: 'Voice and video', glyph: 'volume', key: 'studioEnabled',
+    ask: 'Checks every part and installs what is missing. The first time needs about 9 GB.',
+    problem: 'The AION Studio (voice and video)',
+    fix: 'Look with the tool system.studio, find the cause and fix it on this computer. Then switch it on with system.studio-switch on=yes and check again.'
+  },
+  dictation: {
+    box: 'dictationset', name: 'Speak to AION', icon: 'mic', label: 'Bangla and English', glyph: 'msg', key: 'dictationEnabled',
+    ask: 'Installs the speech engine and its models, about 1.3 GB once. Your voice stays on this computer.',
+    problem: 'Dictation of AION (speech to text with whisper-cli)',
+    fix: 'GET /api/dictation shows every part. Find the cause and fix it on this computer. Then I turn it on again in Settings.'
+  }
+}
+const LANGUAGES = [['auto', 'Auto'], ['bn', 'বাংলা'], ['en', 'English']]
+const featureTurns = {}
 
-function studioHtml({ on: isOn, working, problem, parts = [], left = [] }) {
-  const chips = parts.map(({ name, ok, need, problem: why }) => `<span class="chip ${ok ? 'ok' : need ? 'bad' : 'warn'}" title="${esc(why || 'Ready')}">${icon(ok ? 'check' : 'alert')}${esc(name)}</span>`).join('')
+const languageRow = language => row('globe', 'Language', `<select data-dictation-language aria-label="Language">${LANGUAGES.map(([id, label]) => `<option value="${id}" ${id === language ? 'selected' : ''}>${label}</option>`).join('')}</select>`)
+
+function featureHtml(id, { on: isOn, working, problem, parts = [], left = [], language }) {
+  const { name, icon: mark, label, glyph } = FEATURES[id]
+  const chips = parts.map(({ name: part, ok, need, problem: why }) => `<span class="chip ${ok ? 'ok' : need ? 'bad' : 'warn'}" title="${esc(why || 'Ready')}">${icon(ok ? 'check' : 'alert')}${esc(part)}</span>`).join('')
   const sick = parts.some(({ ok }) => !ok)
-  const repair = isOn && sick && !working ? `<button class="btn sm" data-act="studioRepair">${icon('wrench')}Repair</button>` : ''
+  const repair = isOn && sick && !working ? `<button class="btn sm" data-act="featureRepair" data-feature="${id}">${icon('wrench')}Repair</button>` : ''
   const notes = [problem, ...left].filter(Boolean)
-  return `${head('film', 'Studio', working ? '<span class="chip on"><span class="spin"></span>Checking</span>' : repair)}
-    ${row('volume', 'Voice and video', `<button type="button" class="switch ${isOn || working ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="Studio" data-act="studioToggle" data-on="${Boolean(isOn)}" ${working ? 'disabled' : ''}></button>`)}
+  return `${head(mark, name, working ? '<span class="chip on"><span class="spin"></span>Checking</span>' : repair)}
+    ${row(glyph, label, `<button type="button" class="switch ${isOn || working ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="${name}" data-act="featureToggle" data-feature="${id}" data-on="${Boolean(isOn)}" ${working ? 'disabled' : ''}></button>`)}
+    ${isOn && language ? languageRow(language) : ''}
     ${working ? `<div class="set-row small muted" role="status">${esc(working)}</div>` : ''}
-    ${!working && notes.length ? notes.map(note => `<div class="set-row small">${icon('alert')}<span class="set-label">${esc(note)}</span></div>`).join('') + `<div class="set-row"><span class="set-label"></span><button class="btn sm" data-act="studioAsk">${icon('sparkles')}Let AION fix it</button></div>` : ''}
+    ${!working && notes.length ? notes.map(note => `<div class="set-row small">${icon('alert')}<span class="set-label">${esc(note)}</span></div>`).join('') + `<div class="set-row"><span class="set-label"></span><button class="btn sm" data-act="featureAsk" data-feature="${id}">${icon('sparkles')}Let AION fix it</button></div>` : ''}
     ${!working && (isOn || problem) && chips ? `<div class="chips set-uses">${chips}</div>` : ''}`
 }
 
-async function loadStudio() {
-  const turn = ++studioTurn
+async function loadFeature(id) {
+  const { box, key, name } = FEATURES[id]
+  const turn = featureTurns[id] = (featureTurns[id] || 0) + 1
   for (let wasWorking = false; ;) {
-    const now = await api('/api/studio').catch(error => ({ on: Boolean(state.studioEnabled), problem: error.message }))
-    const el = $('#studioset')
-    if (!el?.isConnected || turn !== studioTurn) return
-    if (now.on !== state.studioEnabled) {
-      state.studioEnabled = now.on
+    const now = await api(`/api/${id}`).catch(error => ({ on: Boolean(state[key]), problem: error.message }))
+    const el = $(`#${box}`)
+    if (!el?.isConnected || turn !== featureTurns[id]) return
+    if (now.on !== state[key]) {
+      state[key] = now.on
       renderSide('settings')
     }
-    el.innerHTML = studioHtml(now)
-    el.studioNotes = [now.problem, ...(now.left || [])].filter(Boolean)
+    el.innerHTML = featureHtml(id, now)
+    el.featureNotes = [now.problem, ...(now.left || [])].filter(Boolean)
     if (!now.working) {
-      if (wasWorking) toast(now.on ? 'Studio is on' : now.problem || 'Studio stays off', now.on ? 'ok' : 'bad')
+      if (wasWorking) toast(now.on ? `${name} is on` : now.problem || `${name} stays off`, now.on ? 'ok' : 'bad')
       return
     }
     wasWorking = true
-    await new Promise(resolve => setTimeout(resolve, STUDIO_LOOK_MS))
+    await new Promise(resolve => setTimeout(resolve, FEATURE_LOOK_MS))
   }
 }
 
-const switchStudio = isOn => run(api('/api/studio', { method: 'POST', body: { on: isOn } }), isOn ? 'Checking the studio' : 'Studio is off').then(loadStudio, () => {})
-on('studioToggle', async el => {
-  if (el.dataset.on === 'true') return switchStudio(false)
-  if (await confirmBox('Turn on Studio?', 'Checks every part and installs what is missing. The first time needs about 9 GB.', 'Turn on')) switchStudio(true)
+const switchFeature = (id, isOn) => run(api(`/api/${id}`, { method: 'POST', body: { on: isOn } }), `${FEATURES[id].name}: ${isOn ? 'checking' : 'off'}`).then(() => loadFeature(id), () => {})
+on('featureToggle', async ({ dataset: { feature, on: isOn } }) => {
+  if (isOn === 'true') return switchFeature(feature, false)
+  const { name, ask } = FEATURES[feature]
+  if (await confirmBox(`Turn on ${name}?`, ask, 'Turn on')) switchFeature(feature, true)
 })
-on('studioRepair', () => switchStudio(true))
-on('studioAsk', () => openNewRun({ prompt: `The AION Studio (voice and video) has a problem:\n${$('#studioset').studioNotes.join('\n')}\n\nLook with the tool system.studio, find the cause and fix it on this computer. Then switch it on with system.studio-switch on=yes and check again. If I must do a step myself, tell me exactly what.` }))
+on('featureRepair', ({ dataset }) => switchFeature(dataset.feature, true))
+on('featureAsk', ({ dataset }) => {
+  const { box, problem, fix } = FEATURES[dataset.feature]
+  openNewRun({ prompt: `${problem} has a problem:\n${$(`#${box}`).featureNotes.join('\n')}\n\n${fix} If I must do a step myself, tell me exactly what.` })
+})
+document.addEventListener('change', ({ target }) => {
+  if (target.matches('[data-dictation-language]')) run(api('/api/settings', { method: 'PUT', body: { dictationLanguage: target.value } }), 'Saved').catch(() => loadFeature('dictation'))
+})
 
 on('bizPageToggle', async () => {
   const next = !state.businessEnabled
@@ -291,12 +318,12 @@ function bindSection(main) {
     loadGeneral()
     loadOutput()
     loadPhone($('#phoneset'))
-    loadStudio()
+    for (const id of Object.keys(FEATURES)) loadFeature(id)
   }
 }
 
 const BODIES = {
-  general: () => waiting('genset', 'pulse', 'Service') + waiting('phoneset', 'phone', 'Phone') + waiting('outputset', 'folder', 'Storage') + waiting('pageset', 'grid', 'Pages') + waiting('studioset', 'film', 'Studio'),
+  general: () => waiting('genset', 'pulse', 'Service') + waiting('phoneset', 'phone', 'Phone') + waiting('outputset', 'folder', 'Storage') + waiting('pageset', 'grid', 'Pages') + waiting('dictationset', 'mic', 'Speak to AION') + waiting('studioset', 'film', 'Studio'),
   appearance: appearanceHtml,
   ai: () => waiting('aiset', 'sparkles', 'Default AI') + waiting('bizaiset', 'store', 'Business AI'),
   runs: () => waiting('runsset', 'bot', 'Runs') + waiting('engine', 'zap', 'Cache engine'),

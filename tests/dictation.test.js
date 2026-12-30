@@ -1,0 +1,105 @@
+import { inHome } from './home.js'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { FAKE_CLAUDE, askedWith, fakeSpeech, says } from './fake-speech.js'
+import { startAion, until } from './browser.js'
+import { writeWav } from '../core/wav.js'
+import { pageCommand } from '../apps/ai-agents/shared/command.js'
+import { smallTalk } from '../apps/ai-agents/shared/companion.js'
+import { rememberDictated, wasDictated } from '../apps/dictation/shared/dictated.js'
+import { withSpokenNote } from '../apps/dictation/shared/note.js'
+import { cutAtPauses, decodeLines, hasSpeech, tidy } from '../apps/voice/server/speech.js'
+
+const RATE = 16000
+const sound = (seconds, isLoud) => Float32Array.from({ length: seconds * RATE }, (_, i) => isLoud(i / RATE) ? 0.3 * Math.sin(i * 0.8) : 0.0005 * Math.sin(i))
+
+test('cuts long speech only inside its pauses', () => {
+  const pauses = [[9, 9.6], [21, 21.6], [30, 30.5]]
+  const inPause = at => pauses.some(([from, to]) => at >= from && at <= to)
+  const samples = sound(40, at => !inPause(at))
+  const parts = cutAtPauses(samples, RATE)
+  assert.equal(parts[0].from, 0)
+  assert.equal(parts.at(-1).to, samples.length)
+  parts.slice(1).forEach(({ from }, i) => {
+    assert.equal(from, parts[i].to, 'no sound is lost')
+    assert.ok(inPause(from / RATE), `${from / RATE} s is in a pause`)
+  })
+  assert.ok(parts.every(({ from, to }) => to - from <= 15 * RATE))
+  assert.equal(cutAtPauses(sound(8, () => true), RATE).length, 1)
+})
+
+test('silence, noise and hum are no speech, a quiet voice is', () => {
+  const make = value => Float32Array.from({ length: RATE * 3 }, (_, i) => value(i))
+  for (const [name, value] of Object.entries({ silence: () => 0, noise: () => (Math.random() - 0.5) * 0.1, hum: i => 0.1 * Math.sin(i * 2 * Math.PI * 50 / RATE) })) assert.equal(hasSpeech(make(value), RATE), false, name)
+  assert.equal(hasSpeech(sound(3, at => at % 1 < 0.6).map(value => value / 100), RATE), true)
+  assert.equal(hasSpeech(new Float32Array(0), RATE), false)
+})
+
+test('cleans what the engine writes', () => {
+  assert.equal(tidy(`া শুরু ${'বে '.repeat(30)}শেষ`), 'শুরু বে শেষ')
+  assert.equal(tidy('[BLANK_AUDIO] Um, open the the file (music)'), 'open the the file')
+  assert.equal(tidy('go on go on go on go on now'), 'go on now')
+  const bytes = Buffer.from('কথা বলি')
+  assert.equal(decodeLines(Buffer.concat([bytes.subarray(0, 1), Buffer.from('\n'), bytes.subarray(1), Buffer.from('\n')])).trim(), 'কথা বলি')
+})
+
+test('the note goes only with dictated Bangla', () => {
+  assert.equal(withSpokenNote('Fix the build', true), 'Fix the build')
+  assert.equal(withSpokenNote('ঠিক করো', false), 'ঠিক করো')
+  assert.match(withSpokenNote('ঠিক করো', true), /^ঠিক করো\n\n\[Dictated.*\]$/)
+  rememberDictated('সেটিংস পেজটা ঠিক করো')
+  assert.equal(wasDictated('সেটিংস পেজটা একটু ঠিক করো please'), true)
+  assert.equal(wasDictated('আমি নিজে লিখেছি এই বাক্য'), false)
+  assert.equal(wasDictated('Fix the build'), false)
+})
+
+test('opens a page by voice without an AI', () => {
+  const pages = ['home', 'ai', 'settings', 'studio']
+  for (const [said, page] of [['Open settings.', 'settings'], ['Hey AION, go to the studio page', 'studio'], ['সেটিংস খোলো', 'settings'], ['আইওন হোম পেজটা ওপেন করো', 'home'], ['স্টুডিওতে কী আছে', null], ['open the backups', null], ['open the settings file and fix it', null], ['', null]]) assert.equal(pageCommand(said, pages), page, said)
+  assert.deepEqual(['ধন্যবাদ', 'কেমন আছো?', 'কী খবর।', 'হ্যালো আইওন'].map(smallTalk), ['thanks', 'mood', 'news', 'hello'])
+})
+
+test('optional, off by default, and the agent gets the note while the chat shows the clean words', { timeout: 60000 }, async t => {
+  fakeSpeech({ models: ['base', 'best'] })
+  fs.writeFileSync(inHome('.local/bin/claude'), FAKE_CLAUDE, { mode: 0o755 })
+  const aion = await startAion()
+  t.after(aion.stop)
+  const call = async (path, method = 'GET', body) => {
+    const res = await fetch(`${aion.url}/api/${path}`, { method, headers: { 'x-aion': '1' }, body: Buffer.isBuffer(body) ? body : body && JSON.stringify(body) })
+    return { status: res.status, ...await res.json() }
+  }
+  const speech = writeWav(sound(2, at => at % 1 < 0.6), RATE)
+  assert.equal((await call('dictation')).on, false)
+  assert.equal((await call('dictation/write', 'POST', speech)).status, 409)
+  await call('settings', 'PUT', { dictationEnabled: true })
+  assert.equal((await call('dictation')).on, false, 'only the health check may switch it on')
+
+  fakeSpeech()
+  await call('dictation', 'POST', { on: true })
+  const state = await until(async () => {
+    const now = await call('dictation')
+    return !now.working && now
+  }, 'the switch')
+  assert.deepEqual([state.on, state.ok, state.language, state.parts.map(({ ok }) => ok)], [true, true, 'auto', [true, true, true, true]])
+
+  assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'Hello there', language: 'en' })
+  assert.match(askedWith(), /large-v3-turbo.*-l en/)
+  says('বিল্ড ঠিক করো', 'hi (p = 0.7)')
+  assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'বিল্ড ঠিক করো', language: 'bn' })
+  assert.match(askedWith(), /bengaliai.*-l bn/)
+  assert.deepEqual(await call('dictation/write', 'POST', writeWav(new Float32Array(RATE), RATE)), { status: 200, text: '', language: null })
+  assert.equal((await call('dictation/write', 'POST', Buffer.from('no sound'))).status, 400)
+  assert.equal((await call('settings', 'PUT', { dictationLanguage: 'en' })).dictationLanguage, 'en')
+  assert.equal((await call('settings', 'PUT', { dictationLanguage: 'xx' })).dictationLanguage, 'en')
+  assert.equal((await call('dictation/write', 'POST', speech)).language, 'en')
+
+  fs.mkdirSync(inHome('Work/garden'), { recursive: true })
+  const [run] = Object.values(await call('runs', 'POST', { project: '~/Work/garden', prompt: 'বিল্ড ঠিক করো', spoken: true, agents: [{ agent: 'claude' }] })).filter(item => item?.id)
+  await until(() => fs.existsSync(inHome('.local/bin/prompts')) && fs.readFileSync(inHome('.local/bin/prompts'), 'utf8').includes('Dictated in Bangla'), 'the note')
+  const { events } = await call(`runs/${run.id}`)
+  assert.equal(events.find(({ kind }) => kind === 'user').text, 'বিল্ড ঠিক করো')
+
+  assert.equal((await call('dictation', 'POST', { on: false })).on, false)
+  assert.equal((await call('dictation/write', 'POST', speech)).status, 409)
+})

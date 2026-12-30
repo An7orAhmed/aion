@@ -29,6 +29,7 @@ const POKE_MOODS = [
 ]
 const MOOD_LINES = {
   calm: 'All good here',
+  listening: 'I am listening',
   happy: 'Feeling bright and ready',
   excited: 'Energized and ready to build!',
   proud: 'Pretty proud of how things are going',
@@ -131,7 +132,7 @@ function hideLater() {
 }
 
 function say(item) {
-  if (!item || !isHere() || memory.isQuiet || isOpen()) return
+  if (!item || !isHere() || memory.isQuiet || isOpen() || root.classList.contains('talking')) return
   const now = Date.now()
   shown = item
   memory.lastSpoke = now

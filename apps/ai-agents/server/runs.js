@@ -17,6 +17,7 @@ import { ATTACH_DIR, checkAttachments } from './attachments.js'
 import { sessionContext, restoreCost, claudeSpend } from './promptcache.js'
 import { startEngine, keepInfo } from './cacheengine.js'
 import { KNOWLEDGE_DIR, LESSONS_DIR } from '../../../core/data.js'
+import { withSpokenNote } from '../../dictation/shared/note.js'
 import { personaKey, runPersona, withPersona } from './identity.js'
 import { pointBefore } from './runpoint.js'
 import { checkAfter } from './runcheck.js'
@@ -177,7 +178,7 @@ function askRefused(run) {
   if (!canOffer(command)) return
   addAsk(run, { id: `agy-${newId()}`, kind: 'tool', name: 'Bash', text: command }, ({ allow }) => {
     if (!allow) return true
-    continueRun(run, `The user allows this command once. Run it exactly like this, then go on with the task:\n${command}`, [], command)
+    continueRun(run, `The user allows this command once. Run it exactly like this, then go on with the task:\n${command}`, [], { allowOnce: command })
     return true
   })
 }
@@ -704,7 +705,7 @@ export async function createRun(body) {
     startedAt: null,
     endedAt: null,
     error: null,
-    pending: prompt,
+    pending: withSpokenNote(prompt, body.spoken),
     pendingFiles: files
   }
   runs.set(run.id, run)
@@ -798,7 +799,7 @@ function handleHubCommand(run, prompt) {
   return null
 }
 
-export async function reply(id, text, attachments) {
+export async function reply(id, text, attachments, spoken = false) {
   const run = runs.get(id)
   if (!run) throw httpError(404, 'Run not found')
   const busy = ACTIVE.has(run.status)
@@ -813,23 +814,24 @@ export async function reply(id, text, attachments) {
   if (!busy && !run.sessionId && !run.cleared) throw httpError(409, 'No session to continue')
   if (!busy) await checkBudget()
   if (busy) {
-    const live = sendLive(run, prompt, files)
-    if (!live) run.inbox = [...(run.inbox || []), { text: prompt, files }]
+    const told = withSpokenNote(prompt, spoken)
+    const live = sendLive(run, told, files)
+    if (!live) run.inbox = [...(run.inbox || []), { text: told, files }]
     emit(run, { kind: 'user', text: clip(prompt, 20000), files: fileRefs(files), queued: !live })
     update(run, {})
     return publicRun(run)
   }
   await followChats(run)
   run.cleared = false
-  continueRun(run, prompt, files)
+  continueRun(run, prompt, files, { spoken })
   return publicRun(run)
 }
 
-function continueRun(run, prompt, files = [], allowOnce = null) {
+function continueRun(run, prompt, files = [], { allowOnce = null, spoken = false } = {}) {
   clearAsks(run)
   run.allowOnce = allowOnce
   emit(run, { kind: 'user', text: clip(prompt, 20000), files: fileRefs(files) })
-  run.pending = prompt
+  run.pending = withSpokenNote(prompt, spoken)
   run.pendingFiles = files
   update(run, { status: 'queued', error: null, endedAt: null })
   queue.push(run.id)
@@ -891,7 +893,7 @@ export async function getRun(id, before) {
   return { run: publicRun(run), events: all.slice(from, end), from }
 }
 
-export async function editAndResend(id, { t, text }) {
+export async function editAndResend(id, { t, text, spoken }) {
   const run = runs.get(id)
   if (!run) throw httpError(404, 'Run not found')
   if (ACTIVE.has(run.status)) throw httpError(409, 'Stop the run before editing a message')
@@ -934,7 +936,7 @@ export async function editAndResend(id, { t, text }) {
   run.context = null
   run.cleared = false
   run.handoff = handoff
-  run.pending = prompt
+  run.pending = withSpokenNote(prompt, spoken)
   run.pendingFiles = orig.files || []
   broadcast({ type: 'run.reset', id, events: [...kept, nextEvent] })
   update(run, { status: 'queued', error: null, endedAt: null, ...(idx === 0 ? { title: clip(prompt, 80) } : {}) })

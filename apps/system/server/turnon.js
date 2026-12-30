@@ -1,3 +1,6 @@
+import { httpError } from '../../../core/files.js'
+import { getJob, startJob } from '../../../core/jobs.js'
+
 const LOOK_MS = 4000
 const MAX_TURNS = 20
 const amount = bytes => `${(bytes / 1e9).toFixed(1)} GB`
@@ -49,4 +52,44 @@ export async function turnOn({ parts, check, repair, progress, switchOn, write }
   }
   await switchOn()
   return { left }
+}
+
+export function makeSwitch({ id, engine, isOn, switchTo }) {
+  let current = null
+  const jobNow = () => current && getJob(current.id)
+
+  async function state() {
+    const job = jobNow()
+    const isRunning = job?.status === 'running'
+    const lines = job?.log.trim().split('\n') || []
+    return {
+      on: await isOn(),
+      ...(isRunning ? { working: lines.at(-1).trim() || 'Starting' } : {}),
+      ...(job?.status === 'failed' ? { problem: lines.at(-1) } : {}),
+      ...(current ? { job: current.id, left: current.left } : {}),
+      ...(isRunning ? {} : await engine.health())
+    }
+  }
+
+  async function set({ on }) {
+    const isRunning = jobNow()?.status === 'running'
+    if (!on) {
+      if (isRunning) throw httpError(409, 'The health check is still running')
+      await switchTo(false)
+      current = null
+      return { on: false }
+    }
+    if (!isRunning) {
+      const started = { left: [] }
+      current = started
+      started.id = startJob(id, 'turn on', [async write => {
+        const { left } = await turnOn({ ...engine, parts: await engine.parts(), switchOn: () => switchTo(true), write: text => write(`${text}\n`) })
+        started.left = left
+        return left.length ? `On, without ${left.join('; ')}` : 'On, every part is healthy'
+      }]).id
+    }
+    return { job: current.id }
+  }
+
+  return { state, set }
 }

@@ -7,8 +7,12 @@ import { projectPrefs } from './aiprefs.js'
 import { pickProject } from './route.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { answerSmallTalk, companionClick, companionHtml, moodButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
+import { canDictate, insertText, wasDictated } from '../../dictation/ui/index.js'
+import { bindHead } from './headgrip.js'
+import { mountVoice, voiceHtml } from './headvoice.js'
 import { faceHtml } from '../shared/face.js'
 import { PC, chatsOf, findPlace, ideasOf } from '../shared/place.js'
+import { pageCommand } from '../shared/command.js'
 
 const AUTO = ''
 const FOLLOW_MS = 400
@@ -162,7 +166,7 @@ async function start(project, prompt) {
   const agent = { agent: prefs.agent, providerId: prefs.providerId || '', model: prefs.model || '', effort: prefs.effort || '', permission: prefs.permission || 'auto' }
   react('thinking', 4000)
   setStatus(`<div class="row" style="gap:6px"><span class="spin sm"></span>Starting in <b>${esc(nameOf(project))}</b></div>`)
-  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, attachments: files.paths(), agents: [agent], source: { kind: 'chathead', label: 'AION', page: place.page } } }).catch(e => {
+  const out = await api('/api/runs', { method: 'POST', body: { project, prompt, spoken: wasDictated(prompt), attachments: files.paths(), agents: [agent], source: { kind: 'chathead', label: 'AION', page: place.page } } }).catch(e => {
     toast(e.message, 'bad')
     return null
   })
@@ -194,6 +198,16 @@ async function send() {
   if (files.busy()) return toast('Still uploading', 'bad')
   const prompt = $('textarea', root).value.trim() || (attached.length ? `Look at the attached files: ${attached.map(item => item.name).join(', ')}` : '')
   if (!prompt) return
+  const page = !attached.length && pageCommand(prompt, openPages())
+  if (page) {
+    draft = ''
+    $('textarea', root).value = ''
+    setStatus('')
+    toggle(false)
+    react('happy', 2500)
+    location.hash = `#/${page}`
+    return
+  }
   if (!attached.length && answerSmallTalk(prompt)) {
     draft = ''
     $('textarea', root).value = ''
@@ -228,11 +242,26 @@ function useIdea(text) {
   field.focus()
 }
 
+const openPages = () => state.apps.flatMap(app => app.nav || []).filter(({ when }) => !when || state[when] !== false).map(({ id }) => id)
+
+function addWords(text) {
+  if (!root.classList.contains('open')) toggle(true)
+  const field = $('textarea', root)
+  field.setSelectionRange(field.value.length, field.value.length)
+  insertText(field, text)
+}
+
+function runCommand(text) {
+  const isFree = !$('textarea', root).value.trim() && !attached.length && !busy
+  addWords(text)
+  if (isFree) send()
+}
+
 export function mountChatHead(host = document.body) {
   if (root?.isConnected) return
   root = document.createElement('div')
   root.className = 'chathead'
-  root.innerHTML = `${panelHtml()}${companionHtml()}<button class="ch-fab" data-ch="fab" title="AION" aria-label="AION">${faceHtml()}<span class="ch-count" hidden></span></button>`
+  root.innerHTML = `${panelHtml()}${companionHtml()}${voiceHtml()}<button class="ch-fab" title="AION" aria-label="AION">${faceHtml()}<span class="ch-count" hidden></span></button>`
   host.append(root)
   const ta = $('textarea', root)
   files = bindAttach({ button: $('.attach-btn', root), list: $('.attach-list', root), field: ta, items: attached })
@@ -258,7 +287,6 @@ export function mountChatHead(host = document.body) {
   root.addEventListener('click', e => {
     if (companionClick(e.target)) return
     const ch = e.target.closest('[data-ch]')?.dataset.ch
-    if (ch === 'fab') return toggle()
     if (ch === 'close') return toggle(false)
     if (ch === 'runai') return openCustomize()
     const pick = e.target.closest('[data-chpick]')
@@ -272,6 +300,16 @@ export function mountChatHead(host = document.body) {
     if (idea) return useIdea(idea)
     const runBtn = e.target.closest('[data-chrun]')
     if (runBtn) openRunDrawer(runBtn.dataset.chrun)
+  })
+  const voice = mountVoice(root, { onCommand: runCommand, onLong: addWords })
+  bindHead(root, {
+    canTalk: canDictate,
+    onTap: () => voice.isBusy() ? voice.tap() : toggle(),
+    onTwice: () => voice.isBusy() || voice.long(),
+    onHold: voice.hold,
+    onAway: voice.away,
+    onRelease: voice.release,
+    onDrag: () => react('surprised', 1500)
   })
   mountCompanion(root, getProjects)
   ensureProjects()

@@ -1,5 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { esc, api, toast } from '../../shell/ui/core.js'
+import { micButton } from '../../dictation/ui/index.js'
 
 export const MAX_FILE = 20 * 1024 * 1024
 const MAX_ITEMS = 10
@@ -29,7 +30,7 @@ const readBase64 = file => new Promise((resolve, reject) => {
   r.readAsDataURL(file)
 })
 
-export const attachButton = () => `<button type="button" class="btn sm icon attach-btn" title="Attach files or paste an image">${icon('clip')}</button><button type="button" class="btn sm icon sketch-btn" data-act="sketchOpen" title="Sketch" aria-label="Sketch">${icon('brush')}</button>`
+export const attachButton = () => `<button type="button" class="btn sm icon attach-btn" title="Attach files or paste an image">${icon('clip')}</button><button type="button" class="btn sm icon sketch-btn" data-act="sketchOpen" title="Sketch" aria-label="Sketch">${icon('brush')}</button>${micButton()}`
 export const attachList = () => '<div class="attach-list" hidden></div>'
 
 export function bindAttach({ button, list, field, items = [] }) {

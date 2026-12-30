@@ -19,10 +19,13 @@ export const DEFAULT_SETTINGS = {
   businessAi: { agent: '', providerId: '', model: '', effort: '' },
   businessEnabled: true,
   studioEnabled: false,
+  dictationEnabled: false,
+  dictationLanguage: 'auto',
   outputDir: '',
   outputPast: []
 }
 
+const LANGUAGES = ['auto', 'bn', 'en']
 const AI_EFFORTS = { claude: ['low', 'medium', 'high', 'xhigh', 'max'], codex: ['minimal', 'low', 'medium', 'high', 'xhigh'], antigravity: ['low', 'medium', 'high', 'xhigh', 'max'] }
 
 function aiSettings(next = {}, current) {
@@ -80,7 +83,8 @@ export async function setSettings(body) {
   const businessEnabled = body?.businessEnabled !== undefined ? Boolean(body.businessEnabled) : current.businessEnabled
   const checkRuns = Boolean(body?.checkRuns ?? current.checkRuns)
   const budgetStop = Boolean(body?.budgetStop ?? current.budgetStop)
-  const next = { ...current, budgets, liveMinutes, maxParallel, checkRuns, budgetStop, cacheEngine, ai, businessAi, businessEnabled }
+  const dictationLanguage = LANGUAGES.includes(body?.dictationLanguage) ? body.dictationLanguage : current.dictationLanguage
+  const next = { ...current, dictationLanguage, budgets, liveMinutes, maxParallel, checkRuns, budgetStop, cacheEngine, ai, businessAi, businessEnabled }
   return save(next)
 }
 
@@ -92,3 +96,4 @@ async function save(next) {
 
 export const setOutput = async (outputDir, outputPast) => save({ ...await getSettings(), outputDir, outputPast })
 export const setStudio = async isOn => save({ ...await getSettings(), studioEnabled: Boolean(isOn) })
+export const setDictation = async isOn => save({ ...await getSettings(), dictationEnabled: Boolean(isOn) })

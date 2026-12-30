@@ -1,0 +1,17 @@
+{
+  "name": "Dictation",
+  "does": "turns the user's speech into text in every chat box, on this computer",
+  "internal": true,
+  "order": 12,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": [
+    "ui/dictation.css"
+  ],
+  "uses": [
+    "myvoice",
+    "shell",
+    "system",
+    "voice"
+  ]
+}

@@ -1,50 +1,20 @@
-import crypto from 'node:crypto'
-import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { Readable, Transform } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
-import { LIBRARY_DIR } from '../../../core/data.js'
 import { exists, tilde } from '../../../core/files.js'
-import { tempDir } from '../../../core/output.js'
-import { IS_MAC, which } from '../../../core/platform.js'
+import { IS_MAC } from '../../../core/platform.js'
+import { ANY_LANGUAGE, fetchModel, hasModel, speechFile } from './models.js'
+import { WAIT_MS, inTemp, runProgram } from './programs.js'
+import { hear } from './speech.js'
 
 const run = promisify(execFile)
-const WAIT_MS = 270 * 1000
-const QUIET_MS = 60 * 1000
-const MODELS_DIR = path.join(LIBRARY_DIR, 'speech')
-const SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
-const MODELS = {
-  tiny: ['ggml-tiny.bin', 'be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21'],
-  base: ['ggml-base.bin', '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe'],
-  small: ['ggml-small.bin', '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b'],
-  best: ['ggml-large-v3-turbo-q5_0.bin', '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2']
-}
-const HINTS = { ffmpeg: 'brew install ffmpeg', 'whisper-cli': 'brew install whisper-cpp', ffprobe: 'brew install ffmpeg' }
 const READS = /\.(mp4|m4v|mov|webm|mkv|avi|mp3|m4a|aac|aiff|wav|flac|ogg|opus)$/i
 const MAX_TEXT = 100000
 const typeOf = file => path.extname(file).slice(1).toLowerCase()
 
-async function program(name, args) {
-  const bin = await which(name)
-  if (!bin) throw new Error(`${name} is missing. Ask the user to install it: ${HINTS[name]}`)
-  const { stdout } = await run(bin, args, { timeout: WAIT_MS, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 * 1024 }).catch(error => {
-    throw new Error(error.killed ? 'This takes longer than 4 minutes. Cut the file into parts with video.change' : `${name} failed: ${(error.stderr || error.message).trim().split('\n').at(-1).slice(0, 200)}`)
-  })
-  return stdout
-}
+const program = async (name, args) => (await runProgram(name, args)).stdout
 const ffmpeg = args => program('ffmpeg', ['-v', 'error', '-nostdin', '-y', '-protocol_whitelist', 'file', ...args])
-
-async function inTemp(work) {
-  const dir = await tempDir('voice')
-  try {
-    return await work(dir)
-  } finally {
-    await fsp.rm(dir, { recursive: true, force: true })
-  }
-}
 
 function isNew(out, types) {
   if (!types.includes(typeOf(out))) throw new Error(`"out" must end in ${types.map(type => `.${type}`).join(' or ')}`)
@@ -60,27 +30,41 @@ async function needFile(file, types = READS) {
 }
 const secondsOf = async file => Math.round(Number(await program('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])) * 10) / 10
 
-export const speechFile = name => path.join(MODELS_DIR, MODELS[name][0])
-
 function modelFile(wanted) {
-  const names = wanted === 'any' ? Object.keys(MODELS).reverse() : [wanted]
-  const file = names.map(speechFile).find(exists)
-  if (!file) throw new Error(`No speech model${wanted === 'any' ? '' : ` "${wanted}"`} yet. Get one with voice.model, it asks the user`)
-  return file
+  const name = (wanted === 'any' ? ANY_LANGUAGE : [wanted]).find(hasModel)
+  if (!name) throw new Error(`No speech model${wanted === 'any' ? '' : ` "${wanted}"`} yet. Get one with voice.model, it asks the user`)
+  return speechFile(name)
+}
+
+const clock = seconds => new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23).replace('.', ',')
+const srtOf = parts => parts.map(({ from, to, text }, i) => `${i + 1}\n${clock(from)} --> ${clock(to)}\n${text}\n`).join('\n')
+
+async function writeBangla(sound, out) {
+  const { parts } = await hear(await fsp.readFile(sound), { language: 'bn' })
+  const text = parts.map(part => part.text).join('\n')
+  if (out) {
+    await fsp.mkdir(path.dirname(out), { recursive: true })
+    await fsp.writeFile(out, typeOf(out) === 'srt' ? srtOf(parts) : `${text}\n`, { flag: 'wx' })
+  }
+  return text
 }
 
 async function write({ file, language = 'auto', english = false, model: wanted = 'any', out }) {
   await needFile(file)
   if (!/^(auto|[a-z]{2,3})$/.test(language)) throw new Error('"language" is auto or two letters like en')
   if (out) isNew(out, ['srt', 'txt'])
-  const model = modelFile(wanted)
+  const isBangla = language === 'bn' && !english && ['any', 'bangla'].includes(wanted) && hasModel('bangla')
+  if (wanted === 'bangla' && !isBangla) throw new Error(hasModel('bangla') ? 'The model bangla needs language=bn and no translation' : 'No speech model "bangla" yet. Get it with voice.model, it asks the user')
+  const model = isBangla ? speechFile('bangla') : modelFile(wanted)
   return inTemp(async dir => {
     const [sound, result] = [path.join(dir, 'sound.wav'), path.join(dir, 'result')]
     await ffmpeg(['-i', file, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', sound])
+    const answer = async text => ({ ...(out ? { file: tilde(out) } : {}), minutes: Math.round(await secondsOf(sound) / 6) / 10, model: path.basename(model), text, note: 'Written by a machine, check names and numbers' })
+    if (isBangla) return answer(await writeBangla(sound, out))
     await program('whisper-cli', ['-m', model, '-f', sound, '-l', language, ...(english ? ['-tr'] : []), '-np', '-osrt', '-otxt', '-of', result])
     if (out) await keep(`${result}.${typeOf(out)}`, out)
     const text = (await fsp.readFile(`${result}.txt`, 'utf8')).split('\n').map(line => line.trim()).filter(Boolean).join('\n')
-    return { ...(out ? { file: tilde(out) } : {}), minutes: Math.round(await secondsOf(sound) / 6) / 10, model: path.basename(model), text, note: 'Written by a machine, check names and numbers' }
+    return answer(text)
   })
 }
 
@@ -118,38 +102,10 @@ async function subtitle({ file, srt, out, language }) {
   })
 }
 
-export async function download(url, file, wanted, quietMs = QUIET_MS) {
-  await fsp.mkdir(path.dirname(file), { recursive: true })
-  const part = `${file}.${process.pid}.part`
-  const hash = crypto.createHash('sha256')
-  const stop = new AbortController()
-  const quiet = setTimeout(() => stop.abort(new Error('The download stopped moving. Check the internet and try again')), quietMs)
-  const watch = new Transform({
-    transform(chunk, _, next) {
-      quiet.refresh()
-      hash.update(chunk)
-      next(null, chunk)
-    }
-  })
-  try {
-    const res = await fetch(url, { signal: stop.signal })
-    if (!res.ok) throw new Error(`The download answered ${res.status}`)
-    await pipeline(Readable.fromWeb(res.body), watch, fs.createWriteStream(part))
-    if (hash.digest('hex') !== wanted) throw new Error('The download is not the known file, it was removed')
-    await fsp.rename(part, file)
-  } catch (error) {
-    throw stop.signal.aborted ? stop.signal.reason : error
-  } finally {
-    clearTimeout(quiet)
-    await fsp.rm(part, { force: true })
-  }
-}
-
 async function model({ size }) {
-  const [name, wanted] = MODELS[size]
-  const file = path.join(MODELS_DIR, name)
-  if (exists(file)) return { file: tilde(file), note: 'It is there already' }
-  await download(SOURCE + name, file, wanted)
+  const file = speechFile(size)
+  if (hasModel(size)) return { file: tilde(file), note: 'It is there already' }
+  await fetchModel(size)
   return { file: tilde(file), MB: Math.round((await fsp.stat(file)).size / 1048576) }
 }
 

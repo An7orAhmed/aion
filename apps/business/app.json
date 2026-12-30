@@ -29,6 +29,7 @@
   ],
   "uses": [
     "ai-agents",
+    "dictation",
     "shell"
   ]
 }
