@@ -8,6 +8,7 @@ import { writeWav } from '../core/wav.js'
 import { pageCommand } from '../apps/ai-agents/shared/command.js'
 import { smallTalk } from '../apps/ai-agents/shared/companion.js'
 import { rememberDictated, wasDictated } from '../apps/dictation/shared/dictated.js'
+import { withEnglish } from '../apps/dictation/shared/english.js'
 import { withSpokenNote } from '../apps/dictation/shared/note.js'
 import { cutAtPauses, decodeLines, hasSpeech, tidy } from '../apps/voice/server/speech.js'
 
@@ -54,9 +55,24 @@ test('the note goes only with dictated Bangla', () => {
   assert.equal(wasDictated('Fix the build'), false)
 })
 
+test('English words inside Bangla speech stay English', () => {
+  for (const [heard, wanted] of [
+    ['গিটহাবে কোডটা পুশ করো, আর একটা নতুন ব্রাঞ্চ খোলো।', 'GitHub এ code টা push করো, আর একটা নতুন branch খোলো।'],
+    ['ক্রোমে ওয়েবসাইটটা খুলে লগইন বাটনে ক্লিক করো।', 'Chrome এ website টা খুলে login button এ click করো।'],
+    ['ফাইলগুলোর নাম বদলাও, সার্ভারের এররটা ফিক্স করো', 'file গুলোর নাম বদলাও, server এর error টা fix করো'],
+    ['প্রজেক্টের অ্যাপটাকে ডিপ্লয় করো', 'project এর app টাকে deploy করো'],
+    ['লগ ইন বাটনে ক্লিক করো, ডক থিম দাও', 'login button এ click করো, dark theme দাও'],
+    ['GitHub এ push করো', 'GitHub এ push করো']
+  ]) {
+    assert.equal(withEnglish(heard), wanted)
+    assert.equal(withEnglish(heard.normalize('NFD')).normalize('NFC'), wanted.normalize('NFC'))
+  }
+  for (const text of ['আজকে আবহাওয়া কেমন হবে আমাকে জানাও', 'টেবিলে কলম রাখো, আমার কাছে টাকা নেই, তার বাড়ি পাবনায়', 'কারা আসবে, কাটা ফল খাও, মা ভাত রান্না করে', '']) assert.equal(withEnglish(text), text)
+})
+
 test('opens a page by voice without an AI', () => {
   const pages = ['home', 'ai', 'settings', 'studio']
-  for (const [said, page] of [['Open settings.', 'settings'], ['Hey AION, go to the studio page', 'studio'], ['সেটিংস খোলো', 'settings'], ['আইওন হোম পেজটা ওপেন করো', 'home'], ['স্টুডিওতে কী আছে', null], ['open the backups', null], ['open the settings file and fix it', null], ['', null]]) assert.equal(pageCommand(said, pages), page, said)
+  for (const [said, page] of [['Open settings.', 'settings'], ['Hey AION, go to the studio page', 'studio'], ['সেটিংস খোলো', 'settings'], ['আইওন হোম পেজটা ওপেন করো', 'home'], ['settings খোলো', 'settings'], ['home page টা open করো', 'home'], ['settings এ যাও', 'settings'], ['স্টুডিওতে কী আছে', null], ['open the backups', null], ['open the settings file and fix it', null], ['', null]]) assert.equal(pageCommand(said, pages), page, said)
   assert.deepEqual(['ধন্যবাদ', 'কেমন আছো?', 'কী খবর।', 'হ্যালো আইওন'].map(smallTalk), ['thanks', 'mood', 'news', 'hello'])
 })
 
@@ -100,7 +116,7 @@ test('optional, off by default, and the agent gets the note while the chat shows
   assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'Hello there', language: 'en' })
   assert.match(askedWith(), /large-v3-turbo.*-l en/)
   says('বিল্ড ঠিক করো', 'hi (p = 0.7)')
-  assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'বিল্ড ঠিক করো', language: 'bn' })
+  assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'build ঠিক করো', language: 'bn' })
   assert.match(askedWith(), /bengaliai.*-l bn/)
   assert.deepEqual(await call('dictation/write', 'POST', writeWav(new Float32Array(RATE), RATE)), { status: 200, text: '', language: null })
   assert.equal((await call('dictation/write', 'POST', Buffer.from('no sound'))).status, 400)

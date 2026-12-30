@@ -4,6 +4,7 @@ import { getSettings, setDictation } from '../../../core/settings.js'
 import { broadcast } from '../../../core/ws.js'
 import { makeSwitch } from '../../system/server/turnon.js'
 import { hear } from '../../voice/server/speech.js'
+import { withEnglish } from '../shared/english.js'
 import { engine } from './parts.js'
 
 const MAX_SOUND = 64 * 1024 * 1024
@@ -21,7 +22,7 @@ async function write({ req }) {
   const sound = await readBytes(req, MAX_SOUND)
   if (sound.toString('latin1', 0, 4) !== 'RIFF') throw httpError(400, 'This is no WAV recording')
   const { text, language } = await hear(sound, { language: dictationLanguage })
-  return { text, language }
+  return { text: language === 'bn' ? withEnglish(text) : text, language }
 }
 
 async function state() {

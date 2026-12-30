@@ -5,7 +5,7 @@ import { MAX_SECONDS, startTalk } from '../../dictation/ui/session.js'
 import { drawWave, waveHtml } from '../../dictation/ui/wave.js'
 import { react } from './companion.js'
 
-const SEND_MS = 2400
+const SEND_MS = 1500
 
 export const voiceHtml = () => '<div class="ch-voice" role="status" hidden></div>'
 
