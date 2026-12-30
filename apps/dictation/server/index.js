@@ -1,23 +1,35 @@
 import { httpError } from '../../../core/files.js'
 import { readBytes } from '../../../core/http.js'
-import { getSettings, setDictation, setWake } from '../../../core/settings.js'
+import { getSettings, setDictation, setMuted, setWake } from '../../../core/settings.js'
 import { broadcast } from '../../../core/ws.js'
 import { makeSwitch } from '../../system/server/turnon.js'
 import { hear } from '../../voice/server/speech.js'
 import { withEnglish } from '../shared/english.js'
 import { forgetOwner, ownerSaved, prepare, teach } from './owner.js'
 import { engine } from './parts.js'
-import { startWake, stopWake, takeOrder, wakeState } from './wake.js'
+import { restWake, startWake, stopWake, takeOrder, wakeState } from './wake.js'
 
 const MAX_SOUND = 64 * 1024 * 1024
 
 async function followSettings() {
-  const { dictationEnabled, wakeEnabled, wakeMicrophone } = await getSettings()
-  if (dictationEnabled && wakeEnabled) await startWake(wakeMicrophone)
+  const { dictationEnabled, wakeEnabled, wakeMicrophone, microphoneMuted } = await getSettings()
+  if (dictationEnabled && wakeEnabled && !microphoneMuted) await startWake(wakeMicrophone)
   else stopWake()
 }
 
+async function mute(isMuted) {
+  await setMuted(isMuted)
+  broadcast({ type: 'microphone', isMuted })
+}
+
+async function changeMute({ body }) {
+  await mute(Boolean(body?.on))
+  followSettings().catch(console.error)
+  return { isMuted: Boolean(body?.on) }
+}
+
 async function switchTo(on) {
+  if (!on) await mute(false)
   await setDictation(on)
   followSettings().catch(console.error)
   broadcast({ type: 'dictation', on })
@@ -40,13 +52,14 @@ async function wake() {
 }
 
 async function state() {
-  const { dictationLanguage: language } = await getSettings()
-  return { ...await feature.state(), language, wake: await wake() }
+  const { dictationLanguage: language, microphoneMuted: isMuted } = await getSettings()
+  return { ...await feature.state(), language, isMuted, wake: await wake() }
 }
 
 async function changeWake({ body: { on, ownerOnly, microphone } = {} }) {
   if (on && !(await getSettings()).dictationEnabled) throw httpError(409, 'Turn on Speak to AION first')
   if (ownerOnly && !await ownerSaved()) throw httpError(409, 'Teach AION your voice first')
+  if (on) await mute(false)
   await setWake({ wakeEnabled: on, wakeOwnerOnly: ownerOnly, wakeMicrophone: microphone })
   if (on !== undefined || microphone !== undefined) await followSettings()
   return wake()
@@ -68,8 +81,10 @@ export function routes(route) {
   route('GET', '/api/dictation', state)
   route('POST', '/api/dictation', ({ body }) => feature.set(body))
   route('POST', '/api/dictation/write', write, { rawBody: true })
+  route('POST', '/api/dictation/mute', changeMute)
   route('POST', '/api/dictation/wake', changeWake)
   route('POST', '/api/dictation/wake/take', ({ body }) => takeOrder(body.id))
+  route('POST', '/api/dictation/wake/rest', ({ body }) => restWake(Boolean(body?.on)))
   route('POST', '/api/dictation/voice', prepare)
   route('POST', '/api/dictation/voice/:line', teachLine, { rawBody: true })
   route('DELETE', '/api/dictation/voice', forgetVoice)

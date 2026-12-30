@@ -30,4 +30,6 @@ html:not([data-dictation]) .mic-btn { display: none; }
 .wake-steps { display: flex; gap: 8px; }
 .wake-steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); }
 .wake-steps i.done { background: var(--series-1); }
+.mic-hold[data-hold="muted"] { color: var(--bad); }
 .mic-hold[data-hold="on"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--series-1), var(--series-3)); }
+.btngroup .mic-hold:has(+ [hidden]) { border-radius: 10px; }

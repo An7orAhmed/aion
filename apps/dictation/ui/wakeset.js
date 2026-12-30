@@ -8,6 +8,7 @@ import { drawWave, waveHtml } from './wave.js'
 
 const LINES = ['Hey AION', 'Hey AION', 'Hey AION, open the settings page', 'Hey AION, ক্যালকুলেটর খোলো', 'Hey AION, আজকে আবহাওয়া কেমন']
 const LINE_MS = 3500
+const REST_AGAIN_MS = 5000
 let repaint = () => {}
 
 const row = (glyph, label, control) => `<div class="set-row"><span class="set-ic">${icon(glyph)}</span><span class="set-label">${label}</span>${control}</div>`
@@ -36,6 +37,17 @@ on('wakeForget', async () => {
   await run(api('/api/dictation/voice', { method: 'DELETE' }), 'Forgotten').catch(() => {})
   repaint()
 })
+
+const rest = isOn => api('/api/dictation/wake/rest', { method: 'POST', body: { on: isOn } }).catch(() => {})
+async function restWhileOpen(body) {
+  const timer = setInterval(() => body.isConnected ? rest(true) : clearInterval(timer), REST_AGAIN_MS)
+  setLayerCloseHandler(() => {
+    clearInterval(timer)
+    rest(false)
+    repaint()
+  })
+  await rest(true)
+}
 
 async function send(line, sound) {
   const res = await fetch(`/api/dictation/voice/${line}`, { method: 'POST', headers: { 'x-aion': '1' }, body: sound })
@@ -72,7 +84,7 @@ on('wakeTeach', async () => {
       ${problem ? `<p class="small bad">${esc(problem)}</p>` : ''}`
   }
   body.innerHTML = '<div class="wake-talk"><span class="spin"></span>Getting ready</div>'
-  setLayerCloseHandler(() => repaint())
+  await restWhileOpen(body)
   try {
     await api('/api/dictation/voice', { method: 'POST' })
   } catch (error) {

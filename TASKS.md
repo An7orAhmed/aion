@@ -720,4 +720,6 @@
 - [x] Permission questions no longer close the side chat, `tests/notices.test.js`
 - [x] Hey AION: background listening, only my voice, order goes to the open side chat, chat commands, `tests/wake.test.js`, `npm run ear:check`
 - [x] Microphone button on Home keeps it connected, `tests/wake.test.js`
+- [x] Mute on the Home microphone button, stops Hey AION and talking until unmuted, `tests/wake.test.js`
+- [x] Teach my voice: the lines read there no longer open chats, `tests/wake.test.js`
 - [ ] Hey AION with the real microphone and real people in the room

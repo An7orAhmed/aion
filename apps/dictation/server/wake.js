@@ -13,6 +13,8 @@ const RATE = 16000
 const AGAIN_MS = [1000, 5000, 30000, 60000]
 const STEADY_MS = 60 * 1000
 const TAKE_MS = 5000
+const REST_MS = 15 * 1000
+const REST_TAIL_MS = 3000
 let link = null
 let wanted = null
 let turn = 0
@@ -20,6 +22,7 @@ let failures = 0
 let again = null
 let problem = ''
 let microphone = ''
+let restUntil = 0
 const orders = new Map()
 
 const watchers = new Set()
@@ -62,6 +65,11 @@ export function takeOrder(id) {
   return { ok: orders.delete(id) }
 }
 
+export function restWake(isTeaching) {
+  restUntil = Date.now() + (isTeaching ? REST_MS : REST_TAIL_MS)
+  return { ok: true }
+}
+
 function createTalk() {
   let isAnswer = false
   const askMore = () => {
@@ -70,6 +78,11 @@ function createTalk() {
     say({ op: 'next' })
   }
   return {
+    drop: ({ event, id }) => {
+      isAnswer = false
+      if (event === 'head') say({ op: 'skip', id })
+      else show('over')
+    },
     head: async ({ id, sound, isOver }) => {
       isAnswer = false
       const call = await callIn(readSound(sound)).catch(error => {
@@ -118,7 +131,9 @@ function follow(socket, mine) {
       setWake({ wakeEnabled: false }).then(() => broadcast({ type: 'wake', state: 'off' })).catch(console.error)
       return stopWake()
     }
-    if (talk[event]) line = line.then(() => talk[event](more)).catch(console.error)
+    if (!['head', 'none', 'said'].includes(event)) return
+    const isResting = Date.now() < restUntil
+    line = line.then(() => isResting ? talk.drop({ event, ...more }) : talk[event](more)).catch(console.error)
   }).on('error', () => {})
   socket.on('error', () => {}).on('close', () => {
     if (mine !== turn) return
@@ -156,6 +171,7 @@ export function startWake(name = '') {
 
 export function stopWake() {
   turn++
+  if (link) show('over')
   clearTimeout(again)
   link?.destroy()
   link = null

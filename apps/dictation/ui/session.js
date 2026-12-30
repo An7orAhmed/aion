@@ -1,5 +1,5 @@
 import { openMicrophone } from '../../myvoice/ui/recorder.js'
-import { borrowMicrophone } from './hold.js'
+import { borrowMicrophone, isMicrophoneMuted } from './hold.js'
 import { chosenMicrophone } from './microphone.js'
 
 export const MAX_SECONDS = 300
@@ -8,6 +8,7 @@ const SPEECH = { echoCancellation: true, noiseSuppression: true, autoGainControl
 let current = null
 
 async function openForSpeech(events) {
+  if (isMicrophoneMuted()) throw new Error('The microphone is muted on Home')
   const held = borrowMicrophone(events)
   if (held) return held
   const open = rate => openMicrophone({ ...events, wanted: chosenMicrophone(), sound: SPEECH, rate })
