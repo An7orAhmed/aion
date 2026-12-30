@@ -1,7 +1,7 @@
 {
   "status": {
     "kind": "sense",
-    "does": "says if AION may work in other apps, and which apps and sites the user allowed",
+    "does": "says if AION Bot may work in other apps, and if the user allowed it",
     "words": "desktop permission accessibility"
   },
   "windows": {
@@ -119,7 +119,7 @@
   },
   "forget": {
     "kind": "act",
-    "does": "takes back every app and site the user allowed",
+    "does": "takes back the permission to work in apps and websites",
     "words": "revoke permission stop access"
   }
 }

@@ -9,6 +9,7 @@
     "ui/dictation.css"
   ],
   "uses": [
+    "desktop",
     "myvoice",
     "shell",
     "system",

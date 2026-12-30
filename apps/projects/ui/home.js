@@ -5,6 +5,7 @@ import { typeBadge } from '../../shell/ui/types.js'
 import { createCanvas } from '../../shell/ui/canvas.js'
 import { subscribe, getRunMeta, allRuns, allProcs, setProcs, getSystem, setSystem, allExternal, setExternal, ACTIVE, cleared } from '../../shell/ui/live.js'
 import { TERMINAL_ACT, focusTab, renderPanel, panelOn, webPref } from './projectpanel.js'
+import { holdButton } from '../../dictation/ui/hold.js'
 import { openRunDrawer } from '../../ai-agents/ui/runs.js'
 import { dropFromTray, keepInTray, trayRuns } from '../../ai-agents/ui/runtray.js'
 import { setChatHeadProjects } from '../../ai-agents/ui/chathead.js'
@@ -610,6 +611,7 @@ pages.home = async main => {
         <button class="btn icon" data-act="homeLayouts" title="Saved layouts">${icon('layers')}</button>
         <button class="btn icon" data-act="homeLayout" title="Reset layout">${icon('grid')}</button>
       </div>
+      ${holdButton()}
       ${themeToggleHtml()}
     </div>
     <div class="canvas-loading" id="cload"><div class="loader-orbit"><span></span><span></span><span></span>${icon('laptop')}</div><div class="small muted">Loading projects</div></div>

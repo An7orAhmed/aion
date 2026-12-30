@@ -74,10 +74,16 @@ async function writeParts(dir, samples, rate, parts) {
   }))
 }
 
-async function transcribe(files, model, language) {
-  await runProgram('whisper-cli', ['-m', speechFile(model), '-l', language, '-np', '-nt', '-otxt', ...files.flatMap(file => ['-f', file])])
+async function transcribe(files, model, language, prompt) {
+  await runProgram('whisper-cli', ['-m', speechFile(model), '-l', language, '-np', '-nt', '-otxt', ...(prompt ? ['--prompt', prompt] : []), ...files.flatMap(file => ['-f', file])])
   return Promise.all(files.map(async file => tidy(decodeLines(await fsp.readFile(`${file}.txt`)))))
 }
+
+export const glance = (wav, prompt) => inTemp(async dir => {
+  const file = path.join(dir, 'glance.wav')
+  await fsp.writeFile(file, wav)
+  return (await transcribe([file], 'base', 'en', prompt))[0]
+})
 
 async function findLanguage(file) {
   if (!hasModel('base')) return 'en'

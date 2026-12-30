@@ -14,6 +14,7 @@ const VIEWS = {
   hold: () => `${waveHtml()}<span class="dict-time">0:00</span><span class="ch-tip" data-send="Let go to send" data-drop="Let go to cancel"></span>`,
   long: () => `<button type="button" class="ch-key" data-voice="cancel" title="Cancel" aria-label="Cancel">${icon('x')}</button>${waveHtml()}<span class="dict-time">0:00</span><button type="button" class="ch-key ok" data-voice="finish" title="Done" aria-label="Done">${icon('check')}</button>`,
   writing: () => `<span class="ch-dots" aria-label="Writing"><i></i><i></i><i></i></span><button type="button" class="ch-key" data-voice="cancel" title="Cancel" aria-label="Cancel">${icon('x')}</button>`,
+  waiting: () => `<span class="ch-dots" aria-label="Listening"><i></i><i></i><i></i></span>${icon('mic')}<button type="button" class="ch-key" data-voice="cancel" title="Cancel" aria-label="Cancel">${icon('x')}</button>`,
   sending: text => `<button type="button" class="ch-heard" data-voice="edit" title="Edit">${esc(text)}</button><button type="button" class="ch-key ch-stop" data-voice="cancel" title="Cancel" aria-label="Cancel" style="--wait:${SEND_MS}ms">${icon('x')}</button>`
 }
 
@@ -23,6 +24,8 @@ export function mountVoice(root, { onCommand, onLong }) {
   let wave = null
   let kind = ''
   let pending = null
+  let isCalled = false
+  let isRefused = false
 
   function show(view, text) {
     pill.dataset.view = view
@@ -34,6 +37,7 @@ export function mountVoice(root, { onCommand, onLong }) {
   function hide() {
     clearTimeout(pending?.timer)
     pending = null
+    isCalled = false
     pill.hidden = true
     pill.innerHTML = ''
     root.classList.remove('talking', 'listening', 'away')
@@ -70,8 +74,30 @@ export function mountVoice(root, { onCommand, onLong }) {
     react(text ? 'happy' : 'curious', 2500)
     if (!text) return
     if (!isCommand) return onLong(text)
+    offer(text, onCommand)
+  }
+
+  function offer(text, use) {
     show('sending', text)
-    pending = { text, timer: setTimeout(() => take(onCommand), SEND_MS) }
+    pending = { text, timer: setTimeout(() => take(use), SEND_MS) }
+  }
+
+  const calls = {
+    listening() {
+      isRefused = false
+      isCalled = true
+      react('listening', 30 * 1000)
+      show('waiting')
+    },
+    writing() {
+      if (!isCalled) return
+      react('thinking', 60 * 1000)
+      show('writing')
+    },
+    over() {
+      if (isCalled) hide()
+      react('calm', 1200)
+    }
   }
 
   function take(use) {
@@ -82,7 +108,10 @@ export function mountVoice(root, { onCommand, onLong }) {
 
   function cancel() {
     if (pending) return hide()
-    talk?.cancel()
+    if (isCalled) {
+      isRefused = true
+      hide()
+    } else talk?.cancel()
     react('calm', 1200)
   }
 
@@ -103,6 +132,14 @@ export function mountVoice(root, { onCommand, onLong }) {
 
   return {
     isBusy,
+    called(state) {
+      if (isCalled || !isBusy()) calls[state]?.()
+    },
+    canTake: () => !isRefused && (isCalled || !isBusy()),
+    heard(text, use) {
+      react('happy', 2500)
+      offer(text, use)
+    },
     tap() {
       if (kind === 'long' && talk?.state === 'listening') finish()
     },

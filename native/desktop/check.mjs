@@ -11,6 +11,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>AION check</title><h1>
 <button onclick="out.textContent='Sent'">Send</button><button disabled>Off</button>
 <form onsubmit="out.textContent='Searched '+q.value;return false"><input id="q" aria-label="Search relay-box"></form><p id="out">Nothing yet</p>
 <div style="height:3000px"></div><button onclick="out.textContent='Bottom'">Far away</button>`
+await tools.forget()
 const wanted = process.argv.slice(2)
 const targets = wanted.length ? wanted : ['Safari', 'Google Chrome']
 const server = http.createServer((req, res) => res.setHeader('content-type', 'text/html').end(PAGE))
@@ -47,9 +48,9 @@ for (const app of targets) {
     return items[0].split(' ')[0]
   }
   const said = async text => assert.ok((await use('wait', { window, find: text, seconds: 4 })).ok, `no "${text}" on the page`)
-  await step('opens the page and asks for the site first', async () => {
+  await step('opens the page and asks once', async () => {
     const out = await use('open', { app, url })
-    assert.match(out.reason, /Let AION see and use 127\.0\.0\.1/)
+    assert.match(String(out.reason), app === targets[0] ? /Let AION Bot work/ : /^null$/)
     assert.ok(out.window, JSON.stringify(out))
     window = out.window
   })

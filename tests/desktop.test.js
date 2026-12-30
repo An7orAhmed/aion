@@ -34,44 +34,49 @@ test('what asks every time and what is closed', () => {
   const press = (name, kind = 'button', bundle = '') => isRisky('press', { name, kind, bundle })
   for (const name of ['Send', 'Delete chat', 'Pay now', 'Place order', 'পাঠান', 'মুছে ফেলুন', '']) assert.equal(press(name), true, name)
   for (const name of ['Archive', 'Next', 'Bold', 'Sender', 'পরের পাতা']) assert.equal(press(name), false, name)
-  assert.equal(press('', 'row'), false)
+  for (const [name, kind] of [['', 'row'], ['How to delete all of your old photos', 'link'], ['Save', 'button'], ['Open', 'button']]) assert.equal(press(name, kind), false, name)
+  assert.equal(press('Delete chat', 'link'), true)
   assert.equal(press('Wi-Fi', 'switch', 'com.apple.systempreferences'), true)
+  assert.equal(press('Network', 'row', 'com.apple.systempreferences'), false)
   const enter = name => isRisky('write', { name, kind: 'field' }, { enter: true })
-  assert.deepEqual([enter('Search'), enter('Message'), enter('Address and search bar')], [false, true, true])
+  assert.deepEqual([enter('Search'), enter('Message'), enter('Address and search bar'), enter('')], [false, true, false, true])
   assert.equal(isRisky('write', { name: 'Message' }, { enter: false }), false)
-  const key = keys => isRisky('key', {}, { keys })
-  assert.deepEqual(['cmd+t', 'Shift + Tab', 'enter', 'cmd+q', 'cmd+v'].map(key), [false, false, true, true, true])
+  const key = (keys, focus) => isRisky('key', { focus }, { keys })
+  for (const keys of ['cmd+t', 'Shift + Tab', 'cmd+v', 'cmd+s', 'cmd+q', '7']) assert.equal(key(keys), false, keys)
+  for (const keys of ['enter', 'space', 'delete', 'cmd+enter', 'cmd+shift+q', 'Command + Shift + D', 'cmd+delete']) assert.equal(key(keys), true, keys)
+  const field = name => ({ kind: 'field', name })
+  assert.deepEqual([key('enter', field('Search')), key('enter', field('Message')), key('shift+enter', field('Message')), key('delete', field('Message')), key('cmd+enter', field('Search'))], [false, true, false, false, true])
+  assert.deepEqual([key('enter', { kind: 'button', name: 'Next' }), key('space', { kind: 'button', name: 'Send' })], [false, true])
   assert.equal(isRisky('menu', {}, { path: 'File > Move to Trash' }), true)
-  assert.equal(isRisky('menu', {}, { path: 'View > Zoom In' }), false)
+  assert.equal(isRisky('menu', {}, { path: 'File > Save' }), false)
   assert.match(closedReason({ bundle: 'com.apple.Terminal' }, 9999), /terminal/)
   for (const site of ['localhost:9999', '127.0.0.1:9999', 'aion.local:9999']) assert.match(closedReason({ bundle: 'x', site }, 9999), /AION/)
   assert.equal(closedReason({ bundle: 'x', site: 'localhost:3000' }, 9999), null)
 })
 
-test('a new app asks once, a risky press asks every time', async () => {
+const FIRST = /^Let AION Bot work in your apps and websites\./
+
+test('one yes is for every app and website, a risky press asks every time', async () => {
   await tools.forget()
-  assert.match(await asks.look({ window: 'w1' }), /^Let AION see and use Mail for 8 hours$/)
+  assert.match(await asks.look({ window: 'w1' }), FIRST)
   await assert.rejects(tools.look({ window: 'w1' }), /has to allow/)
   assert.equal((await allow('look', { window: 'w1' })).items.length, 2)
   assert.equal(await asks.look({ window: 'w1' }), null)
   assert.equal(await asks.press({ id: 'e1', how: 'press' }), null)
-  assert.equal(await asks.press({ id: 'e2', how: 'press' }), 'AION wants to press button "Send" in Mail')
+  assert.equal(await asks.press({ id: 'e2', how: 'press' }), 'AION Bot wants to press button "Send" in Mail')
   await assert.rejects(tools.press({ id: 'e2', how: 'press' }), /has to allow/)
   assert.equal((await allow('press', { id: 'e2', how: 'press' })).done, 'press')
   assert.match(await asks.press({ id: 'e2', how: 'press' }), /Send/)
   assert.equal(await asks.press({ id: 'e1, e1', how: 'press' }), null)
-  assert.equal(await asks.press({ id: 'e1,e2', how: 'press' }), 'AION wants to press button "Archive", button "Send" in Mail')
+  assert.equal(await asks.press({ id: 'e1,e2', how: 'press' }), 'AION Bot wants to press button "Archive", button "Send" in Mail')
   await assert.rejects(asks.press({ id: 'e1,e3', how: 'press' }), /one window/)
   await assert.rejects(asks.press({ id: ',', how: 'press' }), /1 to 30/)
-  assert.deepEqual((await tools.status()).allowed.map(({ name }) => name), ['Mail'])
+  assert.equal(await asks.look({ window: 'w2' }), null)
+  assert.equal(await asks.open({ app: '', url: 'https://bank.example' }), null)
+  assert.equal((await tools.status()).allowed, true)
 })
 
-test('each website is its own permission', async () => {
-  await tools.forget()
-  await allow('look', { window: 'w2' })
-  setWorld({ windows: { ...START.windows, w2: { ...START.windows.w2, site: 'bank.example' } } })
-  assert.match(await asks.look({ window: 'w2' }), /bank\.example in Safari/)
-  setWorld()
+test('opens only real apps and web addresses', async () => {
   await assert.rejects(asks.open({ url: 'file:///etc/passwd' }), /http/)
   await assert.rejects(asks.open({ url: 'nonsense' }), /http/)
   await assert.rejects(asks.open({}), /Give/)
@@ -81,11 +86,11 @@ test('each website is its own permission', async () => {
 
 test('a yes counts only for what the user saw', async () => {
   await tools.forget()
-  const reason = await asks.look({ window: 'w2' })
-  setWorld({ windows: { ...START.windows, w2: { ...START.windows.w2, site: 'bank.example' } } })
-  await assert.rejects(tools.look({ window: 'w2' }, { allowed: reason }), /changed while the user was asked/)
+  const reason = await asks.press({ id: 'e2', how: 'press' })
+  setWorld({ items: { ...START.items, e2: { window: 'w1', kind: 'button', name: 'Delete' } } })
+  await assert.rejects(tools.press({ id: 'e2', how: 'press' }, { allowed: reason }), /changed while the user was asked/)
   setWorld()
-  assert.deepEqual((await tools.status()).allowed, [])
+  assert.equal((await tools.status()).allowed, false)
 })
 
 test('AION, terminals and unknown elements are refused', async () => {
@@ -108,10 +113,12 @@ test('waits until something is there or gone', async () => {
   await assert.rejects(tools.wait({ window: 'w1', find: 'x', gone: false, seconds: 500 }), /up to 60/)
 })
 
-test('damaged permissions count as none', async () => {
+test('damaged and old permissions count as none', async () => {
   await tools.forget()
   fs.writeFileSync(inHome('.aion/desktop.json'), '{broken')
-  assert.match(await asks.look({ window: 'w1' }), /Let AION/)
+  assert.match(await asks.look({ window: 'w1' }), FIRST)
+  fs.writeFileSync(inHome('.aion/desktop.json'), '{"com.apple.mail":{"name":"Mail","until":9999999999999}}')
+  assert.match(await asks.look({ window: 'w1' }), FIRST)
 })
 
 test('an agent waits for the user, and gets the result after the yes', { timeout: 60000 }, async t => {
@@ -122,7 +129,8 @@ test('an agent waits for the user, and gets the result after the yes', { timeout
   const { approval } = await call('look', { window: 'w1' })
   assert.ok(approval)
   const [{ id, does }] = await (await fetch(`${aion.url}/api/approvals`)).json()
-  assert.deepEqual([id, does], [approval, 'Let AION see and use Mail for 8 hours'])
+  assert.equal(id, approval)
+  assert.match(does, FIRST)
   await post(`/api/approvals/${id}`, { allow: true })
   const done = await until(async () => {
     const item = await (await fetch(`${aion.url}/api/approvals/${id}?wait=1`)).json()

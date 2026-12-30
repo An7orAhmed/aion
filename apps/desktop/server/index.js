@@ -1,6 +1,6 @@
 import { httpError } from '../../../core/files.js'
 import { closedReason, isRisky } from '../shared/risk.js'
-import { forgetAll, grant, isGranted, labelOf, listGrants } from './grants.js'
+import { forget as forgetGrant, grant, isGranted } from './grants.js'
 import { createHelper } from './helper.js'
 
 const PORT = Number(process.env.AION_HOST_PORT) || 9999
@@ -8,15 +8,17 @@ const MAX_WAIT = 60
 const MAX_PRESSES = 30
 const POLL_MS = 500
 const REST_MS = 60 * 1000
+const FIRST_ASK = 'Let AION Bot work in your apps and websites. It asks again only before it sends, deletes, pays, installs or the like'
 let stoppedAt = 0
 
 const helper = createHelper({
   onStop: () => {
     stoppedAt = Date.now()
-    forgetAll()
+    forgetGrant()
   }
 })
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+const labelOf = ({ app, site }) => site ? `${site} in ${app}` : app
 const quote = text => `"${text.length > 200 ? `${text.slice(0, 200)}…` : text}"`
 
 async function ready() {
@@ -24,7 +26,7 @@ async function ready() {
   const { canControl } = await helper('status')
   if (canControl) return
   await helper('status', { ask: true })
-  throw httpError(403, 'macOS does not allow it yet. Ask the user to turn on "AION Desktop" in System Settings, Privacy & Security, under "System & App Protection Override" (older macOS: "Accessibility"), then try again')
+  throw httpError(403, 'macOS does not allow it yet. Ask the user to turn on "AION Bot" in System Settings, Privacy & Security, under "System & App Protection Override" (older macOS: "Accessibility"), then try again')
 }
 
 const siteOf = url => {
@@ -75,18 +77,18 @@ async function judge(op, input) {
   const place = await placeOf(op, input)
   const closed = closedReason(place, PORT)
   if (closed) throw httpError(403, `${place.app} is closed for this tool, it is ${closed}`)
-  const isNew = !isGranted(place)
+  const isNew = !isGranted()
   const does = SAYS[op]?.(place, input)
-  const isAsking = isNew || (place.targets || [place]).some(target => isRisky(op, target, input))
-  const reason = isAsking ? [isNew && `Let AION see and use ${labelOf(place)} for 8 hours`, does && `AION wants to ${does} in ${labelOf(place)}`].filter(Boolean).join('. ') : null
+  const isSensitive = (place.targets || [place]).some(target => isRisky(op, target, input))
+  const reason = [isNew && FIRST_ASK, isSensitive && `AION Bot wants to ${does} in ${labelOf(place)}`].filter(Boolean).join('. ') || null
   return { place, isNew, reason }
 }
 
 async function guarded(op, input, allowed, work) {
   const { place, isNew, reason } = await judge(op, input)
   if (reason && reason !== allowed) throw httpError(409, allowed ? 'The window changed while the user was asked. Look again' : 'The user has to allow this first')
-  if (isNew) await grant(place)
-  return work({ shown: `AION works in ${labelOf(place)}` })
+  if (isNew) await grant()
+  return work({ shown: `AION Bot works in ${labelOf(place)}` })
 }
 
 const direct = op => (input, { allowed } = {}) => guarded(op, input, allowed, options => helper(op, input, options))
@@ -112,11 +114,11 @@ async function windows() {
 
 async function status() {
   const { canControl } = await helper('status')
-  return { ready: canControl, allowed: listGrants() }
+  return { ready: canControl, allowed: isGranted() }
 }
 
 async function forget() {
-  await forgetAll()
+  await forgetGrant()
   return { ok: true }
 }
 

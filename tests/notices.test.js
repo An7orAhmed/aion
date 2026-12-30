@@ -66,8 +66,19 @@ test('the center keeps only what was missed or waits', { skip: NO_BROWSER, timeo
   await t.test('an approval goes with its answer', async () => {
     const approval = { id: 'a1', tool: 'deploy.server', does: 'puts it online', input: {}, by: 'agent', at: Date.now() }
     await send({ type: 'approval', approval: { ...approval, status: 'waiting' } })
-    assert.deepEqual(await kept(), ['Allow deploy.server?'])
+    assert.deepEqual(await kept(), ['Allow Deploy?'])
+    await run('document.querySelector("#layer").innerHTML = "<aside class=\\"drawer docked\\">chat</aside>"')
+    const layers = () => run('return [Boolean(document.querySelector("#asklayer .modal")), document.querySelector("#layer").textContent]')
+    assert.deepEqual(await layers(), [true, 'chat'])
+    await run('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))')
+    assert.deepEqual(await layers(), [false, 'chat'], 'Escape closes only the question')
+    assert.equal((await kept()).length, 1)
+    await send({ type: 'approval', approval: { ...approval, status: 'waiting' } })
+    if (process.env.SHOT) await new Promise(resolve => setTimeout(resolve, 300))
+    if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, 'approval.png'), await browser.shot())
     await send({ type: 'approval', approval: { ...approval, status: 'running' } })
+    assert.deepEqual(await layers(), [false, 'chat'])
+    await run('document.querySelector("#layer").innerHTML = ""')
     assert.deepEqual(await kept(), [])
   })
   await t.test('an approval answered while the page was closed is gone', async () => {

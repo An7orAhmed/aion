@@ -21,6 +21,9 @@ export const DEFAULT_SETTINGS = {
   studioEnabled: false,
   dictationEnabled: false,
   dictationLanguage: 'auto',
+  wakeEnabled: false,
+  wakeOwnerOnly: false,
+  wakeMicrophone: '',
   outputDir: '',
   outputPast: []
 }
@@ -97,3 +100,12 @@ async function save(next) {
 export const setOutput = async (outputDir, outputPast) => save({ ...await getSettings(), outputDir, outputPast })
 export const setStudio = async isOn => save({ ...await getSettings(), studioEnabled: Boolean(isOn) })
 export const setDictation = async isOn => save({ ...await getSettings(), dictationEnabled: Boolean(isOn) })
+export async function setWake({ wakeEnabled, wakeOwnerOnly, wakeMicrophone }) {
+  const current = await getSettings()
+  return save({
+    ...current,
+    wakeEnabled: Boolean(wakeEnabled ?? current.wakeEnabled),
+    wakeOwnerOnly: Boolean(wakeOwnerOnly ?? current.wakeOwnerOnly),
+    wakeMicrophone: String(wakeMicrophone ?? current.wakeMicrophone).slice(0, 200)
+  })
+}

@@ -48,6 +48,8 @@ final class Work {
     if let item = found?.item {
       out["kind"] = item.kind
       out["name"] = item.name
+    } else if let element = Element.app(window.app.processIdentifier).element("AXFocusedUIElement"), let focus = Tree.read(element) {
+      out["focus"] = ["kind": focus.kind, "name": focus.name]
     }
     return out
   }

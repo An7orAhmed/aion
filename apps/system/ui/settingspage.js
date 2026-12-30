@@ -7,6 +7,7 @@ import { tung, askPermission } from '../../shell/ui/notify.js'
 import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
 import { setGlobalAi } from '../../ai-agents/ui/aiprefs.js'
 import { microphoneSlot, showMicrophones } from '../../dictation/ui/microphone.js'
+import { onWakeChange, wakeRows } from '../../dictation/ui/wakeset.js'
 import { loadPhone } from '../../phone/ui/index.js'
 import { allProcs, allRuns, ACTIVE } from '../../shell/ui/live.js'
 
@@ -143,7 +144,7 @@ const featureTurns = {}
 
 const languageRow = language => row('globe', 'Language', `<select data-dictation-language aria-label="Language">${LANGUAGES.map(([id, label]) => `<option value="${id}" ${id === language ? 'selected' : ''}>${label}</option>`).join('')}</select>`)
 
-function featureHtml(id, { on: isOn, working, problem, parts = [], left = [], language }) {
+function featureHtml(id, { on: isOn, working, problem, parts = [], left = [], language, wake }) {
   const { name, icon: mark, label, glyph } = FEATURES[id]
   const chips = parts.map(({ name: part, ok, need, problem: why }) => `<span class="chip ${ok ? 'ok' : need ? 'bad' : 'warn'}" title="${esc(why || 'Ready')}">${icon(ok ? 'check' : 'alert')}${esc(part)}</span>`).join('')
   const sick = parts.some(({ ok }) => !ok)
@@ -152,6 +153,7 @@ function featureHtml(id, { on: isOn, working, problem, parts = [], left = [], la
   return `${head(mark, name, working ? '<span class="chip on"><span class="spin"></span>Checking</span>' : repair)}
     ${row(glyph, label, `<button type="button" class="switch ${isOn || working ? 'on' : ''}" role="switch" aria-checked="${Boolean(isOn)}" aria-label="${name}" data-act="featureToggle" data-feature="${id}" data-on="${Boolean(isOn)}" ${working ? 'disabled' : ''}></button>`)}
     ${isOn && language ? languageRow(language) + row('mic', 'Microphone', microphoneSlot()) : ''}
+    ${isOn && wake ? wakeRows(wake) : ''}
     ${working ? `<div class="set-row small muted" role="status">${esc(working)}</div>` : ''}
     ${!working && notes.length ? notes.map(note => `<div class="set-row small">${icon('alert')}<span class="set-label">${esc(note)}</span></div>`).join('') + `<div class="set-row"><span class="set-label"></span><button class="btn sm" data-act="featureAsk" data-feature="${id}">${icon('sparkles')}Let AION fix it</button></div>` : ''}
     ${!working && (isOn || problem) && chips ? `<div class="chips set-uses">${chips}</div>` : ''}`
@@ -179,6 +181,8 @@ async function loadFeature(id) {
     await new Promise(resolve => setTimeout(resolve, FEATURE_LOOK_MS))
   }
 }
+
+onWakeChange(() => loadFeature('dictation'))
 
 const switchFeature = (id, isOn) => run(api(`/api/${id}`, { method: 'POST', body: { on: isOn } }), `${FEATURES[id].name}: ${isOn ? 'checking' : 'off'}`).then(() => loadFeature(id), () => {})
 on('featureToggle', async ({ dataset: { feature, on: isOn } }) => {

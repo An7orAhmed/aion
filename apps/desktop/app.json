@@ -1,7 +1,7 @@
 {
-  "name": "Desktop",
+  "name": "AION Bot",
   "does": "works in every other app and in websites in any browser on this Mac: reads what is on the screen as short data, presses, writes, scrolls and uses menus, without screenshots or the mouse",
-  "words": "computer use mac browser safari chrome website",
+  "words": "desktop bot remote control computer use mac browser safari chrome website",
   "order": 13,
   "host": "process",
   "server": "server/index.js"

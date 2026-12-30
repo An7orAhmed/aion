@@ -23,3 +23,11 @@ html:not([data-dictation]) .mic-btn { display: none; }
 .dict-mics { min-width: 0; max-width: min(280px, 100%); }
 .dict-mics .btn { max-width: 100%; }
 .set-main .dict-mics select { width: 100%; text-overflow: ellipsis; }
+.wake-teach { display: grid; justify-items: center; gap: 16px; padding: 8px 0; text-align: center; }
+.wake-teach p { margin: 0; }
+.wake-line { font-size: 20px; font-weight: 600; }
+.wake-talk { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 40px; color: var(--series-1); }
+.wake-steps { display: flex; gap: 8px; }
+.wake-steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); }
+.wake-steps i.done { background: var(--series-1); }
+.mic-hold[data-hold="on"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--series-1), var(--series-3)); }

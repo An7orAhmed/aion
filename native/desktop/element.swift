@@ -1,6 +1,7 @@
 import ApplicationServices
 
 struct Element: Hashable {
+  private static let busyTries = 8
   let raw: AXUIElement
 
   static func == (one: Element, other: Element) -> Bool { CFEqual(one.raw, other.raw) }
@@ -38,9 +39,14 @@ struct Element: Hashable {
     return out as? [String] ?? []
   }
   var isAlive: Bool {
-    var out: CFTypeRef?
-    let error = AXUIElementCopyAttributeValue(raw, "AXRole" as CFString, &out)
-    return error != .invalidUIElement && error != .cannotComplete
+    for _ in 0..<Element.busyTries {
+      var out: CFTypeRef?
+      let error = AXUIElementCopyAttributeValue(raw, "AXRole" as CFString, &out)
+      if error != .cannotComplete { return error != .invalidUIElement }
+      if kill(pid, 0) != 0 { return false }
+      Thread.sleep(forTimeInterval: 0.25)
+    }
+    return false
   }
 
   func canSet(_ name: String) -> Bool {

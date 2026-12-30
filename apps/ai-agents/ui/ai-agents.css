@@ -361,6 +361,7 @@ body.has-dock:not(.dock-floating) .chathead { right: calc(min(var(--dock-w, 640p
 .ch-voice[hidden] { display: none; }
 .chathead.at-left .ch-voice { right: auto; left: 68px; transform-origin: 0 50%; }
 .ch-voice[data-view="long"], .ch-voice[data-view="writing"], .ch-voice[data-view="sending"] { padding: 0 8px; }
+.ch-voice[data-view="waiting"] { padding-right: 8px; }
 .ch-voice[data-view="writing"] { padding-left: 18px; }
 .ch-voice .dict-wave { color: var(--series-1); height: 26px; transition: color .2s ease; }
 .ch-voice .dict-time { min-width: 28px; color: var(--text-2); }

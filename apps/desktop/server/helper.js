@@ -7,16 +7,38 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { DATA_DIR, httpError } from '../../../core/files.js'
 
-const APP = path.join(os.homedir(), 'Applications', 'AION Desktop.app')
+const APP = path.join(os.homedir(), 'Applications', 'AION Bot.app')
 const START_MS = 8000
 const CALL_MS = 40000
 
-function launch(socket) {
+function launch(mode, socket, more) {
   const own = process.env.AION_DESKTOP_HELPER
-  if (own) return spawn(process.execPath, [own, 'serve', socket], { stdio: 'ignore' }).unref()
+  if (own) return spawn(process.execPath, [own, mode, socket, ...more], { stdio: 'ignore' }).unref()
   if (process.platform !== 'darwin') throw httpError(501, 'Desktop works only on a Mac for now')
   if (!fs.existsSync(APP)) throw httpError(503, 'The helper is not installed. Run native/desktop/build.sh in the AION folder')
-  execFile('/usr/bin/open', ['-n', '-g', '-a', APP, '--args', 'serve', socket], () => {})
+  execFile('/usr/bin/open', ['-n', '-g', '-a', APP, '--args', mode, socket, ...more], () => {})
+}
+
+export async function openHelper(mode, ...more) {
+  const folder = path.join(DATA_DIR, 'desktop')
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
+  const file = path.join(folder, `${crypto.randomBytes(4).toString('hex')}.sock`)
+  const server = net.createServer({ allowHalfOpen: false })
+  server.maxConnections = 1
+  await new Promise((resolve, reject) => server.once('error', reject).listen(file, resolve))
+  fs.chmodSync(file, 0o600)
+  let timer
+  try {
+    return await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(httpError(503, 'The helper did not start in time')), START_MS)
+      server.once('connection', resolve)
+      launch(mode, file, more)
+    })
+  } finally {
+    clearTimeout(timer)
+    server.close()
+    fs.rmSync(file, { force: true })
+  }
 }
 
 export function createHelper({ onStop }) {
@@ -53,31 +75,8 @@ export function createHelper({ onStop }) {
     socket.on('error', () => {}).on('close', () => drop(reason))
   }
 
-  async function start() {
-    const folder = path.join(DATA_DIR, 'desktop')
-    fs.mkdirSync(folder, { recursive: true, mode: 0o700 })
-    const file = path.join(folder, `${crypto.randomBytes(4).toString('hex')}.sock`)
-    const server = net.createServer({ allowHalfOpen: false })
-    server.maxConnections = 1
-    await new Promise((resolve, reject) => server.once('error', reject).listen(file, resolve))
-    fs.chmodSync(file, 0o600)
-    let timer
-    try {
-      const socket = await new Promise((resolve, reject) => {
-        timer = setTimeout(() => reject(httpError(503, 'The helper did not start in time')), START_MS)
-        server.once('connection', resolve)
-        launch(file)
-      })
-      take(socket)
-    } finally {
-      clearTimeout(timer)
-      server.close()
-      fs.rmSync(file, { force: true })
-    }
-  }
-
   return async function call(op, input = {}, { shown, ms = CALL_MS } = {}) {
-    if (!link) await (starting ||= start().finally(() => (starting = null)))
+    if (!link) await (starting ||= openHelper('serve').then(take).finally(() => (starting = null)))
     const id = ++last
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {

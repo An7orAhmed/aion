@@ -4,3 +4,6 @@
 .gw-pair:first-child { border-top: 0; }
 .gw-pair > span { color: var(--muted); }
 .gw-pair > * { overflow-wrap: anywhere; }
+.gw-shade { position: fixed; inset: 0; z-index: 990; background: rgba(0, 0, 0, .3); }
+#asklayer .modal { z-index: 991; display: grid; gap: 10px; }
+#asklayer .modal h2, #asklayer .actions { margin: 0; }

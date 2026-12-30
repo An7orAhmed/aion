@@ -1,36 +1,67 @@
-import { $, api, closeLayer, esc, modal, run, toast } from '../../shell/ui/core.js'
+import { $, api, esc, run, toast } from '../../shell/ui/core.js'
 import { addNotice, dropNotices } from '../../shell/ui/notices.js'
 import { subscribe } from '../../shell/ui/live.js'
-import { on, openers } from '../../shell/ui/shared.js'
+import { on, openers, state } from '../../shell/ui/shared.js'
 
 const inputRows = input => Object.entries(input).map(([key, value]) => `<div class="gw-pair"><span>${esc(key)}</span><code>${esc(value)}</code></div>`).join('')
 const waiting = () => api('/api/approvals')
+const titleOf = tool => `Allow ${state.apps?.find(({ id }) => id === tool.split('.')[0])?.name || tool}?`
+const button = (id, label, answer, look = '') => `<button class="btn ${look}" data-act="${answer === undefined ? 'approveLater' : 'approve'}" data-id="${esc(id)}" data-allow="${answer || ''}">${label}</button>`
+let asked = []
 
-function askApproval({ id, tool, does, input, by }) {
-  const box = modal(`Allow ${tool}?`, `<p class="muted gw-does">${esc(by)} · ${esc(does)}</p><div class="gw-pairs">${inputRows(input)}</div>`, `<button class="btn danger" data-act="approve" data-id="${esc(id)}" data-allow="">No</button><button class="btn primary" data-act="approve" data-id="${esc(id)}" data-allow="1">Allow</button>`)
-  $('.actions [data-act="close"]', box).textContent = 'Later'
+function paint() {
+  const [item] = asked
+  $('#asklayer').innerHTML = item ? `<div class="gw-shade"></div>
+    <div class="modal" role="dialog" aria-label="${esc(titleOf(item.tool))}">
+      <h2>${esc(titleOf(item.tool))}</h2>
+      <p class="gw-does">${esc(item.does)}</p>
+      <p class="small muted gw-does">${esc(item.by)} · ${esc(item.tool)}</p>
+      <div class="gw-pairs">${inputRows(item.input)}</div>
+      <div class="actions">${button(item.id, 'Later')}${button(item.id, 'No', '', 'danger')}${button(item.id, 'Allow', '1', 'primary')}</div>
+    </div>` : ''
 }
 
-const keep = ({ id, tool, does, at }) => addNotice({ key: `approval:${id}`, title: `Allow ${tool}?`, body: does, kind: 'ask', icon: 'lock', target: { type: 'approval', id }, at })
-const drop = isGone => dropNotices(({ target }) => target?.type === 'approval' && isGone(target.id))
+function putAway(isGone) {
+  asked = asked.filter(({ id }) => !isGone(id))
+  paint()
+}
+
+function ask(approval, { isFirst = false } = {}) {
+  const others = asked.filter(({ id }) => id !== approval.id)
+  asked = isFirst ? [approval, ...others] : [...others, approval]
+  paint()
+}
+
+const keep = ({ id, tool, does, at }) => addNotice({ key: `approval:${id}`, title: titleOf(tool), body: does, kind: 'ask', icon: 'lock', target: { type: 'approval', id }, at })
+
+function drop(isGone) {
+  dropNotices(({ target }) => target?.type === 'approval' && isGone(target.id))
+  putAway(isGone)
+}
 
 function announce(approval) {
   keep(approval)
-  if ($('#layer').innerHTML) toast(`${approval.tool} needs you`, 'ok', { label: 'Open', fn: () => askApproval(approval) })
-  else askApproval(approval)
+  ask(approval)
 }
 
 async function openApproval(id) {
   const item = (await waiting()).find(approval => approval.id === id)
-  if (item) askApproval(item)
+  if (item) ask(item, { isFirst: true })
   else toast('Already answered', 'bad')
 }
 
-on('approve', async el => {
-  await run(api(`/api/approvals/${el.dataset.id}`, { method: 'POST', body: { allow: Boolean(el.dataset.allow) } }))
-  closeLayer()
+on('approve', async ({ dataset: { id, allow } }) => {
+  await run(api(`/api/approvals/${id}`, { method: 'POST', body: { allow: Boolean(allow) } }))
+  putAway(gone => gone === id)
 })
+on('approveLater', ({ dataset }) => putAway(id => id === dataset.id))
 openers.approval = { dock: ({ id }) => openApproval(id) }
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !asked.length) return
+  event.stopImmediatePropagation()
+  event.preventDefault()
+  putAway(id => id === asked[0].id)
+}, true)
 
 async function refresh() {
   const list = await waiting()

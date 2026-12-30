@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc, api, toast } from '../../shell/ui/core.js'
+import { $, esc, api, run, toast } from '../../shell/ui/core.js'
 import { currentPage, dot, navPage, on, state } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
 import { openNewRun, openRunDrawer } from './runs.js'
@@ -7,16 +7,20 @@ import { projectPrefs } from './aiprefs.js'
 import { pickProject } from './route.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
 import { answerSmallTalk, companionClick, companionHtml, moodButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
-import { canDictate, insertText, wasDictated } from '../../dictation/ui/index.js'
+import { canDictate, insertText, rememberDictated, wasDictated } from '../../dictation/ui/index.js'
+import { splitNewChat } from '../../dictation/shared/wake.js'
 import { bindHead } from './headgrip.js'
 import { mountVoice, voiceHtml } from './headvoice.js'
 import { faceHtml } from '../shared/face.js'
 import { PC, chatsOf, findPlace, ideasOf } from '../shared/place.js'
-import { pageCommand } from '../shared/command.js'
+import { chatCommand, pageCommand } from '../shared/command.js'
 
 const AUTO = ''
 const FOLLOW_MS = 400
+const BEHIND_WAIT_MS = 200
+const HIDDEN_WAIT_MS = 600
 let root = null
+let voice = null
 let projects = []
 let loadingProjects = null
 let target = AUTO
@@ -251,7 +255,40 @@ function addWords(text) {
   insertText(field, text)
 }
 
+function openChat() {
+  const shown = [$('#win-stage .run-drawer.dw-active'), $('#layer .run-drawer'), ...document.querySelectorAll('#win-stage .run-drawer:not(.dw-minimized)')]
+  return shown.map(el => el?.dataset.run).find(id => id && getRunMeta(id))
+}
+
+const reply = (id, text, okText) => run(api(`/api/runs/${id}/reply`, { method: 'POST', body: { text, spoken: wasDictated(text) } }), okText).catch(() => react('worried', 4000))
+
+function runChatCommand(text) {
+  const command = chatCommand(text)
+  if (!command) return false
+  const id = openChat()
+  if (id) reply(id, `/${command.name}`, command.done)
+  else toast('Open a chat first', 'bad')
+  return true
+}
+
+function runCall(said) {
+  const { isNew, text } = splitNewChat(said)
+  const id = !isNew && !pageCommand(text, openPages()) && !chatCommand(text) && openChat()
+  if (id) reply(id, text)
+  else runCommand(text)
+}
+
+async function takeCall({ id, text }) {
+  if (!voice.canTake()) return
+  await new Promise(resolve => setTimeout(resolve, document.hasFocus() ? 0 : document.hidden ? HIDDEN_WAIT_MS : BEHIND_WAIT_MS))
+  const { ok } = await api('/api/dictation/wake/take', { method: 'POST', body: { id } })
+  if (!ok) return voice.called('over')
+  rememberDictated(text)
+  voice.heard(text, runCall)
+}
+
 function runCommand(text) {
+  if (runChatCommand(text)) return
   const isFree = !$('textarea', root).value.trim() && !attached.length && !busy
   addWords(text)
   if (isFree) send()
@@ -301,7 +338,7 @@ export function mountChatHead(host = document.body) {
     const runBtn = e.target.closest('[data-chrun]')
     if (runBtn) openRunDrawer(runBtn.dataset.chrun)
   })
-  const voice = mountVoice(root, { onCommand: runCommand, onLong: addWords })
+  voice = mountVoice(root, { onCommand: runCommand, onLong: addWords })
   bindHead(root, {
     canTalk: canDictate,
     onTap: () => voice.isBusy() ? voice.tap() : toggle(),
@@ -328,6 +365,12 @@ export function openChatHead(project) {
 
 on('chatHeadOpen', el => openChatHead(el.dataset.project))
 
+subscribe('wake', message => {
+  if (!root?.isConnected || !voice) return
+  if (message.problem) toast(message.problem, 'bad')
+  if (message.state === 'heard') takeCall(message).catch(error => toast(error.message, 'bad'))
+  else voice.called(message.state)
+})
 subscribe('run.update', paintRecent)
 subscribe('run.delete', paintRecent)
 subscribe('changed', ({ topic }) => {

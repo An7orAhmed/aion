@@ -716,3 +716,8 @@
 - [x] English words inside Bangla speech stay in English letters, `tests/dictation.test.js`
 - [ ] Desktop in Firefox, Edge and Brave, they are not on this Mac
 - [ ] Desktop on Windows and Linux
+- [x] AION Bot: one permission for all apps and sites, asks again only for sensitive acts, `tests/desktop.test.js`
+- [x] Permission questions no longer close the side chat, `tests/notices.test.js`
+- [x] Hey AION: background listening, only my voice, order goes to the open side chat, chat commands, `tests/wake.test.js`, `npm run ear:check`
+- [x] Microphone button on Home keeps it connected, `tests/wake.test.js`
+- [ ] Hey AION with the real microphone and real people in the room

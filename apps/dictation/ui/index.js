@@ -6,7 +6,7 @@ import { rememberDictated, wasDictated } from '../shared/dictated.js'
 import { startTalk } from './session.js'
 import { drawWave, waveHtml } from './wave.js'
 
-export { wasDictated }
+export { rememberDictated, wasDictated }
 const BUTTON_BARS = 9
 let active = null
 

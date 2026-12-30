@@ -5,6 +5,7 @@
     "app:check": "node native/check.mjs",
     "desktop": "./native/desktop/build.sh",
     "desktop:check": "node native/desktop/check.mjs",
+    "ear:check": "node native/desktop/ear-check.mjs",
     "native": "cargo build --release --manifest-path native/Cargo.toml -p aion-render",
     "start": "node server.js",
     "test": "node --test --test-concurrency=4 tests/",
