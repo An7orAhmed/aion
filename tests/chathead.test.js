@@ -208,6 +208,7 @@ test('AION bubble in the page', { skip: NO_BROWSER, timeout: 60000 }, async t =>
     await page.run('[...document.querySelectorAll("[data-chpick]")].find(el => el.dataset.chpick.endsWith("/Chats")).click()')
     await until(async () => (await (await fetch(`${aion.url}/api/runs`)).json())[0].source?.page === 'settings', 'the chat of the page')
     await until(async () => !await isOpen(), 'the closed bubble')
+    await until(() => page.run('return Boolean(document.querySelector("#layer [data-act=close]"))'), 'the chat window')
     await page.run('document.querySelector("#layer [data-act=close]").click(); document.querySelector(".ch-fab").click()')
     assert.match(await text('.ch-place'), /Settings/)
     await page.resize(390, 800)
