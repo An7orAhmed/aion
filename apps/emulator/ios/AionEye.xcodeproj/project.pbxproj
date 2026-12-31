@@ -1,0 +1,20 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {};
+  objectVersion = 77;
+  objects = {
+    A10000000000000000000001 = { isa = PBXProject; buildConfigurationList = A10000000000000000000006; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en); mainGroup = A10000000000000000000002; productRefGroup = A10000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (A10000000000000000000005); };
+    A10000000000000000000002 = { isa = PBXGroup; children = (A10000000000000000000004, A10000000000000000000003); sourceTree = "<group>"; };
+    A10000000000000000000003 = { isa = PBXGroup; children = (A1000000000000000000000A); name = Products; sourceTree = "<group>"; };
+    A10000000000000000000004 = { isa = PBXFileSystemSynchronizedRootGroup; path = Eye; sourceTree = "<group>"; };
+    A10000000000000000000005 = { isa = PBXNativeTarget; buildConfigurationList = A10000000000000000000007; buildPhases = (A1000000000000000000000B); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A10000000000000000000004); name = Eye; productName = Eye; productReference = A1000000000000000000000A; productType = "com.apple.product-type.bundle.ui-testing"; };
+    A10000000000000000000006 = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000008); defaultConfigurationName = Release; };
+    A10000000000000000000007 = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000009); defaultConfigurationName = Release; };
+    A10000000000000000000008 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 5.0; }; name = Release; };
+    A10000000000000000000009 = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = local.aion.eye; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = "1,2"; USES_XCTRUNNER = YES; ENABLE_TESTABILITY = YES; SWIFT_OPTIMIZATION_LEVEL = "-O"; }; name = Release; };
+    A1000000000000000000000A = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Eye.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+    A1000000000000000000000B = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  };
+  rootObject = A10000000000000000000001;
+}

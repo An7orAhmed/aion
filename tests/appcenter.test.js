@@ -8,7 +8,7 @@ test('app center in the page', { skip: NO_BROWSER, timeout: 60000 }, async t => 
   const [aion, page] = await Promise.all([startAion(), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop()]))
   await page.go(`${aion.url}/#/home`)
-  await until(() => page.run('return document.querySelectorAll("#appcenter button").length === 4'), 'every app')
+  await until(() => page.run('return document.querySelectorAll("#appcenter button").length === 7'), 'every app')
   await until(() => page.run('return Boolean(document.querySelector("#main .home"))'), 'the home page')
   const press = async selector => {
     await page.run(`
@@ -43,8 +43,8 @@ test('app center in the page', { skip: NO_BROWSER, timeout: 60000 }, async t => 
     const { names, isAbove, isInside } = await page.run(`
       const box = document.querySelector('#appcenter').getBoundingClientRect()
       const bar = document.querySelector('#taskbar').getBoundingClientRect()
-      return { names: [...document.querySelectorAll('#appcenter button')].map(el => el.textContent.trim()).sort(), isAbove: box.bottom <= bar.top, isInside: box.left >= 0 && box.top >= 0 }`)
-    assert.deepEqual(names, ['Notepad', 'Presenter', 'Sketch', 'Terminal'])
+      return { names: [...document.querySelectorAll('#appcenter button')].map(el => el.textContent.trim()), isAbove: box.bottom <= bar.top, isInside: box.left >= 0 && box.top >= 0 }`)
+    assert.deepEqual(names, ['Android', 'iPhone', 'Notepad', 'Presenter', 'Sketch', 'Terminal', 'Web test'])
     assert.ok(isAbove && isInside)
     await press('[data-act=appCenter]')
     await isClosed()

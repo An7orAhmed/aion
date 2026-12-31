@@ -40,7 +40,7 @@ async function fromShell() {
   return stdout.split('\n').map(line => line.trim()).filter(line => path.isAbsolute(line)).at(-1) || null
 }
 
-const sdkRoots = () => [
+export const sdkRoots = () => [
   process.env.ANDROID_HOME,
   process.env.ANDROID_SDK_ROOT,
   IS_MAC && path.join(HOME, 'Library', 'Android', 'sdk'),

@@ -14,6 +14,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const COMPRESSIBLE = /^(text\/|application\/(json|wasm)|image\/svg\+xml)/
 const MIN_GZIP = 1024
 const STATIC_CACHE_MAX = 64
+export const isPhone = ({ headers }) => /iPhone|iPad|Android/.test(headers['user-agent'] || '')
 const APP_CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
 const SVG_CSP = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
 
@@ -151,6 +152,7 @@ export function requestHandler(site) {
   return async (req, res) => {
     try {
       if (!ALLOWED_HOSTS.has(req.headers.host || '')) throw httpError(421, 'Bad host')
+      if (isPhone(req)) throw httpError(403, 'AION is closed for test phones')
       const url = new URL(req.url, `http://${req.headers.host}`)
       if (req.method !== 'GET') {
         const origin = req.headers.origin

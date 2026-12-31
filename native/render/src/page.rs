@@ -8,9 +8,9 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, ProtocolObject};
 use objc2::{define_class, msg_send, sel, AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly};
-use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventModifierFlags, NSEventType, NSImage, NSPrintInfo, NSPrintJobSavingURL, NSPrintOperation, NSPrintSaveJob};
+use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSBitmapImageFileType, NSBitmapImageRep, NSEvent, NSEventModifierFlags, NSEventType, NSImage, NSPrintInfo, NSPrintJobSavingURL, NSPrintOperation, NSPrintSaveJob};
 use objc2_foundation::{NSDictionary, NSError, NSNumber, NSObject, NSObjectProtocol, NSPoint, NSProcessInfo, NSRange, NSRect, NSSize, NSString, NSURLRequest, NSURL};
-use objc2_web_kit::{WKContentWorld, WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationDelegate, WKSnapshotConfiguration, WKUIDelegate, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore, WKWindowFeatures};
+use objc2_web_kit::{WKContentWorld, WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationDelegate, WKSnapshotConfiguration, WKUIDelegate, WKUserScript, WKUserScriptInjectionTime, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore, WKWindowFeatures};
 use serde_json::{json, Value};
 
 use crate::window::{hidden_window, HiddenWindow};
@@ -185,7 +185,7 @@ fn script_error(error: &NSError) -> String {
     .map_or_else(|| error.localizedDescription().to_string(), |text| text.to_string())
 }
 
-fn shot(id: u64, page: &Page, kind: &str, quality: f64, mtm: MainThreadMarker) {
+fn shot(id: u64, page: &Page, kind: &str, quality: f64, scale: f64, mtm: MainThreadMarker) {
   let is_png = kind == "png";
   let size = page.view.frame().size;
   let done = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
@@ -198,7 +198,7 @@ fn shot(id: u64, page: &Page, kind: &str, quality: f64, mtm: MainThreadMarker) {
   unsafe {
     let options = WKSnapshotConfiguration::new(mtm);
     options.setAfterScreenUpdates(true);
-    options.setSnapshotWidth(Some(&NSNumber::new_f64(size.width / page.window.backingScaleFactor())));
+    options.setSnapshotWidth(Some(&NSNumber::new_f64(size.width * scale / page.window.backingScaleFactor())));
     page.view.takeSnapshotWithConfiguration_completionHandler(Some(&options), &done);
   }
 }
@@ -269,6 +269,33 @@ fn mouse(id: u64, page: &Page, request: &Value) -> Result<(), String> {
   Ok(())
 }
 
+fn key(page: &Page, request: &Value) -> Result<(), String> {
+  let code = request["code"].as_u64().ok_or("Unknown key")? as u16;
+  let text = NSString::from_str(request["text"].as_str().unwrap_or_default());
+  let flags = if request["shift"].as_bool().unwrap_or(false) { NSEventModifierFlags::Shift } else { NSEventModifierFlags::empty() };
+  for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
+    let time = NSProcessInfo::processInfo().systemUptime();
+    let event = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(kind, NSPoint::ZERO, flags, time, page.window.windowNumber(), None, &text, &text, false, code).ok_or("No event")?;
+    if kind == NSEventType::KeyDown {
+      page.view.keyDown(&event);
+    } else {
+      page.view.keyUp(&event);
+    }
+  }
+  Ok(())
+}
+
+fn dress(page: &Page, request: &Value) {
+  if let Some(theme) = request["theme"].as_str() {
+    let name = if theme == "dark" { unsafe { objc2_app_kit::NSAppearanceNameDarkAqua } } else { unsafe { objc2_app_kit::NSAppearanceNameAqua } };
+    page.view.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+  }
+  if let Some(agent) = request["agent"].as_str() {
+    let agent = (!agent.is_empty()).then(|| NSString::from_str(agent));
+    unsafe { page.view.setCustomUserAgent(agent.as_deref()) };
+  }
+}
+
 fn load(id: u64, page: &Page, request: &Value) -> Result<(), String> {
   let started = unsafe {
     if let Some(html) = request["html"].as_str() {
@@ -310,6 +337,10 @@ fn act(id: u64, request: &Value) -> Result<(), String> {
         configuration.setWebsiteDataStore(&WKWebsiteDataStore::nonPersistentDataStore(mtm));
         configuration.preferences().setJavaScriptCanOpenWindowsAutomatically(true);
         configuration.preferences().setShouldPrintBackgrounds(true);
+        if let Some(script) = request["script"].as_str() {
+          let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(WKUserScript::alloc(mtm), &NSString::from_str(script), WKUserScriptInjectionTime::AtDocumentStart, true);
+          configuration.userContentController().addUserScript(&script);
+        }
         open(mtm, &configuration, size)
       };
       reply(id, Ok(json!(number)));
@@ -326,12 +357,20 @@ fn act(id: u64, request: &Value) -> Result<(), String> {
   match request["op"].as_str().unwrap_or_default() {
     "load" => load(id, &page, request)?,
     "run" => run(id, &page.view, request["code"].as_str().unwrap_or_default(), mtm),
-    "shot" => shot(id, &page, request["type"].as_str().unwrap_or("png"), request["quality"].as_f64().unwrap_or(0.93), mtm),
+    "shot" => shot(id, &page, request["type"].as_str().unwrap_or("png"), request["quality"].as_f64().unwrap_or(0.93), request["scale"].as_f64().unwrap_or(1.0), mtm),
     "pdf" => pdf(id, &page, request),
     "mouse" => mouse(id, &page, request)?,
     "type" => {
       let text = NSString::from_str(request["text"].as_str().unwrap_or_default());
       let _: () = unsafe { msg_send![&page.view, insertText: &*text, replacementRange: NSRange::new(NOT_FOUND, 0)] };
+      reply(id, Ok(Value::Null));
+    }
+    "key" => {
+      key(&page, request)?;
+      reply(id, Ok(Value::Null));
+    }
+    "dress" => {
+      dress(&page, request);
       reply(id, Ok(Value::Null));
     }
     "resize" => {

@@ -55,11 +55,11 @@ export async function openBrowser() {
     waiting.set(id, { resolve: settle(resolve), reject: settle(reject) })
     child.stdin.write(`${JSON.stringify({ ...input, id, op })}\n`)
   })
-  const openPage = async ({ width, height }) => {
-    const page = await send('open', { width, height })
+  const openPage = async ({ width, height, script }) => {
+    const page = await send('open', { width, height, script })
     const call = (op, input, ms) => send(op, { ...input, page }, ms)
     const run = code => call('run', { code })
-    const shot = async ({ type = 'jpeg' } = {}) => Buffer.from(await call('shot', { type }), 'base64')
+    const shot = async ({ type = 'jpeg', scale = 1, quality } = {}) => Buffer.from(await call('shot', { type, scale, quality }), 'base64')
     return {
       call, run, shot,
       write: html => call('load', { html }),

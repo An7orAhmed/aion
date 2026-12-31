@@ -192,7 +192,7 @@ function inferMeta(el) {
       key: `mirror:${el.dataset.serial || ''}`,
       title: $('.drawer-head .t', el)?.textContent?.trim() || 'Phone',
       sub: 'Screen mirror',
-      iconName: 'phone',
+      iconName: el.dataset.winIcon || 'phone',
       isPanel: false
     }
   }
@@ -219,7 +219,7 @@ function inferMeta(el) {
     key: el.dataset.winKey || `drawer:${title}:${++winSeq}`,
     title,
     sub,
-    iconName: 'winPopup',
+    iconName: el.dataset.winIcon || 'winPopup',
     isPanel: false
   }
 }

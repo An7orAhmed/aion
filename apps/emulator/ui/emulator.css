@@ -1,0 +1,14 @@
+.drawer.emu-drawer .drawer-body { display: flex; flex-direction: column; gap: 14px; }
+.emu-list { display: flex; flex-direction: column; gap: 8px; }
+.emu-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); }
+.emu-icon svg.i { width: 24px; height: 24px; color: var(--accent); }
+.emu-name { flex: 1; min-width: 0; }
+.emu-row .spin { width: 14px; height: 14px; }
+.emu-none { display: grid; justify-items: center; gap: 16px; padding: 48px 0; color: var(--muted); }
+.emu-none > svg.i { width: 44px; height: 44px; }
+.emu-web { display: flex; flex-direction: column; gap: 10px; }
+.emu-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.emu-sizes .btn { justify-content: center; }
+.emu-address { display: flex; align-items: center; gap: 6px; padding: 6px 10px; background: var(--panel); }
+.emu-address .input { flex: 1; min-width: 0; height: 30px; font-size: 12px; }
+.emu-gap { flex: 1; }

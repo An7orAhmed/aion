@@ -2,7 +2,7 @@ import http from 'node:http'
 import { eachServer, helloAll, loadApps, openSocket, site } from './core/apps.js'
 import { ensureDataDirs } from './core/data.js'
 import { stopAllHosts } from './core/host.js'
-import { ALLOWED_HOSTS, HOST, PORT, requestHandler } from './core/http.js'
+import { ALLOWED_HOSTS, HOST, PORT, isPhone, requestHandler } from './core/http.js'
 import { prepareOutput } from './core/output.js'
 import { ENV_PATH, IS_WIN } from './core/platform.js'
 import { handleUpgrade } from './core/ws.js'
@@ -19,6 +19,7 @@ const server = http.createServer(requestHandler(site))
 
 server.on('upgrade', async (req, socket) => {
   const { pathname } = new URL(req.url, 'http://x')
+  if (isPhone(req)) return socket.destroy()
   if (pathname === '/ws') return handleUpgrade(req, socket, { allowed: ALLOWED_HOSTS, onConnect: send => send(helloAll()) })
   const drop = () => socket.destroy()
   socket.on('error', drop)

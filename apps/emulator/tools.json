@@ -1,0 +1,412 @@
+{
+  "list": {
+    "kind": "sense",
+    "does": "Android emulators, iPhone simulators and test web pages, running or ready to start",
+    "api": "GET /api/emulator",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "android",
+          "ios",
+          "web"
+        ],
+        "does": "Only this kind"
+      }
+    },
+    "example": {
+      "kind": "ios"
+    },
+    "words": "device simulator phone iphone android browser"
+  },
+  "start": {
+    "kind": "act",
+    "does": "starts an Android emulator, an iPhone simulator or a test web page and shows it in AION",
+    "api": "POST /api/emulator/start",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "options": [
+          "android",
+          "ios",
+          "web"
+        ],
+        "need": true,
+        "does": "What to start"
+      },
+      "name": {
+        "type": "text",
+        "does": "Device from emulator.list, or an iPhone or iPad model. Empty: the best one here"
+      },
+      "url": {
+        "type": "text",
+        "does": "Page, app id or .app or .apk file to open right away"
+      },
+      "size": {
+        "type": "text",
+        "does": "Only for web: phone, tablet, desktop or like 360x740"
+      },
+      "window": {
+        "type": "yes",
+        "default": true,
+        "does": "Show it to the user"
+      }
+    },
+    "example": {
+      "kind": "web",
+      "url": "localhost:3000",
+      "size": "phone"
+    },
+    "words": "open launch simulator iphone ipad android mobile website browser preview responsive test"
+  },
+  "open": {
+    "kind": "act",
+    "does": "opens a link, an installed app or installs and opens an .app or .apk file",
+    "api": "POST /api/emulator/open",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "what": {
+        "type": "text",
+        "does": "Web address, deep link, app id like com.shop.app, or a file",
+        "need": true
+      },
+      "fresh": {
+        "type": "yes",
+        "default": false,
+        "does": "Close the app first"
+      }
+    },
+    "example": {
+      "target": "android",
+      "what": "~/shop/app-debug.apk"
+    },
+    "words": "install launch app apk url deep link page"
+  },
+  "look": {
+    "kind": "sense",
+    "does": "what is on the screen as short lines with an id: buttons, fields, switches, links and text",
+    "api": "POST /api/emulator/look",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "find": {
+        "type": "text",
+        "does": "Only what has these words. Several searches with commas"
+      },
+      "all": {
+        "type": "yes",
+        "default": false,
+        "does": "Also what is out of view"
+      },
+      "from": {
+        "type": "number",
+        "default": 0,
+        "does": "Skip this many"
+      },
+      "limit": {
+        "type": "number",
+        "default": 60,
+        "does": "Up to 200"
+      }
+    },
+    "example": {
+      "target": "ios",
+      "find": "sign in, email"
+    },
+    "words": "see screen read ui element button text app page"
+  },
+  "press": {
+    "kind": "act",
+    "does": "presses something and says what changed on the screen",
+    "api": "POST /api/emulator/press",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "what": {
+        "type": "text",
+        "does": "Id like e8, or its text like Sign in. Several in order with commas"
+      },
+      "at": {
+        "type": "numbers",
+        "does": "Only when it has no id: x,y as in emulator.shot"
+      },
+      "how": {
+        "type": "choice",
+        "options": [
+          "press",
+          "twice",
+          "hold"
+        ],
+        "default": "press",
+        "does": "How to press"
+      }
+    },
+    "example": {
+      "target": "ios",
+      "what": "Sign in"
+    },
+    "words": "tap click touch button link"
+  },
+  "write": {
+    "kind": "act",
+    "does": "writes text in a field and replaces what was there, or picks a choice",
+    "api": "POST /api/emulator/write",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "what": {
+        "type": "text",
+        "does": "Id or name of the field. Empty: where the cursor is"
+      },
+      "text": {
+        "type": "text",
+        "default": "",
+        "does": "The text. Empty: clears the field"
+      },
+      "enter": {
+        "type": "yes",
+        "default": false,
+        "does": "Press Enter after it"
+      }
+    },
+    "example": {
+      "target": "web",
+      "what": "Email",
+      "text": "test@example.com"
+    },
+    "words": "type fill input form keyboard select"
+  },
+  "scroll": {
+    "kind": "act",
+    "does": "scrolls the screen or one part of it, once or until something shows up",
+    "api": "POST /api/emulator/scroll",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "to": {
+        "type": "choice",
+        "options": [
+          "down",
+          "up",
+          "left",
+          "right"
+        ],
+        "default": "down",
+        "does": "What you want to see, down shows what is below"
+      },
+      "what": {
+        "type": "text",
+        "does": "Id or text of the part to swipe on, like a row or a carousel"
+      },
+      "find": {
+        "type": "text",
+        "does": "Go on until this is on the screen"
+      }
+    },
+    "example": {
+      "target": "android",
+      "find": "Delete account"
+    },
+    "words": "swipe drag move page list"
+  },
+  "key": {
+    "kind": "act",
+    "does": "presses a key: home, back, enter, tab, escape, backspace, and for web also reload and forward",
+    "api": "POST /api/emulator/key",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "key": {
+        "type": "text",
+        "does": "The key",
+        "need": true
+      }
+    },
+    "example": {
+      "target": "android",
+      "key": "back"
+    },
+    "words": "keyboard button hardware navigate reload"
+  },
+  "wait": {
+    "kind": "sense",
+    "does": "waits until something shows up or goes away",
+    "api": "POST /api/emulator/wait",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "find": {
+        "type": "text",
+        "does": "Words to wait for",
+        "need": true
+      },
+      "gone": {
+        "type": "yes",
+        "default": false,
+        "does": "Wait until it is gone"
+      },
+      "seconds": {
+        "type": "number",
+        "default": 15,
+        "does": "Up to 90"
+      }
+    },
+    "example": {
+      "target": "web",
+      "find": "Welcome"
+    },
+    "words": "until loaded ready appear"
+  },
+  "mode": {
+    "kind": "act",
+    "does": "changes the size or turns the screen, and switches dark and light",
+    "api": "POST /api/emulator/mode",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "size": {
+        "type": "text",
+        "does": "portrait or landscape. For web also phone, tablet, desktop or like 360x740"
+      },
+      "theme": {
+        "type": "choice",
+        "options": [
+          "dark",
+          "light"
+        ],
+        "does": "Dark or light"
+      }
+    },
+    "example": {
+      "target": "web",
+      "size": "tablet",
+      "theme": "dark"
+    },
+    "words": "rotate turn responsive viewport breakpoint dark light theme"
+  },
+  "shot": {
+    "kind": "sense",
+    "does": "a small picture of the screen or of one part, to check how it looks",
+    "api": "POST /api/emulator/shot",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "of": {
+        "type": "text",
+        "does": "Only this part: id or text"
+      },
+      "sharp": {
+        "type": "yes",
+        "default": false,
+        "does": "Twice the size, for fine details"
+      }
+    },
+    "example": {
+      "target": "ios"
+    },
+    "words": "screenshot picture see verify design image visual"
+  },
+  "check": {
+    "kind": "sense",
+    "does": "finds layout problems without a picture: overlaps, cut off text, small buttons, missing names, sideways scroll, broken pictures",
+    "api": "POST /api/emulator/check",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      }
+    },
+    "example": {
+      "target": "web"
+    },
+    "words": "ui verify layout design accessibility responsive quality test"
+  },
+  "logs": {
+    "kind": "sense",
+    "does": "errors and crashes of the app or page in front",
+    "api": "POST /api/emulator/logs",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "find": {
+        "type": "text",
+        "does": "Only lines with these words"
+      }
+    },
+    "example": {
+      "target": "android"
+    },
+    "words": "console crash logcat exception debug"
+  },
+  "run": {
+    "kind": "act",
+    "does": "runs a whole test in one call and stops at the first step that fails",
+    "api": "POST /api/emulator/run",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      },
+      "steps": {
+        "type": "list",
+        "does": "Each step is one of open, press, write with text, scroll with find, key, see, gone, mode"
+      },
+      "file": {
+        "type": "path",
+        "does": "JSON file with the steps, instead of steps"
+      }
+    },
+    "example": {
+      "target": "web",
+      "steps": [
+        {
+          "write": "Email",
+          "text": "a@b.co"
+        },
+        {
+          "press": "Sign in"
+        },
+        {
+          "see": "Welcome"
+        }
+      ]
+    },
+    "words": "test e2e scenario script flow automation steps"
+  },
+  "stop": {
+    "kind": "act",
+    "does": "turns an emulator, simulator or test page off",
+    "api": "POST /api/emulator/stop",
+    "input": {
+      "target": {
+        "type": "text",
+        "does": "Id from emulator.list, or android, ios, web. Empty: the last one used"
+      }
+    },
+    "example": {
+      "target": "ios"
+    },
+    "words": "close quit shutdown"
+  }
+}

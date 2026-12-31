@@ -1,0 +1,11 @@
+{
+  "name": "Emulator",
+  "does": "tests apps and websites on an Android emulator, an iPhone simulator and a web page in a phone, tablet or desktop size: reads the screen as short text, presses, writes, scrolls, finds layout problems and takes small pictures",
+  "words": "android ios iphone ipad simulator emulator mobile web browser ui test",
+  "order": 101,
+  "server": "server/index.js",
+  "sockets": ["/ws/emulator"],
+  "ui": "ui/index.js",
+  "styles": ["ui/emulator.css"],
+  "uses": ["devices", "shell"]
+}
