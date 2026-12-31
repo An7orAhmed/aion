@@ -6,10 +6,32 @@ import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 const { childEnv } = await import('../core/platform.js')
+const { tryProgress } = await import('../apps/studio/server/acting.js')
 const { createShows } = await import('../apps/presenter/server/shows.js')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
+
+test('tryProgress counts remaining passes per pending clip', () => {
+  const dir = inHome('tries')
+  fs.mkdirSync(dir, { recursive: true })
+  const makeJob = (name, isTold = false) => ({ clip: path.join(dir, `${name}.wav`), isTold })
+  const jobs = [makeJob('a'), makeJob('b'), makeJob('c'), makeJob('done', true)]
+  for (const name of ['a.try0.wav', 'b.try0.wav', 'c.try0.wav', 'a.try1.wav', 'b.try1.wav', 'a.try2.wav']) fs.writeFileSync(path.join(dir, name), 'w')
+  assert.equal(tryProgress(jobs, 1), null)
+  assert.equal(tryProgress([makeJob('done', true)], 4), null)
+  assert.deepEqual(tryProgress(jobs, 4), {
+    remaining: 3,
+    doneTries: 6,
+    totalTries: 12,
+    passes: [
+      { pass: 1, done: 3, total: 3 },
+      { pass: 2, done: 2, total: 3 },
+      { pass: 3, done: 1, total: 3 },
+      { pass: 4, done: 0, total: 3 }
+    ]
+  })
+})
 
 test('a note goes to the chat, or waits for the agent', async () => {
   const chat = []
@@ -185,6 +207,58 @@ test('the user watches a video being made and answers', { skip, timeout: 120000 
     await seen(({ wait }) => wait === '0:01')
     await seen(({ wait }) => !wait)
     await call('delete', { id: 'counts' })
+  })
+  await t.test('the info icon shows live engine and pass details on hover or click', async () => {
+    const call = (name, body) => fetch(`${hub.url}/api/presenter/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) }).then(res => res.json())
+    const watch = `<script>
+      setInterval(() => {
+        const tip = $('info-tip')
+        const box = tip.getBoundingClientRect()
+        const btn = $('info-btn').getBoundingClientRect()
+        aion.reply({
+          infoView: {
+            pulse: !$('info-pulse').hidden,
+            visible: getComputedStyle(tip).visibility === 'visible',
+            text: tip.textContent,
+            fits: box.left >= 0 && box.right <= innerWidth,
+            btn: [btn.x + btn.width / 2, btn.y + btn.height / 2]
+          }
+        })
+      }, 150)
+    </script>`
+    const lines = [line('এক', 0, 0, 2.5), line('দুই', 1, 3, 4), line('তিন', 1, 4.2, 6)]
+    const info = {
+      active: true,
+      engine: 'Bangla',
+      voices: ['Arjun'],
+      total: 165,
+      done: 40,
+      passes: [
+        { pass: 1, done: 125, total: 125 },
+        { pass: 2, done: 125, total: 125 },
+        { pass: 3, done: 125, total: 125 },
+        { pass: 4, done: 82, total: 125 }
+      ],
+      left: 43,
+      rate: 3.8,
+      eta: 680,
+      updatedAt: Date.now() - 8000
+    }
+    const res = await call('show', { id: 'info', title: 'Info', html: fs.readFileSync(page, 'utf8') + watch, width: 1000, height: 700, data: { step: 'voice', text: 'Speaking', percent: 24, spoken: 40, lines, info } })
+    assert.deepEqual([res.works, res.errors], [true, []])
+    const seen = check => until(async () => (await fetch(`${hub.url}/api/presenter/read?id=info&wait=2`).then(res => res.json())).answers.map(({ value }) => value.infoView).filter(Boolean).findLast(check), String(check))
+    const initial = await seen(v => v.pulse && !v.visible && v.text.includes('Active · Bangla (Arjun)'))
+    assert.ok(initial.text.includes('40 / 165 (125 left)'))
+    assert.ok(initial.text.includes('Pass 4') && initial.text.includes('82/125'))
+    assert.ok(initial.text.includes('43 clips left') && initial.text.includes('3.8/min'))
+    const framePos = await browser.run('const { x, y } = document.querySelector(".show-frame[data-id=info]").getBoundingClientRect(); return [x, y]')
+    await browser.drag([framePos[0] + initial.btn[0], framePos[1] + initial.btn[1]], [framePos[0] + initial.btn[0], framePos[1] + initial.btn[1]])
+    const opened = await seen(v => v.visible && v.fits)
+    assert.equal(opened.fits, true)
+    await shot('info')
+    await call('send', { id: 'info', data: { text: 'Still working', info: { ...info, active: false, retrying: true } } })
+    await seen(v => !v.pulse && v.text.includes('Resuming · Bangla (Arjun)'))
+    await call('delete', { id: 'info' })
   })
   await t.test('the draft plays with its voice, scene by scene', async () => {
     const call = (name, body) => fetch(`${hub.url}/api/presenter/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) }).then(res => res.json())

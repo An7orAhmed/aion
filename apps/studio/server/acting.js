@@ -29,6 +29,18 @@ async function dropOldClips() {
   }))
 }
 
+export function tryProgress(jobs, tries) {
+  const pending = jobs.filter(({ isTold }) => !isTold)
+  if (!pending.length || tries <= 1) return null
+  const passes = Array.from({ length: tries }, (_, turn) => ({
+    pass: turn + 1,
+    done: pending.filter(({ clip }) => exists(`${clip.replace(/\.wav$/, '.try')}${turn}.wav`)).length,
+    total: pending.length
+  }))
+  const doneTries = passes.reduce((sum, { done }) => sum + done, 0)
+  return { remaining: pending.length, passes, doneTries, totalTries: pending.length * tries }
+}
+
 async function watchClips(jobs, onClip) {
   for (const job of jobs.filter(({ isTold }) => !isTold)) {
     if (!exists(job.out)) continue
@@ -50,16 +62,46 @@ async function earsOf() {
   return bin ? Object.fromEntries(Object.entries(EARS).map(([language, names]) => [language, modelOf(names)]).filter(([, model]) => model).map(([language, model]) => [language, { bin, model }])) : {}
 }
 
-async function makeClips(id, lines, until, tries, onClip) {
+async function makeClips(id, lines, until, tries, onClip, onProgress = () => {}) {
   const engine = ENGINES[id]
   const missing = [...new Map(lines.filter(({ clip }) => !exists(clip)).map(line => [line.clip, line])).values()]
   if (!missing.length) return
   const work = await fsp.mkdtemp(path.join(CLIPS_DIR, 'new-'))
   try {
     const jobs = missing.map((line, i) => ({ ...line, out: path.join(work, `${i}.wav`) }))
+    const voices = [...new Set(lines.map(({ voice }) => voice))]
+    const useTries = id === 'bn' && tries > 1
+    const measure = () => {
+      const done = jobs.filter(({ isTold }) => isTold).length
+      const tp = useTries ? tryProgress(jobs, tries) : null
+      const completed = useTries ? done * tries + (tp ? tp.doneTries : 0) : done
+      const total = useTries ? jobs.length * tries : jobs.length
+      return { completed, left: Math.max(0, total - completed), passes: tp?.passes || null }
+    }
+    const startedAt = Date.now()
+    const startUnits = measure().completed
+    let lastUnits = startUnits
+    let lastAt = startedAt
+    let sentKey = ''
+    const report = active => {
+      const { completed, left, passes } = measure()
+      if (completed > lastUnits) {
+        lastUnits = completed
+        lastAt = Date.now()
+      }
+      const gained = completed - startUnits
+      const elapsedS = (Date.now() - startedAt) / 1000
+      const rate = gained >= 2 && elapsedS >= 5 ? Math.round(gained / (elapsedS / 60) * 10) / 10 : null
+      const eta = rate && left > 0 ? Math.round(left / (rate / 60)) : null
+      const key = `${active}:${completed}:${left}:${rate}:${eta}`
+      if (key === sentKey) return
+      sentKey = key
+      onProgress({ active, engine: engine.name, voices, passes, left, rate, eta, updatedAt: lastAt })
+    }
     const models = Object.fromEntries(Object.entries(engine.models).map(([key, { folder }]) => [key, placeOf(folder)]))
     const script = fileURLToPath(new URL(`../engine/${engine.script}`, import.meta.url))
-    const looking = setInterval(() => watchClips(jobs, onClip).catch(() => {}), LOOK_MS)
+    report(true)
+    const looking = setInterval(() => watchClips(jobs, onClip).then(() => report(true)).catch(() => {}), LOOK_MS)
     try {
       await start(pythonOf(engine), ['-I', script], { until, offline: true, input: JSON.stringify({ ...models, tries, ...(id === 'me' ? { ears: await earsOf() } : {}), lines: jobs.map(({ text, language, style, voice, refs, home, seed, pitch, clip, out }) => ({ text, language, style, voice, refs, home, seed, pitch, tried: clip.replace(/\.wav$/, '.try'), out })) }) })
     } finally {
@@ -69,6 +111,7 @@ async function makeClips(id, lines, until, tries, onClip) {
         await fsp.rename(out, clip)
         if (!isTold) onClip(clip)
       }
+      report(false)
     }
   } finally {
     await fsp.rm(work, { recursive: true, force: true })
@@ -91,7 +134,7 @@ async function ownOf(lines) {
   })))
 }
 
-export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS, onStart = () => {}, onClip = () => {} }) {
+export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS, onStart = () => {}, onClip = () => {}, onProgress = () => {} }) {
   if (!(Number.isInteger(take) && take >= 1 && take <= 1000)) throw new Error('"take" is 1 to 1000')
   const salt = isFresh ? crypto.randomUUID() : ''
   const read = await linesOf(script)
@@ -110,7 +153,7 @@ export async function perform({ script, take = 1, isFresh = false, wait = ACT_MS
   onStart(lines)
   lines.forEach(({ clip }, i) => exists(clip) && onClip(i, clip))
   const until = Date.now() + wait
-  for (const id of engines) await makeClips(id, lines.filter(({ engine }) => engine === id), until, isFresh ? 1 : id === 'me' ? OWN_TRIES : TRIES, tell)
+  for (const id of engines) await makeClips(id, lines.filter(({ engine }) => engine === id), until, isFresh ? 1 : id === 'me' ? OWN_TRIES : TRIES, tell, onProgress)
   const { samples, rate, times } = joinClips(await Promise.all(lines.map(async ({ clip, before, voice, text, tone, scene }) => ({ ...readWav(await fsp.readFile(clip)), before, voice, text, tone, scene }))))
   if (isFresh) await Promise.all(lines.map(({ clip }) => fsp.rm(clip, { force: true })))
   await dropOldClips().catch(() => {})

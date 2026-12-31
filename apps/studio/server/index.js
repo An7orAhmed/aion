@@ -105,16 +105,29 @@ async function voice({ script, out, take }, { run: chat } = {}) {
   needNew(plan)
   const board = boardOf(boardName(out), { run: chat, opens: spoken.at(-1).scene > 0 })
   let ready = 0
-  const onStart = all => board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, spoken: 0, scenes: [], lines: all.map(({ text, tone, voice, scene }) => ({ text, tone, voice, scene })) }, {}, ['film', 'voice', ...all.map((_, i) => `line${i + 1}`)])
-  const onClip = (i, clip) => board.tell({ spoken: ++ready, percent: Math.round(ready / spoken.length * 100) }, { [`line${i + 1}`]: clip })
-  const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip }).catch(error => board.fail(error))
+  let lastInfo = null
+  const onStart = all => {
+    lastInfo = { active: true, voices: [...new Set(all.map(({ voice }) => voice))], total: all.length, done: 0, updatedAt: Date.now() }
+    board.tell({ step: 'voice', done: false, ask: false, text: 'Speaking', percent: 0, spoken: 0, scenes: [], lines: all.map(({ text, tone, voice, scene }) => ({ text, tone, voice, scene })), info: lastInfo }, {}, ['film', 'voice', ...all.map((_, i) => `line${i + 1}`)])
+  }
+  const onClip = (i, clip) => {
+    ready++
+    lastInfo = { ...lastInfo, done: ready, updatedAt: Date.now() }
+    board.tell({ spoken: ready, percent: Math.round(ready / spoken.length * 100), info: lastInfo }, { [`line${i + 1}`]: clip })
+  }
+  const onProgress = info => {
+    lastInfo = { ...lastInfo, ...info, done: ready, total: spoken.length }
+    board.tell({ info: lastInfo })
+  }
+  const { wav, lift, seconds, lines } = await perform({ script, take, onStart, onClip, onProgress }).catch(error => board.fail(error))
   return inTemp(async dir => {
     const [ready, times] = [path.join(dir, `ready.${typeOf(out)}`), path.join(dir, 'times.json')]
     await master({ wav, lift }, dir, ready)
     await fsp.writeFile(times, JSON.stringify({ seconds, lines }, null, 2))
     await keep(ready, out)
     await keep(times, plan)
-    board.tell({ text: 'How does it sound?', percent: -1, ask: true, lines }, { voice: out })
+    lastInfo = { ...lastInfo, active: false, done: lines.length, total: lines.length, passes: null, left: 0, eta: 0, updatedAt: Date.now() }
+    board.tell({ text: 'How does it sound?', percent: -1, ask: true, lines, info: lastInfo }, { voice: out })
     return withNotes(board, { file: tilde(out), times: tilde(plan), seconds: Math.round(seconds * 10) / 10, lines: lines.length, note: 'Made by a machine, let the user listen. Another "take" gives another performance' })
   })
 }

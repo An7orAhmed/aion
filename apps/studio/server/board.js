@@ -74,7 +74,7 @@ function createBoard(name) {
     },
     tell(told, media = {}, drop = []) {
       if (isClosed) return
-      const data = { failed: false, ...told }
+      const data = { failed: false, updatedAt: Date.now(), ...told }
       toldAt = Date.now()
       for (const name of drop) {
         delete files[name]
@@ -106,7 +106,8 @@ function createBoard(name) {
     async fail(error) {
       const isLate = LATE.test(error.message)
       mayOpen &&= isThere
-      this.tell({ text: isLate ? 'Still working' : error.message, failed: !isLate })
+      const info = state.info ? { ...state.info, active: false, retrying: isLate } : undefined
+      this.tell({ text: isLate ? 'Still working' : error.message, failed: !isLate, ...(info ? { info } : {}) })
       await push()
       throw error
     },
