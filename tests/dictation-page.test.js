@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { FAKE_CLAUDE, FAKE_MICROPHONE, fakeSpeech, says } from './fake-speech.js'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 
+const SPEAK_MS = 1000
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, async t => {
@@ -13,7 +14,7 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
   fs.mkdirSync(inHome('Work/garden'), { recursive: true })
   const [aion, page] = await Promise.all([startAion(), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop()]))
-  const { run, go, press, drag } = page
+  const { run, go, mouse, press, drag } = page
   const call = async (path, method = 'GET', body) => (await fetch(`${aion.url}/api/${path}`, { method, headers: { 'x-aion': '1' }, body: body && JSON.stringify(body) })).json()
   const has = selector => run(`return Boolean(document.querySelector(${JSON.stringify(selector)}))`)
   const see = (selector, what = selector) => until(() => has(selector), what)
@@ -21,6 +22,13 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
   const field = () => run('return document.querySelector(".ch-form textarea").value')
   const isOff = () => run('return !window.stream || window.stream.getTracks().every(({ readyState }) => readyState === "ended")')
   const tap = async (selector = '.ch-fab') => press(await middle(selector), 20)
+  const holdToSpeak = async (whileHeld = () => {}) => {
+    const spot = await middle('.ch-fab')
+    await mouse('down', spot)
+    await see('.chathead.listening .ch-voice[data-view=hold]', 'the listening pill')
+    await Promise.all([pause(SPEAK_MS), whileHeld()])
+    await mouse('up', spot)
+  }
   const twice = async () => {
     await tap()
     await tap()
@@ -30,6 +38,7 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
   const open = async (hash = '#/home') => {
     await go(`${aion.url}/?visit=${++visit}${hash}`)
     await see('.ch-fab')
+    await until(() => run('return location.hash !== "#/home" || Boolean(document.querySelector(".home") && !document.querySelector("#cload"))'), 'the projects on Home')
     await run(FAKE_MICROPHONE)
     await run(`localStorage.setItem('aion.companion', JSON.stringify({ isQuiet: true, lastSeen: Date.now(), sessionStart: Date.now() }))`)
   }
@@ -93,13 +102,11 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
   await t.test('hold, speak, let go: a page command opens the page, no AI', async () => {
     says('সেটিংস খোলো', 'hi (p = 0.8)')
     await open()
-    const spot = await middle('.ch-fab')
-    const holding = press(spot, 2200)
-    await see('.chathead.listening .ch-voice[data-view=hold]', 'the listening pill')
-    await until(() => run('return parseFloat(document.querySelector(".chathead").style.getPropertyValue("--level")) > 0.3'), 'the level')
-    assert.equal(await run('return document.querySelector(".chathead").dataset.mood'), 'listening')
-    await shot('hold')
-    await holding
+    await holdToSpeak(async () => {
+      await until(() => run('return parseFloat(document.querySelector(".chathead").style.getPropertyValue("--level")) > 0.3'), 'the level')
+      assert.equal(await run('return document.querySelector(".chathead").dataset.mood'), 'listening')
+      await shot('hold')
+    })
     await see('.ch-voice[data-view=sending]', 'the heard words')
     assert.equal(await isOff(), true, 'the microphone is off')
     await pause(1000)
@@ -111,12 +118,12 @@ test('speaking to AION in the page', { skip: NO_BROWSER, timeout: 120000 }, asyn
   await t.test('a held order starts a chat, Cancel stops it in time', async () => {
     says('Water the garden')
     await open()
-    await press(await middle('.ch-fab'), 1300)
+    await holdToSpeak()
     await see('.ch-voice[data-view=sending]')
     await run('document.querySelector("[data-voice=cancel]").click()')
     await pause(2700)
     assert.deepEqual([await call('runs'), await field()], [[], ''])
-    await press(await middle('.ch-fab'), 1300)
+    await holdToSpeak()
     await until(async () => (await call('runs'))[0]?.title === 'Water the garden', 'the chat')
     assert.equal((await call('runs'))[0].project, '~/Work/garden')
   })

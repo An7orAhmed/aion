@@ -60,5 +60,5 @@ export async function startBrowser() {
   const shot = () => page.shot({ type: 'png' })
   const resize = (width, height) => call('resize', { width, height })
   const shown = async () => (await call('dialogs')).map(({ type: kind }) => kind)
-  return { run, go, type, drag, press, shot, resize, shown, stop: browser.stop }
+  return { run, go, type, mouse, drag, press, shot, resize, shown, stop: browser.stop }
 }
