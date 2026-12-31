@@ -189,7 +189,7 @@ function inferMeta(el) {
   if (el.classList.contains('mirror-drawer')) {
     return {
       kind: 'mirror',
-      key: `mirror:${el.dataset.serial || ''}`,
+      key: el.dataset.winKey || `mirror:${el.dataset.serial || ''}`,
       title: $('.drawer-head .t', el)?.textContent?.trim() || 'Phone',
       sub: 'Screen mirror',
       iconName: el.dataset.winIcon || 'phone',

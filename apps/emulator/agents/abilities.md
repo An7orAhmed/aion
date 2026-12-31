@@ -1,4 +1,5 @@
 - Test an app or website you build here, on Android, iPhone and the web with the same tools: `emulator.start`, then `look`, `press`, `write`, `scroll`, `wait`. The web page is a clean browser without the logins of the user
+- One Android, one iPhone and one web page run at a time. `emulator.start` uses the running one again, for another device stop it first
 - Text costs little, pictures cost much. Press by the text on the button, without a look first. The answer of an act says what changed, so look again only when that is not enough, always with `find`
 - Know the whole way through: `emulator.run` with all steps in one call. Keep good tests as `ui-tests.json` in the project and run them with `file=`
 - Check the UI in this order: `emulator.check` finds layout problems without a picture, `emulator.logs` shows errors, then one `emulator.shot` per finished screen for colors and style, `of=` for one part. Look at the file it gives

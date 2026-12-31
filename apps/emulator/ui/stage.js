@@ -1,3 +1,4 @@
+import { BOOTING } from '../../devices/ui/mirror.js'
 import { $, drawer, esc, toast } from '../../shell/ui/core.js'
 import { focusWindowByKey, resizeWindow, updateWindowMeta, workArea } from '../../shell/ui/dockwin.js'
 import { icon } from '../../shell/ui/icons.js'
@@ -9,30 +10,35 @@ const TYPE_MS = 120
 const WHEEL_MS = 90
 const KEYS = { Enter: 'enter', Backspace: 'backspace', Tab: 'tab', Escape: 'escape', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Home: 'home', End: 'end' }
 const PHONE_KEYS = new Set(['Enter', 'Backspace', 'Tab'])
-const SIZES = [['phone', 'phone', 'Phone'], ['tablet', 'square', 'Tablet'], ['desktop', 'monitor', 'Desktop']]
+const SIZES = [['phone', 'phone', 'Phone', '390x844'], ['tablet', 'square', 'Tablet', '820x1180'], ['desktop', 'monitor', 'Desktop', '800x1280']]
+const PHONE = { width: 390, height: 844 }
+const BAR_WIDTH = 480
+const LAST_URL = 'aion.emulator.url'
 
-const button = (name, ic, label, value = '') => `<button class="btn icon" data-e="${name}" data-value="${value}" title="${label}" aria-label="${label}">${icon(ic)}</button>`
+const button = (name, ic, label, value = '') => `<button type="button" class="btn icon" data-e="${name}" data-value="${value}" title="${label}" aria-label="${label}">${icon(ic)}</button>`
 const gap = '<span class="emu-gap"></span>'
 const themes = button('theme', 'contrast', 'Dark or light')
+const turn = button('size', 'rotateCw', 'Turn')
 const bars = {
-  ios: () => `${button('size', 'rotateCw', 'Turn')}${gap}${button('key', 'home', 'Home', 'home')}${gap}${themes}`,
-  web: () => `${SIZES.map(([size, ic, label]) => button('size', ic, label, size)).join('')}${gap}${button('size', 'rotateCw', 'Turn')}${themes}`
+  ios: `${turn}${gap}${button('key', 'home', 'Home', 'home')}${gap}${themes}`,
+  web: `${button('key', 'left', 'Back', 'back')}${button('key', 'right', 'Forward', 'forward')}${button('key', 'refresh', 'Reload', 'reload')}${gap}${turn}${themes}`
 }
-const address = () => `<form class="emu-address" data-e="address">${button('key', 'left', 'Back', 'back')}${button('key', 'right', 'Forward', 'forward')}${button('key', 'refresh', 'Reload', 'reload')}<input class="input mono" name="url" aria-label="Web address" autocomplete="off" spellcheck="false"></form>`
+const address = `<span class="emu-mark">${icon('globe')}</span><form class="emu-address" data-e="address"><input class="input mono" name="url" placeholder="localhost:3000" aria-label="Web address" autocomplete="off" autocapitalize="off" spellcheck="false" required></form>
+  <div class="emu-sizes" role="group" aria-label="Device">${SIZES.map(([size, ic, label]) => button('size', ic, label, size)).join('')}</div>`
 
-export function openStage({ id, kind, name }) {
-  const key = `mirror:${id}`
+export function openStage({ kind, name, key, actions, connect }) {
   if (focusWindowByKey(key)) return
   let stage = null
-  const html = `${kind === 'web' ? address() : ''}<div class="mirror-stage" data-e="stage"><canvas data-e="canvas" tabindex="0" aria-label="${esc(name)} screen"></canvas><div class="mirror-cover" data-e="cover"></div></div><div class="mirror-bar">${bars[kind]()}</div>`
-  const box = drawer(name, html, { actions: '<span class="chip" data-e="state"></span>', docked: true, newWindow: true, cls: 'mirror-drawer', onClose: () => stage?.destroy() })
-  Object.assign(box.dataset, { serial: id, winIcon: kind === 'web' ? 'globe' : 'apple' })
+  const isWeb = kind === 'web'
+  const html = `<div class="mirror-stage" data-e="stage"><canvas data-e="canvas" tabindex="0" aria-label="${esc(name)} screen"></canvas><div class="mirror-cover" data-e="cover"></div></div><div class="mirror-bar">${bars[kind]}</div>`
+  const box = drawer(name, html, { actions: `${isWeb ? address : ''}${actions}`, docked: true, newWindow: true, cls: `mirror-drawer${isWeb ? ' emu-web' : ''}`, onClose: () => stage?.destroy() })
+  Object.assign(box.dataset, { winKey: key, winIcon: isWeb ? 'globe' : 'apple' })
   $('[data-act="dockWinMenu"]', box).dataset.popout = '0'
   updateWindowMeta(box)
-  stage = mount(box, id, kind)
+  stage = mount(box, kind, connect)
 }
 
-function mount(root, id, kind) {
+function mount(root, kind, connect) {
   const part = name => $(`[data-e="${name}"]`, root)
   const [canvas, area, cover, form] = ['canvas', 'stage', 'cover', 'address'].map(part)
   const context = canvas.getContext('2d', { alpha: false })
@@ -45,15 +51,10 @@ function mount(root, id, kind) {
   let wheel = null
   let isDark = false
   let isEnded = false
+  let isEditing = false
   let isGone = false
 
   const send = message => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(message))
-
-  function setState(kindOf, ic, label) {
-    const chip = part('state')
-    chip.className = `chip ${kindOf}`
-    chip.innerHTML = `${icon(ic)}${esc(label)}`
-  }
 
   function fit() {
     if (!size || !area.clientWidth) return
@@ -63,28 +64,44 @@ function mount(root, id, kind) {
   }
 
   function fitWindow() {
-    const ratio = size.width / size.height
+    const { width, height: tall } = size || PHONE
+    const ratio = width / tall
     const space = workArea()
     const frame = root.getBoundingClientRect()
     const [sideX, sideY] = [frame.width - area.clientWidth, frame.height - area.clientHeight]
     const height = Math.min(space.h - sideY, (space.w * 0.8 - sideX) / ratio, ratio > 1 ? 620 : 820)
-    resizeWindow(root, Math.round(height * ratio + sideX), Math.round(height + sideY))
+    resizeWindow(root, Math.min(space.w, Math.max(form ? BAR_WIDTH : 0, Math.round(height * ratio + sideX))), Math.round(height + sideY))
   }
 
   function end(label) {
     if (isEnded) return
     isEnded = true
-    setState('bad', 'alert', 'Off')
     cover.hidden = false
     cover.innerHTML = `<div class="col mirror-end">${icon('power')}<b>${esc(label)}</b><button class="btn primary" data-e="retry">${icon('refresh')}Connect</button></div>`
     part('retry').onclick = open
+  }
+
+  function showAddress(url) {
+    if (!/^https?:/.test(url || '')) return
+    localStorage.setItem(LAST_URL, url)
+    if (isEditing || form.url.value === url) return
+    form.url.value = url
+    if (document.activeElement === form.url) form.url.select()
+  }
+
+  function markSize() {
+    const shown = [size.width, size.height].sort((a, b) => a - b).join('x')
+    for (const [name, , , sides] of SIZES) $(`.emu-sizes [data-value="${name}"]`, root).setAttribute('aria-pressed', shown === sides)
   }
 
   const onJson = {
     size({ width, height, address: url }) {
       const isNew = width !== size?.width || height !== size?.height
       size = { width, height }
-      if (form && url && document.activeElement !== form.url) form.url.value = url
+      if (form) {
+        showAddress(url)
+        markSize()
+      }
       if (!isNew) return
       fit()
       fitWindow()
@@ -102,15 +119,15 @@ function mount(root, id, kind) {
     fit()
     if (cover.hidden) return
     cover.hidden = true
-    setState('ok', 'live', 'Live')
   }
 
-  function open() {
+  async function open() {
     isEnded = false
     cover.hidden = false
-    cover.innerHTML = '<div class="spin"></div>'
-    setState('on', 'refresh', 'Connecting')
-    const current = new WebSocket(`ws://${location.host}/ws/emulator?target=${encodeURIComponent(id)}`)
+    cover.innerHTML = BOOTING
+    const target = await connect().catch(({ message }) => void end(message))
+    if (!target || isGone) return
+    const current = new WebSocket(`ws://${location.host}/ws/emulator?target=${encodeURIComponent(target.id)}`)
     socket = current
     current.binaryType = 'arraybuffer'
     current.onmessage = ({ data }) => {
@@ -215,9 +232,11 @@ function mount(root, id, kind) {
   })
   form?.addEventListener('submit', event => {
     event.preventDefault()
-    send({ type: 'open', url: form.url.value })
+    isEditing = false
+    send({ type: 'open', url: form.url.value.trim() })
     canvas.focus()
   })
+  form?.addEventListener('input', () => (isEditing = true))
 
   function destroy() {
     if (isGone) return
@@ -230,7 +249,11 @@ function mount(root, id, kind) {
 
   const observer = new ResizeObserver(() => root.isConnected ? fit() : destroy())
   observer.observe(area)
+  fitWindow()
   open()
-  canvas.focus({ preventScroll: true })
+  if (form) {
+    form.url.value = localStorage.getItem(LAST_URL) || 'localhost:3000'
+    form.url.select()
+  } else canvas.focus({ preventScroll: true })
   return { destroy }
 }

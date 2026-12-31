@@ -20,8 +20,10 @@ const SETTLED = `
   watcher.disconnect()
   await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, ${QUIET_MS}))])`
 
-export async function findBrowser() {
-  for (const file of PLACES) if (await fsp.access(file, fsp.constants.X_OK).then(() => true, () => false)) return file
+export async function findBrowser(places = PLACES) {
+  const ages = await Promise.all(places.map(file => fsp.access(file, fsp.constants.X_OK).then(() => fsp.stat(file)).then(({ mtimeMs }) => mtimeMs, () => 0)))
+  const newest = Math.max(0, ...ages)
+  if (newest) return places[ages.indexOf(newest)]
   throw new Error(IS_MAC ? 'The page drawer is missing. Build it with: npm run native' : 'Drawing pages needs AION on a Mac')
 }
 
@@ -41,7 +43,7 @@ export async function openBrowser() {
   createInterface({ input: child.stdout }).on('line', line => {
     const { id, result, error } = JSON.parse(line)
     if (error === undefined) waiting.get(id)?.resolve(result)
-    else waiting.get(id)?.reject(new Error(String(error).split('\n')[0]))
+    else waiting.get(id)?.reject(new Error(error === 'Unknown op' ? 'The page drawer is too old. Build it with: npm run native' : String(error).split('\n')[0]))
   })
   const send = (op, input = {}, ms = CALL_MS) => new Promise((resolve, reject) => {
     if (hasStopped) return reject(new Error('The page drawer stopped'))

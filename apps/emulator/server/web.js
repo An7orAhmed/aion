@@ -51,6 +51,7 @@ export class WebDriver {
     this.browser = await openBrowser()
     this.page = await this.browser.openPage({ ...this.size, script: EYE })
     await this.dress()
+    await this.page.write('<!doctype html>')
   }
 
   isOver = () => Boolean(this.hasStopped)
@@ -68,6 +69,11 @@ export class WebDriver {
     const address = webAddress(what)
     await this.page.go(address).catch(error => { throw httpError(502, `The page did not open: ${error.message}`) })
     await this.page.settle().catch(() => {})
+    await this.locate()
+  }
+
+  async locate() {
+    this.address = await this.page.run('return location.href').catch(() => this.address)
   }
 
   async settle() {
@@ -150,7 +156,10 @@ export class WebDriver {
   }
 
   picture = async ({ scale = 1 } = {}) => ({ data: await this.page.shot({ type: 'png', scale }), type: 'image/png' })
-  frame = async () => ({ data: await this.page.shot({ type: 'jpeg', scale: this.size.width < PHONE_WIDTH ? 2 : 1, quality: 0.8 }), type: 'image/jpeg' })
+  frame = async () => {
+    const [data] = await Promise.all([this.page.shot({ type: 'jpeg', scale: this.size.width < PHONE_WIDTH ? 2 : 1, quality: 0.8 }), this.locate()])
+    return { data, type: 'image/jpeg' }
+  }
   logs = () => this.eye('problems')
   layout = () => this.eye('layout')
 

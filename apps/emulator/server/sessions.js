@@ -7,10 +7,9 @@ import { WebDriver } from './web.js'
 
 const START_WAIT = 90000
 const KINDS = ['android', 'ios', 'web']
-const MOST_WEB = 6
 const sessions = new Map()
 const starting = new Map()
-let webCount = 0
+const turns = new Map()
 let lastUsed = null
 
 const tell = message => broadcast({ type: 'emulator', ...message })
@@ -33,18 +32,21 @@ export async function listTargets(kind) {
   return { targets, faults }
 }
 
+const startOf = kind => [...starting.values()].find(({ driver }) => driver.kind === kind)
+
 async function connect(driver) {
   const old = sessions.get(driver.id)
   if (old && !old.driver.isOver()) return old
   const key = driver.id
-  if (starting.has(key)) return starting.get(key).job
+  const going = [...starting].find(([id, entry]) => id === key || entry.driver === driver)
+  if (going) return going[1].job
   const entry = { driver, step: 'Starting' }
   starting.set(key, entry)
   entry.job = (async () => {
     try {
       await driver.start(step => {
         entry.step = step
-        tell({ act: 'step', id: key, step })
+        tell({ act: 'step', kind: driver.kind, step })
       })
       const session = { driver, screen: new Screen(driver) }
       sessions.set(driver.id, session)
@@ -54,7 +56,6 @@ async function connect(driver) {
       throw error
     } finally {
       starting.delete(key)
-      tell({ act: 'changed' })
     }
   })()
   return entry.job
@@ -65,29 +66,44 @@ const inTime = (job, ms) => {
   return Promise.race([job, new Promise(resolve => (timer = setTimeout(resolve, ms, null)))]).finally(() => clearTimeout(timer))
 }
 
+const isCalled = (wanted, item) => !wanted || [item.id, item.name, item.udid].some(text => text?.toLowerCase() === wanted)
+
+async function claim(kind, name, size) {
+  const wanted = kind === 'web' ? '' : String(name || '').trim().toLowerCase()
+  const useOnly = item => {
+    if (!isCalled(wanted, item)) throw httpError(409, `${item.name} is on and only one ${kind} runs at a time. Stop it first with emulator.stop`)
+    return item
+  }
+  const live = startOf(kind)?.driver || [...sessions.values()].find(({ driver }) => driver.kind === kind && !driver.isOver())?.driver
+  if (live) return { driver: useOnly(live), isNew: false }
+  if (kind === 'web') return { driver: new WebDriver({ id: 'web', size }), isNew: true }
+  const [list, pick, Driver] = kind === 'ios' ? [listIos, pickIos, IosDriver] : [listAndroid, pickAndroid, AndroidDriver]
+  const on = (await list()).filter(({ isOn }) => isOn)
+  const running = on.find(item => isCalled(wanted, item)) || on[0]
+  return { driver: new Driver(running ? useOnly(running) : await pick(name)), isNew: true }
+}
+
+function begin(kind, name, size) {
+  const turn = (turns.get(kind) || Promise.resolve()).then(async () => {
+    const claimed = await claim(kind, name, size)
+    const job = connect(claimed.driver)
+    job.catch(() => {})
+    return { ...claimed, job }
+  })
+  turns.set(kind, turn.catch(() => {}))
+  return turn
+}
+
 export async function startTarget({ kind, name, url, size, window = true }) {
   if (!KINDS.includes(kind)) throw httpError(400, `kind is ${KINDS.join(', ')}`)
-  let driver
-  const wanted = String(name || '').trim().toLowerCase()
-  const going = kind === 'web' ? null : [...starting.values()].find(({ driver: item }) => item.kind === kind && (!wanted || [item.id, item.name].some(text => text.toLowerCase() === wanted)))
-  if (going) driver = going.driver
-  else if (kind === 'web') {
-    const open = [...sessions.values()].filter(({ driver: item }) => item.kind === 'web')
-    if (open.length >= MOST_WEB) throw httpError(409, `${MOST_WEB} web pages are open, stop one first`)
-    driver = new WebDriver({ id: `web-${++webCount}`, size })
-  } else driver = kind === 'ios' ? new IosDriver(await pickIos(name)) : new AndroidDriver(await pickAndroid(name))
-  const key = driver.id
-  const job = connect(driver)
-  tell({ act: 'changed' })
+  const { driver, isNew, job } = await begin(kind, name, size)
   const session = await inTime(job, START_WAIT)
-  if (!session) {
-    job.catch(() => {})
-    return { id: key, state: `${starting.get(key)?.step || 'Starting'}, the first start takes a few minutes. Call emulator.start again to go on` }
-  }
-  lastUsed = session.driver.id
+  if (!session) return { id: driver.id, state: `${startOf(kind)?.step || 'Starting'}, the first start takes a few minutes. Call emulator.start again to go on` }
+  lastUsed = driver.id
+  if (kind === 'web' && size && !isNew) await session.screen.inTurn(() => driver.mode({ size }))
   if (url) {
     await session.screen.open({ what: url }).catch(async error => {
-      if (kind === 'web') await stopTarget(session.driver.id)
+      if (kind === 'web' && isNew) await stopTarget(driver.id)
       throw error
     })
   }
@@ -120,7 +136,7 @@ export async function stopTarget(target) {
   const { driver } = await sessionOf(target)
   await driver.stop()
   drop(driver.id)
-  tell({ act: 'close', id: driver.id })
+  tell({ act: 'close', kind: driver.kind, id: driver.id })
   return `${driver.name} is off`
 }
 

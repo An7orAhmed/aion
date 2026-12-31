@@ -63,6 +63,15 @@ try {
     await page.go(`${aion.url}/#/home`)
     await until(() => page.run('return document.documentElement.dataset.live === "on"'), 'the connection')
   }
+  if (page) await step('one window opens from the icon and shows the start', async () => {
+    const icon = `#appcenter [data-act=${kind === 'ios' ? 'emuIos' : 'emuAndroid'}]`
+    await until(() => page.run(`return Boolean(document.querySelector('${icon}'))`), 'the icon')
+    await page.run(`for (let i = 0; i < 2; i++) document.querySelector('${icon}').click()`)
+    const label = await until(() => page.run('const text = document.querySelector("[data-booting]")?.textContent; return text !== "Starting" && text'), 'the first step', 60)
+    fs.writeFileSync(path.join(out, 'booting.png'), await page.shot())
+    assert.equal(await page.run('return document.querySelectorAll("#win-stage .drawer").length'), 1)
+    return label
+  })
   await step('starts', async () => {
     for (const end = Date.now() + 600000; Date.now() < end;) {
       const { state, name } = await call('start', { kind })
@@ -71,6 +80,7 @@ try {
     }
     throw new Error('It never was ready')
   })
+  await step('refuses a second device', () => assert.rejects(call('start', { kind, name: 'Other phone' }), /only one/))
   await step('opens the settings app', async () => {
     const seen = await call('open', { what: settingsApp, fresh: true })
     assert.match(seen, /settings|preferences/i)
@@ -153,9 +163,15 @@ try {
   if (page) await step('shows the live window in AION', async () => {
     const seen = await until(() => page.run('const c = document.querySelector(".mirror-drawer canvas"); return c?.width > 100 && `${c.width}x${c.height}`'), 'the live picture', 30)
     fs.writeFileSync(path.join(out, 'window.png'), await page.shot())
+    assert.equal(await page.run('return document.querySelectorAll("#win-stage .drawer").length'), 1)
     return seen
   })
-  if (!keepsOn) await step('turns off', async () => assert.match(await call('stop'), /is off/))
+  if (!keepsOn) await step('turns off', async () => {
+    if (!page) return assert.match(await call('stop'), /is off/)
+    await page.run('document.querySelector("#win-stage .emu-off").click()')
+    await until(() => page.run('return !document.querySelector("#win-stage .drawer")'), 'the window to close', 60)
+    await until(async () => (await call('list', { kind })).targets.every(({ isOn }) => !isOn), 'the device to turn off', 30)
+  })
 } finally {
   await Promise.all([aion.stop(), page?.stop()])
   site.close()

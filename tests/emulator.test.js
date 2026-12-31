@@ -9,6 +9,7 @@ const { androidItems, lastCrash, parseTree, webView } = await import('../apps/em
 const { bestModel, crashLines, iosItems, turnedTo } = await import('../apps/emulator/server/ios.js')
 const { layoutProblems } = await import('../apps/emulator/server/layout.js')
 const { Screen, lineOf } = await import('../apps/emulator/server/screen.js')
+const { findBrowser } = await import('../core/browser.js')
 const { isPhone } = await import('../core/http.js')
 const { isOwnPage, webAddress, webSize } = await import('../apps/emulator/server/web.js')
 
@@ -131,6 +132,16 @@ test('AION is closed for test phones', () => {
   assert.deepEqual(['Mozilla/5.0 (iPhone; CPU iPhone OS 27_0)', 'Mozilla/5.0 (Linux; Android 11)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', undefined].map(phone), [true, true, false, false])
 })
 
+test('uses the newest page drawer, not the old one of the installed app', async () => {
+  const [old, fresh] = ['old-render', 'new-render'].map(inHome)
+  for (const [file, age] of [[old, 1000], [fresh, 2000]]) {
+    fs.writeFileSync(file, '', { mode: 0o755 })
+    fs.utimesSync(file, age, age)
+  }
+  assert.equal(await findBrowser([old, inHome('missing'), fresh]), fresh)
+  await assert.rejects(findBrowser([inHome('missing')]), /drawer|Mac/)
+})
+
 const PAGE = `<!doctype html><meta name="viewport" content="width=device-width"><title>Shop</title>
 <style>body{margin:0;font:16px sans-serif}button{height:44px}#wide{width:700px;height:10px}@media(min-width:800px){#wide{width:10px}}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}}</style>
 <h1>Sign in</h1><form><label>Email <input id="email" type="email"></label><input type="password" placeholder="Password">
@@ -158,11 +169,29 @@ test('a web page is tested through the tools', { skip: NO_BROWSER, timeout: 1200
   await page.go(`${aion.url}/#/home`)
   await until(() => page.run('return document.documentElement.dataset.live === "on"'), 'the connection')
 
-  await t.test('opens the page in a window of AION', async () => {
+  const head = '#win-stage .emu-web .drawer-head'
+  await t.test('the icon opens one window with address and device in the title bar', async () => {
+    await until(() => page.run('return Boolean(document.querySelector("#appcenter [data-act=emuWeb]"))'), 'the icon')
+    await page.run('for (let i = 0; i < 2; i++) document.querySelector("#appcenter [data-act=emuWeb]").click()')
+    await until(() => page.run('return document.querySelector("#win-stage .mirror-drawer canvas")?.width > 300 && document.querySelector("#win-stage .mirror-cover").hidden'), 'the empty page')
+    assert.deepEqual(await page.run(`return [document.querySelectorAll('#win-stage .drawer').length, document.querySelectorAll('${head} [name=url]').length, document.querySelectorAll('${head} .emu-sizes button').length]`), [1, 1, 3])
+    assert.deepEqual(await page.run(`const bar = document.querySelector('${head}'); return [bar.scrollWidth <= bar.clientWidth, bar.querySelector('input').clientWidth > 150]`), [true, true])
+    await page.run(`const form = document.querySelector('${head} form'); form.url.value = '${url}'; form.requestSubmit()`)
+    await until(() => page.run(`return localStorage['aion.emulator.url'] === '${url}'`), 'the address')
+    await page.run(`document.querySelector('${head} [data-value=tablet]').click()`)
+    await until(() => page.run(`return document.querySelector('${head} [data-value=tablet]').getAttribute('aria-pressed') === 'true'`), 'the tablet')
+    if (process.env.SHOT) fs.writeFileSync(`${process.env.SHOT}.tablet.png`, await page.shot())
+  })
+  await t.test('starting again uses the same page', async () => {
     const target = await tool('start', { kind: 'web', url, size: 'phone' })
-    assert.deepEqual([target.id, target.state, target.size], ['web-1', 'ready', { width: 390, height: 844 }])
+    assert.deepEqual([target.id, target.state, target.size], ['web', 'ready', { width: 390, height: 844 }])
     await until(() => page.run('return document.querySelector("#win-stage .mirror-drawer canvas")?.width > 300'), 'the live picture')
     if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, await page.shot())
+  })
+  await t.test('starts at the same moment share one page', async () => {
+    const all = await Promise.all([1, 2, 3].map(() => tool('start', { kind: 'web', window: false })))
+    assert.deepEqual(all.map(({ id, address }) => [id, address]), Array(3).fill(['web', url]))
+    assert.equal(await page.run('return document.querySelectorAll("#win-stage .mirror-drawer").length'), 1)
   })
   await t.test('reads it as short text', async () => {
     const seen = await tool('look')
@@ -214,7 +243,7 @@ test('a web page is tested through the tools', { skip: NO_BROWSER, timeout: 1200
     assert.match(await tool('wait', { find: 'second page' }), /Second page/)
   })
   await t.test('stops and closes the window', async () => {
-    assert.match(await tool('stop', { target: 'web' }), /is off/)
+    await page.run(`document.querySelector('${head} .emu-off').click()`)
     await until(() => page.run('return !document.querySelector("#win-stage .mirror-drawer")'), 'the window to close')
     await assert.rejects(tool('look', { target: 'web' }), /not running/)
   })

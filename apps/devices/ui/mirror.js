@@ -12,6 +12,9 @@ const KEYS = { Enter: 'ENTER', Backspace: 'DEL', Delete: 'FORWARD_DEL', Tab: 'TA
 const TYPE_DELAY = 60
 const WHEEL_DELAY = 70
 const MAX_PENDING = 48
+const PHONE = { width: 9, height: 19.5 }
+
+export const BOOTING = '<div class="col mirror-end"><div class="spin"></div><b data-booting>Starting</b></div>'
 
 const hex = byte => byte.toString(16).padStart(2, '0')
 
@@ -26,24 +29,24 @@ const button = ([key, ic, label]) => `<button class="btn icon" data-key="${key}"
 
 const savedQuality = () => localStorage.getItem(QUALITY_KEY) || 'medium'
 
-const headHtml = () => `<span class="chip" data-m="state"></span>
+const headHtml = actions => `${actions}<span class="chip" data-m="state"></span>
   <select class="input mirror-quality" data-m="quality" title="Quality" aria-label="Quality">${QUALITIES.map(([id, label]) => `<option value="${id}" ${id === savedQuality() ? 'selected' : ''}>${label}</option>`).join('')}</select>`
 
 const bodyHtml = (serial, name) => `<div class="mirror-stage" data-m="stage"><canvas data-m="canvas" tabindex="0" aria-label="${esc(name)} screen"></canvas><div class="mirror-cover" data-m="cover"></div></div>
   <div class="mirror-bar">${VOLUME.map(button).join('')}<span style="flex:1"></span>${NAV.map(button).join('')}<span style="flex:1"></span>
     <a class="btn icon" title="Screenshot" aria-label="Screenshot" href="/api/adb/screenshot?serial=${encodeURIComponent(serial)}" download="${esc(name.replace(/\W+/g, '-'))}.png">${icon('camera')}</a>${button(POWER)}</div>`
 
-export function openMirror(serial, name) {
-  if (focusWindowByKey(`mirror:${serial}`)) return
+export function openMirror(serial, name, { key = '', actions = '', connect } = {}) {
+  if (focusWindowByKey(key || `mirror:${serial}`)) return
   let mirror = null
-  const box = drawer(name, bodyHtml(serial, name), { actions: headHtml(), docked: true, newWindow: true, cls: 'mirror-drawer', onClose: () => mirror?.destroy() })
-  box.dataset.serial = serial
+  const box = drawer(name, bodyHtml(serial, name), { actions: headHtml(actions), docked: true, newWindow: true, cls: 'mirror-drawer', onClose: () => mirror?.destroy() })
+  Object.assign(box.dataset, { serial, winKey: key })
   $('[data-act="dockWinMenu"]', box).dataset.popout = '0'
   updateWindowMeta(box)
-  mirror = mountMirror(box, serial)
+  mirror = mountMirror(box, serial, connect)
 }
 
-function mountMirror(root, serial) {
+function mountMirror(root, serial, connect) {
   let quality = savedQuality()
   let socket = null
   let decoder = null
@@ -84,7 +87,8 @@ function mountMirror(root, serial) {
   }
 
   function fitWindow() {
-    const ratio = screenSize.width / screenSize.height
+    const { width, height: tall } = screenSize || PHONE
+    const ratio = width / tall
     const area = workArea()
     const frame = root.getBoundingClientRect()
     const chromeX = frame.width - stage.clientWidth
@@ -163,13 +167,20 @@ function mountMirror(root, serial) {
     error: message => end(message.error)
   }
 
-  function open() {
+  async function open() {
     ended = false
     screenSize = null
     cover.hidden = false
     cover.innerHTML = '<div class="spin"></div>'
     setState('on', 'refresh', 'Connecting')
     if (!('VideoDecoder' in window)) return end('Browser has no video decoder')
+    if (connect) {
+      cover.innerHTML = BOOTING
+      const target = await connect().catch(({ message }) => void end(message))
+      if (!target || destroyed) return
+      serial = root.dataset.serial = target.id
+      $('a[download]', root).href = `/api/adb/screenshot?serial=${encodeURIComponent(serial)}`
+    }
     const current = new WebSocket(`ws://${location.host}/ws/mirror?serial=${encodeURIComponent(serial)}&quality=${quality}`)
     socket = current
     current.binaryType = 'arraybuffer'
@@ -291,6 +302,7 @@ function mountMirror(root, serial) {
 
   const observer = new ResizeObserver(() => root.isConnected ? fit() : destroy())
   observer.observe(stage)
+  if (connect) fitWindow()
   open()
   canvas.focus({ preventScroll: true })
   return { destroy }

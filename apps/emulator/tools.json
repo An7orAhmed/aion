@@ -21,7 +21,7 @@
   },
   "start": {
     "kind": "act",
-    "does": "starts an Android emulator, an iPhone simulator or a test web page and shows it in AION",
+    "does": "starts an Android emulator, an iPhone simulator or a test web page and shows it in AION. One of each kind runs at a time, a running one is used again",
     "api": "POST /api/emulator/start",
     "input": {
       "kind": {
