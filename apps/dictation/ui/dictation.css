@@ -31,4 +31,4 @@ html:not([data-dictation]) .mic-btn, html:not([data-dictation]) .mic-group { dis
 .wake-steps i { width: 26px; height: 4px; border-radius: 2px; background: var(--line); }
 .wake-steps i.done { background: var(--series-1); }
 .mic-hold[data-hold="on"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--series-1), var(--series-3)); }
-.mic-mute[data-muted="true"] { color: #fff; border-color: transparent; background: var(--bad); }
+.mic-mute[data-muted="true"] { color: color-mix(in srgb, var(--bad) 80%, var(--text)); border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); background: color-mix(in srgb, var(--bad) 14%, transparent); }
