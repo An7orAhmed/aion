@@ -10,7 +10,7 @@ function row({ value, group, checked, ic, title, sub = '', size, tip = '' }) {
 const ageOf = seconds => seconds < 3600 ? `${Math.floor(seconds / 60)}m` : seconds < 86400 ? `${Math.floor(seconds / 3600)}h` : `${Math.floor(seconds / 86400)}d`
 
 function listHtml({ disk, orphans }) {
-  const diskRows = disk.map(d => row({ value: d.id, group: 'ids', checked: true, ic: 'archive', title: d.label, size: d.size }))
+  const diskRows = disk.map(d => row({ value: d.id, group: 'ids', checked: true, ic: 'archive', title: d.label, sub: d.note || '', size: d.size }))
   const orphanRows = orphans.map(o => row({ value: o.pid, group: 'pids', checked: !o.ports.length, ic: 'pulse', title: o.label, sub: [`pid ${o.pid}`, ageOf(o.age), o.ports.length && `port ${o.ports.join(', ')}`].filter(Boolean).join(' · '), size: o.memory, tip: o.command }))
   const section = (title, rows) => `<div class="pp-title" style="margin:12px 0 6px">${title}</div>${rows.length ? `<div class="list">${rows.join('')}</div>` : `<div class="small muted">Nothing to clean</div>`}`
   return section('Disk', diskRows) + section('Orphaned processes · RAM', orphanRows)

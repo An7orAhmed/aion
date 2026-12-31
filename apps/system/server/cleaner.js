@@ -5,6 +5,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, DATA_DIR, httpError } from '../../../core/files.js'
+import { outputRoot, placeOf } from '../../../core/output.js'
 import { ENV_PATH, IS_WIN, IS_MAC, IS_LINUX, sizes, diskInfo } from '../../../core/platform.js'
 
 const run = promisify(execFile)
@@ -42,16 +43,19 @@ const TARGETS = [
   { id: 'homebrew', label: 'Homebrew downloads', group: 'Dev tools', icon: 'download', risk: 'safe', paths: pick([j(LIB, 'Caches', 'Homebrew')], [j(XDG, 'Homebrew')], []), cmd: IS_WIN ? null : ['brew', ['cleanup', '--prune=all']] },
   { id: 'vscode', label: 'VS Code caches', group: 'Apps', icon: 'code', risk: 'safe', note: 'Close VS Code first', paths: ['Cache', 'CachedData', 'CachedExtensionVSIXs', 'GPUCache', j('Service Worker', 'CacheStorage')].map(d => j(codeDir, d)) },
   { id: 'docker', label: 'Docker unused data', group: 'Apps', icon: 'archive', risk: 'caution', note: 'Stopped containers, dangling images, build cache', paths: [], cmd: ['docker', ['system', 'prune', '-f']], dockerSize: true },
+  { id: 'aion-cache', label: 'AION cache', group: 'AION', icon: 'archive', risk: 'safe', note: 'Older than 24h', paths: () => [placeOf('parts'), placeOf('board'), placeOf('drafts'), placeOf('temp'), j(DATA_DIR, 'thumbs'), j(DATA_DIR, 'cache')], olderThan: DAY },
   { id: 'aion', label: 'AION trash', group: 'AION', icon: 'trash', risk: 'caution', note: 'Cannot restore after', paths: [j(DATA_DIR, 'trash')] }
 ]
 
+const pathsOf = t => typeof t.paths === 'function' ? t.paths() : t.paths
 const SAFE_ROOTS = [HOME, TMP, ...(IS_WIN ? [LOCAL, ROAMING] : [])].map(p => path.resolve(p))
 const isSafe = p => {
   const full = path.resolve(p)
-  return SAFE_ROOTS.some(r => full.startsWith(r + path.sep)) && !SAFE_ROOTS.includes(full) && !full.startsWith(path.resolve(j(HOME, '.agents')) + path.sep)
+  const roots = [...SAFE_ROOTS, path.resolve(outputRoot())]
+  return roots.some(r => full.startsWith(r + path.sep)) && !roots.includes(full) && !full.startsWith(path.resolve(j(HOME, '.agents')) + path.sep)
 }
 
-const overlaps = TARGETS.filter(t => !t.children).flatMap(t => t.paths).map(p => path.resolve(p))
+const overlaps = () => TARGETS.filter(t => !t.children).flatMap(pathsOf).map(p => path.resolve(p))
 
 async function children(dir, { olderThan, exclude = [] } = {}) {
   const entries = await fsp.readdir(dir).catch(() => [])
@@ -69,12 +73,14 @@ async function children(dir, { olderThan, exclude = [] } = {}) {
 }
 
 async function items(t) {
+  const dirs = pathsOf(t)
   if (t.children || t.olderThan) {
+    const exclude = t.children ? overlaps() : []
     const all = []
-    for (const p of t.paths) all.push(...await children(p, { olderThan: t.olderThan, exclude: t.children ? overlaps : [] }))
+    for (const p of dirs) all.push(...await children(p, { olderThan: t.olderThan, exclude }))
     return all
   }
-  return t.paths
+  return dirs
 }
 
 async function binExists(bin) {
@@ -136,7 +142,7 @@ async function cleanOne(t) {
     }
   }
   if (!done && !t.dockerSize) {
-    const targets = t.children || t.olderThan ? await items(t) : (await Promise.all(t.paths.map(p => children(p)))).flat()
+    const targets = t.children || t.olderThan ? await items(t) : (await Promise.all(pathsOf(t).map(p => children(p)))).flat()
     const errors = await removeAll(targets)
     note = errors ? `${errors} item${errors > 1 ? 's' : ''} in use` : ''
   }

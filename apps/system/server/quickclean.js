@@ -8,7 +8,7 @@ import { scanCleaner, runCleaner } from './cleaner.js'
 import { listeners } from '../../projects/server/ports.js'
 
 const run = promisify(execFile)
-const DISK_TARGETS = ['temp', 'logs', 'pnpm', 'homebrew', 'android', 'simulator']
+const DISK_TARGETS = ['aion-cache', 'temp', 'logs', 'pnpm', 'homebrew', 'android', 'simulator']
 const MIN_AGE_SECONDS = 600
 const IDLE_CPU = 1
 const KILL_AFTER_MS = 3000
@@ -127,7 +127,7 @@ async function purgeMemory() {
 export async function quickScan() {
   const [{ targets }, orphans] = await Promise.all([scanCleaner(DISK_TARGETS), findOrphans()])
   return {
-    disk: targets.map(({ id, label, size }) => ({ id, label, size })),
+    disk: targets.map(({ id, label, note, size }) => ({ id, label, ...(note ? { note } : {}), size })),
     orphans: orphans.map(({ family, ...orphan }) => orphan)
   }
 }
