@@ -751,6 +751,9 @@
 
 ## Personal page
 - [x] Profile, CVs, cover letters, experience, skills, projects, websites and posts under Business, `tests/personal.test.js`
+- [x] Public repos of Home in projects, CVs, draft letters and websites, private ones by the Home menu, `tests/portfolio.test.js`
+- [x] Thumbnails, profile photo, live preview and publish of a website from its source
+- [ ] Publish once to a real Vercel project and a real server
 - [ ] Publish a post from the page
 
 ## Release 1.0.0

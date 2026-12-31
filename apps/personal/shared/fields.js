@@ -33,7 +33,8 @@ export const KINDS = {
       field('status', 'Status', 'choice', { options: ['draft', 'sent', 'interview', 'offer', 'closed'] }),
       field('date', 'Date', 'date'),
       field('link', 'Job link', 'link'),
-      field('text', 'Letter', 'long', { rows: 12 })
+      field('text', 'Letter', 'long', { rows: 12 }),
+      field('projects', 'Projects under the letter', 'picks', { from: 'projects', isExact: true })
     ]
   },
   work: {
@@ -70,8 +71,12 @@ export const KINDS = {
     label: 'Websites', one: 'Website', icon: 'globe',
     fields: [
       field('name', 'Name', 'text', need),
-      field('url', 'Address', 'link', need),
+      field('url', 'Address', 'link', { hint: 'https://example.com' }),
       field('admin', 'Admin page', 'link'),
+      field('source', 'Source folder', 'folder', { hint: '~/Projects/portfolio' }),
+      field('host', 'Publish with', 'choice', { options: ['vercel', 'server'] }),
+      field('server', 'Server', 'text', { hint: 'me@example.com:/var/www/site', when: ['host', 'server'] }),
+      field('output', 'Build folder', 'text', { hint: 'Found by itself', when: ['host', 'server'] }),
       field('note', 'Note', 'long')
     ]
   },

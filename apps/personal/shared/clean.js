@@ -12,6 +12,7 @@ const isDay = text => DATE.test(text) && !Number.isNaN(Date.parse(text)) && new 
 
 const READERS = {
   text: short,
+  folder: short,
   long: value => String(value ?? '').replace(/\r\n?/g, '\n').trim().slice(0, LONG),
   tags: value => listOf(value, /[,\n]/),
   lines: value => listOf(value, /\n/),
@@ -59,6 +60,7 @@ export function clean(kind, input, before = {}) {
     }
     if (field.need && !out[key]) throw new Error(`${label} is missing`)
   }
+  if (kind === 'sites' && !out.url && !out.source) throw new Error('Address or Source folder is missing')
   if (out.from && out.to && out.to < out.from.slice(0, out.to.length)) throw new Error('To is before From')
   return out
 }

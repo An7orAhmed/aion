@@ -68,5 +68,49 @@
       "id": { "type": "text", "does": "Id of the website from personal.look", "need": true }
     },
     "example": { "id": "a1b2c3d4e5f6" }
+  },
+  "sync": {
+    "kind": "act",
+    "does": "puts the user's own public GitHub repos from Home on the Personal page, in CVs, draft letters and websites",
+    "api": "POST /api/personal/sync",
+    "input": {
+      "force": { "type": "yes", "does": "Look again at once, not from memory", "default": false }
+    },
+    "example": {},
+    "words": "portfolio github public repo automatic update"
+  },
+  "add": {
+    "kind": "act",
+    "does": "puts one project from Home in the portfolio, also a private one, its code link stays out then",
+    "api": "POST /api/personal/add",
+    "ask": true,
+    "input": {
+      "project": { "type": "project", "does": "Project folder on Home", "need": true }
+    },
+    "example": { "project": "~/Projects/demo" },
+    "words": "portfolio private repo"
+  },
+  "paint": {
+    "kind": "act",
+    "does": "makes the thumbnail of a project, drawn here or by an AI image model",
+    "api": "POST /api/personal/paint",
+    "seconds": 200,
+    "input": {
+      "id": { "type": "text", "does": "Id of the project from personal.look", "need": true },
+      "ai": { "type": "yes", "does": "AI picture, name and about go to the image service", "default": false }
+    },
+    "example": { "id": "a1b2c3d4e5f6" },
+    "words": "thumbnail cover picture product image"
+  },
+  "publish": {
+    "kind": "act",
+    "does": "puts a website of the Personal page online from its source folder, with Vercel or on its server",
+    "api": "POST /api/personal/publish",
+    "ask": true,
+    "input": {
+      "id": { "type": "text", "does": "Id of the website from personal.look", "need": true }
+    },
+    "example": { "id": "a1b2c3d4e5f6" },
+    "words": "deploy portfolio website online live vercel server"
   }
 }

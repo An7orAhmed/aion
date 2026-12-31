@@ -1,8 +1,11 @@
 import { $, $$, api, closeLayer, confirmBox, empty, esc, modal, run, safeHref, toast } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { bindSearch, currentPage, match, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
+import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { FILE_KINDS, FILE_TYPES, KINDS, PROFILE, nameOf } from '../shared/fields.js'
+import { letterPlain } from '../shared/letter.js'
+import { bestPicks, shownProjects } from '../shared/picks.js'
 import { bareLink, newestFirst, timeOf } from '../shared/time.js'
 
 const FACTS = 'Read my facts with personal.look first and never invent one.'
@@ -11,11 +14,13 @@ const ASKS = {
   letters: `${FACTS} Write a cover letter for this job and save it as a draft with personal.save.\n\nJob: `,
   work: `Add my experience and education with personal.save from this:\n\n`,
   skills: `${FACTS} Suggest skills that my experience and projects show. Save only the ones I agree to.`,
-  projects: `Look through this folder and add it as a project with personal.save.\n\nFolder: `,
+  projects: `${FACTS} Read the code of my projects and write a better name and about for each with personal.save. Keep every claim true to the code.`,
   sites: `Check my websites with personal.look and personal.check and tell me what needs care.`,
   posts: `${FACTS} Write a post and save it as a draft with personal.save.\n\nTopic: `
 }
 const TONES = { live: 'ok', posted: 'ok', offer: 'ok', interview: 'on', building: 'on', sent: 'on', planned: 'on' }
+
+const wirePrompt = ({ id }) => `This is my portfolio website. AION keeps my projects in aion-portfolio/projects.json with their pictures, inside public or static when the site has one. Make the projects part of the site read that file and show every project with picture, name, about, stack and links, in the design the site has now. Escape the texts. Never edit files in aion-portfolio. Check the result in the browser, do not publish. The website id on the Personal page is ${id}.`
 
 let data = null
 let kind = 'cvs'
@@ -38,8 +43,11 @@ const chipsOf = list => list?.length ? `<div class="chips">${list.map(text => ch
 const statusChip = ({ status }) => chip(upper(status), TONES[status])
 const textOf = text => text ? `<p class="me-text">${esc(text)}</p>` : ''
 
-function card(from, item, { title = nameOf(from, item), sub = '', chips = '', body = '', tools = '' } = {}) {
-  return `<article class="card me-card" data-kind="${from}" data-id="${esc(item.id)}">
+const pictureOf = (from, item) => item.picture ? `<img class="me-picture" src="/api/personal/picture?${new URLSearchParams({ kind: from, id: item.id, at: item.picture.at })}" alt="" loading="lazy">` : ''
+
+function card(from, item, { title = nameOf(from, item), sub = '', chips = '', body = '', tools = '', top: head = '', cls = '' } = {}) {
+  return `<article class="card me-card ${cls}" data-kind="${from}" data-id="${esc(item.id)}">
+    ${head}
     <div class="me-title"><h3 title="${esc(title)}">${esc(title)}</h3>${chips}</div>
     ${sub ? `<div class="small muted">${esc(sub)}</div>` : ''}${body}
     <div class="me-tools">${tools}<span class="sp"></span>${tool('meEdit', 'pencil', 'Edit')}${tool('meRemove', 'trash', 'Delete')}</div>
@@ -66,6 +74,34 @@ function postCard(item) {
   })
 }
 
+const PROBLEM_MAX = 220
+const PHOTO_SIDE = 640
+
+function projectCard(item) {
+  return {
+    cls: item.hidden ? 'off' : '', top: item.picture ? pictureOf('projects', item) : `<div class="me-picture none">${icon('image')}</div>`,
+    chips: (item.source && !item.code ? chip('Private') : '') + statusChip(item), body: textOf(item.about) + chipsOf(item.stack),
+    tools: `${tool('meShow', item.hidden ? 'eyeOff' : 'eye', item.hidden ? 'Show in portfolio' : 'Hide from portfolio')}${tool('mePaint', 'sparkles', 'AI thumbnail')}${item.picture?.by === 'ai' ? tool('meDraw', 'restore', 'Drawn thumbnail') : ''}${linkTool(item.link, 'external', 'Open')}${linkTool(item.code, 'code', 'Code')}`
+  }
+}
+
+function siteCard(item) {
+  const { url: liveUrl = '', doing = '', problem = '' } = data.now[item.id] || {}
+  const { published } = item
+  const isBehind = item.fedAt > (published?.at || 0)
+  const bad = published?.problem || item.feedProblem || problem || (item.seen?.up === false ? item.seen.problem : '')
+  const isFed = item.source && item.wired === false
+  const chips = `${doing ? chip(`${doing}…`, 'on') : liveUrl ? chip('Live preview', 'ok') : ''}${siteChips(item)}${item.source && isBehind && !doing ? chip('Not published', 'warn') : ''}`
+  const link = liveUrl || item.url
+  const picture = item.picture ? pictureOf('sites', item) : `<div class="me-picture none">${icon('globe')}</div>`
+  return {
+    sub: bareLink(liveUrl || item.url || item.source), chips: '',
+    top: `<div class="me-screen">${safeHref(link) ? `<a href="${esc(safeHref(link))}" target="_blank" rel="noopener noreferrer" title="Open">${picture}</a>` : picture}</div>`,
+    body: `<div class="chips">${chips}</div>${bad ? `<p class="me-text bad" title="${esc(bad)}">${esc(bad.slice(0, PROBLEM_MAX))}</p>` : ''}${textOf(item.note)}${isFed ? `<button class="btn sm" data-act="meWire">${icon('sparkles')}Connect projects</button>` : ''}`,
+    tools: `${item.source ? `<button class="btn sm primary" data-act="mePublish" ${doing ? 'disabled' : ''}>${icon('rocket')}Publish</button>${tool('meLive', liveUrl ? 'stop' : 'play', liveUrl ? 'Stop preview' : 'Live preview', `${doing ? 'disabled' : ''} data-on="${liveUrl ? '' : '1'}"`)}` : ''}${linkTool(item.url, 'external', 'Open')}${linkTool(item.admin, 'lock', 'Admin page')}${item.url ? tool('meCheck', 'pulse', 'Check now') : ''}`
+  }
+}
+
 const VIEWS = {
   cvs: items => grid('cvs', items, item => {
     const count = key => item[key].length || data[key].length
@@ -81,8 +117,8 @@ const VIEWS = {
   })).join('')}</div>`,
   skills: items => Object.entries(Object.groupBy(items, ({ group }) => group || 'Other')).map(([group, list]) => `<section class="me-group"><h2>${esc(group)}</h2><div class="me-skills">${list.toSorted((a, b) => b.level - a.level).map(({ id, name, level }) => `<div class="me-skill" data-kind="skills" data-id="${esc(id)}">
     <button data-act="meEdit" title="Edit"><span>${esc(name)}</span><span class="me-level" role="img" aria-label="Level ${level} of 5">${[1, 2, 3, 4, 5].map(step => `<i class="${step <= level ? 'on' : ''}"></i>`).join('')}</span></button>${tool('meRemove', 'x', `Delete ${name}`)}</div>`).join('')}</div></section>`).join(''),
-  projects: items => grid('projects', items, item => ({ chips: statusChip(item), body: textOf(item.about) + chipsOf(item.stack), tools: linkTool(item.link, 'external', 'Open') + linkTool(item.code, 'code', 'Code') })),
-  sites: items => grid('sites', items, item => ({ sub: bareLink(item.url), chips: siteChips(item), body: textOf(item.seen?.up === false ? item.seen.problem : '') + textOf(item.note), tools: `${linkTool(item.url, 'external', 'Open')}${linkTool(item.admin, 'lock', 'Admin page')}${tool('meCheck', 'pulse', 'Check now')}` })),
+  projects: items => grid('projects', items.toSorted((a, b) => Boolean(a.hidden) - Boolean(b.hidden)), projectCard),
+  sites: items => grid('sites', items, siteCard),
   posts: items => `<div class="me-board">${KINDS.posts.fields.find(({ key }) => key === 'status').options.map(status => {
     const list = items.filter(item => item.status === status).toSorted((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))
     if (status === 'posted') list.reverse()
@@ -95,7 +131,7 @@ function headHtml() {
   const links = PROFILE.filter(({ type, key }) => type === 'link' && safeHref(profile[key])).map(({ key, label }) => `<a class="chip" href="${esc(safeHref(profile[key]))}" target="_blank" rel="noopener noreferrer">${icon(key === 'github' ? 'code' : key === 'linkedin' ? 'users' : 'globe')}${label}</a>`)
   const facts = [['email', 'send'], ['phone', 'phone'], ['city', 'target']].filter(([key]) => profile[key]).map(([key, ic]) => `<button class="chip" data-act="copyText" data-text="${esc(profile[key])}" title="Copy">${icon(ic)}${esc(profile[key])}</button>`)
   const letters = (profile.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(word => [...word][0].toUpperCase()).join('')
-  return `<div class="me-face">${letters ? esc(letters) : icon('person')}</div>
+  return `<button class="me-face" data-act="mePhoto" title="${profile.photo ? 'Change photo' : 'Add photo'}" aria-label="${profile.photo ? 'Change photo' : 'Add photo'}">${profile.photo ? `<img src="/api/personal/picture?kind=profile&at=${Number(profile.photo.at)}" alt="">` : letters ? esc(letters) : icon('person')}<span>${icon('camera')}</span></button>
     <div class="me-who"><b>${esc(profile.name || 'Your profile')}</b>${profile.title ? `<span class="muted">${esc(profile.title)}</span>` : ''}<div class="chips">${facts.join('')}${links.join('')}</div></div>
     <button class="btn sm" data-act="meEdit" data-kind="profile">${icon('pencil')}Edit</button>`
 }
@@ -124,6 +160,7 @@ pages.personal = async (main, wanted) => {
     <header class="card me-head"></header><nav class="tabs me-tabs"></nav><div class="me-list"></div>`
   bindSearch(draw)
   draw()
+  if (['projects', 'sites'].includes(kind)) api('/api/personal/sync', { method: 'POST', body: {} }).catch(error => toast(error.message, 'bad'))
   $('.me-tabs .on', main)?.scrollIntoView({ block: 'nearest', inline: 'center' })
 }
 
@@ -136,8 +173,9 @@ const INPUTS = {
   date: ({ key }, value) => `<input class="input" type="date" name="${key}" value="${esc(value)}">`,
   picks: ({ key, from }, value) => data[from].length ? `<div class="me-picks">${data[from].map(item => `<label class="chip"><input type="checkbox" name="${key}" value="${esc(item.id)}" ${value?.includes(item.id) ? 'checked' : ''}><span>${esc(nameOf(from, item))}</span></label>`).join('')}</div>` : `<span class="small muted">None yet</span>`
 }
+INPUTS.folder = ({ key, hint = '' }, value) => `<div class="me-folder"><input class="input" name="${key}" placeholder="${esc(hint)}" value="${esc(value)}"><button type="button" class="btn icon" data-act="meFolder" title="Choose folder" aria-label="Choose folder">${icon('folderOpen')}</button></div>`
 const plainInput = ({ key, hint = '' }, value) => `<input class="input" name="${key}" placeholder="${esc(hint)}" value="${esc(value)}">`
-const fieldHtml = (field, value) => `<${field.type === 'picks' ? 'div' : 'label'} class="field me-field ${['long', 'lines', 'picks'].includes(field.type) ? 'wide' : ''}"><span>${field.label}${field.type === 'picks' ? ' <small class="muted">All when none is picked</small>' : ''}</span>${(INPUTS[field.type] || plainInput)(field, value)}</${field.type === 'picks' ? 'div' : 'label'}>`
+const fieldHtml = (field, value) => `<${field.type === 'picks' ? 'div' : 'label'} data-field="${field.key}" class="field me-field ${['long', 'lines', 'picks'].includes(field.type) ? 'wide' : ''}"><span>${field.label}${field.type === 'picks' && !field.isExact ? ' <small class="muted">All when none is picked</small>' : ''}</span>${(INPUTS[field.type] || plainInput)(field, value)}</${field.type === 'picks' ? 'div' : 'label'}>`
 
 function openForm(from, item = {}) {
   const fields = from === 'profile' ? PROFILE : KINDS[from].fields
@@ -162,6 +200,12 @@ function openForm(from, item = {}) {
   box.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.isComposing && (event.target.matches('input:not([type=checkbox])') || event.metaKey || event.ctrlKey)) save()
   })
+  for (const { key, when: [other, wanted] } of fields.filter(({ when }) => when)) {
+    const source = $(`[name="${other}"]`, box)
+    const fit = () => ($(`[data-field="${key}"]`, box).hidden = source.value !== wanted)
+    source.addEventListener('change', fit)
+    fit()
+  }
   $('input, textarea, select', box)?.focus()
 }
 
@@ -170,12 +214,45 @@ async function busy(el, work) {
   try {
     await work()
     await load()
-  } catch {} finally {
+  } catch {
+    await load().catch(() => {})
+  } finally {
     el.disabled = false
   }
 }
 
-on('meAdd', () => openForm(kind))
+async function squarePhoto(file) {
+  const image = await createImageBitmap(file).catch(() => {
+    throw new Error('This picture cannot be read')
+  })
+  const side = Math.min(image.width, image.height)
+  const canvas = Object.assign(document.createElement('canvas'), { width: PHOTO_SIDE, height: PHOTO_SIDE })
+  const pen = canvas.getContext('2d')
+  pen.fillStyle = '#fff'
+  pen.fillRect(0, 0, PHOTO_SIDE, PHOTO_SIDE)
+  pen.drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, PHOTO_SIDE, PHOTO_SIDE)
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+}
+
+async function savePhoto(file) {
+  const res = await fetch('/api/personal/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-aion': '1' }, body: await squarePhoto(file) })
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText)
+}
+
+function pickPhoto(el) {
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*' })
+  input.onchange = () => busy(el, () => run(savePhoto(input.files[0]), 'Photo added'))
+  input.click()
+}
+
+on('mePhoto', (el, event) => {
+  if (!data.profile.photo) return pickPhoto(el)
+  openPopMenu(event, [
+    { icon: 'image', label: 'Change photo', run: () => pickPhoto(el) },
+    { icon: 'trash', label: 'Remove photo', danger: true, run: () => busy(el, () => run(api('/api/personal/photo', { method: 'DELETE' }), 'Photo removed')) }
+  ])
+})
+on('meAdd', () => openForm(kind, kind === 'letters' ? { projects: bestPicks(data.projects) } : {}))
 on('meAsk', () => openNewRun({ prompt: ASKS[kind] }))
 on('meEdit', el => {
   if (el.dataset.kind === 'profile') return openForm('profile', data.profile)
@@ -202,7 +279,40 @@ on('meCheck', el => {
   const { id } = itemOf(el)
   return busy(el, () => send('check', { id }))
 })
-on('meCopy', el => run(navigator.clipboard.writeText(itemOf(el).item.text), 'Copied').catch(() => {}))
+on('meCopy', el => {
+  const { from, item } = itemOf(el)
+  return run(navigator.clipboard.writeText(from === 'letters' ? letterPlain(item, shownProjects(data.projects)) : item.text), 'Copied').catch(() => {})
+})
+on('meShow', el => {
+  const { id, item } = itemOf(el)
+  return busy(el, () => send('show', { id, shown: Boolean(item.hidden) }))
+})
+on('mePaint', async el => {
+  const { id, item } = itemOf(el)
+  if (!item.code && !await confirmBox('AI thumbnail?', 'Name, about and stack of this private project go to Gemini.', 'Make it')) return
+  toast('Making the thumbnail')
+  await busy(el, () => send('paint', { id, ai: true }))
+})
+on('meDraw', el => busy(el, () => send('paint', { id: itemOf(el).id })))
+on('meLive', el => busy(el, () => send('live', { id: itemOf(el).id, on: Boolean(el.dataset.on) })))
+on('meWire', el => {
+  const { item } = itemOf(el)
+  openNewRun({ project: item.source, prompt: wirePrompt(item) })
+})
+on('mePublish', async el => {
+  const { id, item } = itemOf(el)
+  const place = item.host === 'server' ? item.server || 'your server' : 'Vercel'
+  if (!await confirmBox(`Publish ${item.name}?`, `Online for everyone, with ${place}.`, 'Publish')) return
+  await busy(el, async () => {
+    const { url, up } = await send('publish', { id })
+    toast(up === false ? `Published, but ${bareLink(url)} does not answer` : 'Published', up === false ? 'bad' : undefined)
+  })
+})
+on('meFolder', async el => {
+  const input = $('input', el.parentElement)
+  const picked = await run(api('/api/pick-folder', { method: 'POST', body: { start: input.value } })).catch(() => null)
+  if (picked?.path) input.value = picked.path
+})
 on('meAttach', el => {
   const { from, id } = itemOf(el)
   const input = Object.assign(document.createElement('input'), { type: 'file', accept: FILE_TYPES.join(',') })

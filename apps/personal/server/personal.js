@@ -6,9 +6,17 @@ import { atomicWrite, backup, httpError, tilde } from '../../../core/files.js'
 import { createStore } from '../../../core/store.js'
 import { clean, fieldsOf } from '../shared/clean.js'
 import { FILE_KINDS, FILE_TYPES, KINDS, nameOf } from '../shared/fields.js'
+import { letterText } from '../shared/letter.js'
+import { bestPicks, shownProjects } from '../shared/picks.js'
 import { cvOf } from './cv.js'
+import { createPictures, stampOf } from './pictures.js'
+import { createPortfolio } from './portfolio.js'
+import * as github from './repo.js'
+import { checkSource, createSites } from './site.js'
 
 const MOST_ITEMS = 1000
+const PHOTO = 'photo'
+const JPEG = Buffer.from([0xff, 0xd8, 0xff])
 
 const fileName = text => String(text).replace(/[\\/:*?"<>|\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+/, '').trim().slice(0, 100) || 'File'
 const listIn = (data, kind) => (data[kind] ??= [])
@@ -28,7 +36,9 @@ function find(data, kind, id) {
   return item
 }
 
-export function createPersonal({ file, folder, call, tell = () => {}, now = Date.now }) {
+const newId = () => crypto.randomBytes(6).toString('hex')
+
+export function createPersonal({ file, folder, call, route, draw, repo = github, homeProjects = async () => [], tell = () => {}, now = Date.now }) {
   const store = createStore(file, { profile: {} })
   const change = async work => {
     const result = await store.change(work)
@@ -37,36 +47,154 @@ export function createPersonal({ file, folder, call, tell = () => {}, now = Date
   }
   const update = (kind, id, facts) => change(data => Object.assign(find(data, kind, id), facts))
 
+  const pictures = createPictures({ dir: path.join(path.dirname(file), 'pictures'), call, draw })
+  const portfolio = createPortfolio({ load: store.load, change: store.change, make: (data, item) => place(data, 'projects', item), projects: homeProjects, repo, now })
+  const sites = createSites({
+    find: async id => find(await store.load(), 'sites', id),
+    update: (id, facts) => update('sites', id, facts),
+    projects: async () => (await store.load()).projects,
+    call, route, pictures, tell
+  })
+  let following = null
+  let isAgain = false
+  let hasOldPdfs = false
+
+  function place(data, kind, item) {
+    const list = listIn(data, kind)
+    if (list.length >= MOST_ITEMS) throw httpError(409, `${MOST_ITEMS} are the most`)
+    const made = { id: newId(), ...item, changed: now() }
+    list.push(made)
+    return made
+  }
+
+  async function drawCovers() {
+    for (const item of shownProjects((await store.load()).projects)) {
+      const stamp = stampOf(item)
+      if (item.picture?.by === 'ai' || item.picture?.stamp === stamp) continue
+      await pictures.cover(item)
+      await update('projects', item.id, { picture: { at: now(), by: 'aion', stamp } }).catch(() => pictures.drop(item.id))
+    }
+  }
+
+  async function feedSites() {
+    for (const { id, source } of (await store.load()).sites || []) {
+      if (source) await sites.feed(id).catch(error => update('sites', id, { feedProblem: error.message }))
+    }
+  }
+
+  async function renewPdfs() {
+    const data = await store.load()
+    const letters = (data.letters || []).filter(({ status }) => status === 'draft')
+    for (const [kind, list] of [['cvs', data.cvs || []], ['letters', letters]]) {
+      for (const { id, pdf: made, pdfAt, changed } of list) if (made && changed > pdfAt) await pdf({ kind, id })
+    }
+  }
+
+  function follow({ pdfs = false } = {}) {
+    hasOldPdfs ||= pdfs
+    if (following) {
+      isAgain = true
+      return following
+    }
+    following = (async () => {
+      do {
+        isAgain = false
+        const steps = [...(hasOldPdfs ? [renewPdfs] : []), drawCovers, feedSites]
+        hasOldPdfs = false
+        for (const step of steps) await step().catch(error => console.error(`Personal: ${error.message}`))
+      } while (isAgain)
+    })().finally(() => (following = null))
+    return following
+  }
+
+  async function sync(input) {
+    const result = await portfolio.sync(input)
+    if (result.isChanged) tell()
+    follow({ pdfs: result.isChanged })
+    return { added: result.added.length }
+  }
+
+  async function add(input) {
+    const { id, name, code } = await portfolio.add(input)
+    tell()
+    follow({ pdfs: true })
+    return { id, name, code }
+  }
+
+  async function show(input) {
+    const { id, hidden } = await portfolio.show(input)
+    tell()
+    follow()
+    return { id, shown: !hidden }
+  }
+
+  async function paint({ id, ai } = {}) {
+    const item = find(await store.load(), 'projects', id)
+    if (ai) await pictures.paint(item)
+    else await pictures.cover(item)
+    const { picture } = await update('projects', id, { picture: { at: now(), by: ai ? 'ai' : 'aion', stamp: stampOf(item) } })
+    follow()
+    return picture
+  }
+
+  async function setPhoto(bytes) {
+    if (!bytes.subarray(0, JPEG.length).equals(JPEG)) throw httpError(400, 'The photo is not a JPEG')
+    await pictures.put(PHOTO, bytes)
+    return change(data => ((data.profile ??= {}).photo = { at: now() }))
+  }
+
+  async function dropPhoto() {
+    await change(data => void delete data.profile?.photo)
+    await pictures.drop(PHOTO)
+    return { removed: PHOTO }
+  }
+
+  async function picture({ kind, id }) {
+    if (kind === 'profile') return pictures.read(PHOTO)
+    if (!['projects', 'sites'].includes(kind)) throw httpError(400, 'Only a project or website has a picture')
+    find(await store.load(), kind, id)
+    return pictures.read(id)
+  }
+
   async function look({ kind } = {}) {
     const data = await store.load()
     const all = { profile: data.profile || {}, ...Object.fromEntries(Object.keys(KINDS).map(key => [key, data[key] || []])) }
-    if (!kind) return all
+    if (!kind) return { ...all, now: sites.state() }
     if (!fieldsOf(kind)) throw httpError(400, 'Unknown kind')
     return { [kind]: all[kind] }
   }
 
   async function save({ kind, item } = {}) {
     if (!fieldsOf(kind)) checked(kind, item)
-    return change(data => {
-      if (kind === 'profile') return (data.profile = checked(kind, item, data.profile))
+    if (kind === 'sites' && item?.source) item = { ...item, source: await checkSource(item.source) }
+    const saved = await change(data => {
+      if (kind === 'profile') return (data.profile = { ...checked(kind, item, data.profile), ...(data.profile?.photo && { photo: data.profile.photo }) })
       if (item?.id) return Object.assign(find(data, kind, item.id), checked(kind, item, find(data, kind, item.id)), { changed: now() })
-      const list = listIn(data, kind)
-      if (list.length >= MOST_ITEMS) throw httpError(409, `${MOST_ITEMS} are the most`)
-      const made = { id: crypto.randomBytes(6).toString('hex'), ...checked(kind, item), changed: now() }
-      list.push(made)
-      return made
+      const made = checked(kind, item)
+      if (kind === 'letters' && !Object.hasOwn(item, 'projects')) made.projects = bestPicks(data.projects)
+      return place(data, kind, made)
     })
+    if (['projects', 'sites'].includes(kind)) follow()
+    return saved
   }
 
   async function remove({ kind, id } = {}) {
     find(await store.load(), kind, id)
     await backup(file)
-    return change(data => {
+    const result = await change(data => {
       const list = listIn(data, kind)
-      list.splice(list.indexOf(find(data, kind, id)), 1)
-      for (const { key } of KINDS.cvs.fields.filter(({ from }) => from === kind)) for (const cv of listIn(data, 'cvs')) cv[key] = (cv[key] || []).filter(pick => pick !== id)
+      const item = find(data, kind, id)
+      list.splice(list.indexOf(item), 1)
+      if (item.source && kind === 'projects') data.skipped = [...new Set([...(data.skipped || []), item.source, item.code?.toLowerCase()].filter(Boolean))]
+      for (const user of FILE_KINDS) for (const { key } of KINDS[user].fields.filter(({ from }) => from === kind)) for (const paper of listIn(data, user)) paper[key] = (paper[key] || []).filter(pick => pick !== id)
       return { removed: id }
     })
+    if (kind === 'sites') await sites.close({ id })
+    if (['projects', 'sites'].includes(kind)) {
+      await pictures.drop(id)
+      follow()
+    }
+    return result
   }
 
   function placeFor(data, kind, item) {
@@ -84,7 +212,7 @@ export function createPersonal({ file, folder, call, tell = () => {}, now = Date
     const out = placeFor(data, kind, item)
     await fsp.mkdir(path.dirname(out), { recursive: true })
     if (kind === 'cvs') await call('papers', 'cv', { ...cvOf(data, item), out })
-    else await call('documents', 'write', { markdown: item.text, title: nameOf(kind, item), out })
+    else await call('documents', 'write', { markdown: letterText(item, shownProjects(data.projects)), title: nameOf(kind, item), out })
     await update(kind, id, { pdf: tilde(out), pdfAt: now() })
     return { file: tilde(out) }
   }
@@ -106,9 +234,11 @@ export function createPersonal({ file, folder, call, tell = () => {}, now = Date
 
   async function check({ id } = {}) {
     const { url } = find(await store.load(), 'sites', id)
+    if (!url) throw httpError(409, 'This website has no address yet')
     const { up, status, ms, problem, certificate } = await call('network', 'site', { url })
-    return update('sites', id, { seen: { up, status, ms, problem, days: certificate?.['days left'], at: now() } })
+    const isDrawn = up && !sites.state()[id]?.url && await pictures.site(id, url).then(() => true, () => false)
+    return update('sites', id, { seen: { up, status, ms, problem, days: certificate?.['days left'], at: now() }, ...(isDrawn ? { picture: { at: now() } } : {}) })
   }
 
-  return { look, save, remove, pdf, attach, check }
+  return { look, save, remove, pdf, attach, check, sync, add, show, paint, picture, setPhoto, dropPhoto, sources: portfolio.sources, open: sites.open, close: sites.close, publish: sites.publish, stop: sites.stopAll, settled: () => following }
 }

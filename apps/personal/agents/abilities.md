@@ -1,3 +1,6 @@
 - A CV, cover letter, skill, own project or post of the user goes here with `personal.save`, so it stands on the Personal page. Read `personal.look` first and use only facts from it, ask for what is missing
 - A CV takes the profile, experience, projects and skills. Empty picks mean all of them. `personal.pdf` makes the file
 - Posts are kept and planned here, nothing is published. Personal details never go to an outside service
+- Own public GitHub repos on Home come into projects, CVs, draft letters and websites by themselves. A private one only when the user asks: `personal.add`
+- A website with a `source` folder gets `aion-portfolio/projects.json` and the thumbnails, in `public` or `static` when there is one. Make the site read that file, in its own design and with the texts escaped. Never edit files in `aion-portfolio`, AION writes them again
+- `personal.publish` puts the site online for everyone, after the user allows it

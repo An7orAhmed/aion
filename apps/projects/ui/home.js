@@ -28,6 +28,7 @@ let groups = []
 let parentOf = {}
 let collapsed = new Set()
 let leftDock = null
+let portfolio = []
 
 const readLayout = () => {
   try {
@@ -562,9 +563,18 @@ export function openHomePanel(path, tab) {
   openPanel(path, tab)
 }
 
+async function loadPortfolio() {
+  portfolio = (await api('/api/personal/sources')).projects
+  const { added } = await api('/api/personal/sync', { method: 'POST', body: {} })
+  if (!added) return
+  portfolio = (await api('/api/personal/sources')).projects
+  toast(`${added} public project${added > 1 ? 's' : ''} added to Personal`)
+}
+
 async function load() {
   const w = await api('/api/workspace')
   data = w
+  loadPortfolio().catch(error => console.error(error))
   setChatHeadProjects(w.projects)
   setProcs(w.procs)
   setExternal(w.external)
@@ -760,9 +770,15 @@ function projectMenu(p) {
     item('copy', 'Copy path', 'homeCopyPath', at),
     item('download', 'Clone here', 'gitClone', `data-parent="${esc(p.path)}"`),
     p.plain ? item(p.types.includes('media') ? 'folder' : 'grid', p.types.includes('media') ? 'Unmark media' : 'Mark as media', 'homeMedia', `${at} data-media="${p.types.includes('media') ? '' : '1'}"`) : '',
+    portfolioItem(p, at),
     SEP,
     item('eye', 'Hide', 'homeHide', at, 'danger')
   ].join('')
+}
+
+function portfolioItem(p, at) {
+  const entry = portfolio.find(({ path }) => path === p.path)
+  return entry?.shown ? item('person', 'Remove from portfolio', 'homePortfolio', `${at} data-id="${esc(entry.id)}"`) : item('person', 'Add to portfolio', 'homePortfolio', at)
 }
 
 function groupMenu(id) {
@@ -838,6 +854,12 @@ on('homeHide', async el => {
   const selected = state.ui.homeSel
   if (selected && (selected === path || inside(selected))) closePanel()
   await load()
+})
+on('homePortfolio', async el => {
+  const { path, id } = el.dataset
+  const work = id ? api('/api/personal/show', { method: 'POST', body: { id, shown: false } }) : api('/api/personal/add', { method: 'POST', body: { project: path } })
+  if (!await run(work, id ? 'Removed from portfolio' : 'Added to portfolio').catch(() => null)) return
+  portfolio = (await api('/api/personal/sources')).projects
 })
 on('homeMedia', async el => {
   const media = Boolean(el.dataset.media)

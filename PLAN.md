@@ -511,7 +511,13 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🧩 Fields | `apps/personal/shared/fields.js` is the one list of kinds and fields. Forms, checks and tools follow it |
 | 💾 Data | `~/.aion/personal/personal.json`, PDFs and files in `Files/Personal` of the output folder |
 | 📄 PDF | A CV by `papers.cv`, a letter by `documents.write` |
-| 🤖 Agents | `personal.look`, `save`, `remove`, `pdf`, `check` |
+| 🔄 Portfolio | `server/portfolio.js`: own public GitHub repos on Home go into projects, CVs, draft letters and websites. Edits of the user win, a deleted one stays away, a repo that turns private is hidden. A private project only by the Home menu |
+| 🔎 Repos | `server/repo.js`: git, README and GitHub without a key. When its limit is reached, a git request tells public or not |
+| 🖼️ Thumbnails | `server/pictures.js`: drawn here from name, about and stack, with the live site when there is a link. AI picture by `images.generate` on click |
+| 👤 Photo | Cropped to 640 px in the browser, stays in `~/.aion/personal/pictures` |
+| 🌐 Websites | `server/site.js`: writes only `aion-portfolio/` in the source folder, live preview as a picture that follows every change, publish by `deploy.vercel` or `deploy.server` |
+| 🔒 Guards | Publish and private add only from the AION window or after a yes. An open `.env` stops a publish |
+| 🤖 Agents | `personal.look`, `save`, `remove`, `pdf`, `check`, `sync`, `add`, `paint`, `publish` |
 
 ## Next phases
 

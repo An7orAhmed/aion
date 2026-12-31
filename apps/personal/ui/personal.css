@@ -1,6 +1,9 @@
 .main.personal-page { height: calc(100vh - 46px - var(--term-h)); overflow: hidden auto; scrollbar-gutter: stable; }
 .me-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
-.me-face { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 19px; font-weight: 650; }
+.me-face { position: relative; overflow: hidden; padding: 0; border: 0; cursor: pointer; display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 19px; font-weight: 650; }
+.me-face img { width: 100%; height: 100%; object-fit: cover; }
+.me-face > span { position: absolute; inset: 0; display: grid; place-items: center; background: #0008; color: #fff; opacity: 0; transition: opacity .15s; }
+.me-face:hover > span, .me-face:focus-visible > span { opacity: 1; }
 .me-who { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .me-who b { font-size: 17px; }
 .me-who .chips { margin-top: 4px; }
@@ -14,6 +17,14 @@
 .me-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .me-line { display: grid; gap: 14px; max-width: 860px; padding-left: 18px; border-left: 2px solid var(--line); }
 .me-card { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.me-picture { display: block; width: calc(100% + 32px); max-width: none; margin: -16px -16px 4px; aspect-ratio: 16 / 9; border-radius: var(--radius) var(--radius) 0 0; background: var(--panel-2); object-fit: cover; object-position: top; }
+.me-picture.none { display: grid; place-items: center; color: var(--muted); }
+.me-picture.none .i { width: 34px; height: 34px; }
+.me-card.off > :not(.me-tools) { opacity: .45; }
+.me-text.bad { color: var(--bad); }
+.me-folder { display: flex; gap: 6px; }
+.me-folder .input { flex: 1; min-width: 0; }
+.me-field[hidden] { display: none; }
 .me-title { display: flex; align-items: flex-start; gap: 6px; }
 .me-title h3 { display: -webkit-box; flex: 1; min-width: 0; margin: 0; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .me-title .chip { flex: none; }
