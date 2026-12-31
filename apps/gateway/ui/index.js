@@ -32,7 +32,7 @@ function ask(approval, { isFirst = false } = {}) {
   paint()
 }
 
-const keep = ({ id, tool, does, at }) => addNotice({ key: `approval:${id}`, title: titleOf(tool), body: does, kind: 'ask', icon: 'lock', target: { type: 'approval', id }, at })
+const keep = ({ id, tool, does, at }) => addNotice({ key: `approval:${id}`, title: titleOf(tool), body: does, kind: 'ask', target: { type: 'approval', id }, at })
 
 function drop(isGone) {
   dropNotices(({ target }) => target?.type === 'approval' && isGone(target.id))

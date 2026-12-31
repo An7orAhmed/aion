@@ -736,3 +736,9 @@
 - [ ] An iPad looks like a Mac to AION, so the phone rule does not catch it
 - [ ] Android apps take only English letters, web pages take all
 - [ ] Android on Windows and Linux
+
+## Open any file
+- [x] Text, Markdown, pictures, video, sound, PDF, Word, Excel, PowerPoint, CSV and circuits open in AION from every page and the chat, `tests/open-files.test.js`
+- [x] Notifications: one size, icon and background by type, `tests/notices.test.js`
+- [ ] Open a file from Finder with AION
+- [ ] View STL and 3MF

@@ -6,7 +6,7 @@ import './notify.js'
 import { connect, subscribe } from './live.js'
 import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
 
-on('open', el => openFile(el.dataset.path, { title: el.dataset.title }))
+on('open', el => openFile(el.dataset.path, { title: el.dataset.title, newWindow: 'window' in el.dataset }))
 on('copyText', async el => {
   await navigator.clipboard.writeText(el.dataset.text)
   toast('Copied')

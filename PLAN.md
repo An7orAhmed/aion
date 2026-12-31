@@ -474,9 +474,19 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | ✅ Checks | `core/expect.js`: `dig` and `fits`, used by Schedule and API tester |
 
 
+## Phase 35: open any file
+
+| Part | How |
+|---|---|
+| 🚪 One door | `openFile(path)` in `apps/shell/ui/shared.js`. The Files app picks the view by `apps/files/shared/kinds.js`: note to Notepad, circuit to the designer, picture, video, sound, PDF, document and table to `apps/files/ui/viewer.js`, the rest to the code editor. `as: 'text'` skips the view |
+| 🔗 Chat | `md.js` makes every full path a link, `linkPaths` does it for user text and tool steps, attachments open too |
+| 🔒 Server | `apps/files/server/open.js`, `/api/open`: agent folders, projects, attachments, the output folder and the normal folders of the user. Hidden folders, secrets and links that lead outside stay closed |
+| 📄 Documents | `apps/documents/server/show.js` runs in its own process, up to 1000 rows a sheet |
+| 🔔 Notices | `noticeKind` and `noticeIcon` in `core.js`: ok, bad, warn, info, ask. One size, icon and color by type, for toasts and the center |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 35 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 36 More apps | Schedule page |
+| 36 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 37 More apps | Schedule page |

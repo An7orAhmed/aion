@@ -75,9 +75,9 @@ test('the side dock of Home is there again after another page', { skip: NO_BROWS
   })
   await t.test('My PC and a file', async () => {
     await home('openHomePanel(null)')
-    await page.run(`const { openFile } = await import('/apps/shell/ui/shared.js'); await openFile(${JSON.stringify(`${garden}/TASKS.md`)})`)
+    await page.run(`const { openFile } = await import('/apps/shell/ui/shared.js'); await openFile(${JSON.stringify(`${garden}/package.json`)})`)
     await visit()
     await isTrue(`document.querySelector('${panel} #pppcusage')`, 'My PC')
-    await isTrue('document.querySelector("#layer .drawer.docked")?.dataset.filePath?.endsWith("TASKS.md")', 'the file')
+    await isTrue('document.querySelector("#layer .drawer.docked")?.dataset.filePath?.endsWith("package.json")', 'the file')
   })
 })

@@ -7,6 +7,7 @@ import { tempDir } from '../../../core/output.js'
 import { withPage } from '../../../core/browser.js'
 import { which } from '../../../core/platform.js'
 import { makeSheet, readSheets, readSlides, readWord } from './office.js'
+import { showDocument } from './show.js'
 import { markdownHtml, pageHtml } from './page.js'
 
 const run = promisify(execFile)
@@ -172,3 +173,4 @@ async function pages({ file, pages: wanted, out }) {
 }
 
 export const tools = { read, find, write, sheet, join, pages }
+export const views = { show: showDocument }

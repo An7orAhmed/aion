@@ -178,7 +178,18 @@ export function bindWrap(btn, editor, path) {
   }
 }
 
-export async function openFile(path, { readonly = false, title, deletable = false, newWindow = false, forceDock = false, line = 0 } = {}) {
+export const fileViews = { pick: () => null, other: null }
+
+const appsReady = new Promise(done => addEventListener('aion:ready', done, { once: true }))
+
+export async function openFile(path, options = {}) {
+  await appsReady
+  if (!options.line && focusWindowByKey(`file:${path}`)) return
+  const view = options.as === 'text' ? null : fileViews.pick(path, options)
+  return view ? view(path, options) : openText(path, options)
+}
+
+export async function openText(path, { readonly = false, title, deletable = false, newWindow = false, forceDock = false, line = 0 } = {}) {
   if (focusWindowByKey(`file:${path}`)) {
     if (line > 0) {
       const existing = $(`#win-stage .drawer[data-file-path="${CSS.escape(path)}"]`)
@@ -189,15 +200,22 @@ export async function openFile(path, { readonly = false, title, deletable = fals
   const loadDrawer = drawer(title || path.split('/').pop(), loading(), { sub: esc(path), docked: true, newWindow, forceDock })
   let file
   try {
-    file = await api(`/api/file?path=${encodeURIComponent(path)}`)
+    file = await api(`/api/open/text?path=${encodeURIComponent(path)}`)
   } catch (e) {
     const bodyEl = $('.drawer-body', loadDrawer)
     if (bodyEl) bodyEl.innerHTML = empty('alert', e.message)
     return
   }
-  if (focusWindowByKey(`file:${file.path}`)) {
+  const dropLoading = () => {
     if (loadDrawer.classList.contains('is-popup')) closeFloatingWindow(loadDrawer, { force: true })
     else closeLayer()
+  }
+  if (file.content == null) {
+    dropLoading()
+    return fileViews.other?.(file.path, { title, newWindow, forceDock })
+  }
+  if (focusWindowByKey(`file:${file.path}`)) {
+    dropLoading()
     if (line > 0) {
       const existing = $(`#win-stage .drawer[data-file-path="${CSS.escape(file.path)}"]`)
       existing?.editor?.scrollToLine?.(line)
@@ -280,7 +298,7 @@ export async function openFile(path, { readonly = false, title, deletable = fals
   })
   save?.addEventListener('click', async () => {
     save.disabled = true
-    const out = await run(api('/api/file', { method: 'PUT', body: { path, content: code.value } }), 'Saved').catch(() => null)
+    const out = await run(api('/api/open/text', { method: 'PUT', body: { path, content: code.value } }), 'Saved').catch(() => null)
     if (out) original = code.value
     check()
     if (out && out.backup) toast('Backup made')

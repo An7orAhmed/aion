@@ -14,6 +14,10 @@ export async function showFile({ project, path, how } = {}) {
   const { target } = await resolve(project, path)
   if (!fs.existsSync(target)) throw httpError(404, 'File not found')
   if (how === 'open' && !PLAYABLE.includes(kindOf(target))) throw httpError(400, 'Only pictures, videos and sounds can be opened')
+  return launch(target, how)
+}
+
+export async function launch(target, how) {
   const [bin, args] = how === 'reveal' ? revealCommand(target) : openCommand(target)
   await run(bin, args, { timeout: 8000 }).catch(error => {
     if (IS_WIN && typeof error.code === 'number') return

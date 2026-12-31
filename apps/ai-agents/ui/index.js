@@ -20,7 +20,7 @@ addNavBadge('ai', () => runsBadge(allRuns(), isRead), ['hello', 'run.update', 'r
 if (!POPOUT) window.addEventListener('aion:ready', () => mountChatHead(document.body), { once: true })
 
 subscribe('models', ({ added }) => {
-  noticeToast({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'ok', icon: 'sparkles' }, `New models: ${added.join(', ')}`)
+  noticeToast({ key: `models:${added.join()}`, title: 'New models', body: added.join(', '), kind: 'info' }, `New models: ${added.join(', ')}`, 'info')
 })
 
 function waitForRun(id, ms = 4000) {

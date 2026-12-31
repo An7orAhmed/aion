@@ -38,7 +38,7 @@ export function bindAttach({ button, list, field, items = [] }) {
 
   const render = () => {
     list.hidden = !items.length
-    list.innerHTML = items.map(i => `<span class="att ${i.busy ? 'busy' : ''}" data-att="${i.id}" title="${esc(i.name)}">
+    list.innerHTML = items.map(i => `<span class="att ${i.busy ? 'busy' : ''}" data-att="${i.id}" ${i.path && !i.folder ? `data-act="open" data-window data-path="${esc(i.path)}" data-title="${esc(i.name)}"` : ''} title="${esc(i.name)}">
       ${i.url ? `<img src="${i.url}" alt="">` : icon(i.folder ? 'folder' : 'file')}<span class="ellipsis">${esc(i.name)}</span>
       <button type="button" class="att-x" data-rm="${i.id}" title="Remove">${icon('x')}</button></span>`).join('')
   }
@@ -134,6 +134,7 @@ export function bindAttach({ button, list, field, items = [] }) {
   list.addEventListener('click', e => {
     const id = Number(e.target.closest('[data-rm]')?.dataset.rm)
     if (!id) return
+    e.stopPropagation()
     const i = items.findIndex(x => x.id === id)
     if (i < 0) return
     items.splice(i, 1)
@@ -156,5 +157,5 @@ export function bindAttach({ button, list, field, items = [] }) {
 }
 
 export const filesHtml = files => files?.length ? `<div class="att-row">${files.map(f => f.image || /\.svg$/i.test(f.name)
-  ? `<a href="/api/attachments/raw?path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" class="att-img" title="${esc(f.name)}"><img src="/api/attachments/raw?path=${encodeURIComponent(f.path)}" alt="${esc(f.name)}" loading="lazy"></a>`
-  : `<span class="att">${icon('file')}<span class="ellipsis">${esc(f.name)}</span></span>`).join('')}</div>` : ''
+  ? `<a href="/api/attachments/raw?path=${encodeURIComponent(f.path)}" target="_blank" rel="noopener" class="att-img" data-act="open" data-window data-path="${esc(f.path)}" data-title="${esc(f.name)}" title="${esc(f.name)}"><img src="/api/attachments/raw?path=${encodeURIComponent(f.path)}" alt="${esc(f.name)}" loading="lazy"></a>`
+  : `<button type="button" class="att" data-act="open" data-window data-path="${esc(f.path)}" data-title="${esc(f.name)}" title="${esc(f.name)}">${icon('file')}<span class="ellipsis">${esc(f.name)}</span></button>`).join('')}</div>` : ''

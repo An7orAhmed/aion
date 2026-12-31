@@ -1,4 +1,4 @@
-import { $, esc, ago, toast } from './core.js'
+import { $, esc, ago, noticeIcon, noticeKind, toast } from './core.js'
 import { icon } from './icons.js'
 import { on, openers } from './shared.js'
 import { subscribe } from './live.js'
@@ -58,9 +58,9 @@ export function openTarget({ type, id }) {
 const unreadCount = () => load().filter(n => !n.isRead).length
 
 function noticeHtml(n) {
-  return `<div class="nt-item ${n.isRead ? '' : 'unread'} ${esc(n.kind)}">
+  return `<div class="nt-item ${n.isRead ? '' : 'unread'} notice-${noticeKind(n.kind)}">
     <button class="nt-open" data-act="noticeOpen" data-key="${esc(n.key)}">
-      <span class="nt-icon">${icon(n.icon)}</span>
+      ${noticeIcon(n.kind)}
       <span class="nt-text"><b class="ellipsis">${esc(n.title)}</b><span class="ellipsis">${esc(n.body)}</span></span>
       <time>${ago(n.at)}</time>
     </button>
@@ -96,7 +96,7 @@ function setOpen(open) {
 }
 
 function readUnder({ target }) {
-  const item = target.closest('.nt-item.unread:not(.ask)')
+  const item = target.closest('.nt-item.unread:not(.notice-ask)')
   if (!item) return
   const { key } = $('.nt-open', item).dataset
   item.classList.remove('unread')

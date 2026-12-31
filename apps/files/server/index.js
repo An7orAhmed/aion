@@ -4,6 +4,7 @@ import { listDir, resolve, searchFiles, readFile, rawFile, writeFile } from './f
 import { searchText } from './textsearch.js'
 import { listWorks, markUploaded } from '../../studio/server/library.js'
 import { showFile } from './show.js'
+import { openDocument, openInfo, openRaw, openThumb, readOpenText, showOpened, writeOpenText } from './open.js'
 import { clipInfo, copyToClip } from './clipboard.js'
 
 export function routes(route) {
@@ -14,6 +15,14 @@ export function routes(route) {
   route('GET', '/api/clipboard', () => clipInfo())
   route('POST', '/api/clipboard', ({ body }) => copyToClip(body))
   route('POST', '/api/fs/show', ({ body }) => showFile(body))
+  route('GET', '/api/open', ({ query }) => openInfo(query.get('path')))
+  route('GET', '/api/open/raw', openRaw, { stream: true })
+  route('HEAD', '/api/open/raw', openRaw, { stream: true })
+  route('GET', '/api/open/thumb', openThumb, { stream: true })
+  route('GET', '/api/open/document', ({ query }) => openDocument(query.get('path')))
+  route('GET', '/api/open/text', ({ query }) => readOpenText(query.get('path')))
+  route('PUT', '/api/open/text', ({ body }) => writeOpenText(body))
+  route('POST', '/api/open/show', ({ body }) => showOpened(body))
   route('GET', '/api/fs/list', ({ query }) => listDir(query.get('project'), query.get('path')))
   route('GET', '/api/fs/search', ({ query }) => searchFiles(query.get('project'), query.get('q')))
   route('GET', '/api/fs/text', async ({ query }) => {

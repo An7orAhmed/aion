@@ -503,6 +503,8 @@ body.has-dock:not(.dock-floating) .chathead { right: calc(min(var(--dock-w, 640p
 .att { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; height: 34px; padding: 0 4px 0 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); font-size: 12.5px; }
 .att img { width: 26px; height: 26px; object-fit: cover; border-radius: 6px; flex: none; }
 .att > svg { margin-left: 4px; flex: none; }
+.att[data-act] { cursor: pointer; color: inherit; font-family: inherit; }
+.att[data-act]:hover { background: var(--hover); }
 .att.busy { opacity: .55; }
 .att.busy::after { content: ''; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
 .att-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px; display: grid; place-items: center; border-radius: 6px; }

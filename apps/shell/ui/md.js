@@ -4,10 +4,13 @@ import { detectLang, highlightLines } from './editor.js'
 
 const safeUrl = url => /^(https?:|mailto:|#)/i.test(url) ? url : '#'
 
-const FILE_EXT_RX = /\.(?:[cm]?[jt]sx?|json[5c]?|css|scss|less|html?|xml|svg|md|mdx|markdown|py|pyi|sh|bash|zsh|rs|go|c|h|cc|cpp|hpp|cs|java|kt|kts|swift|dart|rb|php|sql|lua|ya?ml|toml|ini|cfg|conf|env|txt|csv|vue|svelte|astro|graphql|gql|proto|dockerfile|makefile|plist|gradle|zig)$/i
+const FILE_EXT_RX = /\.(?:[cm]?[jt]sx?|json[5c]?|css|scss|less|html?|xml|svg|md|mdx|markdown|py|pyi|sh|bash|zsh|rs|go|c|h|cc|cpp|hpp|cs|java|kt|kts|swift|dart|rb|php|sql|lua|ya?ml|toml|ini|cfg|conf|env|txt|csv|vue|svelte|astro|graphql|gql|proto|dockerfile|makefile|plist|gradle|zig|ino|ipynb|log|tsv|png|jpe?g|gif|webp|avif|bmp|ico|heic|tiff?|mp4|m4v|mov|webm|mkv|avi|mp3|wav|m4a|aac|ogg|flac|opus|pdf|docx?|rtf|odt|pptx|xls[xm]|ahsch|ahpcb|ahcase|stl|3mf|step|zip)$/i
+const PLAIN = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }
+const unescape = html => html.replace(/&(?:amp|lt|gt|quot|#39);/g, mark => PLAIN[mark])
+const SPACED_PATH = /^(?:\/|~\/)(?!.*\s(?:-|\/|~\/|\||&|>|<))/
 
-function parseFileRef(raw) {
-  let s = String(raw || '').trim()
+function parseFileRef(raw, { isLink = false } = {}) {
+  let s = unescape(String(raw || '')).trim()
   if (!s) return null
   if (/^(https?:|mailto:|javascript:|data:|#)/i.test(s)) return null
   let isFileUri = false
@@ -28,7 +31,8 @@ function parseFileRef(raw) {
       s = s.slice(0, -colonLine[0].length)
     }
   }
-  if (!s || /\s/.test(s)) return null
+  if (!isFileUri && /%[\da-f]{2}/i.test(s)) try { s = decodeURIComponent(s) } catch {}
+  if (!s || /\s/.test(s) && !(isLink ? /^~?\//.test(s) : SPACED_PATH.test(s))) return null
   if (isFileUri) return { path: s, line }
   if ((s.startsWith('/') || s.startsWith('~/') || s.startsWith('./') || s.startsWith('../') || s.includes('/')) && FILE_EXT_RX.test(s)) {
     return { path: s, line }
@@ -38,9 +42,21 @@ function parseFileRef(raw) {
 
 const BARE_URL = /(^|[\s(])(https?:\/\/(?:(?!&(?:quot|#39|lt|gt);)[^\s<*\u0000])+)/g
 
+const BARE_PATH = /(^|[\s(\[“:=]|&quot;|&#39;)((?:~\/|\/(?!\/))(?:(?!&(?:quot|#39|lt|gt);)[^\s<*`"'|\u0000])+)/g
+
+const linkBare = (html, keep = kept => kept) => html.replace(BARE_PATH, (whole, before, found) => {
+  const path = found.replace(/[.,;:!?)\]”]+$/, '')
+  const ref = parseFileRef(path)
+  return ref ? `${before}${keep(`<a href="#" class="md-file-ref" ${refAttrs(ref)}>${path}</a>`)}${found.slice(path.length)}` : whole
+})
+
+export const linkPaths = text => linkBare(esc(text))
+
+const refAttrs = ref => `data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)}"`
+
 function codeHtml(raw) {
   const ref = parseFileRef(raw)
-  if (ref) return `<code class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">${raw}</code>`
+  if (ref) return `<code class="md-file-ref" ${refAttrs(ref)}>${raw}</code>`
   return `<code>${raw}</code>`
 }
 
@@ -55,15 +71,17 @@ function inline(text, options) {
       const src = options.image?.(url)
       return src ? keep(`<img src="${src}" alt="${restore(label).replace(/<[^>]*>/g, '')}" loading="lazy">`) : whole
     })
-    .replace(/(?<!\\)!?\[([^\]]+)\]\(([^)\s\u0000]+)\)/g, (_, label, url) => {
-      const ref = parseFileRef(url)
-      if (ref) return link(`<a href="#" class="md-file-ref" data-file-ref="${esc(ref.path)}"${ref.line ? ` data-file-line="${ref.line}"` : ''} title="Open ${esc(ref.path)} in new window">`, label)
+    .replace(/(?<!\\)!?\[([^\]]+)\]\((?:&lt;([^\n\u0000]+?)&gt;|([^)\s\u0000]+))\)/g, (_, label, spaced, plain) => {
+      const url = spaced || plain
+      const ref = parseFileRef(url, { isLink: true })
+      if (ref) return link(`<a href="#" class="md-file-ref" ${refAttrs(ref)}>`, label)
       return link(`<a href="${safeUrl(url)}" target="_blank" rel="noopener">`, label)
     })
     .replace(BARE_URL, (_, before, found) => {
       const url = found.replace(/[.,;:!?)]+$/, '')
       return `${before}${keep(`<a href="${url}" target="_blank" rel="noopener">${url}</a>`)}${found.slice(url.length)}`
     })
+    .replace(BARE_PATH, whole => linkBare(whole, keep))
     .replace(/\\([\\*_~#\[\]()!.+-])/g, (_, char) => keep(char))
     .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<b>${a || b}</b>`)
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)|(^|\W)_([^_\n]+)_(?!\w)/g, (_, p1, a, p2, b) => `${p1 ?? p2}<i>${a || b}</i>`)

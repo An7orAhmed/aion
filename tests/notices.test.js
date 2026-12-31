@@ -50,7 +50,7 @@ test('the center keeps only what was missed or waits', { skip: NO_BROWSER, timeo
     await run('document.querySelectorAll(".toast").forEach(el => el.dispatchEvent(new PointerEvent("pointerenter")))')
     await finish('late')
     await press('[data-act=notices]')
-    await hover('.nt-item:not(.ask)')
+    await hover('.nt-item:not(.notice-ask)')
     assert.equal(await badge(), '2')
     if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, 'notices.png'), await browser.shot())
     await press('[data-act=notices]')
@@ -80,6 +80,21 @@ test('the center keeps only what was missed or waits', { skip: NO_BROWSER, timeo
     assert.deepEqual(await layers(), [false, 'chat'])
     await run('document.querySelector("#layer").innerHTML = ""')
     assert.deepEqual(await kept(), [])
+  })
+  await t.test('every type has its own look and the same size', async () => {
+    await run('document.querySelector("#toasts").replaceChildren()')
+    const looks = await run(`const { toast } = await import('/apps/shell/ui/core.js')
+      const long = 'A long reason that goes on and on. '.repeat(12)
+      const texts = { ok: 'Saved', bad: long, warn: 'Board changed', info: 'New models', ask: 'Needs you' }
+      for (const [kind, text] of Object.entries(texts)) toast(text, kind)
+      document.querySelector('#toasts').classList.remove('stacked')
+      return [...document.querySelectorAll('.toast')].map(el => ({ size: [el.offsetWidth, el.offsetHeight].join(), back: getComputedStyle(el).backgroundColor, icon: el.querySelector('.notice-icon').innerHTML }))`)
+    if (process.env.SHOT) {
+      await new Promise(resolve => setTimeout(resolve, 400))
+      fs.writeFileSync(path.join(process.env.SHOT, 'toasts.png'), await browser.shot())
+    }
+    assert.equal(looks.length, 5)
+    assert.deepEqual(['size', 'back', 'icon'].map(name => new Set(looks.map(look => look[name])).size), [1, 5, 5])
   })
   await t.test('an approval answered while the page was closed is gone', async () => {
     await run('localStorage.setItem("hub.notices", JSON.stringify([{ key: "approval:old", title: "Allow old?", body: "", kind: "ok", icon: "lock", at: 1, target: { type: "approval", id: "old" } }, { key: "x", title: "Read", body: "", kind: "ok", icon: "check", at: 1, isRead: true }]))')

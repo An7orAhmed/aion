@@ -4,8 +4,7 @@ import { agentName } from './shared.js'
 import { addNotice, dropNotices, openTarget, seeNotice, seenAt, markSeen } from './notices.js'
 import { prefs } from './prefs.js'
 
-const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], attention: ['Needs attention', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
-const ICONS = { done: 'check', failed: 'alert', attention: 'eye', stopped: 'stop', asking: 'msg' }
+const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], attention: ['Needs attention', 'warn', 'onFailed'], stopped: ['Stopped', 'info', 'onStopped'], asking: ['Needs you', 'ask', 'onDone'] }
 const last = new Map()
 const asking = new Map()
 let audio = null
@@ -55,7 +54,7 @@ function record({ target, title, body, status, at = Date.now(), mark = at }) {
   const [label, kind, pref] = FINAL[status]
   if (!prefs()[pref] || (status !== 'asking' && isReadSince(target.id, at))) return
   const key = `${target.id}:${status}:${mark}`
-  addNotice({ key, title: `${label} · ${title}`, body, kind: status === 'asking' ? 'ask' : kind, icon: ICONS[status], target, at })
+  addNotice({ key, title: `${label} · ${title}`, body, kind, target, at })
   return key
 }
 
@@ -66,7 +65,7 @@ function notify(event) {
   const key = record(event)
   markSeen()
   if (!p[pref]) return
-  if (p.sound) tung(kind === 'ok')
+  if (p.sound) tung(['ok', 'ask'].includes(kind))
   const away = document.hidden || !document.hasFocus()
   if (away && p.system && 'Notification' in window && Notification.permission === 'granted') {
     const n = new Notification(`${label} · ${title}`, { body, tag: target.id, icon: '/favicon.svg' })

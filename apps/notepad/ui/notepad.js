@@ -545,7 +545,7 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
   const nameInput = $('.np-name', el)
   const saveBtn = $('[data-do="save"]', el)
   const isDirty = () => pad.text() !== saved
-  const inside = url => join(dir, url.replace(/^\.\//, ''))
+  const fullPath = url => /^[/~]/.test(url) ? url : join(project, dir, url.replace(/^\.\//, ''))
 
   const pad = createPad(el, {
     path: path || undefined,
@@ -555,14 +555,10 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     },
     resolveImage: url => {
       if (url.startsWith('data:image/')) return url
-      if (/^([a-z]+:|\/)/i.test(url)) return null
-      return `/api/fs/raw?project=${encodeURIComponent(project)}&path=${encodeURIComponent(inside(url))}`
+      if (/^([a-z]+:|\/\/)/i.test(url)) return null
+      return `/api/open/raw?path=${encodeURIComponent(fullPath(url))}`
     },
-    resolveLink: (ref, line) => {
-      if (/^[/~]/.test(ref)) return openFile(ref, { newWindow: true, line })
-      if (isNote(ref)) return openNoteFile({ project, path: new URL(inside(ref).split('/').map(encodeURIComponent).join('/'), 'file:///').pathname.slice(1).split('/').map(decodeURIComponent).join('/'), folder })
-      openFile(join(project, inside(ref)), { newWindow: true, line })
-    },
+    resolveLink: (ref, line) => openFile(fullPath(ref), { newWindow: true, line }),
     actions: {
       save,
       discard,
@@ -631,7 +627,7 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     try {
       if (!path) await createFile()
       const text = pad.text()
-      await api('/api/fs/write', { method: 'PUT', body: { project, path, content: text } })
+      await api('/api/open/text', { method: 'PUT', body: { path: join(project, path), content: text } })
       saved = text
       keepText()
       folder?.reload?.()
@@ -665,8 +661,8 @@ export const newNoteFile = folder => openFileWindow({ project: folder.project, f
 export async function openNoteFile({ project, path, folder }) {
   if (showPad(fileKey(project, path))) return
   try {
-    const file = await api(`/api/fs/read?${new URLSearchParams({ project, path })}`)
-    if (file.content == null) throw new Error(file.tooLarge ? 'File too large' : 'Not a text file')
+    const file = await api(`/api/open/text?${new URLSearchParams({ path: join(project, path) })}`)
+    if (file.content == null) throw new Error(file.isTooLarge ? 'File too large' : 'Not a text file')
     if (!showPad(fileKey(project, path))) openFileWindow({ project, path, folder, content: file.content })
   } catch (error) {
     toast(error.message, 'bad')

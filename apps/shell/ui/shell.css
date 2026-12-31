@@ -808,19 +808,26 @@ a.card { color: inherit; }
 .editor .bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 
 .toasts { position: fixed; bottom: 22px; left: 12px; display: grid; justify-items: start; gap: 8px; z-index: 958; pointer-events: none; }
-.toast { display: flex; align-items: center; gap: 9px; padding: 11px 8px 11px 14px; border-radius: 11px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .35), 0 6px 16px rgba(0, 0, 0, .22); animation: rise .22s ease-out; width: max-content; max-width: min(460px, calc(100vw - 32px)); pointer-events: auto; transition: transform .2s ease, opacity .2s ease; }
+.notice-ok { --tone: var(--good); }
+.notice-bad { --tone: var(--bad); }
+.notice-warn { --tone: var(--warn); }
+.notice-info { --tone: var(--muted); }
+.notice-ask { --tone: var(--accent); }
+.notice-icon { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, transparent); }
+.notice-icon svg.i { width: 16px; height: 16px; }
+.toast { display: flex; align-items: center; gap: 11px; box-sizing: border-box; width: min(360px, calc(100vw - 24px)); min-height: 60px; padding: 10px 10px 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--tone) 38%, var(--line)); box-shadow: 0 18px 50px rgba(0, 0, 0, .35), 0 6px 16px rgba(0, 0, 0, .22); animation: rise .22s ease-out; pointer-events: auto; transition: transform .2s ease, opacity .2s ease; }
+.toast-text { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 19px; }
+.toast:is(:hover, :focus-within) .toast-text { -webkit-line-clamp: 12; }
 @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 .toast.out { opacity: 0; transform: translateY(8px); }
-.toast-do { border: 1px solid var(--line); border-radius: 7px; padding: 3px 10px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.toast-do { flex: none; border: 1px solid var(--line); border-radius: 7px; padding: 3px 10px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .toast-do:hover { background: var(--hover); }
-.toast-x { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 3px; border-radius: 6px; display: grid; place-items: center; }
+.toast-x { flex: none; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 3px; border-radius: 6px; display: grid; place-items: center; }
 .toast-x:hover { background: var(--hover); color: var(--text); }
 .toast-x svg { width: 14px; height: 14px; }
 .toasts.stacked:not(:hover) .toast { grid-area: 1 / 1; align-self: end; transform: translateY(calc(var(--i) * -9px)) scale(calc(1 - var(--i) * .05)); z-index: calc(10 - var(--i)); }
 .toasts.stacked:not(:hover) .toast:not(:last-child) > * { visibility: hidden; }
 .toasts.stacked:not(:hover) .toast[style*="--i: 3"], .toasts.stacked:not(:hover) .toast[style*="--i: 4"] { opacity: 0; }
-.toast.ok svg { color: var(--good); }
-.toast.bad svg { color: var(--bad); }
 
 .msg { padding: 10px 14px; border-radius: 12px; margin-bottom: 8px; white-space: pre-wrap; word-break: break-word; max-width: 100%; }
 .msg.user { background: var(--accent-soft); margin-left: 40px; }

@@ -1,6 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from '../../shell/ui/core.js'
-import { on, handlers, state, dot, agentName, wrapBtn, bindWrap } from '../../shell/ui/shared.js'
+import { on, handlers, openFile, state, dot, agentName, wrapBtn, bindWrap } from '../../shell/ui/shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead, isRead } from '../../shell/ui/live.js'
 import { badgeHtml, paintBadge } from '../../shell/ui/navbadge.js'
 import { gitBadge, procsBadge, runsBadge, tasksBadge } from '../../shell/shared/badges.js'
@@ -16,6 +16,7 @@ import { uartTab, holdsUart, leaveUart, FIRMWARE } from '../../firmware/ui/uart.
 import { adbTargets, devicesTab, holdsDevices, leaveDevices, loadAdbTargets } from '../../devices/ui/devices.js'
 import { openDiffView, openResolver } from '../../git/ui/diffview.js'
 import { mountMedia, holdsMedia, mediaPathFor } from '../../files/ui/media.js'
+import { fileKind } from '../../files/shared/kinds.js'
 import { fileList } from '../../files/ui/fileops.js'
 import { askGitCredentials } from '../../git/ui/gitauth.js'
 import { POPOUT, closeFloatingWindow, dockWinBtns, ensurePopupHandles, findWindowByKey, focusWindow, focusWindowByKey, setPopup } from '../../shell/ui/dockwin.js'
@@ -324,6 +325,9 @@ async function renderTree(p, panel = rootPanel()) {
 }
 
 const PREVIEW_KEY = 'hub.md.preview'
+const PANEL_KINDS = new Set(['note', 'other'])
+const PANEL_IMAGE = /\.(png|jpe?g|gif|webp|svg|ico)$/i
+const opensOutside = path => !PANEL_KINDS.has(fileKind(path)) && !PANEL_IMAGE.test(path)
 const isMarkdown = path => detectLang(path) === 'md'
 const previewBtn = () => `<button class="btn sm icon" data-md-preview></button>`
 
@@ -365,7 +369,7 @@ async function fileView(p, rel, body, crumbHtml) {
   }
   if (f.error) return show(empty('alert', f.error))
   if (f.image) return show(`<div class="pp-image"><img src="/api/fs/raw?project=${encodeURIComponent(p.path)}&path=${encodeURIComponent(rel)}" alt="${esc(rel)}"></div>`)
-  if (f.binary || f.tooLarge) return show(empty('file', f.binary ? 'Binary file' : 'File too large'))
+  if (f.binary || f.tooLarge) return show(`${empty('file', f.binary ? 'Binary file' : 'File too large')}<div class="row" style="justify-content:center"><button class="btn sm" data-act="open" data-window data-path="${esc(`${p.path}/${rel}`)}">${icon('external')}Open</button></div>`)
   main.innerHTML = bar + '<div class="pp-editor"></div><div class="pp-mdview md" hidden></div>'
   const save = $('#ppsave', main)
   const ask = $('[data-act="ppAskFile"]', main)
@@ -1422,6 +1426,7 @@ on('ppDir', async el => {
 })
 on('ppFile', async el => {
   const p = project()
+  if (p && opensOutside(el.dataset.path)) return openFile(`${p.path}/${el.dataset.path}`, { newWindow: true })
   if (!p || state.ui.fileOpen?.[p.path] === el.dataset.path || !await leaveFile()) return
   state.ui.fileOpen = { ...state.ui.fileOpen, [p.path]: el.dataset.path }
   redraw(p, 'files')

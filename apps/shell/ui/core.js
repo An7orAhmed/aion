@@ -91,12 +91,17 @@ function dismiss(el) {
   }, 180)
 }
 
+const NOTICE_ICONS = { ok: 'check', bad: 'x', warn: 'alert', info: 'bell', ask: 'helpCircle' }
+export const noticeKind = kind => Object.hasOwn(NOTICE_ICONS, kind) ? kind : 'ok'
+export const noticeIcon = kind => `<span class="notice-icon">${icon(NOTICE_ICONS[noticeKind(kind)])}</span>`
+
 export function toast(text, kind = 'ok', action = null, onSeen = null) {
   const p = prefs()
   const box = $('#toasts')
   const el = document.createElement('div')
-  el.className = `toast ${kind}`
-  el.innerHTML = `${icon(kind === 'ok' ? 'check' : 'alert')}<span>${esc(text)}</span>${action ? `<button class="toast-do">${esc(action.label)}</button>` : ''}<button class="toast-x" title="Dismiss">${icon('x')}</button>`
+  el.className = `toast notice-${noticeKind(kind)}`
+  el.setAttribute('role', kind === 'bad' ? 'alert' : 'status')
+  el.innerHTML = `${noticeIcon(kind)}<span class="toast-text">${esc(text)}</span>${action ? `<button class="toast-do">${esc(action.label)}</button>` : ''}<button class="toast-x" title="Dismiss" aria-label="Dismiss">${icon('x')}</button>`
   el.querySelector('.toast-x').onclick = () => dismiss(el)
   if (action) el.querySelector('.toast-do').onclick = () => {
     dismiss(el)
@@ -108,7 +113,7 @@ export function toast(text, kind = 'ok', action = null, onSeen = null) {
   live.slice(0, Math.max(0, live.length - p.maxToasts)).forEach(dismiss)
   layoutToasts(box)
   if (!p.autoDismiss) return
-  const ms = p.dismissSeconds * 1000 * (kind === 'ok' ? 1 : 1.6)
+  const ms = p.dismissSeconds * 1000 * (['ok', 'info'].includes(kind) ? 1 : 1.6)
   const later = () => setTimeout(() => (box.matches(':hover') ? later() : dismiss(el)), ms)
   later()
 }

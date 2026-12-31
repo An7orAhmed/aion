@@ -1,0 +1,1 @@
+- Made a file for the user: write its full path in the answer, like `~/Public/AION/Files/report/report.pdf`. The user clicks it and it opens inside AION: Notepad for notes, the viewer for pictures, video, sound, PDF, Word, Excel, PowerPoint and CSV, the designer for circuits

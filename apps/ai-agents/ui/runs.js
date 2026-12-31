@@ -2,7 +2,7 @@ import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, fmt, usd, ago, shortPath, toast, run, modal, drawer, closeLayer, confirmBox, loading } from '../../shell/ui/core.js'
 import { on, state, agentName, dot } from '../../shell/ui/shared.js'
 import { subscribe, getRunMeta, ACTIVE, markRead } from '../../shell/ui/live.js'
-import { md } from '../../shell/ui/md.js'
+import { linkPaths, md } from '../../shell/ui/md.js'
 import { askPrompt } from '../../shell/ui/editor.js'
 import { micButton, wasDictated } from '../../dictation/ui/index.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
@@ -155,7 +155,7 @@ function checkHtml({ state, why, checks }) {
 function eventHtml(e, agent) {
   if (e.kind === 'user') {
     const mid = trackMsg(e.text, e.t)
-    return `<div class="msg user" data-mid="${mid}" data-t="${e.t || ''}"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}<span class="msg-acts"><button type="button" class="msg-act" data-act="msgEdit" data-mid="${mid}" title="Edit &amp; resend" aria-label="Edit and resend">${icon('pencil')}</button><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div><div class="msg-body">${esc(e.text)}</div>${filesHtml(e.files)}</div>`
+    return `<div class="msg user" data-mid="${mid}" data-t="${e.t || ''}"><div class="who">${icon('msg')}You${e.queued ? `<span class="chip" title="Sent when this turn ends">${icon('clock')}Next turn</span>` : ''}<span class="msg-acts"><button type="button" class="msg-act" data-act="msgEdit" data-mid="${mid}" title="Edit &amp; resend" aria-label="Edit and resend">${icon('pencil')}</button><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div><div class="msg-body">${linkPaths(e.text)}</div>${filesHtml(e.files)}</div>`
   }
   if (e.kind === 'ask') return `<div class="msg tool">${icon('bell')} <b>${esc(e.ask.kind === 'question' ? 'Question' : e.ask.name)}</b> ${esc(e.ask.kind === 'question' ? e.ask.questions.map(q => q.question).join(' · ') : e.ask.text.slice(0, 300))}</div>`
   if (e.kind === 'answer') return `<div class="msg tool">${icon(e.allow ? 'check' : 'x')} <b>${e.allow ? (e.name ? 'Allowed' : 'Answered') : (e.name ? 'Denied' : 'Skipped')}</b> ${esc(e.text || e.name || '')}</div>`
@@ -163,8 +163,8 @@ function eventHtml(e, agent) {
     const mid = trackMsg(e.text, e.t)
     return `<div class="msg assistant md" data-mid="${mid}"><div class="who">${icon('aion')}AION<span class="who-engine">${esc(agentName(e.agent || agent))}</span><span class="msg-acts"><button type="button" class="msg-act" data-act="msgCopy" data-mid="${mid}" title="Copy message" aria-label="Copy message">${icon('copy')}</button></span></div>${md(e.text)}</div>`
   }
-  if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${esc(e.text)}</div>`
-  if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${esc(e.text)}</div>`
+  if (e.kind === 'tool') return `<div class="msg tool">${e.sub ? '↳ ' : ''}<b>${esc(e.name)}</b> ${linkPaths(e.text)}</div>`
+  if (e.kind === 'result') return `<div class="msg result ${e.error ? 'err' : ''}">${linkPaths(e.text)}</div>`
   if (e.kind === 'error') return `<div class="msg result err">${icon('alert')} ${esc(e.text)}</div>`
   if (e.kind === 'plan') return `<div class="msg meta">${e.items.map(i => `${icon(i.done ? 'checkbox' : 'square')} ${esc(i.text)}`).join('<br>')}</div>`
   if (e.kind === 'init') return `<div class="run-meta">${icon('zap')}${esc(e.model || 'default model')}${e.cwd ? ` · ${esc(e.cwd)}` : ''}</div>`

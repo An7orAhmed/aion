@@ -92,3 +92,21 @@ code.md-file-ref { background: color-mix(in srgb, var(--accent) 12%, var(--panel
 .md-tools .tabs { height: var(--h); padding: 3px; align-items: stretch; box-sizing: border-box; }
 .md-tools .tabs .tab { display: inline-flex; align-items: center; padding: 0 10px; height: auto; }
 .md-zoom .btn.sm.icon { font-size: 16px; }
+.file-view .drawer-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.fv-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.fv-bar .sp { flex: 1; }
+.fv-acts { gap: 6px; }
+.fv-fit { min-width: 52px; justify-content: center; font-variant-numeric: tabular-nums; }
+.md-pvbody.fv-paper { display: block; place-items: normal; padding: 0; }
+.fv-page { max-width: 780px; margin: 0 auto; padding: 28px 32px; line-height: 1.6; overflow-wrap: anywhere; }
+.fv-plain { white-space: pre-wrap; }
+.fv-slide { max-width: 780px; margin: 16px auto; padding: 20px 26px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.fv-slide h3 { margin: 4px 0 8px; }
+.fv-slide p { margin: 4px 0; }
+.fv-tabs { position: sticky; top: 0; left: 0; z-index: 2; margin: 8px 12px; width: max-content; }
+.fv-table { width: auto; border-collapse: collapse; font-size: 12.5px; }
+.fv-table :is(td, th) { padding: 5px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; max-width: 420px; overflow-wrap: anywhere; }
+.fv-table th { color: var(--muted); font-weight: 400; background: var(--panel-2); position: sticky; left: 0; }
+.fv-table tr:first-child td { font-weight: 600; background: var(--panel-2); }
+.fv-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fv-more { padding: 10px 12px; }

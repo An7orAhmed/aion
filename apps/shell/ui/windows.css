@@ -547,21 +547,18 @@ body.popout-mode .popout-live-box {
 .nt-head { display: flex; align-items: center; gap: 6px; flex: none; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--line); }
 .nt-head b { flex: 1; font-size: 13.5px; }
 .nt-list { overflow-y: auto; padding: 6px; }
-.nt-item { position: relative; display: flex; align-items: center; border-radius: 10px; }
-.nt-item:is(:hover, :focus-within) { background: var(--hover); }
+.nt-item { position: relative; display: flex; align-items: center; min-height: 52px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 9%, transparent); }
+.nt-item + .nt-item { margin-top: 5px; }
+.nt-item:is(:hover, :focus-within) { background: color-mix(in srgb, var(--tone) 17%, transparent); }
 .nt-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 8px; border: 0; background: none; text-align: left; cursor: pointer; }
-.nt-icon { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; color: var(--good); background: color-mix(in srgb, currentColor 14%, transparent); }
-.nt-item.bad .nt-icon { color: var(--bad); }
-.nt-item.ask .nt-icon { color: var(--warn); }
-.nt-icon svg.i { width: 15px; height: 15px; }
 .nt-text { display: grid; flex: 1; min-width: 0; font-size: 12px; color: var(--muted); }
 .nt-text b { font-size: 13px; font-weight: 500; color: var(--text-2); }
 .nt-item.unread .nt-text b { font-weight: 650; color: var(--text); }
-.nt-item.unread .nt-icon::after { content: ''; position: absolute; left: 32px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
+.nt-item.unread .notice-icon::after { content: ''; position: absolute; left: 32px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); }
 .nt-open time { flex: none; font-size: 11px; color: var(--muted); }
 .nt-acts { display: none; flex: none; }
 .nt-item:is(:hover, :focus-within) .nt-acts { display: flex; }
-.nt-item:not(.ask):is(:hover, :focus-within) time { display: none; }
+.nt-item:not(.notice-ask):is(:hover, :focus-within) time { display: none; }
 .nt-acts .tb-x { opacity: 1; }
 .nt-empty { display: grid; justify-items: center; gap: 8px; padding: 34px 0; color: var(--muted); font-size: 13px; }
 .nt-empty svg.i { width: 24px; height: 24px; }

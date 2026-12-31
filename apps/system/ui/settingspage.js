@@ -451,7 +451,6 @@ on('prefAsk', async () => {
   rerender()
 })
 on('prefPreview', () => {
-  toast('Done · Sample task finished')
-  setTimeout(() => toast('Failed · Sample build failed', 'bad'), 400)
-  setTimeout(() => toast('Done · Another run finished'), 800)
+  const samples = [['Done · Sample task', 'ok'], ['Failed · Sample build', 'bad'], ['Needs attention · Sample run', 'warn'], ['Stopped · Sample run', 'info'], ['Needs you · Sample question', 'ask']]
+  samples.forEach(([text, kind], i) => setTimeout(() => toast(text, kind), i * 300))
 })

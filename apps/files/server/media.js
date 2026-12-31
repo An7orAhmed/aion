@@ -57,8 +57,12 @@ const HEADERS = type => ({
 
 export async function streamThumb(req, res, project, rel, w) {
   const { target } = await resolve(project, rel)
+  return sendThumb(req, res, target, w)
+}
+
+export async function sendThumb(req, res, target, w) {
   if (isSecret(target)) throw httpError(403, 'Protected file')
-  if (!canThumb(target)) return streamMedia(req, res, project, rel, false)
+  if (!canThumb(target)) return sendFile(req, res, target, false)
   const ac = new AbortController()
   res.on('close', () => !res.writableEnded && ac.abort())
   const file = await thumbFor(target, w, ac.signal).catch(e => {
@@ -71,6 +75,10 @@ export async function streamThumb(req, res, project, rel, w) {
 
 export async function streamMedia(req, res, project, rel, download) {
   const { target } = await resolve(project, rel)
+  return sendFile(req, res, target, download)
+}
+
+export async function sendFile(req, res, target, download) {
   if (isSecret(target)) throw httpError(403, 'Protected file')
   const st = await fsp.stat(target).catch(() => null)
   if (!st?.isFile()) throw httpError(404, 'File not found')
