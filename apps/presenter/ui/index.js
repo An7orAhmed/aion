@@ -1,6 +1,6 @@
 import { addApp } from '../../shell/ui/appcenter.js'
 import { $, api, ago, confirmBox, drawer, esc, toast } from '../../shell/ui/core.js'
-import { POPOUT, closeFloatingWindow, findWindowByKey, focusWindowByKey, resizeWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
+import { POPOUT, closeFloatingWindow, findWindowByKey, focusWindowByKey, isWindowOpen, resizeWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
 import { icon } from '../../shell/ui/icons.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { on, openers } from '../../shell/ui/shared.js'
@@ -173,4 +173,4 @@ on('showDelete', async ({ dataset: { id, title } }) => {
 })
 on('showList', menu)
 
-addApp({ act: 'showList', icon: 'eye', label: 'Presenter' })
+addApp({ act: 'showList', icon: 'eye', label: 'Presenter', group: 'Create', isOn: () => isWindowOpen(({ kind }) => ['show', 'shows'].includes(kind)) })

@@ -6,7 +6,7 @@ import { createKeep } from '../../shell/ui/keep.js'
 import { createEditor } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
 import { pageMenu } from '../../shell/ui/popmenu.js'
-import { POPOUT, closeFloatingWindow, focusWindow, updateWindowMeta } from '../../shell/ui/dockwin.js'
+import { POPOUT, closeFloatingWindow, focusWindow, isWindowOpen, updateWindowMeta } from '../../shell/ui/dockwin.js'
 import { continueList, cycleHeading, indentList, insertCode, insertLink, insertTable, toggleLines, toggleMark, toggleTask } from './format.js'
 
 const PREFS_KEY = 'hub.notepad'
@@ -700,4 +700,4 @@ addEventListener('beforeunload', event => {
 })
 
 pageMenu.push({ icon: 'notebook', label: 'New note', run: () => openNotepad({ isFresh: true }) })
-addApp({ act: 'noteOpen', icon: 'notebook', label: 'Notepad' })
+addApp({ act: 'noteOpen', icon: 'notebook', label: 'Notepad', group: 'Create', isOn: () => isWindowOpen(({ kind }) => kind === 'note') })

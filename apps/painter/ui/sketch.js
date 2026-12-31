@@ -4,7 +4,7 @@ import { $, $$, api, closeLayer, debounce, drawer, esc, toast } from '../../shel
 import { createKeep } from '../../shell/ui/keep.js'
 import { on } from '../../shell/ui/shared.js'
 import { attachTargetFor, latestAttachTarget } from '../../ai-agents/ui/attach.js'
-import { POPOUT, closeFloatingWindow, focusWindow } from '../../shell/ui/dockwin.js'
+import { POPOUT, closeFloatingWindow, focusWindow, isWindowOpen } from '../../shell/ui/dockwin.js'
 import { openPopMenu, pageMenu } from '../../shell/ui/popmenu.js'
 import { SYMBOL_GROUPS, symbolPath } from './symbols.js'
 import {
@@ -930,7 +930,7 @@ on('sketchClose', () => {
   closeSketch()
 })
 
-addApp({ act: 'sketchOpen', icon: 'brush', label: 'Sketch' })
+addApp({ act: 'sketchOpen', icon: 'brush', label: 'Sketch', group: 'Create', isOn: () => isWindowOpen(({ kind }) => kind === 'sketch') })
 
 document.addEventListener('contextmenu', event => {
   if (event.defaultPrevented || event.target.closest('input, textarea, [contenteditable=""], [contenteditable="true"], .cm-content, .ctx-menu, .terminal, .taskbar, .sketch-drawer, .note-drawer')) return

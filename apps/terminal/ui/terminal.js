@@ -19,6 +19,7 @@ const tabs = new Map()
 let activeId = null
 let isBuilt = false
 let isOpen = false
+let hasShells = false
 let height = DEFAULT_HEIGHT
 let resizeFrame = 0
 
@@ -147,6 +148,7 @@ function removeTab(tab) {
   clearTimeout(tab.retryTimer)
   tab.host.remove()
   tabs.delete(tab.id)
+  hasShells = tabs.size > 0
   if (!tabs.size) {
     activeId = null
     return setOpen(false)
@@ -174,6 +176,7 @@ async function showTabs(focus) {
   if (!isOpen) return
   running.forEach(id => addTab(id))
   if (!tabs.size) addTab()
+  hasShells = true
   tabs.forEach(connect)
   const wanted = activeId || loadState().activeId
   pickTab(tabs.has(wanted) ? wanted : tabs.keys().next().value, { focus })
@@ -237,7 +240,7 @@ if (POPOUT) {
     main.focus()
   })
 } else {
-  addApp({ act: 'termToggle', icon: 'terminal', label: 'Terminal', hint: 'Terminal (Ctrl + `)', isOn: () => isOpen })
+  addApp({ act: 'termToggle', icon: 'terminal', label: 'Terminal', hint: 'Terminal (Ctrl + `)', group: 'System', isOn: () => isOpen || hasShells, check: async () => (hasShells = (await api('/api/terminals')).length > 0) })
   on('termToggle', () => setOpen(!isOpen))
   on('termOpen', ({ dataset }) => openIn(dataset.path))
   addEventListener('message', ({ origin, data }) => {

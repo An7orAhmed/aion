@@ -483,8 +483,7 @@ body.popout-mode .popout-live-box {
   bottom: calc(58px + var(--term-h));
   z-index: 960;
   display: grid;
-  grid-template-columns: repeat(3, 84px);
-  gap: 6px;
+  gap: 10px;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -505,7 +504,11 @@ body.popout-mode .popout-live-box {
   background: var(--panel);
   transform: rotate(45deg);
 }
+.ac-group { display: grid; grid-template-columns: repeat(3, 84px); gap: 4px 6px; }
+.ac-group + .ac-group { padding-top: 10px; border-top: 1px solid var(--line); }
+.ac-group h3 { grid-column: 1 / -1; margin: 0; padding: 2px 6px; color: var(--muted); font: 600 11px/1.2 var(--font); }
 .ac-app {
+  position: relative;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -520,7 +523,7 @@ body.popout-mode .popout-live-box {
   cursor: pointer;
 }
 .ac-app:is(:hover, :focus-visible) { border-color: var(--line); background: var(--hover); }
-.ac-app.on { background: var(--accent-soft); color: var(--accent); }
+.ac-app.on::after { content: ''; position: absolute; left: calc(50% - 3px); bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
 .ac-app svg.i { width: 24px; height: 24px; }
 
 .nt-bell { position: relative; }

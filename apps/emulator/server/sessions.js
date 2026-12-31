@@ -50,6 +50,7 @@ async function connect(driver) {
       })
       const session = { driver, screen: new Screen(driver) }
       sessions.set(driver.id, session)
+      tell({ act: 'on', kind: driver.kind })
       return session
     } catch (error) {
       await driver.leave?.()

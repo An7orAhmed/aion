@@ -577,6 +577,12 @@ export function findWindowByKey(key) {
   return null
 }
 
+export function isWindowOpen(fits) {
+  const floating = [...wins.values()].filter(({ el }) => el.isConnected)
+  const outside = [...popouts.values()].filter(({ win }) => win && !win.closed)
+  return [...floating, ...outside, ...$$('#layer .drawer').map(inferMeta)].some(fits)
+}
+
 export function focusWindowByKey(key) {
   const rec = findWindowByKey(key)
   if (!rec) return false
