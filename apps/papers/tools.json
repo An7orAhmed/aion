@@ -158,6 +158,51 @@
         "does": "Skills",
         "default": []
       },
+      "skillGroups": {
+        "type": "list",
+        "does": "Optional grouped skills with levels",
+        "default": []
+      },
+      "template": {
+        "type": "choice",
+        "does": "CV layout template",
+        "options": [
+          "classic",
+          "modern",
+          "executive",
+          "minimal",
+          "tech"
+        ],
+        "default": "classic"
+      },
+      "accent": {
+        "type": "choice",
+        "does": "Accent color",
+        "options": [
+          "blue",
+          "slate",
+          "emerald",
+          "amber",
+          "crimson",
+          "violet"
+        ],
+        "default": "blue"
+      },
+      "photoMode": {
+        "type": "choice",
+        "does": "Photo display mode",
+        "options": [
+          "auto",
+          "show",
+          "hide"
+        ],
+        "default": "auto"
+      },
+      "photo": {
+        "type": "text",
+        "does": "Optional base64 image data URL",
+        "default": ""
+      },
       "out": {
         "type": "path",
         "does": ".pdf or .html file",

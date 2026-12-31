@@ -5,6 +5,12 @@ const MAX_PAYLOAD = 1024 * 1024
 const MAX_WAITING = 32 * 1024 * 1024
 const CLOSE = { opcode: 8, payload: Buffer.alloc(0) }
 const clients = new Set()
+const listeners = new Set()
+
+export function onBroadcast(fn) {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
 
 function encode(opcode, payload) {
   const len = payload.length
@@ -52,6 +58,11 @@ function send(client, data) {
 }
 
 export function broadcast(data) {
+  for (const fn of listeners) {
+    try {
+      fn(data)
+    } catch {}
+  }
   if (!clients.size) return
   const frame = encode(1, Buffer.from(JSON.stringify(data)))
   for (const { socket } of clients) {

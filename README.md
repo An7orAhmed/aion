@@ -11,7 +11,7 @@
 | ![Circuit designer](docs/board.png) | ![The board in 3D](docs/board-3d.png) |
 | Draw schematics and boards, or let AION do it | See the board with its real parts |
 | ![Case designer](docs/case.png) | ![Personal page](docs/personal.png) |
-| A printable case around the board | CVs, letters, skills, projects and posts |
+| A printable case around the board | CVs, letters, skills, projects and websites |
 | ![Agents](docs/agents.png) | ![Business canvas](docs/business.png) |
 | Every agent on your computer in one place | Orders, products, channels and goals |
 
@@ -52,7 +52,7 @@
 
 **Create and manage**
 - **Studio**: films from one short JSON with 3D worlds, music, captions and voices, also your own voice. Watch and steer it in a live window
-- **Personal**: CVs, cover letters, experience, skills, projects, websites and posts, with PDF export. Public repos come in by themselves, with thumbnails, and your portfolio site goes online with one click
+- **Personal**: CVs, cover letters, experience, skills, projects and websites, with PDF export. Public repos come in by themselves, with thumbnails, and your portfolio site goes online with one click
 - **Business**: orders, products, stock, customers, channels and goals
 - **Papers and Documents**: quotes, invoices, contracts, PDF, Word and Excel
 

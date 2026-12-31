@@ -8,6 +8,7 @@ import { clean, fieldsOf } from '../shared/clean.js'
 import { FILE_KINDS, FILE_TYPES, KINDS, nameOf } from '../shared/fields.js'
 import { letterText } from '../shared/letter.js'
 import { bestPicks, shownProjects } from '../shared/picks.js'
+import { analyzeWork, skillKey } from './analyze.js'
 import { cvOf } from './cv.js'
 import { createPictures, stampOf } from './pictures.js'
 import { createPortfolio } from './portfolio.js'
@@ -38,7 +39,7 @@ function find(data, kind, id) {
 
 const newId = () => crypto.randomBytes(6).toString('hex')
 
-export function createPersonal({ file, folder, call, route, draw, repo = github, homeProjects = async () => [], tell = () => {}, now = Date.now }) {
+export function createPersonal({ file, folder, call, route, draw, repo = github, homeProjects = async () => [], homeRuns = async () => [], tell = () => {}, now = Date.now }) {
   const store = createStore(file, { profile: {} })
   const change = async work => {
     const result = await store.change(work)
@@ -156,10 +157,37 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     return pictures.read(id)
   }
 
+  async function analyze({ apply = true } = {}) {
+    const synced = await sync()
+    const [list, runs, data] = await Promise.all([homeProjects(), homeRuns(), store.load()])
+    const report = await analyzeWork({ projects: list, runs, skills: data.skills || [], skippedSkills: data.skippedSkills || [] })
+    let addedSkills = []
+    if (apply) {
+      await change(state => {
+        if (report.newSkills.length) {
+          for (const skill of report.newSkills) {
+            const made = place(state, 'skills', checked('skills', skill))
+            addedSkills.push(made.name)
+          }
+        }
+        state.analysis = { at: now(), projects: report.projects, runs: report.runs, addedProjects: synced.added, addedSkills: addedSkills.length }
+      })
+      if (addedSkills.length) follow({ pdfs: true })
+    }
+    return {
+      projects: report.projects,
+      runs: report.runs,
+      addedProjects: synced.added,
+      addedSkills: addedSkills.length,
+      skills: apply ? addedSkills : report.newSkills.map(({ name }) => name),
+      activeProjects: report.activeProjects
+    }
+  }
+
   async function look({ kind } = {}) {
     const data = await store.load()
     const all = { profile: data.profile || {}, ...Object.fromEntries(Object.keys(KINDS).map(key => [key, data[key] || []])) }
-    if (!kind) return { ...all, now: sites.state() }
+    if (!kind) return { ...all, ...(data.analysis && { analysis: data.analysis }), now: sites.state() }
     if (!fieldsOf(kind)) throw httpError(400, 'Unknown kind')
     return { [kind]: all[kind] }
   }
@@ -171,6 +199,7 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
       if (kind === 'profile') return (data.profile = { ...checked(kind, item, data.profile), ...(data.profile?.photo && { photo: data.profile.photo }) })
       if (item?.id) return Object.assign(find(data, kind, item.id), checked(kind, item, find(data, kind, item.id)), { changed: now() })
       const made = checked(kind, item)
+      if (kind === 'skills') data.skippedSkills = (data.skippedSkills || []).filter(key => key !== skillKey(made.name))
       if (kind === 'letters' && !Object.hasOwn(item, 'projects')) made.projects = bestPicks(data.projects)
       return place(data, kind, made)
     })
@@ -186,6 +215,7 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
       const item = find(data, kind, id)
       list.splice(list.indexOf(item), 1)
       if (item.source && kind === 'projects') data.skipped = [...new Set([...(data.skipped || []), item.source, item.code?.toLowerCase()].filter(Boolean))]
+      if (kind === 'skills') data.skippedSkills = [...new Set([...(data.skippedSkills || []), skillKey(item.name)].filter(Boolean))]
       for (const user of FILE_KINDS) for (const { key } of KINDS[user].fields.filter(({ from }) => from === kind)) for (const paper of listIn(data, user)) paper[key] = (paper[key] || []).filter(pick => pick !== id)
       return { removed: id }
     })
@@ -211,7 +241,11 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     if (kind === 'letters' && !item.text) throw httpError(409, 'The letter is empty')
     const out = placeFor(data, kind, item)
     await fsp.mkdir(path.dirname(out), { recursive: true })
-    if (kind === 'cvs') await call('papers', 'cv', { ...cvOf(data, item), out })
+    if (kind === 'cvs') {
+      const photoBytes = data.profile?.photo && item.photo !== 'hide' ? await pictures.read(PHOTO).catch(() => null) : null
+      const photo = photoBytes ? `data:image/jpeg;base64,${photoBytes.toString('base64')}` : ''
+      await call('papers', 'cv', { ...cvOf(data, item, { photo }), out })
+    }
     else await call('documents', 'write', { markdown: letterText(item, shownProjects(data.projects)), title: nameOf(kind, item), out })
     await update(kind, id, { pdf: tilde(out), pdfAt: now() })
     return { file: tilde(out) }
@@ -240,5 +274,5 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     return update('sites', id, { seen: { up, status, ms, problem, days: certificate?.['days left'], at: now() }, ...(isDrawn ? { picture: { at: now() } } : {}) })
   }
 
-  return { look, save, remove, pdf, attach, check, sync, add, show, paint, picture, setPhoto, dropPhoto, sources: portfolio.sources, open: sites.open, close: sites.close, publish: sites.publish, stop: sites.stopAll, settled: () => following }
+  return { look, save, remove, pdf, attach, check, sync, analyze, add, show, paint, picture, setPhoto, dropPhoto, sources: portfolio.sources, open: sites.open, close: sites.close, publish: sites.publish, stop: sites.stopAll, settled: () => following }
 }

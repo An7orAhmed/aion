@@ -267,32 +267,53 @@ body.has-dock:not(.dock-floating) .chathead { right: calc(min(var(--dock-w, 640p
 .ch-count { position: absolute; top: -2px; right: -2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; display: grid; place-items: center; background: var(--good); color: #fff; border: 2px solid var(--bg); font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
 .ch-count[hidden], .ch-bubble[hidden], .chathead.open .ch-bubble, .chathead.talking .ch-bubble { display: none; }
 .ch-bubble {
+  --bubble-tint: var(--accent);
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: min(310px, calc(100vw - 36px));
-  padding: 5px 6px 5px 5px;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: 16px 16px 5px 16px;
-  background: color-mix(in srgb, var(--panel) 94%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .22), 0 2px 8px rgba(0, 0, 0, .1);
+  max-width: min(330px, calc(100vw - 36px));
+  padding: 6px 7px 6px 6px;
+  border: 1px solid color-mix(in srgb, var(--bubble-tint) 38%, var(--line));
+  border-radius: 18px 18px 6px 18px;
+  background:
+    radial-gradient(220px 90px at 0% 0%, color-mix(in srgb, var(--bubble-tint) 16%, transparent), transparent 72%),
+    color-mix(in srgb, var(--panel) 95%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .28), 0 0 0 1px color-mix(in srgb, var(--bubble-tint) 14%, transparent), inset 0 1px 0 rgba(255, 255, 255, .08);
   transform-origin: 100% 100%;
   animation: ch-pop .26s cubic-bezier(.3, 1.5, .5, 1);
 }
-.ch-say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 7px 9px; border: 0; border-radius: 11px; background: none; color: var(--text); font: inherit; font-size: 13.5px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+[data-mood="happy"] .ch-bubble, [data-mood="excited"] .ch-bubble, [data-mood="relieved"] .ch-bubble { --bubble-tint: var(--good); }
+[data-mood="asking"] .ch-bubble { --bubble-tint: var(--warn); }
+[data-mood="worried"] .ch-bubble { --bubble-tint: var(--bad); }
+[data-mood="proud"] .ch-bubble { --bubble-tint: var(--series-2); }
+[data-mood="love"] .ch-bubble { --bubble-tint: #e85d8c; }
+.ch-say { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.42; text-align: left; overflow-wrap: anywhere; cursor: pointer; transition: background .15s ease; }
+.ch-say::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--bubble-tint); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bubble-tint) 22%, transparent); }
 .ch-say:hover { background: var(--hover); }
-.ch-say svg.i { flex: none; width: 14px; height: 14px; color: var(--accent); }
-.ch-hush { flex: none; display: grid; place-items: center; padding: 5px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.ch-say svg.i { flex: none; width: 14px; height: 14px; color: var(--bubble-tint); margin-left: auto; }
+.ch-hush { flex: none; display: grid; place-items: center; padding: 6px; border: 0; border-radius: 9px; background: none; color: var(--muted); cursor: pointer; transition: background .15s ease, color .15s ease; }
 .ch-hush:hover { background: var(--hover); color: var(--text); }
 .ch-hush svg.i { width: 13px; height: 13px; }
 .ch-quiet.off { opacity: .45; }
-.ch-talk { display: flex; flex-direction: column; gap: 3px; font-size: 13.5px; padding: 6px 8px; border-radius: 12px; background: var(--panel-2); border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); }
-.ch-talk > b { padding: 1px 2px 2px; font-weight: 600; font-size: 13px; }
-.ch-news { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
-.ch-news:hover:enabled { background: var(--hover); }
+.ch-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background:
+    radial-gradient(260px 100px at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 75%),
+    var(--panel-2);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  border-left: 3px solid var(--accent);
+}
+.ch-talk > b { padding: 0 2px 2px; font-weight: 650; font-size: 14px; letter-spacing: -.01em; color: var(--text); }
+.ch-news { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 9px; border: 1px solid transparent; border-radius: 9px; background: color-mix(in srgb, var(--panel) 55%, transparent); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.ch-news:hover:enabled { background: var(--hover); border-color: color-mix(in srgb, var(--accent) 28%, var(--line)); }
 .ch-news:disabled { cursor: default; }
 .ch-news svg.i { flex: none; width: 14px; height: 14px; color: var(--accent); }
 .ch-news.worried svg.i { color: var(--bad); }

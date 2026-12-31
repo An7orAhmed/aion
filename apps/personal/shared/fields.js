@@ -1,3 +1,5 @@
+import { CV_ACCENT_IDS, CV_PHOTO_MODES, CV_TEMPLATE_IDS } from '../../papers/shared/cv-templates.js'
+
 const field = (key, label, type = 'text', more = {}) => ({ key, label, type, ...more })
 const need = { need: true }
 
@@ -19,6 +21,9 @@ export const KINDS = {
     fields: [
       field('name', 'Name', 'text', { ...need, hint: 'Embedded engineer' }),
       field('title', 'Job title', 'text', { hint: 'From the profile' }),
+      field('template', 'Template', 'choice', { options: CV_TEMPLATE_IDS }),
+      field('accent', 'Accent', 'choice', { options: CV_ACCENT_IDS }),
+      field('photo', 'Photo', 'choice', { options: CV_PHOTO_MODES }),
       field('about', 'About', 'long', { hint: 'From the profile' }),
       field('work', 'Experience', 'picks', { from: 'work' }),
       field('projects', 'Projects', 'picks', { from: 'projects' }),
@@ -79,19 +84,9 @@ export const KINDS = {
       field('output', 'Build folder', 'text', { hint: 'Found by itself', when: ['host', 'server'] }),
       field('note', 'Note', 'long')
     ]
-  },
-  posts: {
-    label: 'Posts', one: 'Post', icon: 'megaphone',
-    fields: [
-      field('text', 'Post', 'long', { ...need, rows: 8 }),
-      field('where', 'Where', 'tags', { hint: 'LinkedIn, Facebook' }),
-      field('status', 'Status', 'choice', { options: ['idea', 'draft', 'planned', 'posted'] }),
-      field('date', 'Date', 'date'),
-      field('link', 'Link', 'link')
-    ]
   }
 }
 
 export const FILE_KINDS = ['cvs', 'letters']
 export const FILE_TYPES = ['.pdf', '.docx', '.doc', '.odt', '.txt', '.md']
-export const nameOf = (kind, item) => kind === 'letters' ? [item.company, item.role].filter(Boolean).join(', ') : kind === 'work' ? [item.role, item.place].filter(Boolean).join(', ') : item.name || (item.text || '').split('\n')[0].slice(0, 80)
+export const nameOf = (kind, item) => kind === 'letters' ? [item.company, item.role].filter(Boolean).join(', ') : kind === 'work' ? [item.role, item.place].filter(Boolean).join(', ') : item.name || ''

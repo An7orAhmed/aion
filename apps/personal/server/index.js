@@ -3,11 +3,13 @@ import { DATA_DIR } from '../../../core/files.js'
 import { callHost } from '../../../core/host.js'
 import { callRoute, readBytes } from '../../../core/http.js'
 import { placeOf } from '../../../core/output.js'
-import { broadcast } from '../../../core/ws.js'
+import { broadcast, onBroadcast } from '../../../core/ws.js'
 import { createPersonal } from './personal.js'
 
 const MAX_FILE = 20 * 1024 * 1024
 const MAX_PHOTO = 2 * 1024 * 1024
+const AUTO_GAP_MS = 5 * 60 * 1000
+const AUTO_WAIT_MS = 4000
 
 const personal = createPersonal({
   file: path.join(DATA_DIR, 'personal', 'personal.json'),
@@ -15,7 +17,26 @@ const personal = createPersonal({
   call: (app, tool, input, seconds) => callHost(app, 'server/index.js', tool, input, seconds ? { timeout: seconds * 1000, isWork: true } : {}),
   route: callRoute,
   homeProjects: async () => (await callRoute('GET', '/api/workspace')).projects.map(({ path: place, name, types }) => ({ path: place, name, types })),
+  homeRuns: async () => await callRoute('GET', '/api/runs').catch(() => []),
   tell: () => broadcast({ type: 'changed', topic: 'personal', at: Date.now() })
+})
+
+let autoTimer = 0
+let lastAuto = 0
+const seenDone = new Set()
+
+const unsub = onBroadcast(message => {
+  if (message?.type !== 'run.update' || message.run?.status !== 'done' || !message.run?.id) return
+  if (seenDone.has(message.run.id)) return
+  seenDone.add(message.run.id)
+  if (seenDone.size > 200) seenDone.delete(seenDone.values().next().value)
+  if (Date.now() - lastAuto < AUTO_GAP_MS) return
+  clearTimeout(autoTimer)
+  autoTimer = setTimeout(() => {
+    lastAuto = Date.now()
+    personal.analyze({ apply: true }).catch(error => console.error(`Personal analyze: ${error.message}`))
+  }, AUTO_WAIT_MS)
+  autoTimer.unref?.()
 })
 
 export function routes(route) {
@@ -26,6 +47,7 @@ export function routes(route) {
   route('POST', '/api/personal/check', ({ body }) => personal.check(body))
   route('GET', '/api/personal/sources', () => personal.sources())
   route('POST', '/api/personal/sync', ({ body }) => personal.sync({ force: body.force === true }))
+  route('POST', '/api/personal/analyze', ({ body }) => personal.analyze({ apply: body.apply !== false }))
   route('POST', '/api/personal/add', ({ body }) => personal.add(body), { person: true })
   route('POST', '/api/personal/show', ({ body }) => personal.show({ id: body.id, shown: body.shown === true }))
   route('POST', '/api/personal/paint', ({ body }) => personal.paint({ id: body.id, ai: body.ai === true }))
@@ -37,4 +59,8 @@ export function routes(route) {
   route('POST', '/api/personal/file', async ({ req, query }) => personal.attach({ kind: query.get('kind'), id: query.get('id'), name: query.get('name'), bytes: await readBytes(req, MAX_FILE) }), { rawBody: true })
 }
 
-export const stop = () => personal.stop()
+export const stop = () => {
+  clearTimeout(autoTimer)
+  unsub()
+  return personal.stop()
+}
