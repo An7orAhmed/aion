@@ -4,8 +4,8 @@ import { agentName } from './shared.js'
 import { addNotice, dropNotices, openTarget, seeNotice, seenAt, markSeen } from './notices.js'
 import { prefs } from './prefs.js'
 
-const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
-const ICONS = { done: 'check', failed: 'alert', stopped: 'stop', asking: 'msg' }
+const FINAL = { done: ['Done', 'ok', 'onDone'], failed: ['Failed', 'bad', 'onFailed'], attention: ['Needs attention', 'bad', 'onFailed'], stopped: ['Stopped', 'bad', 'onStopped'], asking: ['Needs you', 'ok', 'onDone'] }
+const ICONS = { done: 'check', failed: 'alert', attention: 'eye', stopped: 'stop', asking: 'msg' }
 const last = new Map()
 const asking = new Map()
 let audio = null

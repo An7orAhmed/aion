@@ -46,6 +46,7 @@ export function smallTalk(text) {
 
 const askNews = run => ({ key: `ask:${run.id}:${run.asks.at(-1).id}`, icon: 'msg', mood: 'asking', text: `“${clip(run.title)}” needs your answer`, act: openRun(run) })
 const failNews = run => ({ key: `failed:${run.id}`, icon: 'alert', mood: 'worried', text: `“${clip(run.title)}” failed. Take a look?`, act: openRun(run) })
+const attentionNews = run => ({ key: `attention:${run.id}`, icon: 'eye', mood: 'worried', text: `“${clip(run.title)}” finished with a warning. Take a look?`, act: openRun(run) })
 const doneNews = run => ({ key: `done:${run.id}`, icon: 'check', mood: 'happy', text: `“${clip(run.title)}” is done`, act: openRun(run) })
 
 function workNews(runs, now) {
@@ -95,6 +96,7 @@ export function newsOf({ now, runs, projects, system, since, sessionStart, quota
   return [
     ...runs.filter(run => run.asks?.length).map(askNews),
     ...runs.filter(run => run.status === 'failed' && run.endedAt >= since).map(failNews),
+    ...runs.filter(run => run.status === 'attention' && run.endedAt >= since).map(attentionNews),
     ...planNews(plans, now),
     ...limitNews(runs, quotas, now),
     ...systemNews(system),
@@ -112,6 +114,7 @@ export function eventNews(before, run) {
   if ((run.asks?.length || 0) > (before.asks?.length || 0)) return askNews(run)
   if (!isActive(before)) return null
   if (run.status === 'done') return doneNews(run)
+  if (run.status === 'attention') return attentionNews(run)
   return run.status === 'failed' ? failNews(run) : null
 }
 

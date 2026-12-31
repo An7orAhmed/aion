@@ -39,11 +39,11 @@ test('small talk is only a whole short message, a task goes to the AI', () => {
 
 test('news puts what needs the user first', () => {
   const news = newsOf(world({
-    runs: [run(), run({ id: 'r2', asks: [{ id: 'a' }] }), run({ id: 'r3', status: 'failed', endedAt: at(13) + MIN }), run({ id: 'r4', status: 'done', endedAt: at(12) })],
+    runs: [run(), run({ id: 'r2', asks: [{ id: 'a' }] }), run({ id: 'r3', status: 'failed', endedAt: at(13) + MIN }), run({ id: 'r5', status: 'attention', endedAt: at(13) + MIN }), run({ id: 'r4', status: 'done', endedAt: at(12) })],
     projects: [{ path: '~/a', name: 'a', git: { changed: 14, ahead: 0 } }, { path: '~/b', name: 'b', git: { changed: 1, ahead: 3 } }, { path: '~/c', name: 'c', git: null }],
     system: { battery: { pct: 0.12, charging: false }, disk: { total: 100, free: 4 } }
   }))
-  assert.deepEqual(news.map(item => item.key), ['ask:r2:a', 'failed:r3', 'battery', 'disk', 'work:r1', 'dirty:~/a', 'ahead:~/b'])
+  assert.deepEqual(news.map(item => item.key), ['ask:r2:a', 'failed:r3', 'attention:r5', 'battery', 'disk', 'work:r1', 'dirty:~/a', 'ahead:~/b'])
   assert.deepEqual(news[0].act, { type: 'run', id: 'r2' })
   assert.ok(news.every(item => item.text && item.text.length < 90 && item.icon))
 })
@@ -70,6 +70,7 @@ test('the same news is not told twice in a while', () => {
 test('a change of a chat is told once', () => {
   assert.equal(eventNews(run(), run({ status: 'done' })).mood, 'happy')
   assert.equal(eventNews(run(), run({ status: 'failed' })).mood, 'worried')
+  assert.equal(eventNews(run(), run({ status: 'attention' })).key, 'attention:r1')
   assert.equal(eventNews(run(), run({ asks: [{ id: 'a' }] })).mood, 'asking')
   assert.equal(eventNews(run({ asks: [{ id: 'a' }] }), run({ asks: [{ id: 'a' }] })), null)
   assert.equal(eventNews(undefined, run({ status: 'done' })), null)

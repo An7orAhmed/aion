@@ -289,7 +289,7 @@ function projectHtml(p, q) {
 }
 
 const procTone = s => s.kind === 'run'
-  ? ACTIVE.has(s.item.status) ? 'agent' : s.item.status === 'done' ? 'done' : 'bad'
+  ? ACTIVE.has(s.item.status) ? 'agent' : s.item.status === 'done' ? 'done' : s.item.status === 'attention' ? 'warn' : 'bad'
   : s.item.status === 'running' ? 'live' : s.item.status === 'failed' ? 'bad' : 'done'
 
 function ringHtml(items) {
@@ -302,7 +302,7 @@ function ringHtml(items) {
 
 function satHtml(s) {
   const tones = new Set(s.items.map(procTone))
-  const state = tones.has('agent') ? 'agent' : tones.has('live') ? 'live' : tones.has('bad') ? 'bad' : 'done'
+  const state = tones.has('agent') ? 'agent' : tones.has('live') ? 'live' : tones.has('bad') ? 'bad' : tones.has('warn') ? 'warn' : 'done'
   return `<div class="node snode pcount ${state}" data-node="s:hub:${esc(s.project)}" data-pop="${esc(s.project)}" data-draggable="false" data-x="${s.x}" data-y="${s.y}" style="left:${s.x}px;top:${s.y}px">
     ${ringHtml(s.items)}<b>${s.items.length}</b></div>`
 }

@@ -19,6 +19,10 @@ test('badge rules', async t => {
     assert.deepEqual(pick(runsBadge([working, failed, asking], unread)), ['1', 'ask'])
     assert.deepEqual(pick(runsBadge([working, failed], unread)), ['1', 'bad'])
     assert.deepEqual(pick(runsBadge([working, failed], id => id === 'b')), ['1', 'live'])
+    const attention = { id: 'e', status: 'attention', endedAt: NOW }
+    assert.deepEqual(pick(runsBadge([working, failed, attention], unread)), ['1', 'bad'])
+    assert.deepEqual(pick(runsBadge([working, attention], unread)), ['1', 'ask'])
+    assert.deepEqual(pick(runsBadge([working, attention], id => id === 'e')), ['1', 'live'])
     assert.equal(runsBadge([{ ...failed, endedAt: NOW - 25 * 3600000 }, { id: 'd', status: 'done', endedAt: NOW }], unread), null)
   })
   await t.test('commands: only the last try of a command counts as failed', () => {

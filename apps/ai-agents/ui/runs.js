@@ -29,7 +29,7 @@ export function modelSelect(models, value = '', placeholder = 'Default model', a
   const opts = cur && !list.includes(cur) ? [cur, ...list] : list
   return `<select class="mono" ${attrs} title="Model"><option value="">${esc(placeholder)}</option>${opts.map(m => `<option value="${esc(m)}" ${m === cur ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`
 }
-const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok', 'check'], failed: ['bad', 'alert'], stopped: ['', 'stop'], interrupted: ['bad', 'alert'] }
+const STATUS = { queued: ['on', 'clock'], running: ['on', 'refresh'], done: ['ok', 'check'], failed: ['bad', 'alert'], attention: ['warn', 'eye', 'needs attention'], stopped: ['', 'stop'], interrupted: ['bad', 'alert'] }
 const events = new Map()
 const drafts = new Map()
 const eventFrom = new Map()
@@ -136,7 +136,7 @@ async function refreshQuota(agent, force = false) {
 }
 
 const usageStripHtml = r => `<div class="run-usage" data-run-usage="${esc(r.agent)}">${usageStripInner(r.agent, r.liveModel || r.model || '')}</div>`
-const statusChip = r => `<span class="chip ${STATUS[r.status]?.[0] || ''}">${icon(STATUS[r.status]?.[1] || 'clock')}${esc(r.status)}</span>`
+const statusChip = r => `<span class="chip ${STATUS[r.status]?.[0] || ''}">${icon(STATUS[r.status]?.[1] || 'clock')}${esc(STATUS[r.status]?.[2] || r.status)}</span>`
 const elapsed = r => {
   const end = ACTIVE.has(r.status) ? Date.now() : r.endedAt || Date.now()
   const s = Math.max(0, Math.round((end - (r.startedAt || r.createdAt)) / 1000))
@@ -172,6 +172,7 @@ function eventHtml(e, agent) {
   if (e.kind === 'compact') return `<div class="run-meta">${icon('layers')}Compacted ${fmt(e.before)} → ${fmt(e.after)}</div>`
   if (e.kind === 'point') return `<div class="run-meta">${icon('history')}Point saved<button type="button" class="btn sm icon undo-btn" data-act="runUndo" data-point="${esc(e.point)}" data-project="${esc(e.project)}" title="Undo: bring the files back to before this message" aria-label="Undo">${icon('undo')}</button></div>`
   if (e.kind === 'check') return checkHtml(e)
+  if (e.kind === 'attention') return `<div class="run-meta warn">${icon('eye')}${esc(e.text)}</div>`
   if (e.kind === 'status') return `<div class="run-meta">${icon('stop')}${esc(e.text)}</div>`
   if (e.kind === 'log') return `<div class="msg meta">${esc(e.text)}</div>`
   return ''
@@ -609,7 +610,7 @@ subscribe('run.event', ({ id, event }) => {
   if (!queued.has(id)) queued.set(id, [])
   if (event.kind === 'delta') drafts.set(id, (drafts.get(id) || '') + event.text)
   else {
-    if (event.kind === 'text' || event.kind === 'done' || event.kind === 'error') drafts.delete(id)
+    if (event.kind === 'text' || event.kind === 'done' || event.kind === 'error' || event.kind === 'attention') drafts.delete(id)
     if (list) {
       list.push(event)
       queued.get(id).push(event)

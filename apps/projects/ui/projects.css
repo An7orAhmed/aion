@@ -149,6 +149,7 @@ body.has-dock .home .ppanel { display: none; }
 .pring-seg { stroke-linecap: round; transition: stroke .2s; }
 .pring-seg.agent { stroke: var(--accent); }
 .pring-seg.bad { stroke: var(--bad); }
+.pring-seg.warn { stroke: var(--warn); }
 .pring-seg.done { stroke: var(--muted); }
 .snode.pcount.agent { --pc: var(--accent); }
 .proc-pop { position: fixed; z-index: 60; width: 290px; max-height: 60vh; overflow: auto; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop-in .12s ease-out; }
@@ -165,6 +166,7 @@ body.has-dock .home .ppanel { display: none; }
 .pp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--muted); }
 .pp-row.agent .pp-dot { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
 .pp-row.bad .pp-dot { background: var(--bad); }
+.pp-row.warn .pp-dot { background: var(--warn); }
 .pp-tabs .tab:not(.on) span { display: none; }
 .pp-tabs .tab { flex: 1 1 auto; padding: 0 8px; }
 .pp-tabs .count-badge { margin-left: -2px; }

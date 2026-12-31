@@ -4,12 +4,13 @@ const WORKING = new Set(['queued', 'running'])
 
 export const countText = count => count > MAX ? `${MAX}+` : String(count)
 const badge = (count, tone, label, mark = '') => count > 0 ? { text: mark + countText(count), tone, title: `${count} ${label}` } : null
-const isNews = (item, isRead) => item.status === 'failed' && Date.now() - (item.endedAt || 0) < UNREAD_MS && !isRead(item.id)
+const isNews = (item, isRead, status = 'failed') => item.status === status && Date.now() - (item.endedAt || 0) < UNREAD_MS && !isRead(item.id)
 
 export function runsBadge(runs, isRead) {
   const working = runs.filter(run => WORKING.has(run.status))
   return badge(working.filter(run => run.asks?.length).length, 'ask', 'waiting for you')
     || badge(runs.filter(run => isNews(run, isRead)).length, 'bad', 'failed')
+    || badge(runs.filter(run => isNews(run, isRead, 'attention')).length, 'ask', 'need attention')
     || badge(working.length, 'live', 'working')
 }
 

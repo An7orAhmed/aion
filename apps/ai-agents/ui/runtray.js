@@ -23,6 +23,7 @@ const signOf = run => `${run.status}:${run.turns || 0}:${run.asks?.length || 0}`
 function alertOf(run) {
   if (run.asks?.length) return 'ask'
   if (['failed', 'interrupted'].includes(run.status)) return 'bad'
+  if (run.status === 'attention') return 'ask'
   return run.status === 'done' ? 'ok' : ''
 }
 

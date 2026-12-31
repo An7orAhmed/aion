@@ -21,6 +21,7 @@ import { withSpokenNote } from '../../dictation/shared/note.js'
 import { personaKey, runPersona, withPersona } from './identity.js'
 import { pointBefore } from './runpoint.js'
 import { checkAfter } from './runcheck.js'
+import { claudeVerdict, endStatus } from '../shared/outcome.js'
 import { canOffer, onlyThisCommand } from './agypermit.js'
 import { overBudget } from './insights.js'
 import { AGENT_NAMES, fullHandoff, shortHandoff } from './handoff.js'
@@ -62,7 +63,7 @@ const summary = input => {
 }
 
 const cacheInfo = r => r.context?.tokens ? { ...r.context, at: Math.max(r.context.at || 0, r.warmedAt || 0), ...restoreCost(r.context.tokens, r.context.model || r.liveModel || r.model || codexDefault, keepInfo(r).ttl), ...keepInfo(r) } : null
-const publicRun = ({ pending, pendingFiles, inbox, codexTurn, turnCost, stopping, pid, failure, context, costSince, costVersion, agyUsage, handoff, refused, allowOnce, ...r }) => ({ ...r, handoff: Boolean(handoff), inboxCount: inbox?.length || 0, cache: cacheInfo({ ...r, context }), running: procs.has(r.id) })
+const publicRun = ({ pending, pendingFiles, inbox, codexTurn, turnCost, stopping, pid, failure, attention, lastText, context, costSince, costVersion, agyUsage, handoff, refused, allowOnce, ...r }) => ({ ...r, handoff: Boolean(handoff), inboxCount: inbox?.length || 0, cache: cacheInfo({ ...r, context }), running: procs.has(r.id) })
 
 async function refreshContext(run) {
   if (!run.sessionId) return
@@ -275,7 +276,10 @@ function claudeLine(run, o) {
   if (o.type === 'assistant' && Array.isArray(o.message?.content)) {
     const sub = Boolean(o.parent_tool_use_id)
     for (const c of o.message.content) {
-      if (c.type === 'text' && c.text.trim() && !sub) emit(run, { kind: 'text', text: clip(c.text, 20000) })
+      if (c.type === 'text' && c.text.trim() && !sub) {
+        run.lastText = c.text
+        emit(run, { kind: 'text', text: clip(c.text, 20000) })
+      }
       if (c.type === 'tool_use' && c.name !== 'AskUserQuestion') emit(run, { kind: 'tool', name: c.name, text: summary(c.input), sub })
     }
     return
@@ -294,18 +298,22 @@ function claudeLine(run, o) {
   }
 }
 
+const ATTENTION_TEXT = 'Finished, but Claude Code flagged an error. Check the result'
+
 async function claudeResult(run, o) {
   const u = o.usage || {}
   const reported = { input: u.input_tokens || 0, output: u.output_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0 }
   const since = Math.max(run.turnStartedAt || 0, run.costSince || 0)
   run.costSince = Date.now()
-  if (o.is_error) run.failure = clip(o.result || o.subtype, 500)
+  const verdict = claudeVerdict(o, run.lastText)
+  if (verdict === 'failed') run.failure = clip(o.result || o.subtype, 500)
+  if (verdict === 'attention') run.attention = ATTENTION_TEXT
   if (!run.asks?.length) closeInput(run)
   const spend = await claudeSpend(run.sessionId, since).catch(() => null)
   const tokens = spend?.tokens.input || spend?.tokens.output ? spend.tokens : reported
   const cost = spend?.cost || costOf(reported, run.liveModel || run.model) || 0
   update(run, addUsage(run, tokens, cost))
-  emit(run, { kind: 'done', cost, error: o.is_error ? run.failure : null, ms: o.duration_ms })
+  emit(run, { kind: 'done', cost, error: verdict === 'failed' ? run.failure : null, ms: o.duration_ms })
 }
 
 const agyText = new Map()
@@ -512,6 +520,8 @@ async function start(run) {
   run.pendingFiles = null
   run.inbox = []
   run.failure = null
+  run.attention = null
+  run.lastText = null
   run.refused = null
   run.turnCost = 0
   let cmd
@@ -573,18 +583,24 @@ async function start(run) {
     agyText.delete(run.id)
     clearAsks(run)
     const tail = stderr.trim().split('\n').slice(-6).join('\n')
-    const ok = code === 0 && !run.failure
+    const status = endStatus({ code, failure: run.failure, attention: run.attention })
+    const ok = status === 'done'
     if (run.stopping) {
       run.stopping = false
       run.inbox = []
       emit(run, { kind: 'status', text: 'Stopped' })
       update(run, { status: 'stopped', endedAt: Date.now() })
     } else if (run.inbox?.length && run.sessionId) {
-      if (!ok) emit(run, { kind: 'error', text: clip(run.failure || tail || `Exited with code ${code}`, 2000) })
+      if (status === 'failed') emit(run, { kind: 'error', text: clip(run.failure || tail || `Exited with code ${code}`, 2000) })
+      if (status === 'attention') emit(run, { kind: 'attention', text: run.attention })
       update(run, { status: 'queued', error: null })
       queue.push(run.id)
     } else if (ok) {
       update(run, { status: 'done', endedAt: Date.now() })
+      checkWork(run)
+    } else if (status === 'attention') {
+      emit(run, { kind: 'attention', text: run.attention })
+      update(run, { status: 'attention', error: run.attention, endedAt: Date.now() })
       checkWork(run)
     } else {
       const error = run.failure || tail || `Exited with code ${code}`
