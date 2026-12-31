@@ -1,2 +1,2 @@
-- Website, app, API or script: `GET /api/templates` lists what is ready on this computer, `POST /api/templates` with `{"template", "name", "parent"}` creates it. Poll `GET /api/jobs/<id>` until it is done. Each template starts its own git repo, so keep it a separate folder
+- Website, app, API or script: `GET /api/templates` lists what is ready on this computer, `POST /api/templates` with `{"template", "name", "parent"}` creates it (use `{{projects}}` as `parent` unless the user names another folder). Poll `GET /api/jobs/<id>` until it is done. Each template starts its own git repo, so keep it a separate folder
 - Show any other folder on Home: `POST /api/workspace/pin` with `{"path"}`

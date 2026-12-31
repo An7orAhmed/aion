@@ -9,6 +9,7 @@ export const DEFAULT_OUTPUT = path.join(HOME, 'Public', 'AION')
 const ROOT_NAME = 'AION'
 const FOLDERS = {
   studio: 'Studio',
+  projects: 'Projects',
   files: 'Files',
   chats: 'Chats',
   notes: 'Notes',

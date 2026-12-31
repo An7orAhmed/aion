@@ -96,7 +96,7 @@ async function loadGeneral() {
     ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
 }
 
-const OUTPUT_PARTS = [['film', 'Videos'], ['volume', 'Voices'], ['file', 'Files'], ['notebook', 'Notes'], ['laptop', 'Presenter'], ['clock', 'Temp']]
+const OUTPUT_PARTS = [['film', 'Videos'], ['volume', 'Voices'], ['folder', 'Projects'], ['file', 'Files'], ['notebook', 'Notes'], ['laptop', 'Presenter'], ['clock', 'Temp']]
 
 async function loadOutput() {
   const now = await api('/api/output').catch(error => ({ error: error.message }))
