@@ -10,7 +10,7 @@
       }
     },
     "example": {
-      "folder": "~/MyWork/Web/aion"
+      "folder": "~/Projects/Web/aion"
     },
     "words": "leak password token key scan"
   },
@@ -25,7 +25,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/my-site"
+      "project": "~/Projects/Web/my-site"
     },
     "words": "vulnerability audit npm pip flutter cve dependencies"
   },

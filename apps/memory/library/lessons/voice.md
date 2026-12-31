@@ -1,0 +1,4 @@
+- voice.write measured 2026-12-30 on 20 real FLEURS clips each: English best 5% word error, Bangla best 84% word error (42% letters). For Bangla always give language=bn and leave model out, it takes the Bangla model. Never call voice.model just to look, it asks the user
+- Bangla speech to text: ggml-bengaliai-whisper-medium-q5_0.bin (winshades on Hugging Face, Apache 2.0, in ~/.aion/libraries/speech, used by voice.write language=bn and by Dictation): 15% word and 3% letter error on the same 20 clips. hear() runs it on parts of up to 15 s cut at pauses (66 s voice: 14% to 4% word error, 38 s to 10 s). It has no time marks and no punctuation
+- Spoken language: whisper base with -dl takes 0.2 s, call it English only from p 0.6. Large turbo calls Bangla Hindi or Gujarati
+- Is there speech: compare loud and quiet frames of the first difference, not a fixed level. Real clips can peak at 0.001

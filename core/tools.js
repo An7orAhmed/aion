@@ -135,10 +135,15 @@ function readInput(tool, input = {}) {
   return out
 }
 
-export async function checkTool(id, input) {
-  await toolInfo(id)
-  return readInput((await allTools()).find(item => item.id === id), input)
+async function findTool(id) {
+  const [appId] = id.split('.')
+  const app = (await readActiveManifests()).find(item => item.id === appId)
+  const tool = app && (await toolsOf(app)).find(item => item.id === id)
+  if (!tool) await toolInfo(id)
+  return tool
 }
+
+export const checkTool = async (id, input) => readInput(await findTool(id), input)
 
 const dig = (value, place) => place.split('.').reduce((at, key) => at?.[key], value)
 
@@ -255,8 +260,8 @@ export function decide(id, allow) {
 }
 
 export async function runTool(id, input, { by = 'agent', run } = {}) {
-  const ready = await checkTool(id, input)
-  const tool = (await allTools()).find(item => item.id === id)
+  const tool = await findTool(id)
+  const ready = readInput(tool, input)
   const reason = tool.ask === 'sometimes' ? await callHost(tool.app.id, tool.app.server, tool.name, ready, { part: 'asks', context: { run } }) : null
   if (reason || tool.ask === true) return { approval: askUser(tool, ready, by, run, reason).id }
   return { result: await perform(tool, ready, by, run) }

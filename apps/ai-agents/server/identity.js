@@ -26,6 +26,7 @@ export async function runPersona({ cwd, agent } = {}) {
   const [tools, project] = await Promise.all([allTools(), projectRules({ cwd, agent })])
   const text = [
     instructions('ai-agents', 'persona'),
+    instructions('ai-agents', 'security'),
     instructions('ai-agents', 'learning'),
     instructions('ai-agents', 'tools'),
     instructions('ai-agents', 'projects'),

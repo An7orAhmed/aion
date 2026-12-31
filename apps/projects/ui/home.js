@@ -963,7 +963,7 @@ on('homeClose', el => {
 
 function addFolderTab(m, list, start) {
   $('#addbody', m).innerHTML = `
-    <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/MyWork/..." value="${esc(start)}"><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
+    <div class="field"><label>${icon('folder')} Folder</label><div class="row" style="gap:6px"><input class="input mono" id="ppath" list="psuggest" placeholder="~/Projects/..." value="${esc(start)}"><button type="button" class="btn" id="pbrowse">${icon('folder')}Browse</button></div><datalist id="psuggest">${list.map(s => `<option value="${esc(s.path)}">${esc(s.types.join(', '))}</option>`).join('')}</datalist></div>
     <div class="chips" style="margin:-4px 0 12px">${[['~/Pictures', 'image', 'Pictures'], ['~/Movies', 'film', 'Movies'], ['~/Music', 'music', 'Music'], ['~/Downloads', 'folderDown', 'Downloads'], ['~/Desktop', 'monitor', 'Desktop'], ['~/Documents', 'file', 'Documents']].map(([p, ic, label]) => `<button type="button" class="chip" data-pick="${p}" style="cursor:pointer">${icon(ic)}${label}</button>`).join('')}</div>
     ${list.length ? `<div class="list" style="max-height:300px;overflow:auto">${list.slice(0, 40).map(s => `<div class="item" data-pick="${esc(s.path)}">${typeBadge(s.types[0], 'sm')}<span class="ellipsis" style="flex:1">${esc(s.path)}</span>${s.hidden ? '<span class="chip">hidden</span>' : ''}</div>`).join('')}</div>` : ''}`
   $('#addok', m).innerHTML = `${icon('plus')}Add`
@@ -1028,7 +1028,7 @@ async function followTemplate(job) {
 
 on('homeAdd', async el => {
   const here = el.dataset.parent || ''
-  const parent = here || state.ui.tplParent || '~/MyWork'
+  const parent = here || state.ui.tplParent || (await api('/api/output')).folders.projects
   let mode = here ? 'template' : state.ui.addMode || 'folder'
   const m = modal(here ? `New project in ${here.split('/').pop()}` : 'Add project', `
     <div class="tabs" style="margin-bottom:14px"><button type="button" class="tab ${mode === 'folder' ? 'on' : ''}" data-mode="folder">${icon('folder')}<span>Folder</span></button><button type="button" class="tab ${mode === 'template' ? 'on' : ''}" data-mode="template">${icon('template')}<span>Template</span></button><button type="button" class="tab ${mode === 'kaggle' ? 'on' : ''}" data-mode="kaggle">${icon('kaggle')}<span>Kaggle</span></button><button type="button" class="tab ${mode === 'circuit' ? 'on' : ''}" data-mode="circuit">${icon('pcbMode')}<span>Circuit</span></button><button type="button" class="tab" data-act="gitClone" data-parent="${esc(here)}">${icon('git')}<span>Git</span></button></div>

@@ -106,6 +106,7 @@ test('any supported file opens in an AION app', { skip: NO_BROWSER, timeout: 120
     await isTrue(view('~/Downloads/table.csv'), 'the file of the answer')
   })
   await t.test('a table starts at the left edge', async () => {
+    await isTrue(`${view('~/Downloads/table.csv')}?.querySelector('.fv-table')`, 'the table')
     const [sheet, table] = await page.run(`const box = ${view('~/Downloads/table.csv')}; return ['.fv-sheet', '.fv-table'].map(name => Math.round(box.querySelector(name).getBoundingClientRect().left))`)
     assert.ok(table - sheet <= 1 && sheet - await page.run(`return Math.round(${view('~/Downloads/table.csv')}.getBoundingClientRect().left)`) <= 2, `${sheet} ${table}`)
   })

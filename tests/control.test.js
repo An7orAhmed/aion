@@ -28,7 +28,7 @@ test('the chat controls the window', { skip: NO_BROWSER, timeout: 90000 }, async
   const [aion, page] = await Promise.all([startAion(), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop()]))
   const post = async (path, body) => {
-    const res = await fetch(`${aion.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) })
+    const res = await fetch(`${aion.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1', origin: aion.url }, body: JSON.stringify(body) })
     const out = await res.json()
     if (!res.ok) throw new Error(out.error)
     return out

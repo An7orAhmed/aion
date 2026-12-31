@@ -6,7 +6,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, DATA_DIR, expand, tilde, httpError, readJson, atomicWrite, setProjectRoots } from '../../../core/files.js'
 import { outputRoot, placeOf } from '../../../core/output.js'
-import { IS_MAC, IS_WIN, IS_LINUX, shellArgs, openCommand, diskInfo, shQuote } from '../../../core/platform.js'
+import { IS_MAC, IS_WIN, IS_LINUX, SAFE_GIT, shellArgs, openCommand, diskInfo, shQuote } from '../../../core/platform.js'
 import { projects as trackerProjects, logProjects, clearProjectsCache } from '../../ai-agents/server/tracker.js'
 import { listSessions } from '../../ai-agents/server/sessions.js'
 import { nodeWeb, PY_WEB } from './web.js'
@@ -307,8 +307,8 @@ function gitStatus(dir) {
 async function readGit(dir, hit) {
   const opts = { cwd: dir, timeout: 15000, maxBuffer: 4 * 1024 * 1024 }
   const [status, log] = await Promise.all([
-    run('git', ['--no-optional-locks', 'status', '--porcelain=v2', '--branch'], opts).catch(() => null),
-    run('git', ['--no-optional-locks', 'log', '-1', '--format=%s%x1f%ct'], opts).catch(() => null)
+    run('git', [...SAFE_GIT, '--no-optional-locks', 'status', '--porcelain=v2', '--branch'], opts).catch(() => null),
+    run('git', [...SAFE_GIT, '--no-optional-locks', 'log', '-1', '--format=%s%x1f%ct'], opts).catch(() => null)
   ])
   if (!status) return hit?.value || null
   const lines = status.stdout.split('\n')

@@ -1,6 +1,6 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { HOME, DATA_DIR, checkPath, expand, httpError, isSecret, tilde, writeText } from '../../../core/files.js'
+import { HOME, DATA_DIR, checkPath, expand, httpError, isSecret, realPlace, tilde, writeText } from '../../../core/files.js'
 import { callHost } from '../../../core/host.js'
 import { outputRoot } from '../../../core/output.js'
 import { knownProjectPaths } from '../../projects/server/workspace.js'
@@ -20,21 +20,16 @@ const isWithin = (file, root) => file === root || file.startsWith(root + path.se
 const isHidden = (file, root) => path.relative(root, file).split(path.sep).some(part => part.startsWith('.'))
 const statOf = file => fsp.stat(file).catch(() => null)
 
-async function realOf(file) {
-  const found = await fsp.realpath(file).catch(() => null)
-  return found || path.join(await fsp.realpath(path.dirname(file)).catch(() => path.dirname(file)), path.basename(file))
-}
-
 export async function locate(given) {
   const asked = expand(String(given || ''))
   if (!path.isAbsolute(asked) || asked.includes('\0')) throw httpError(400, 'Give the full path of the file')
   const full = path.resolve(asked)
-  const real = await realOf(full)
+  const real = await realPlace(full)
   if (isSecret(full) || isSecret(real)) throw httpError(403, 'Protected file')
   await knownProjectPaths()
   if (await checkPath(full).catch(() => null)) return { full, real, canCreate: true }
   for (const root of [path.join(DATA_DIR, 'attachments'), outputRoot(), ...PERSONAL]) {
-    const realRoot = await realOf(root)
+    const realRoot = await realPlace(root)
     if (isWithin(full, root) && isWithin(real, realRoot) && !isHidden(full, root) && !isHidden(real, realRoot)) return { full, real, canCreate: false }
   }
   throw httpError(403, 'This folder is not open to AION. Add it as a project first')

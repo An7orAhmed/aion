@@ -1,0 +1,14 @@
+# Desktop control (measured 2026-12-30 on macOS 27.3.1)
+- Goal: agents work in other apps through the accessibility tree, compact data, no screenshots, no mouse
+- macOS 27.3 names the Accessibility permission "System & App Protection Override"
+- A permission on AION.app likely covers its child processes, so use a separate small helper app
+- Tokens (characters / 4, Chrome tree): GitHub page 49265 plain JSON, 1335 short lines, 42 for 8 found. Wikipedia long article 24562 short lines, so always limit and search
+- No permission needed: window owner, place and size. Titles need Screen Recording
+- Helper `native/desktop` builds `~/Applications/AION Desktop.app`, id local.aion.control, 8 MB RAM. The permission stayed after rebuilds with changed code
+- Full read of the front window, no positions of real width: Chrome page 3242 elements 212 ms 6152 tokens, VS Code 666 in 44 ms, System Settings 211 in 121 ms, Finder 124 in 53 ms, WhatsApp 76 in 65 ms
+- VS Code shows its content after AXManualAccessibility, Chrome 159 after AXEnhancedUserInterface. Chrome answers -25208 but it works, so never trust the error and always switch it off after
+- Rows and cells often have no name, take the first text inside: System Settings went from 108 unnamed to 21
+- Built 2026-12-30 as `apps/desktop` and `native/desktop`. Live check: `npm run desktop:check` (Safari, Chrome, Calculator)
+- Chrome can be in a half mode: the page is there but buttons have no AXPress. Always set AXEnhancedUserInterface and wait up to 2 s for AXPress
+- Safari keeps the page inside AXTabGroup. Choices of a web select are picked by focus and typing the name
+- Speed: look 21 ms, press 236 ms, write 328 ms. Spoken Calculator task: 1.4 s to text, 1.5 s time to cancel, 9.5 s agent (Sonnet, Opus)

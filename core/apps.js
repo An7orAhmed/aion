@@ -2,7 +2,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { httpError } from './files.js'
-import { onFirstUse, route } from './http.js'
+import { decodePart, onFirstUse, route } from './http.js'
 import { getSettings } from './settings.js'
 
 const APPS_DIR = fileURLToPath(new URL('../apps/', import.meta.url))
@@ -100,7 +100,7 @@ export async function site(pathname) {
   if (pathname === '/apps.json') return { text: JSON.stringify(publicList()), type: 'application/json' }
   if (pathname === '/favicon.svg') return { file: path.join(APPS_DIR, SHELL, 'ui', 'favicon.svg') }
   if (!pathname.startsWith('/apps/')) return { text: await indexPage(), type: 'text/html; charset=utf-8' }
-  const [id, folder, ...rest] = decodeURIComponent(pathname).slice('/apps/'.length).split('/')
+  const [id, folder, ...rest] = decodePart(pathname).slice('/apps/'.length).split('/')
   const base = path.join(APPS_DIR, id, folder || '')
   const file = path.resolve(base, ...rest)
   if (!ID.test(id) || !PUBLIC_DIRS.has(folder) || !file.startsWith(base + path.sep)) throw httpError(403, 'Forbidden')

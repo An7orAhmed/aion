@@ -1,0 +1,1 @@
+- openFDA names are messy: pick a drug by label count, never by the shortest name. Tylenol once gave lidocaine. Always show the other matches

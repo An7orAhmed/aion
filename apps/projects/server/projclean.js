@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { HOME, DATA_DIR, expand, httpError } from '../../../core/files.js'
 import { outputRoot } from '../../../core/output.js'
-import { sizes, sizeOf } from '../../../core/platform.js'
+import { SAFE_GIT, sizes, sizeOf } from '../../../core/platform.js'
 import { knownProjects, forgetProjects } from './workspace.js'
 import { moveToTrash } from '../../../core/trash.js'
 import { listProcs } from './procs.js'
@@ -53,8 +53,8 @@ async function gitState(root, rels) {
   if (!fs.existsSync(path.join(root, '.git')) || !rels.length) return null
   const opts = { cwd: root, timeout: 15000, maxBuffer: 32 * 1024 * 1024 }
   const [tracked, ignored] = await Promise.all([
-    run('git', ['--no-optional-locks', 'ls-files', '-z', '--', ...rels], opts).then(r => r.stdout).catch(() => ''),
-    run('git', ['--no-optional-locks', 'check-ignore', '--', ...rels], opts).then(r => r.stdout).catch(e => e.stdout || '')
+    run('git', [...SAFE_GIT, '--no-optional-locks', 'ls-files', '-z', '--', ...rels], opts).then(r => r.stdout).catch(() => ''),
+    run('git', [...SAFE_GIT, '--no-optional-locks', 'check-ignore', '--', ...rels], opts).then(r => r.stdout).catch(e => e.stdout || '')
   ])
   const trackedSet = new Set(rels.filter(rel => tracked.split('\0').some(f => f === rel || f.startsWith(`${rel}/`))))
   const ignoredSet = new Set(ignored.split('\n').map(s => s.trim()).filter(Boolean))

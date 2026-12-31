@@ -1,0 +1,40 @@
+- mkpart: a symbol and a footprint with the same name overwrite each other, use two names
+- A ground symbol does not name its net, put a GND label on a short side wire at each symbol
+- 3D shape comes from the name: a footprint or text with OLED matches LED and draws a lamp, name it HEADER_1x4
+- Single layer without jumpers: run tracks through NC pins and spare CMOS inputs of a DIP, and pass GND under axial resistors
+- POST to the hub API needs the header x-aion: 1
+- Wobbly pour edges come from grid distances: fit the outline to the exact clearance, then test clearance on boards with min width 0 too
+- Hand placing by script: rot 90 puts pin 1 at the top (smaller y), rot 270 at the bottom. Run show and compare pad positions before adding tracks
+- One bus to many parts on one layer: keep one net order and pass through every part in a chain, cross power with a few wire links, then it needs no autoroute
+- Ribbon slot: a pad with `drill` and `slot: [w, h]` in a footprint is cut out of the pour and exports as a drilled slot (G85)
+- mkpart refuses parts without pins. For a silkscreen only outline add the part and its def straight to the .ahpcb after sync
+- kicad LED pin 1 is K, basic:LED pin 1 is A. Pair basic symbols with basic footprints only
+- Bottom side pads: mirror x first, then rotate. To flip a two pad part and keep its pads, swap rot 0 with 180 and 90 with 270
+- clean widens single pieces of a supply run and leaves width jumps: set the run back to one width after it, then check again
+- show counts pads joined only by the pour as unrouted, check gives the true number
+- Imported 3D models: a colour with its lowest channel under 0.15 looks matte, others look like metal
+- Through hole parts behind a display push leads into its glass, keep those few as SMD
+- A 6 x 3.5 mm two pad SMD button (SW_SPST_CK_RS282G05A3) has 6.3 mm between pads, tracks pass under it on a single layer board. safety.save takes project=, not folder=
+- `style <pcb> curved` for the whole board also rounds hand tracks and drops per net styles (netStyles): compare hand tracks and netStyles with a copy after it and put them back
+- SOT-223 regulator on one layer: turn IN and the 5V feed around the 3V3 tab, keep wire link and 3V3 parts inside that loop, GND outside, then no extra link is needed
+- Script a board from shared/core.js: syncBoard, set part x y rot, push tracks. An axial resistor or the fuse can bridge buses, a socketed module can hide wire links
+- Footprint names with KF2510 draw a screw terminal in 3D, use Molex_KK
+- Mounting holes are missing in render, look for them in the drill file
+- On symbols keep the pins centered on the origin, or the first pin name lands outside
+- DRV8825 needs SLEEP and RESET tied to 3V3, joining them is not enough
+- Routing failed when headers were 18 mm further away, more distance is not easier. Draw the supply trunk by script with locked: true, then autoroute
+- design export needs files that exist: write an empty design first when a script calls readDesign
+- After routing run `validate`. It needs `env`, `heat <pcb> U1 --watts --rth --max` and class limits, without them it says not checked
+- Field solver: conductor edges must match the mesh within the rounding of the mesh lines, or odd widths come out 2% wrong
+- `validate` also needs `env --humidity --coated --psd` (0 when it stands still) and `--hold --output-min --swing --voltage` on classes, else it says not checked
+- Crosstalk: solve both modes with `coupling`, `isRough` is 3 times faster and within 1.5% of the fine mesh
+- A menu that looks unstyled after an update: the page had the old CSS and loaded new JS. loadApp now fetches fresh styles first
+- `sch.classes` must be an object `{}`. An array loses all net classes without an error, `validate` then has nothing to check
+- `validate` can miss a thin neck on a supply that also has wide tracks. Read "runs thinner" in `review` and check the narrowest path from source to load
+- Fine pitch display socket: draw the whole bus first as one staggered group on an inner layer between two planes, autoroute alone leaves 1 or 2 lines open
+- `route --via` points are corners only, no via is made. Write tracks and vias by script to change layer
+- The user may move parts in the open canvas during the work. Compare part positions with the script before a rebuild and keep their edit
+- A free clock like a camera MCLK in a class with `clock` makes `validate` say "not checked" for timing. Keep it, EMC needs the frequency, and tell the user
+- Solder down modules with a hot LDO next to them: run heat for each state (recording, charging, both) with real watts, the sum can pass the limit
+- Charger titles and notes on the sheet do not follow a value change. Search the old number in the schematic script after each change
+- Impedance width comes from `impedance`, equal lengths from `tune`, no outside tool is needed

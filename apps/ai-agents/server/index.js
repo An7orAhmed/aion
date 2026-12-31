@@ -105,7 +105,7 @@ export function routes(route) {
   route('POST', '/api/runs/:id/reply', ({ params, body }) => reply(params.id, body.text, body.attachments, body.spoken))
   route('POST', '/api/runs/:id/edit', ({ params, body }) => editAndResend(params.id, body || {}))
   route('POST', '/api/runs/:id/config', ({ params, body }) => configureRun(params.id, body))
-  route('POST', '/api/runs/:id/answer', ({ params, body }) => answerRun(params.id, body))
+  route('POST', '/api/runs/:id/answer', ({ params, body }) => answerRun(params.id, body), { person: true })
   route('POST', '/api/attachments', ({ body }) => saveAttachment(body), { maxBody: BIG_BODY })
   route('POST', '/api/attachments/folder', ({ body }) => makeFolder(body))
   route('POST', '/api/attachments/file', ({ req, query }) => saveInFolder(req, query.get('folder'), query.get('path')), { rawBody: true })

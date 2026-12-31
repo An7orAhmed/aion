@@ -124,7 +124,7 @@ test('damaged and old permissions count as none', async () => {
 test('an agent waits for the user, and gets the result after the yes', { timeout: 60000 }, async t => {
   const aion = await startAion()
   t.after(() => aion.stop())
-  const post = async (place, body) => (await fetch(`${aion.url}${place}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1' }, body: JSON.stringify(body) })).json()
+  const post = async (place, body) => (await fetch(`${aion.url}${place}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-aion': '1', origin: aion.url }, body: JSON.stringify(body) })).json()
   const call = (name, input) => post(`/api/tools/desktop.${name}`, { input })
   const { approval } = await call('look', { window: 'w1' })
   assert.ok(approval)

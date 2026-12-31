@@ -18,11 +18,11 @@ await loadApps()
 const server = http.createServer(requestHandler(site))
 
 server.on('upgrade', async (req, socket) => {
-  const { pathname } = new URL(req.url, 'http://x')
-  if (isPhone(req)) return socket.destroy()
-  if (pathname === '/ws') return handleUpgrade(req, socket, { allowed: ALLOWED_HOSTS, onConnect: send => send(helloAll()) })
   const drop = () => socket.destroy()
   socket.on('error', drop)
+  if (isPhone(req) || !URL.canParse(req.url, 'http://x')) return drop()
+  const { pathname } = new URL(req.url, 'http://x')
+  if (pathname === '/ws') return handleUpgrade(req, socket, { allowed: ALLOWED_HOSTS, onConnect: send => send(helloAll()) })
   if (!await openSocket(pathname, req, socket, ALLOWED_HOSTS).catch(() => false)) drop()
 })
 

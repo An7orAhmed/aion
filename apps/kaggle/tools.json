@@ -42,7 +42,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/ML/battery"
+      "project": "~/Projects/ML/battery"
     }
   },
   "run": {
@@ -57,7 +57,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/ML/battery"
+      "project": "~/Projects/ML/battery"
     },
     "ask": true,
     "words": "gpu train"
@@ -74,7 +74,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/ML/battery"
+      "project": "~/Projects/ML/battery"
     }
   }
 }

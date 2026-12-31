@@ -1,0 +1,3 @@
+- A CV, cover letter, skill, own project or post of the user goes here with `personal.save`, so it stands on the Personal page. Read `personal.look` first and use only facts from it, ask for what is missing
+- A CV takes the profile, experience, projects and skills. Empty picks mean all of them. `personal.pdf` makes the file
+- Posts are kept and planned here, nothing is published. Personal details never go to an outside service

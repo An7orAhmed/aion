@@ -5,6 +5,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
 import { promisify } from 'node:util'
+import { SAFE_GIT } from '../../../core/platform.js'
 import { AGENT } from '../../../core/web.js'
 import { packages } from './packages.js'
 import { isPrivateFile, secretsIn } from './secrets.js'
@@ -15,7 +16,7 @@ const MAX_BYTES = 2 * 1024 * 1024
 const SKIP = new Set(['.git', 'node_modules', '.pio', 'build', 'dist', '.dart_tool', 'Pods', '.venv', 'venv', '__pycache__'])
 
 async function filesIn(folder) {
-  const listed = await run('git', ['-C', folder, 'ls-files', '-z', '-co', '--exclude-standard'], { maxBuffer: 64 * MAX_BYTES }).catch(() => null)
+  const listed = await run('git', [...SAFE_GIT, '-C', folder, 'ls-files', '-z', '-co', '--exclude-standard'], { maxBuffer: 64 * MAX_BYTES }).catch(() => null)
   if (listed) return { files: [...new Set(listed.stdout.split('\0').filter(Boolean))], git: true }
   const files = []
   const walk = async at => {

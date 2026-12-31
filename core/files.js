@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
@@ -8,6 +9,7 @@ export const DATA_DIR = path.join(HOME, '.aion')
 export const BACKUP_DIR = path.join(DATA_DIR, 'backups')
 const OUTSIDE_HOME = '_root'
 const MAX_SIZE = 2 * 1024 * 1024
+const MAX_LINKS = 20
 
 const SECRET_PATTERNS = [
   /auth\.json$/i,
@@ -17,6 +19,12 @@ const SECRET_PATTERNS = [
   /\.pem$/i,
   /\.key$/i,
   /\.env$/i,
+  /\/\.env\.(?!(example|sample|template)$)[^/]+$/i,
+  /\.(p12|pfx|jks|keystore)$/i,
+  /\/\.(ssh|gnupg|aws|kube)(\/|$)/,
+  /\/\.docker\/config\.json$/,
+  /\/\.(netrc|pgpass)$/,
+  /\/id_(rsa|dsa|ecdsa|ed25519)$/,
   /\/\.claude\.json$/,
   /\/\.aion\/myvoice(\/|$)/,
   /\/\.aion\/voiceprint/
@@ -42,21 +50,22 @@ export function isSecret(p) {
   return SECRET_PATTERNS.some(rx => rx.test(p))
 }
 
-async function realOf(p) {
-  try {
-    return await fsp.realpath(p)
-  } catch {
-    const parent = path.dirname(p)
-    if (parent === p) return p
-    const realParent = await fsp.realpath(parent).catch(() => parent)
-    return path.join(realParent, path.basename(p))
+export async function realPlace(p, links = MAX_LINKS) {
+  const real = await fsp.realpath(p).catch(() => null)
+  if (real) return real
+  const target = await fsp.readlink(p).catch(() => null)
+  if (target !== null) {
+    if (!links) throw httpError(400, 'Too many links')
+    return realPlace(path.resolve(path.dirname(p), target), links - 1)
   }
+  const parent = path.dirname(p)
+  return parent === p ? p : path.join(await realPlace(parent, links), path.basename(p))
 }
 
 export async function checkPath(p) {
   const full = path.resolve(expand(p))
   if (isSecret(full)) throw httpError(403, 'Protected file')
-  const real = await realOf(full)
+  const real = await realPlace(full)
   if (isSecret(real)) throw httpError(403, 'Protected file')
   const roots = [...allowedRoots, ...projectRoots]
   const realRoots = await Promise.all(roots.map(r => fsp.realpath(r).catch(() => r)))
@@ -110,11 +119,18 @@ export async function backup(full) {
 }
 
 export async function atomicWrite(full, content, { mode } = {}) {
-  await fsp.mkdir(path.dirname(full), { recursive: true })
-  const tmp = `${full}.aion-${process.pid}.tmp`
-  await fsp.writeFile(tmp, content, mode ? { mode } : undefined)
-  if (mode) await fsp.chmod(tmp, mode).catch(() => {})
-  await fsp.rename(tmp, full)
+  const target = await fsp.realpath(full).catch(() => full)
+  const rights = mode ?? (await fsp.stat(target).catch(() => null))?.mode
+  await fsp.mkdir(path.dirname(target), { recursive: true })
+  const tmp = `${target}.aion-${crypto.randomBytes(6).toString('hex')}.tmp`
+  try {
+    await fsp.writeFile(tmp, content, { flag: 'wx', mode: rights === undefined ? 0o666 : rights & 0o777 })
+    if (rights !== undefined) await fsp.chmod(tmp, rights & 0o777)
+    await fsp.rename(tmp, target)
+  } catch (error) {
+    await fsp.rm(tmp, { force: true })
+    throw error
+  }
 }
 
 export async function writeText(p, content, { trusted = false } = {}) {

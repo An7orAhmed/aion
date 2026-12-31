@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { HOME, expand, tilde, httpError, atomicWrite } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { startJob } from '../../../core/jobs.js'
 import { knownProjects, pinProject } from '../../projects/server/workspace.js'
 import { broadcast } from '../../../core/ws.js'
@@ -30,7 +31,7 @@ export async function createCircuit(body) {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$/.test(name)) throw httpError(400, 'Name: letters, numbers, - or _')
   const kinds = KINDS[body.kind]
   if (!kinds) throw httpError(400, 'Pick schematic, PCB, both or enclosure')
-  const parent = path.resolve(expand(String(body.parent || '~/MyWork')))
+  const parent = path.resolve(expand(String(body.parent || placeOf('projects'))))
   if (parent !== HOME && !parent.startsWith(HOME + path.sep)) throw httpError(400, 'Pick a folder inside your home folder')
   const dir = path.join(parent, name)
   if (fs.existsSync(dir)) throw httpError(409, `${tilde(dir)} already exists`)

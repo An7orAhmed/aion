@@ -1,0 +1,11 @@
+- New item types need a service restart, saves are checked by the server copy of model.js
+- A hatch on a side wall must stay clear of the split line, or the case falls into loose pieces
+- Free parts without a shell show no board in the picture, set built.layout to see both
+- Moldable panel: test undercut, draft and wall by script for every board build, and plant a side hole once to prove the test can fail
+- outline=path is always centered on the board, an offset in the path is lost. Make the board symmetric around the wanted center
+- The case file must sit in the same folder as the board. Free items: rot=-90,0,-angle points a tool outward on a round wall
+- The board is always drawn 1.6 mm thick. For a 0.8 mm board check the stack with an own fit script
+- Round case around a round board: outline=path with a circle, `round` goes around the board corners and gets far too big. Cut the automatic board rests at the corners and add own round rests
+- Snap pockets show through walls under 2 mm, use join=press there
+- Repeat grids are centered on `at`. Free shapes start at `at` and grow along their depth
+- Light pipes with flanges collide when LEDs are close. Pieces of clear 1.75 mm filament in plain holes fit 3 mm apart

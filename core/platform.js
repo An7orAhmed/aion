@@ -9,6 +9,8 @@ const run = promisify(execFile)
 export const SEARCH_PATH = ['~/.local/bin', '/opt/homebrew/bin', '/usr/local/bin', '~/.bun/bin', '~/.npm-global/bin', '~/.cargo/bin', '/usr/bin'].map(expand)
 export const ENV_PATH = [...new Set([...SEARCH_PATH, ...(process.env.PATH || '').split(':'), path.dirname(process.execPath)])].join(':')
 
+export const SAFE_GIT = ['-c', 'core.fsmonitor=false']
+
 export const IS_WIN = process.platform === 'win32'
 
 export function childEnv(extra = {}) {

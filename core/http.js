@@ -18,6 +18,9 @@ export const isPhone = ({ headers }) => /iPhone|iPad|Android/.test(headers['user
 const APP_CSP = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; connect-src 'self' ws://localhost:${PORT} ws://127.0.0.1:${PORT}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'`
 const SVG_CSP = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
 
+const OTHER_SITES = new Set(['cross-site', 'same-site'])
+const isOwn = origin => ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))
+
 const gzip = promisify(zlib.gzip)
 const staticCache = new Map()
 const exactRoutes = new Map()
@@ -36,10 +39,18 @@ function match(parts, u) {
   if (parts.length !== u.length) return null
   const params = {}
   for (let i = 0; i < parts.length; i++) {
-    if (parts[i].startsWith(':')) params[parts[i].slice(1)] = decodeURIComponent(u[i])
+    if (parts[i].startsWith(':')) params[parts[i].slice(1)] = decodePart(u[i])
     else if (parts[i] !== u[i]) return null
   }
   return params
+}
+
+export function decodePart(text) {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    throw httpError(400, 'Bad address')
+  }
 }
 
 export const onFirstUse = (prefixes, load) => sleeping.push(...prefixes.map(prefix => ({ prefix, load })))
@@ -148,15 +159,21 @@ function sendText(req, res, text, type) {
   return sendCached(req, res, type, etag, type, () => body, body.length)
 }
 
+export function addressOf(req) {
+  const base = `http://${req.headers.host}`
+  if (!URL.canParse(req.url, base)) throw httpError(400, 'Bad address')
+  return new URL(req.url, base)
+}
+
 export function requestHandler(site) {
   return async (req, res) => {
     try {
       if (!ALLOWED_HOSTS.has(req.headers.host || '')) throw httpError(421, 'Bad host')
       if (isPhone(req)) throw httpError(403, 'AION is closed for test phones')
-      const url = new URL(req.url, `http://${req.headers.host}`)
+      const url = addressOf(req)
       if (req.method !== 'GET') {
         const origin = req.headers.origin
-        if (origin && !ALLOWED_HOSTS.has(origin.replace(/^https?:\/\//, ''))) throw httpError(403, 'Bad origin')
+        if (origin && !isOwn(origin)) throw httpError(403, 'Bad origin')
         if (req.headers['x-aion'] !== '1') throw httpError(403, 'Missing header')
       }
       if (!url.pathname.startsWith('/api/')) {
@@ -164,6 +181,8 @@ export function requestHandler(site) {
         return asset.file ? await sendFile(req, res, asset.file) : await sendText(req, res, asset.text, asset.type)
       }
       const { handler, options, params } = await findRoute(req.method, url.pathname)
+      if (OTHER_SITES.has(req.headers['sec-fetch-site']) && !(options.landing && req.headers['sec-fetch-mode'] === 'navigate')) throw httpError(403, 'AION is closed for other sites')
+      if (options.person && !req.headers.origin) throw httpError(403, 'Only the user can answer this, in the AION window')
       const query = url.searchParams
       if (options.stream) return await handler({ req, res, params, query })
       const body = req.method === 'GET' || options.rawBody ? {} : await readBody(req, options.maxBody)

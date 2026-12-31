@@ -75,7 +75,7 @@
       "secrets": [
         "NPM_TOKEN"
       ],
-      "folder": "~/MyWork/demo"
+      "folder": "~/Projects/demo"
     },
     "words": "password key token env environment shell",
     "ask": true,

@@ -1,0 +1,5 @@
+- Check an animation by loading it in iframes at fixed times on one sheet, then one network.shot shows every stage
+- Headless Chrome caps near 20 fps even on a blank page; measure real fps in the open window with aion.reply
+- Three.js or other npm code: bundle with esbuild into one html and give it as `file`, 615 KB works. Test the page in headless Chrome one tab at a time, a hidden tab draws no frames
+- presenter.read cuts answers above 12000 characters, add --full when a script parses the answer
+- Big video or sound in a window: `media` sends a Blob into the sandboxed frame, works in WebKit up to 300 MB, data stays under 1 MB

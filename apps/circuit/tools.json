@@ -11,7 +11,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Embedded/psu"
+      "project": "~/Projects/Embedded/psu"
     }
   },
   "validate": {
@@ -39,7 +39,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Embedded/psu",
+      "project": "~/Projects/Embedded/psu",
       "file": "psu.ahpcb"
     },
     "words": "pcb signal integrity emi noise shake moisture creepage thermal temperature environment skew delay current simulate real"
@@ -124,7 +124,7 @@
     },
     "example": {
       "name": "psu",
-      "parent": "~/MyWork/Embedded"
+      "parent": "~/Projects/Embedded"
     },
     "words": "new schematic pcb"
   }

@@ -742,3 +742,18 @@
 - [x] Notifications: one size, icon and background by type, `tests/notices.test.js`
 - [ ] Open a file from Finder with AION
 - [ ] View STL and 3MF
+
+## Security
+- [x] Other sites, other local ports, links that lead outside, foreign repos and broken requests are stopped, `tests/guard.test.js`
+- [x] Rule for every agent: a feature never weakens security, `apps/ai-agents/agents/security.md`
+- [ ] Phone page uses plain http in the home network, needs https
+- [ ] Git filters in a copied `.git/config` still run
+
+## Personal page
+- [x] Profile, CVs, cover letters, experience, skills, projects, websites and posts under Business, `tests/personal.test.js`
+- [ ] Publish a post from the page
+
+## Release 1.0.0
+- [x] Rules and lessons ship with the repo, `memory.read` joins them with the own ones, `tests/shipped.test.js`
+- [x] README with features, pictures and install guides
+- [ ] Signed and notarized app, Intel download

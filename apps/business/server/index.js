@@ -56,12 +56,13 @@ export function routes(route) {
   route('GET', '/api/business/daraz/callback', async ({ query }) => {
     const code = query.get('code') || ''
     try {
-      const out = await daraz.exchangeDarazCode(code)
+      const out = await daraz.finishDarazAuthorize(code)
       return { __raw: { data: daraz.renderOAuthCallbackHtml({ ok: true, message: out.verifyMsg || 'Daraz store authorized and connected.' }), type: 'text/html; charset=utf-8' } }
     } catch (e) {
       return { __raw: { data: daraz.renderOAuthCallbackHtml({ ok: false, message: e.message || 'Authorization failed' }), type: 'text/html; charset=utf-8' } }
     }
-  })
+  }, { landing: true })
+  route('POST', '/api/business/daraz/authorize', () => daraz.startDarazAuthorize())
   route('POST', '/api/business/daraz/refresh', () => daraz.refreshDarazToken())
   route('POST', '/api/business/daraz/disconnect', () => daraz.disconnectDaraz())
   route('POST', '/api/business/daraz/sync', ({ body }) => daraz.syncDarazStore(body || {}))

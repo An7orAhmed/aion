@@ -1,0 +1,2 @@
+- Antigravity in auto mode stops at the first refused write outside the project and still says done: check the files, not the status
+- Page test shots of the bubble need 600 ms after opening, else the open animation hides the panel

@@ -2,6 +2,8 @@ import crypto from 'node:crypto'
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_PAYLOAD = 1024 * 1024
+const MAX_WAITING = 32 * 1024 * 1024
+const CLOSE = { opcode: 8, payload: Buffer.alloc(0) }
 const clients = new Set()
 
 function encode(opcode, payload) {
@@ -23,6 +25,7 @@ function decode(buf) {
   if (buf.length < 2) return null
   const opcode = buf[0] & 0x0f
   const masked = buf[1] & 0x80
+  if (!masked) return { ...CLOSE, size: buf.length }
   let len = buf[1] & 0x7f
   let offset = 2
   if (len === 126) {
@@ -34,12 +37,12 @@ function decode(buf) {
     len = Number(buf.readBigUInt64BE(2))
     offset = 10
   }
-  if (len > MAX_PAYLOAD) return { opcode: 8, payload: Buffer.alloc(0), size: buf.length }
+  if (len > MAX_PAYLOAD) return { ...CLOSE, size: buf.length }
   const maskAt = offset
-  if (masked) offset += 4
+  offset += 4
   if (buf.length < offset + len) return null
   const payload = Buffer.from(buf.subarray(offset, offset + len))
-  if (masked) for (let i = 0; i < len; i++) payload[i] ^= buf[maskAt + (i % 4)]
+  for (let i = 0; i < len; i++) payload[i] ^= buf[maskAt + (i % 4)]
   return { opcode, payload, size: offset + len }
 }
 
@@ -51,7 +54,10 @@ function send(client, data) {
 export function broadcast(data) {
   if (!clients.size) return
   const frame = encode(1, Buffer.from(JSON.stringify(data)))
-  for (const c of clients) if (!c.socket.destroyed) c.socket.write(frame)
+  for (const { socket } of clients) {
+    if (socket.writableLength > MAX_WAITING) socket.destroy()
+    else if (!socket.destroyed) socket.write(frame)
+  }
 }
 
 export const clientCount = () => clients.size

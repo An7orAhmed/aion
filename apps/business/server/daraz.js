@@ -5,6 +5,7 @@ import { DATA_DIR, readJson, atomicWrite, httpError } from '../../../core/files.
 const BIZ_DIR = path.join(DATA_DIR, 'business')
 const AUTH_FILE = path.join(BIZ_DIR, 'daraz-auth.json')
 const CACHE_FILE = path.join(BIZ_DIR, 'daraz-cache.json')
+const AUTHORIZE_MS = 15 * 60 * 1000
 const colFile = name => path.join(BIZ_DIR, `${name}.json`)
 
 export const DARAZ_REGIONS = {
@@ -258,6 +259,19 @@ function extractAuthCode(raw) {
   }
   const m = s.match(/(?:^|[?&])code=([^&\s#]+)/i)
   return str(m ? decodeURIComponent(m[1]) : s, 300)
+}
+
+let authorizeUntil = 0
+
+export function startDarazAuthorize() {
+  authorizeUntil = Date.now() + AUTHORIZE_MS
+  return { ok: true }
+}
+
+export async function finishDarazAuthorize(code) {
+  if (Date.now() > authorizeUntil) throw httpError(403, 'Press Authorize on Daraz in AION first')
+  authorizeUntil = 0
+  return exchangeDarazCode(code)
 }
 
 export async function exchangeDarazCode(code) {

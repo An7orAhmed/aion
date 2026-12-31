@@ -13,7 +13,7 @@ Runs inside `AION.app` (Tauri 2), which serves `http://localhost:9999`. A launch
 |---|---|
 | `server.js` | Boot: data folders, apps, routes, sockets |
 | `core/` | Kernel, knows no app: `apps.js` loader, `http.js`, `data.js` folders, `instructions.js`, `jobs.js`, files, trash, settings |
-| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, emulator, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), myvoice (with studio), money, papers, building, audit, parts, bench, images, vault, deploy, iot, api, bytes, radio, workshop, places, control, desktop |
+| `apps/<id>/` | One app each: shell, ai-agents, projects, git, files, terminal, painter, notepad, circuit, enclosure, firmware, devices, emulator, kaggle, business, system, gateway (internal, no page), engineering, factory, data, documents, research, medical, teaching, memory, network, security, safety, schedule, video, voice, sounds, studio (optional), myvoice (with studio), money, papers, building, audit, parts, bench, images, vault, deploy, iot, api, bytes, radio, workshop, places, control, desktop, personal |
 | `bin/` | `aion.js` (every tool of every app), `design.js`, `case.js`, `sketch.js`, `check.js` |
 | `tests/` | `node --test tests/`, `OFFLINE=1` skips the web lookups |
 
@@ -26,11 +26,19 @@ Inside an app:
 | `ui/` | Browser code and styles. Registers with `pages`, `on`, `pageOptions`, `openers` from `apps/shell/ui/shared.js` |
 | `shared/` | Runs in both |
 | `agents/` | Instructions for AI, Markdown. `abilities.md` says how an agent uses the app: command, API or files |
-| `library/` | Shipped `symbols`, `footprints`, `models` (circuit) |
+| `library/` | Shipped `symbols`, `footprints`, `models` (circuit), `lessons`, `knowledge` (memory) |
 
 New app: add `apps/<id>/` with `app.json` and `agents/abilities.md`, restart, done. Agents know it from the next message. An app that fails to load is skipped with a toast. The browser only gets `ui`, `shared`, `library` and `vendor`. After a change run `node bin/check.js`: imports, core rules, declared `uses`.
 
 Old paths `public/` and `lib/` are local links for scripts in other projects, ignored by git. New scripts import from `apps/`.
+
+## Rules in git, the same on every computer
+| Path | Role |
+|---|---|
+| `apps/<id>/agents/*.md` | Instructions of AION and of each app |
+| `apps/memory/library/lessons/` `knowledge/` | Lessons and facts that come with AION. No names, projects or paths of a user, `tests/shipped.test.js` checks it |
+
+What a user learns or sets stays in `~/.aion` and wins over the shipped line. `memory.read` joins both.
 
 ## Data, never in git
 | Path | Role |
@@ -264,7 +272,6 @@ Home is a pan and zoom mindmap: the laptop in the center, projects around it, ru
 | 🖥️ Layout | `.cv-bar` on top, `.cv-rail` left and right in `apps/circuit/ui/design.js`. `PANES`, `splitPanes()`, `paneTag()` drive the split view |
 | 📏 Profiles | `apps/circuit/shared/profiles.js`: `PROFILES`, `fabRules()` is profile plus `fab` on the board, `trackLayers()` is B.Cu only for 1 layer |
 | 📤 Export | `apps/circuit/server/export.js`: `pageFor`, `movedBoard` center the board, `drawingSheet` writes `aion.kicad_wks` |
-| 🧪 Test project | `~/MyWork/Embedded/555-timer` |
 | ⚡ Isolated supplies | `apps/circuit/shared/supply.js`: `supplyNets`, `groundGroups`, `supplyHints`. `createIsolation()` in `netclass.js` reads `isolation` and `side`. `suppliedNets`, `flagSpots`, `clearanceRules` in `export.js` |
 | 🗑️ Versions | `removeVersion()` in `apps/circuit/server/versions.js`, `askDelete()` in `apps/circuit/ui/versions.js` |
 
@@ -484,9 +491,31 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 📄 Documents | `apps/documents/server/show.js` runs in its own process, up to 1000 rows a sheet |
 | 🔔 Notices | `noticeKind` and `noticeIcon` in `core.js`: ok, bad, warn, info, ask. One size, icon and color by type, for toasts and the center |
 
+## Phase 36: closed by default
+
+| Rule | Where |
+|---|---|
+| 🌐 Other sites and other local ports cannot load `/api` | `core/http.js`, by `sec-fetch-site`. Only a route with `landing: true` takes a visit from outside |
+| 🙋 Only the window answers approvals and questions of agents | Route option `person: true`, needs an `origin`. It stops a plain call, not a program that fakes the header |
+| 🔗 Paths are checked after links, also for new files | `realPlace` in `core/files.js`, use it for every path from outside |
+| 📝 A rewrite keeps rights and links | `atomicWrite` in `core/files.js` |
+| 🧬 A foreign repo cannot start programs | `SAFE_GIT` in `core/platform.js`, `PLAIN_DIFF` in `git.js`. Filters in a copied `.git/config` still run |
+| 🔌 Sockets need masked frames, a stuck window is dropped | `core/ws.js` |
+| 🛡️ Rule for every agent | `apps/ai-agents/agents/security.md` |
+| ✅ Proof | `tests/guard.test.js`. A new guard gets its attack there |
+
+## Phase 37: Personal page
+
+| Part | How |
+|---|---|
+| 🧩 Fields | `apps/personal/shared/fields.js` is the one list of kinds and fields. Forms, checks and tools follow it |
+| 💾 Data | `~/.aion/personal/personal.json`, PDFs and files in `Files/Personal` of the output folder |
+| 📄 PDF | A CV by `papers.cv`, a letter by `documents.write` |
+| 🤖 Agents | `personal.look`, `save`, `remove`, `pdf`, `check` |
+
 ## Next phases
 
 | Phase | What |
 |---|---|
-| 36 Small models | Step runner, score per model on own test tasks, model pick by task |
-| 37 More apps | Schedule page |
+| 38 Small models | Step runner, score per model on own test tasks, model pick by task |
+| 39 More apps | Schedule page |

@@ -1,0 +1,39 @@
+- Qwen3-TTS can ramble on short whispered lines (10 s for three words). Limit the length by the text and try the next seed
+- Parler TTS needs torch 2.8.0, newer torch has no torch.jit.script
+- After a code change the app process keeps old code until 2 minutes idle
+- PyTorch on a Mac GPU keeps every block of a growing cache, 18 GB after 225 steps. torch.mps.empty_cache() every 10 steps keeps it at 3 GB
+- Loading a transformers model can spend 30 s on random numbers that are overwritten. Skip normal_, uniform_ and erfinv_ while loading, then check that no weight is missing
+- Parler TTS needs sentencepiece 0.2.0 because its protobuf is old
+- Headless Chrome screenshots were 4 frames/s in one tab. --disable-frame-rate-limit with --disable-gpu-vsync gives 27
+- Openverse allows 10 searches a day without an account, cache them. Commons search is often busy, ask again after a pause
+- Test a repair on a copy: cp -cR clones 8 GB in a second on APFS, put it in a temp home and break it there
+- Draft a video at 640x360 first and look at a contact sheet (ffmpeg fps=1/2.4,tile=5x5), overlaps show at once. Seven canvas scenes, 58 s: draft 47 s, full HD 77 s
+- studio.video html: a keyframe with transform wipes an inline translateX(-50%) centering. Center with left:0;right:0;text-align:center
+- Bangla voice of 2.5 minutes needed about 10 calls of studio.voice. Loop until the file exists, not a fixed small count
+- studio.video comes out near -26 LUFS. For the web raise it: ffmpeg -c:v copy -af volume=10dB,alimiter=limit=0.84:level=0 gives -16
+- App screenshots for a video: demo AION with HOME=<temp> PORT=9977, wait for the page to load, a light theme shot changes all later shots of that profile
+- studio.video html in full HD: CSS filter blur made a scene time out after 250 s, plain radial gradients took 36 s for 12 scenes. Bake brightness into the picture with ffmpeg
+- Big scenes: scenes=@file.json, pictures inside as data URI. Check Bangla speech by voice.write language=bn and compare with the script
+- Child voice in Bangla: studio.voice with Rashmi or Riya, then ffmpeg asetrate x1.25 to 1.38 and atempo back. Pitch 300 to 345 Hz, speech to text still reads it
+- studio.video scenes over the body limit answer "Body too large": subset the font with pyftsubset. Canvas ctx.filter blur does nothing here, blur in own code
+- The user wants to watch and steer while a video is made: studio.tell first, studio.preview before the full video, wait with studio.feedback
+- For a trailer the user wants tension: lines of 2 to 5 words, urgent and furious tones, shots of 2 to 3 seconds, heartbeat and risers
+- Reel cuts: 150 BPM at 30 fps is 12 frames a beat, so every cut lands on a frame and sound.py reads the same shot list
+- Bangla voice of 4 minutes took about 20 minutes. Build scenes on fake times first, then swap in the real ones
+- Voice clone models for paid videos: OmniVoice and F5 weights are CC-BY-NC. ZONOS3-Mini is Apache 2.0, speaks Bangla and English and runs in mlx-audio 0.6.13
+- ZONOS3 in Bangla has good and garbled tries. Read each try back with whisper large turbo and keep the best. whisper often writes Bangla in Devanagari, shift the letters by 0x80 before comparing
+- A sandboxed Presenter page cannot use the microphone, a show with `view` runs own AION code. The Mac app needs NSMicrophoneUsageDescription and the audio-input entitlement
+- For any new video use `studio.film` with `studio.guide`, draft first. The own WebGL reel code (about 74 KB) is now about 3 to 15 KB of JSON
+- Keep big things out of the way of a 360 camera, or use `arc`. `bars` in a tall video lie under the captions
+- Pop easing goes slightly below 0 on its first frame and a negative radius stops the film, clamp it
+- The cut `wipe` fills the whole picture with the accent color, it breaks black bars. Use fade there
+- The last shot ends 0.5 s after the voice. Raise `seconds` in the voice .json by 3 to hold it
+- Arjun with `surprised` garbled a short line, `neutral` was clear. Check short lines together with their neighbours, whisper loops on clips under 3 s
+- English names in captions: write them in Bangla for the voice, then swap the text in the voice .json
+- After every finished video give title, description and tags in the chat and save them as <name>.txt next to it, the user wants this always
+- Captions over about 62 letters wrap and cover the picture. Split the line in the voice .json before the film
+- Arjun speaks about 15 percent slower than a brief expects. Speed up with ffmpeg atempo up to 1.18 and divide the times in the .json
+- blackdetect on keyframes shows every cut as black, check all frames before calling it a fault
+- For a new video use a new theme and palette, not the look of the last one
+- HDR: studio.film makes SDR only
+- Tall 1080x1920: the captions of studio.film sit under the buttons of the reel app. Set captions false and draw them at 80 percent height

@@ -35,7 +35,7 @@
       }
     },
     "example": {
-      "file": "~/MyWork/board/bom.csv",
+      "file": "~/Projects/board/bom.csv",
       "build": 10
     },
     "words": "bom build missing shortage buy"

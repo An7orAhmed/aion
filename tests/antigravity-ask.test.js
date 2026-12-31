@@ -31,7 +31,7 @@ test('a refused Antigravity command waits for the user', { timeout: 60000 }, asy
   const aion = await startAion()
   t.after(() => aion.stop())
   const call = async (url, body) => {
-    const res = await fetch(`${aion.url}${url}`, { method: body ? 'POST' : 'GET', headers: { 'x-aion': '1', 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
+    const res = await fetch(`${aion.url}${url}`, { method: body ? 'POST' : 'GET', headers: { 'x-aion': '1', origin: aion.url, 'content-type': 'application/json' }, body: body && JSON.stringify(body) })
     return { status: res.status, body: await res.json() }
   }
   const seen = () => fs.readFileSync(inHome('seen.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))

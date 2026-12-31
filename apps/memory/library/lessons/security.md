@@ -1,0 +1,2 @@
+- Move git logins to Keychain after a brew git upgrade, "failed to store: -1" can mean the same login is already there. Compare hashes before trusting it
+- Mac check: test the mode of the home folder with stat first, it must not be writable by others. Fix is chmod 750

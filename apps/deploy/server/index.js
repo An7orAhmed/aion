@@ -1,6 +1,7 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { DATA_DIR, tilde } from '../../../core/files.js'
+import { SAFE_GIT } from '../../../core/platform.js'
 import { createStore } from '../../../core/store.js'
 import { addressOf } from '../../network/server/address.js'
 import { runProgram } from './run.js'
@@ -69,7 +70,7 @@ async function vercel({ folder, live, create, look = true }) {
 }
 
 async function check({ folder }) {
-  const git = (...args) => runProgram('git', ['-C', folder, ...args]).then(({ out }) => out.trim(), () => null)
+  const git = (...args) => runProgram('git', [...SAFE_GIT, '-C', folder, ...args]).then(({ out }) => out.trim(), () => null)
   const [link, scripts, changes, branch, saved] = await Promise.all([linkOf(folder), readJson(path.join(folder, 'package.json')).then(data => data?.scripts || {}), git('status', '--porcelain'), git('branch', '--show-current'), git('ls-files')])
   const names = await fsp.readdir(folder)
   const env = names.filter(name => /^\.env(\.|$)/.test(name) && !/example|sample/.test(name))

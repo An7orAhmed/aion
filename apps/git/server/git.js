@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import fsp from 'node:fs/promises'
 import { HOME, expand, tilde, httpError, backup, atomicWrite } from '../../../core/files.js'
-import { ENV_PATH } from '../../../core/platform.js'
+import { ENV_PATH, SAFE_GIT } from '../../../core/platform.js'
 import { knownProjectPaths, clearGitCache, pinProject } from '../../projects/server/workspace.js'
 import { askAI } from '../../ai-agents/server/askai.js'
 
@@ -12,7 +12,13 @@ const HELPER = `!"${process.execPath}" "${fileURLToPath(new URL('./git-credentia
 const CREDENTIALS = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'credential.helper', GIT_CONFIG_VALUE_0: HELPER }
 const ENV = { ...process.env, PATH: ENV_PATH, GIT_TERMINAL_PROMPT: '0', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no', LC_ALL: 'C', ...CREDENTIALS }
 const AUTH_ERR_RX = /could not read (Username|Password)|unable to get (username|password) from user|Authentication failed|Invalid username or (password|token)|HTTP Basic: Access denied|terminal prompts disabled|returned error: 40[13]|Logon failed|support for password authentication was removed/i
+const PLAIN_DIFF = ['--no-ext-diff', '--no-textconv']
 const locks = new Map()
+
+function safeArgs(args) {
+  const at = args.findIndex(arg => !arg.startsWith('-'))
+  return [...SAFE_GIT, ...(args[at] === 'diff' ? args.toSpliced(at + 1, 0, ...PLAIN_DIFF) : args)]
+}
 
 function gitEnv(auth) {
   if (!auth || (!auth.username && !auth.password)) return ENV
@@ -30,7 +36,7 @@ function gitEnv(auth) {
 
 function git(cwd, args, { input, timeout = 120000, ok = [0], auth } = {}) {
   return new Promise((resolve, reject) => {
-    const child = execFile('git', args, { cwd, env: gitEnv(auth), timeout, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = execFile('git', safeArgs(args), { cwd, env: gitEnv(auth), timeout, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
       const code = err ? (typeof err.code === 'number' ? err.code : 1) : 0
       if (ok.includes(code)) return resolve({ stdout, stderr, code })
       const lines = `${stderr || stdout || err.message}`.trim().split('\n').map(l => l.trim()).filter(Boolean)
@@ -477,7 +483,7 @@ export async function compare(project, { to = WORKTREE, from = '' } = {}) {
   else if (worktree) fromHash = headHash || EMPTY_TREE
   else fromHash = commit.parents[0] || EMPTY_TREE
   const range = worktree ? [fromHash] : [fromHash, toHash]
-  const base = ['--no-optional-locks', 'diff', '--no-color', '-M', '--no-ext-diff']
+  const base = ['--no-optional-locks', 'diff', '--no-color', '-M']
   const [names, nums, patch] = await Promise.all([
     git(root, [...base, '--name-status', '-z', ...range, '--']),
     git(root, [...base, '--numstat', '-z', ...range, '--']),

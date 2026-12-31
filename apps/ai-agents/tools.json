@@ -110,7 +110,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "prompt": "Fix the failing build",
       "model": "claude-haiku-5-5"
     },

@@ -1,4 +1,18 @@
 {
+  "read": {
+    "kind": "sense",
+    "does": "lessons and facts about one app or topic, the ones AION came with and the ones learned on this computer. Without topic it lists all topics",
+    "input": {
+      "topic": {
+        "type": "text",
+        "does": "App or topic, one lower case word"
+      }
+    },
+    "example": {
+      "topic": "circuit"
+    },
+    "words": "lessons knowledge facts remember recall"
+  },
   "search": {
     "kind": "sense",
     "does": "finds text in notes, knowledge, lessons and one more folder",
@@ -35,7 +49,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion"
+      "project": "~/Projects/Web/aion"
     },
     "words": "overview context start summary"
   },

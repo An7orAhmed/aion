@@ -27,7 +27,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Embedded/blink",
+      "project": "~/Projects/Embedded/blink",
       "port": "/dev/cu.usbserial-10"
     },
     "words": "uart monitor"

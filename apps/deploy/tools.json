@@ -10,7 +10,7 @@
       }
     },
     "example": {
-      "folder": "~/MyWork/demo"
+      "folder": "~/Projects/demo"
     },
     "words": "publish hosting online ready launch"
   },
@@ -35,7 +35,7 @@
       }
     },
     "example": {
-      "folder": "~/MyWork/demo/dist",
+      "folder": "~/Projects/demo/dist",
       "to": "me@example.com:/var/www/demo"
     },
     "words": "rsync ssh dry run upload",
@@ -71,7 +71,7 @@
       }
     },
     "example": {
-      "folder": "~/MyWork/demo/dist",
+      "folder": "~/Projects/demo/dist",
       "to": "me@example.com:/var/www/demo"
     },
     "words": "rsync ssh upload publish vps hosting",
@@ -99,7 +99,7 @@
       }
     },
     "example": {
-      "folder": "~/MyWork/demo"
+      "folder": "~/Projects/demo"
     },
     "words": "publish hosting online nextjs website preview production",
     "ask": true,

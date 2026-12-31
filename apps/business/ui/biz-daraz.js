@@ -118,6 +118,8 @@ export async function renderDarazConnectCard(container) {
     }
   })
 
+  $('#drzauthbtn', container)?.addEventListener('click', () => run(api('/api/business/daraz/authorize', { method: 'POST' })).catch(() => {}))
+
   $('#drzsyncbtn', container)?.addEventListener('click', async () => {
     const btn = $('#drzsyncbtn', container)
     btn.disabled = true

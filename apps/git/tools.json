@@ -11,7 +11,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion"
+      "project": "~/Projects/Web/aion"
     }
   },
   "diff": {
@@ -35,7 +35,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "path": "README.md"
     }
   },
@@ -56,7 +56,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion"
+      "project": "~/Projects/Web/aion"
     },
     "words": "history commits"
   },
@@ -81,7 +81,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "message": "fix: login",
       "all": "yes"
     }
@@ -103,7 +103,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "name": "dev"
     }
   },
@@ -124,7 +124,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "branch": "dev"
     },
     "words": "checkout"
@@ -141,7 +141,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion"
+      "project": "~/Projects/Web/aion"
     }
   },
   "push": {
@@ -156,7 +156,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion"
+      "project": "~/Projects/Web/aion"
     },
     "ask": true
   }

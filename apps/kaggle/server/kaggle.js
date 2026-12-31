@@ -4,6 +4,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { HOME, DATA_DIR, expand, tilde, httpError, readJson, atomicWrite, writeText } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { ENV_PATH, IS_WIN, childEnv, shellArgs, killTree, which } from '../../../core/platform.js'
 import { startJob, getJob } from '../../../core/jobs.js'
 import { knownProjects, pinProject } from '../../projects/server/workspace.js'
@@ -444,7 +445,7 @@ export async function createProject(body) {
   if (!signedIn) throw httpError(400, 'Sign in to Kaggle first')
   const name = String(body?.name || '').trim()
   if (!/^[a-z][a-z0-9-]{4,49}$/.test(name)) throw httpError(400, 'Name: 5 to 50 small letters, numbers or -')
-  const parent = path.resolve(expand(String(body.parent || '~/MyWork')))
+  const parent = path.resolve(expand(String(body.parent || placeOf('projects'))))
   if (parent !== HOME && !parent.startsWith(HOME + path.sep)) throw httpError(400, 'Pick a folder inside your home folder')
   const dir = path.join(parent, name)
   if (fs.existsSync(dir)) throw httpError(409, `${tilde(dir)} already exists`)

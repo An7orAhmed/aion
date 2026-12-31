@@ -1,0 +1,29 @@
+{
+  "name": "Personal",
+  "does": "the user's own page: profile, CVs, cover letters, experience, skills, projects, websites and posts in one place",
+  "load": "demand",
+  "api": [
+    "/api/personal"
+  ],
+  "pages": [
+    "personal"
+  ],
+  "order": 121,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "nav": [
+    {
+      "id": "personal",
+      "label": "Personal",
+      "icon": "person",
+      "order": 21
+    }
+  ],
+  "styles": [
+    "ui/personal.css"
+  ],
+  "uses": [
+    "ai-agents",
+    "shell"
+  ]
+}

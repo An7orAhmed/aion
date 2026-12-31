@@ -1,0 +1,4 @@
+- AION: never start a second server.js on the real ~/.aion, its boot kills running chats. Test with HOME=<temp folder> PORT=9977 node server.js.
+- AION: apps with "host": "process" run in their own process, a code change is live after the app sleeps. Kernel, routes and browser code still need a service restart
+- AION: after adding an app or tool run node bin/check.js and node --test tests/
+- System load average is not CPU use and can pass 100%; read core times with os.cpus() twice, see apps/projects/server/usage.js

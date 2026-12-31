@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { expand, httpError, isSecret, tilde, writeText } from '../../../core/files.js'
+import { expand, httpError, isSecret, realPlace, tilde, writeText } from '../../../core/files.js'
 import { placeOf } from '../../../core/output.js'
 import { knownProjectPaths } from '../../projects/server/workspace.js'
 
@@ -21,7 +21,7 @@ export async function resolve(project, rel = '') {
   })
   const target = path.resolve(root, String(rel || '').replace(/^\/+/, ''))
   if (target !== root && !target.startsWith(root + path.sep)) throw httpError(400, 'Path outside project')
-  const real = await fsp.realpath(target).catch(() => target)
+  const real = await realPlace(target)
   if (real !== root && !real.startsWith(root + path.sep)) throw httpError(400, 'Link points outside project')
   return { root, target: real, rel: path.relative(root, real) }
 }

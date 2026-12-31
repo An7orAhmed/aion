@@ -1,0 +1,72 @@
+{
+  "look": {
+    "kind": "sense",
+    "does": "reads the user's profile, CVs, cover letters, experience, skills, projects, websites and posts",
+    "api": "GET /api/personal",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "Only this part, all when empty",
+        "options": ["profile", "cvs", "letters", "work", "skills", "projects", "sites", "posts"]
+      }
+    },
+    "example": { "kind": "letters" },
+    "words": "resume cv job application portfolio social biodata me my"
+  },
+  "save": {
+    "kind": "act",
+    "does": "adds an entry to the Personal page, or changes the given fields of one with its id",
+    "api": "POST /api/personal/items",
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "Where it goes, work is experience and education",
+        "options": ["profile", "cvs", "letters", "work", "skills", "projects", "sites", "posts"],
+        "need": true
+      },
+      "item": {
+        "type": "object",
+        "does": "The fields. A wrong name answers with the list of fields. With id it changes that entry",
+        "need": true
+      }
+    },
+    "example": { "kind": "posts", "item": { "text": "New board is ready", "where": ["LinkedIn"], "status": "draft" } },
+    "words": "write cover letter cv resume post skill project website add edit"
+  },
+  "remove": {
+    "kind": "act",
+    "does": "deletes one entry of the Personal page",
+    "api": "DELETE /api/personal/items",
+    "ask": true,
+    "input": {
+      "kind": {
+        "type": "choice",
+        "does": "Where it is",
+        "options": ["cvs", "letters", "work", "skills", "projects", "sites", "posts"],
+        "need": true
+      },
+      "id": { "type": "text", "does": "Id from personal.look", "need": true }
+    },
+    "example": { "kind": "posts", "id": "a1b2c3d4e5f6" }
+  },
+  "pdf": {
+    "kind": "act",
+    "does": "makes the PDF of a CV or cover letter from the Personal page",
+    "api": "POST /api/personal/pdf",
+    "input": {
+      "kind": { "type": "choice", "does": "What it is", "options": ["cvs", "letters"], "need": true },
+      "id": { "type": "text", "does": "Id from personal.look", "need": true }
+    },
+    "example": { "kind": "cvs", "id": "a1b2c3d4e5f6" },
+    "words": "resume export print"
+  },
+  "check": {
+    "kind": "act",
+    "does": "checks if a website of the Personal page is up and keeps the result there",
+    "api": "POST /api/personal/check",
+    "input": {
+      "id": { "type": "text", "does": "Id of the website from personal.look", "need": true }
+    },
+    "example": { "id": "a1b2c3d4e5f6" }
+  }
+}

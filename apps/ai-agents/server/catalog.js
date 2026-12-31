@@ -17,7 +17,7 @@ export const POPULAR = [
   { name: 'playwright', title: 'Playwright', description: 'Drive a real browser: click, type, screenshot', ...npx('@playwright/mcp@latest') },
   { name: 'chrome-devtools', title: 'Chrome DevTools', description: 'Debug pages, network and performance in Chrome', ...npx('chrome-devtools-mcp@latest') },
   { name: 'github', title: 'GitHub', description: 'Issues, pull requests, code search', ...http('https://api.githubcopilot.com/mcp/', { Authorization: 'Bearer ' }) },
-  { name: 'filesystem', title: 'Filesystem', description: 'Read and write files in chosen folders', ...npx('@modelcontextprotocol/server-filesystem', '~/MyWork') },
+  { name: 'filesystem', title: 'Filesystem', description: 'Read and write files in chosen folders', ...npx('@modelcontextprotocol/server-filesystem', '~/Documents') },
   { name: 'memory', title: 'Memory', description: 'Knowledge graph memory across sessions', ...npx('@modelcontextprotocol/server-memory') },
   { name: 'sequential-thinking', title: 'Sequential Thinking', description: 'Step by step problem solving', ...npx('@modelcontextprotocol/server-sequential-thinking') },
   { name: 'fetch', title: 'Fetch', description: 'Fetch web pages as markdown', ...uvx('mcp-server-fetch') },

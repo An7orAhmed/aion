@@ -4,6 +4,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { HOME, expand, tilde, httpError } from '../../../core/files.js'
+import { placeOf } from '../../../core/output.js'
 import { IS_MAC, IS_WIN, shellArgs } from '../../../core/platform.js'
 import { startJob } from '../../../core/jobs.js'
 import { pinProject } from './workspace.js'
@@ -140,7 +141,7 @@ export async function createFromTemplate(body) {
   let name = String(body.name || '').trim()
   if (tpl.snake) name = name.toLowerCase().replace(/[^a-z0-9_]/g, '_')
   if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(name)) throw httpError(400, 'Name: letters, numbers, - and _, starting with a letter')
-  const parent = path.resolve(expand(String(body.parent || '~/MyWork')))
+  const parent = path.resolve(expand(String(body.parent || placeOf('projects'))))
   if (parent !== HOME && !parent.startsWith(HOME + path.sep)) throw httpError(400, 'Pick a folder inside your home folder')
   await fsp.mkdir(parent, { recursive: true })
   const dir = path.join(parent, name)

@@ -1,0 +1,3 @@
+- Microchip XC-DSC needs -mdfp=<MPLAB X packs>/<family>_DFP/<ver>/xc16 on gcc, as, ld, bin2hex and objdump -d. Without it bin2hex drops the config fuses from the hex and still exits 0
+- microchip.com refuses agents with 403, the user downloads in a browser
+- PlatformIO downloads a platform on the first build, that takes up to 11 minutes, later 10 to 20 seconds

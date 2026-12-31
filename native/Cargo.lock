@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aion-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "block2",
  "libc",
@@ -36,7 +36,7 @@ dependencies = [
 
 [[package]]
 name = "aion-render"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "block2",

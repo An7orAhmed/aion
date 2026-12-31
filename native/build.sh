@@ -17,6 +17,7 @@ if [[ ! -x "$CACHE/$NAME/bin/node" ]]; then
   (cd "$CACHE" && grep " $NAME.tar.gz\$" sums.txt | shasum -a 256 -c -)
   tar -xzf "$CACHE/$NAME.tar.gz" -C "$CACHE" "$NAME/bin/node"
 fi
+export RUSTFLAGS="--remap-path-prefix=$HOME=~"
 cargo build --release --manifest-path "$HERE/Cargo.toml" -p aion-render
 cp "$CACHE/$NAME/bin/node" "$BIN/node-$TRIPLE"
 cp "$HERE/target/release/aion-render" "$BIN/aion-render-$TRIPLE"

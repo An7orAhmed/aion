@@ -15,7 +15,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "path": "docs"
     }
   },
@@ -36,7 +36,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "q": "readme"
     },
     "take": "results",
@@ -59,7 +59,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "path": "README.md"
     }
   },
@@ -85,7 +85,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "path": "docs/todo.md",
       "content": "# To do"
     },
@@ -117,7 +117,7 @@
       }
     },
     "example": {
-      "project": "~/MyWork/Web/aion",
+      "project": "~/Projects/Web/aion",
       "q": "createStore"
     },
     "words": "search grep code content function text"

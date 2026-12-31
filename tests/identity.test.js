@@ -9,3 +9,8 @@ test('every chat carries the build standard', async () => {
     assert.doesNotMatch(text, /\{\{\w+\}\}/)
   }
 })
+
+test('every run is told to keep the security', async () => {
+  const text = await runPersona()
+  for (const rule of ['never makes the security weaker', 'Never remove, skip or loosen a guard', 'Add a test that attacks the new part']) assert.ok(text.includes(rule), rule)
+})

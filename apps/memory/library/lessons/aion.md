@@ -1,0 +1,25 @@
+- A bare localhost address must default to http, not https. Test tools through the real server with the documented example, not only with full links
+- Test AI runs for free: put a stand-in claude program in the .local/bin of the temp home, it prints stream-json init and result lines
+- UI work that must survive goes through createKeep in apps/shell/ui/keep.js. Prove it with tests/browser.js, a real Chrome with reloads and AION stopped
+- A new app with its own process is live at once, app.json and tools.json are read fresh. Only routes, kernel and page code of new apps need a restart
+- Google Patents forbids automatic search in robots.txt, only /patent/<number> may be read. OQMD is often busy, Alexandria OPTIMADE answers the same questions.
+- First science.run with a new kit takes about 30 s, later about 5 s.
+- Never redraw the taskbar on pointerdown, the pressed button is replaced and its click is lost. Use markTaskbarButton. New taskbar apps go in with addApp
+- Test code that calls an outside service in the real server: NODE_OPTIONS=--import=<file that replaces fetch>, no test switch is needed in the product
+- Phone access: macOS lets a normal user listen on port 80 only on 0.0.0.0, and `dns-sd -P` gives a second name like aion.local without any package
+- A module imported by the phone page (companion.js, face.js) needs its own imports in FILES of apps/phone/server/lan.js, else the phone page stays empty. Run tests/phone.test.js after such a change
+- Phone API: a 401 sends the phone back to pairing, turn a Git sign in error into 409. The phone page has a strict CSP, inline style attributes do nothing, use classes or <progress>
+- Theme changes go through the themechange event (appearance.js). Anything that copies colors once, like a popup, iframe or canvas, must listen to it
+- Restarting AION during safety.check leaves the detached test group running (SIGTERM skips exit handlers in the host worker). Look for `npm run test` with parent 1 when the load is high
+- Fake secrets in tests need the word sample in the value, else the secrets scan fails. Tests that call outside services go in whenUp from tests/home.js
+- The document scrolls by default, so its scrollbar runs through the taskbar. A long page needs its own layout class with height calc(100vh - 46px - var(--term-h)) (102px under 901px), see studio-page
+- Pages are drawn by native/render (WebKit), not Chrome. Missing: `npm run native`. Only changes in `native` need `npm run app`, the app runs live from ~/.aion/source
+- After a change in core or apps/*/server the running AION is old until Settings, Restart AION. New page code must bear an older server
+- Double curly marks in agents/abilities.md are filled by runPersona and break the persona, use [[NAME]]
+- An app for one system only sets `"os": ["darwin"]` in app.json
+- mDNS needs one socket per LAN address, else EHOSTUNREACH
+- Page tests for sketch and bell can fail when the mouse is used during the run. Compare with old code in a worktree before blaming the change
+- Save a file from a page with `saveAs(blob, name, startFolder)` in apps/shell/ui/core.js, it opens the system save dialog. Test it with a fake osascript in PATH, see tests/save-as.test.js
+- A page that owns a dock saves it in `pageOptions.<page>.onLeave`, it runs before closeLayer on a page change. `drawer(..., { forceDock: true })` docks also while windows float
+- In page tests `go()` to the same address with another hash never loads, set `location.hash` with run()
+- Full test set: `npm test`, 4 files at once, about 3 minutes. safety.check stops at 250 s
