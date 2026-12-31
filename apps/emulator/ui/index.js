@@ -5,9 +5,14 @@ import { POPOUT, closeFloatingWindow, findWindowByKey, isWindowOpen } from '../.
 import { icon } from '../../shell/ui/icons.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { on } from '../../shell/ui/shared.js'
+import { whenReady } from './guide.js'
 import { openStage } from './stage.js'
 
-const NAMES = { android: 'Android', ios: 'iPhone', web: 'Web test' }
+const APPS = {
+  android: { act: 'emuAndroid', icon: 'android', label: 'Android', hint: 'Android emulator' },
+  ios: { act: 'emuIos', icon: 'apple', label: 'iPhone', hint: 'iPhone simulator' },
+  web: { act: 'emuWeb', icon: 'globe', label: 'Web test', hint: 'Test a web page' }
+}
 const running = new Set()
 const keyOf = kind => `emulator:${kind}`
 const dockedBox = kind => $(`#layer .drawer[data-win-key="${keyOf(kind)}"]`)
@@ -22,7 +27,7 @@ async function connect(kind) {
 }
 
 function show(kind) {
-  const [name, key, box] = [NAMES[kind], keyOf(kind), boxOf(kind)]
+  const [name, key, box] = [APPS[kind].label, keyOf(kind), boxOf(kind)]
   const retry = box && $('[data-e="retry"], [data-m="retry"]', box)
   const options = { key, actions: `<button class="btn icon emu-off" data-act="emuStop" data-kind="${kind}" title="Turn off" aria-label="Turn off ${name}">${icon('power')}</button>`, connect: () => connect(kind) }
   if (!dockedBox(kind)) {
@@ -38,9 +43,13 @@ function closeBoxes(kind, id) {
   for (const key of [keyOf(kind), `mirror:${id}`]) closeFloatingWindow(findWindowByKey(key)?.id, { force: true })
 }
 
-on('emuAndroid', () => show('android'))
-on('emuIos', () => show('ios'))
-on('emuWeb', () => show('web'))
+function openApp(kind) {
+  const { label, icon: mark } = APPS[kind]
+  if (kind === 'web' || boxOf(kind)) return show(kind)
+  return whenReady(kind, label, mark, () => show(kind))
+}
+
+for (const [kind, { act }] of Object.entries(APPS)) on(act, () => openApp(kind))
 on('emuStop', async button => {
   button.disabled = true
   await run(post('stop', { target: button.dataset.kind })).catch(() => (button.disabled = false))
@@ -68,7 +77,6 @@ async function check() {
   for (const { kind, isOn, isStarting } of targets) if (isOn || isStarting) running.add(kind)
 }
 
-const add = (kind, app) => addApp({ ...app, label: NAMES[kind], group: 'Test', check, isOn: () => running.has(kind) || isWindowOpen(({ key }) => key === keyOf(kind)) })
-add('android', { act: 'emuAndroid', icon: 'android', hint: 'Android emulator' })
-if (/Mac/.test(navigator.platform)) add('ios', { act: 'emuIos', icon: 'apple', hint: 'iPhone simulator' })
-add('web', { act: 'emuWeb', icon: 'globe', hint: 'Test a web page' })
+if (!POPOUT) api('/api/emulator/kinds').then(kinds => {
+  for (const kind of kinds) addApp({ ...APPS[kind], group: 'Test', check, isOn: () => running.has(kind) || isWindowOpen(({ key }) => key === keyOf(kind)) })
+}).catch(console.error)

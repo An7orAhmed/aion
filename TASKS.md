@@ -730,6 +730,7 @@
 - [x] Android emulator, iPhone simulator and web test page with the same tools, icons in the app starter, `tests/emulator.test.js`
 - [x] Real iPhone 17 on iOS 27 and Android 11: all steps pass, `npm run emulator:check ios`, `npm run emulator:check android`
 - [x] No list windows: each icon opens its one live window, one device per platform, web address and device size in the title bar
+- [x] Android and iPhone icons check the setup first and show a guide for what is missing (`server/setup.js`, `ui/guide.js`), iPhone only on a Mac
 - [x] Uses the newest `aion-render`, so an older installed app no longer says `Unknown op`
 - [x] AION is closed for test phones, `core/http.js`
 - [ ] An iPad looks like a Mac to AION, so the phone rule does not catch it

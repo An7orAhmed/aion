@@ -10,3 +10,12 @@
 .emu-sizes .btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; }
 .emu-sizes .btn[aria-pressed="true"] { background: var(--panel-2); color: var(--accent); }
 .emu-web .mirror-stage { background: var(--panel-2); }
+.emu-steps { display: grid; gap: 14px; margin: 0 0 16px; padding: 0; list-style: none; }
+.emu-step { display: flex; align-items: flex-start; gap: 12px; }
+.emu-step-mark { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; color: var(--text-2); font-size: 12px; }
+.emu-step.is-done { align-items: center; color: var(--muted); }
+.emu-step.is-done .emu-step-mark { border-color: transparent; background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.emu-step-mark svg.i { width: 14px; height: 14px; }
+.emu-step-text { flex: 1; min-width: 0; gap: 6px; }
+.emu-step .adb-cmd code { flex: 1; min-width: 0; }
+.emu-again { width: 100%; justify-content: center; }

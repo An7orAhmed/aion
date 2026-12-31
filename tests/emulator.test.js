@@ -10,6 +10,7 @@ const { bestModel, crashLines, iosItems, turnedTo } = await import('../apps/emul
 const { layoutProblems } = await import('../apps/emulator/server/layout.js')
 const { Screen, lineOf } = await import('../apps/emulator/server/screen.js')
 const { findBrowser } = await import('../core/browser.js')
+const { androidSteps, iosSteps, kindsOn } = await import('../apps/emulator/server/setup.js')
 const { isPhone } = await import('../core/http.js')
 const { isOwnPage, webAddress, webSize } = await import('../apps/emulator/server/web.js')
 
@@ -142,6 +143,19 @@ test('uses the newest page drawer, not the old one of the installed app', async 
   await assert.rejects(findBrowser([inHome('missing')]), /drawer|Mac/)
 })
 
+test('setup names what is missing, and iPhone is only for a Mac', () => {
+  const missing = steps => steps.filter(({ isDone }) => !isDone).map(({ title }) => title)
+  assert.deepEqual([kindsOn(true), kindsOn(false)], [['android', 'ios', 'web'], ['android', 'web']])
+  assert.deepEqual(missing(androidSteps({})), ['Android Studio', 'Android Emulator', 'Command-line Tools', 'Android image'])
+  const noImage = androidSteps({ hasEmulator: true, hasMaker: true, installer: '"/sdk/sdkmanager"' })
+  assert.deepEqual(missing(noImage), ['Android image'])
+  assert.match(noImage[3].cmd, /^"\/sdk\/sdkmanager" "system-images;android-\d+;google_apis;[\w-]+"$/)
+  assert.deepEqual(missing(androidSteps({ hasEmulator: true, hasDevice: true, hasImage: true })), [])
+  assert.deepEqual(missing(iosSteps({ app: '', isSetUp: false, hasIos: false })), ['Xcode', 'Xcode setup', 'iOS simulator'])
+  assert.match(iosSteps({ app: '/Applications/Xcode.app', isSetUp: false })[1].cmd, /xcode-select -s "\/Applications\/Xcode.app/)
+  assert.deepEqual(missing(iosSteps({ app: '/Applications/Xcode.app', isSetUp: true, hasIos: false })), ['iOS simulator'])
+})
+
 const PAGE = `<!doctype html><meta name="viewport" content="width=device-width"><title>Shop</title>
 <style>body{margin:0;font:16px sans-serif}button{height:44px}#wide{width:700px;height:10px}@media(min-width:800px){#wide{width:10px}}@media(prefers-color-scheme:dark){body{background:#000;color:#fff}}</style>
 <h1>Sign in</h1><form><label>Email <input id="email" type="email"></label><input type="password" placeholder="Password">
@@ -157,7 +171,7 @@ test('a web page is tested through the tools', { skip: NO_BROWSER, timeout: 1200
     res.writeHead(['/', '/next'].includes(req.url) ? 200 : 404, { 'content-type': 'text/html' }).end(req.url === '/' ? PAGE : `<title>Next</title><h1>${req.url === '/next' ? 'Second page' : 'Not here'}</h1>`)
   }).listen(0, '127.0.0.1')
   await new Promise(resolve => site.once('listening', resolve))
-  const [aion, page] = await Promise.all([startAion(), startBrowser()])
+  const [aion, page] = await Promise.all([startAion(undefined, { ANDROID_HOME: '', ANDROID_SDK_ROOT: '' }), startBrowser()])
   t.after(() => Promise.all([aion.stop(), page.stop(), site.close()]))
   const url = `http://127.0.0.1:${site.address().port}/`
   const tool = async (name, input = {}) => {
@@ -169,6 +183,17 @@ test('a web page is tested through the tools', { skip: NO_BROWSER, timeout: 1200
   await page.go(`${aion.url}/#/home`)
   await until(() => page.run('return document.documentElement.dataset.live === "on"'), 'the connection')
 
+  await t.test('a missing Android opens the guide, not a phone', async step => {
+    if ((await (await fetch(`${aion.url}/api/emulator/setup?kind=android`)).json()).isReady) return step.skip('Android is installed for everyone here')
+    await until(() => page.run('return Boolean(document.querySelector("#appcenter [data-act=emuAndroid]"))'), 'the icon')
+    await page.run('for (let i = 0; i < 2; i++) document.querySelector("#appcenter [data-act=emuAndroid]").click()')
+    await until(() => page.run('return document.querySelectorAll(".emu-guide .emu-step").length === 4'), 'the guide')
+    if (process.env.SHOT) fs.writeFileSync(`${process.env.SHOT}.guide.png`, await page.shot())
+    await page.run('document.querySelector("[data-act=emuCheck]").click()')
+    await until(() => page.run('return !document.querySelector("[data-act=emuCheck]").disabled'), 'the second check')
+    assert.deepEqual(await page.run('return [document.querySelectorAll(".emu-guide").length, document.querySelectorAll(".mirror-drawer").length]'), [1, 0])
+    await page.run('document.querySelector(".emu-guide [data-act=close]").click()')
+  })
   const head = '#win-stage .emu-web .drawer-head'
   await t.test('the icon opens one window with address and device in the title bar', async () => {
     await until(() => page.run('return Boolean(document.querySelector("#appcenter [data-act=emuWeb]"))'), 'the icon')

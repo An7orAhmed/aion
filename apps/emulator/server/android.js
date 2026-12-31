@@ -17,6 +17,7 @@ const CRASH_LINES = 12
 const TURN_MS = 6000
 const STOP_MS = 8000
 const ARCH = os.arch() === 'arm64' ? 'arm64-v8a' : 'x86_64'
+export const ANDROID_IMAGE = `system-images;android-36;google_apis;${ARCH}`
 const KEYS = { home: 'HOME', back: 'BACK', enter: 'ENTER', tab: 'TAB', backspace: 'DEL', escape: 'ESCAPE', recent: 'APP_SWITCH', up: 'DPAD_UP', down: 'DPAD_DOWN', left: 'DPAD_LEFT', right: 'DPAD_RIGHT' }
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
 const SERIAL = /^emulator-\d+$/
@@ -65,10 +66,25 @@ async function images(root) {
   return found.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
 }
 
+async function sdkTool(root, name) {
+  const versions = ['latest', ...await fsp.readdir(path.join(root, 'cmdline-tools')).catch(() => [])]
+  return versions.map(version => path.join(root, 'cmdline-tools', version, 'bin', IS_WIN ? `${name}.bat` : name)).find(exists)
+}
+
+export async function androidFacts() {
+  const isRunning = (await listAdbDevices().catch(() => [])).some(({ link }) => link === 'emulator')
+  const root = await sdk()
+  if (!root) return { isRunning, hasEmulator: false, hasMaker: false, hasDevice: false, hasImage: false }
+  const [maker, installer, java] = await Promise.all([sdkTool(root, 'avdmanager'), sdkTool(root, 'sdkmanager'), javaHome()])
+  const [devices, found] = await Promise.all([avds(root).catch(() => []), images(root)])
+  const javaPart = java && !IS_WIN ? `JAVA_HOME="${java}" ` : ''
+  return { isRunning, hasEmulator: true, hasMaker: Boolean(maker), hasDevice: devices.length > 0, hasImage: found.length > 0, ...(installer ? { installer: `${javaPart}"${installer}"` } : {}) }
+}
+
 async function createAvd(root) {
   const [image] = await images(root)
-  if (!image) throw httpError(424, `No Android system image here. Ask the user, then run: sdkmanager "system-images;android-36;google_apis;${ARCH}"`)
-  const tool = ['latest', ...await fsp.readdir(path.join(root, 'cmdline-tools')).catch(() => [])].map(dir => path.join(root, 'cmdline-tools', dir, 'bin', IS_WIN ? 'avdmanager.bat' : 'avdmanager')).find(exists)
+  if (!image) throw httpError(424, `No Android system image here. Ask the user, then run: sdkmanager "${ANDROID_IMAGE}"`)
+  const tool = await sdkTool(root, 'avdmanager')
   if (!tool) throw httpError(424, 'Add "Android SDK Command-line Tools" in the SDK Manager of Android Studio, or create a device there')
   const java = await javaHome()
   const name = 'AION_Phone'

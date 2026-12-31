@@ -59,6 +59,12 @@ export function bestModel(runtimes) {
   return model ? { runtime: first.identifier, type: model.identifier, name: model.name } : null
 }
 
+export async function iosFacts() {
+  const found = (await fsp.readdir('/Applications').catch(() => [])).filter(name => /^Xcode.*\.app$/.test(name)).sort()
+  const list = await simctl(['list', 'runtimes', '-j']).then(JSON.parse, () => null)
+  return { app: found.length ? `/Applications/${found[0]}` : '', isSetUp: Boolean(list), hasIos: Boolean(list && bestModel(list.runtimes)) }
+}
+
 export async function pickIos(name) {
   const list = (await listIos()).sort((a, b) => b.isOn - a.isOn || b.at - a.at)
   const wanted = plain(name).toLowerCase()

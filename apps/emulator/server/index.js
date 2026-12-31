@@ -1,9 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { IS_MAC } from '../../../core/platform.js'
 import { expand, httpError, isSecret } from '../../../core/files.js'
 import { layoutProblems } from './layout.js'
 import { takePicture } from './picture.js'
 import { leaveAll, listTargets, sessionOf, startTarget, stopTarget } from './sessions.js'
+import { kindsOn, setupOf } from './setup.js'
 import { readSteps, runSteps } from './steps.js'
 import { closeViewers, openViewer, wakeViewers } from './viewer.js'
 import { isOwnPage } from './web.js'
@@ -70,6 +72,8 @@ async function run({ body: { target, ...input } }) {
 
 export function routes(route) {
   route('GET', '/api/emulator', ({ query }) => listTargets(query.get('kind')))
+  route('GET', '/api/emulator/kinds', () => kindsOn(IS_MAC))
+  route('GET', '/api/emulator/setup', ({ query }) => setupOf(query.get('kind')))
   route('POST', '/api/emulator/start', ({ body }) => startTarget({ ...body, ...(body.url ? { url: thingToOpen(body.url) } : {}) }))
   route('POST', '/api/emulator/stop', ({ body }) => stopTarget(body.target))
   route('POST', '/api/emulator/open', withScreen((screen, { what, fresh }) => screen.open({ what: thingToOpen(what), fresh })))
