@@ -1,10 +1,12 @@
 import { $$, ago, bytes, esc } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
-import { clock, mainOf, pageUrl, rawUrl, thumbUrl, workTitle } from './library.js'
+import { clock, LIBRARY, mainOf, pageUrl, rawUrl, thumbUrl, workTitle } from './library.js'
 
 const PREVIEW_WAIT_MS = 400
+const MIME = { mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' }
 const lengths = new Map()
 const stamp = ({ name, mtime }) => `${name} ${mtime}`
+const mimeOf = name => MIME[name.split('.').pop()?.toLowerCase()] || 'application/octet-stream'
 let waiting = null
 let shown = null
 
@@ -13,17 +15,28 @@ const timeHtml = file => {
   return `<span class="work-time" data-file="${esc(file.name)}" data-stamp="${esc(stamp(file))}" ${seconds ? '' : 'hidden'}>${seconds ? clock(Math.round(seconds)) : ''}</span>`
 }
 
-const flagFace = isUploaded => ({ html: `${icon(isUploaded ? 'check' : 'upload')}<span>${isUploaded ? 'Uploaded' : 'Mark uploaded'}</span>`, title: isUploaded ? 'Uploaded, press to undo' : 'Mark as uploaded' })
+const flagFace = (isUploaded, labeled) => ({
+  html: labeled ? `${icon(isUploaded ? 'check' : 'upload')}<span>${isUploaded ? 'Uploaded' : 'Mark uploaded'}</span>` : icon(isUploaded ? 'check' : 'upload'),
+  title: isUploaded ? 'Uploaded, press to undo' : 'Mark as uploaded'
+})
 
-export function flagHtml({ name, video, isUploaded = false }, classes = 'work-flag') {
+export function flagHtml({ name, video, isUploaded = false }, classes = 'work-flag', labeled = false) {
   if (!video) return ''
-  const { html, title } = flagFace(isUploaded)
-  return `<button class="${classes}" data-act="workUploaded" data-name="${esc(name)}" aria-pressed="${isUploaded}" title="${title}" aria-label="${title}">${html}</button>`
+  const { html, title } = flagFace(isUploaded, labeled)
+  return `<button class="${classes}" data-act="workUploaded" data-name="${esc(name)}"${labeled ? ' data-labeled="1"' : ''} aria-pressed="${isUploaded}" title="${title}" aria-label="${title}">${html}</button>`
+}
+
+export function cacheHtml({ name, video, resourceBytes = 0 }, classes = 'work-cache', labeled = false) {
+  if (!video || !resourceBytes) return ''
+  const size = bytes(resourceBytes)
+  const title = `Cache resources (${size}), press to clear`
+  const html = labeled ? `${icon('broom')}<span>${size}</span>` : icon('broom')
+  return `<button class="${classes}" data-act="workClean" data-name="${esc(name)}" title="${title}" aria-label="${title}">${html}</button>`
 }
 
 export function drawFlags({ name, isUploaded }) {
-  const { html, title } = flagFace(isUploaded)
   for (const flag of $$('[data-act="workUploaded"]').filter(({ dataset }) => dataset.name === name)) {
+    const { html, title } = flagFace(isUploaded, Boolean(flag.dataset.labeled))
     flag.innerHTML = html
     flag.title = title
     flag.setAttribute('aria-label', title)
@@ -36,9 +49,10 @@ export function cardHtml(work) {
   const main = mainOf(work)
   const picture = cover || video
   const title = esc(workTitle(work))
+  const badges = `${cacheHtml(work)}${flagHtml(work)}`
   return `<article class="work" data-name="${esc(name)}">
-    <a class="work-face" href="${pageUrl(name)}" aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${picture ? `<img loading="lazy" alt="" src="${thumbUrl(picture)}">` : icon('volume')}${timeHtml(main)}</a>
-    ${flagHtml(work)}
+    <a class="work-face" href="${pageUrl(name)}" draggable="true" data-drag="${esc(main.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''} aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${picture ? `<img loading="lazy" draggable="false" alt="" src="${thumbUrl(picture)}">` : icon('volume')}${timeHtml(main)}</a>
+    ${badges ? `<div class="work-badges">${badges}</div>` : ''}
     <div class="work-foot">
       <a class="work-about" href="${pageUrl(name)}" tabindex="-1"><b title="${title}">${title}</b><small>${ago(at)} · ${bytes(main.size)}</small></a>
       <button class="work-more" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More for ${title}">${icon('more')}</button>
@@ -107,4 +121,26 @@ export function bindPreviews(host) {
     waiting = setTimeout(() => face.isConnected && startPreview(face), PREVIEW_WAIT_MS)
   })
   host.addEventListener('pointerleave', stopPreview)
+}
+
+export function bindDragOut(host) {
+  host.addEventListener('dragstart', event => {
+    const source = event.target.closest('[data-drag]')
+    if (!source) return
+    stopPreview()
+    const file = source.dataset.drag
+    const cover = source.dataset.cover || ''
+    if (typeof window.__aionDragFile === 'function') {
+      event.preventDefault()
+      window.__aionDragFile(`${LIBRARY}/${file}`, cover ? `${LIBRARY}/${cover}` : null).catch(() => {})
+      return
+    }
+    const url = `${location.origin}${rawUrl(file)}&dl=1`
+    const base = file.split('/').pop()
+    event.dataTransfer.effectAllowed = 'copy'
+    event.dataTransfer.setData('DownloadURL', `${mimeOf(file)}:${base}:${url}`)
+    event.dataTransfer.setData('text/uri-list', url)
+    const img = source.querySelector('img')
+    if (img?.complete && img.naturalWidth > 0) event.dataTransfer.setDragImage(img, img.clientWidth / 2, img.clientHeight / 2)
+  })
 }

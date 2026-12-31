@@ -2,14 +2,14 @@ import { $, $$, ago, bytes, esc, run, safeHref } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { youtubeSlot } from '../../youtube/ui/index.js'
 import { hasMeta } from '../shared/meta.js'
-import { flagHtml } from './cards.js'
+import { cacheHtml, flagHtml } from './cards.js'
 import { clock, LIBRARY, mainOf, rawUrl, readLines, readMeta, workTitle } from './library.js'
 
 const TOKEN = /(https?:\/\/[^\s<>()]+)|((?<![:\d])(?:\d{1,2}:)?\d{1,2}:\d{2}(?![:\d]))|((?:^|(?<=[\s(]))#[\p{L}\p{M}\p{N}_]+)/gu
 const SHORT_DESC_LINES = 4
 const SHORT_DESC_CHARS = 260
 
-const saveLink = (item, label) => item ? `<a class="btn" href="${rawUrl(item.name)}&dl=1" download>${icon('download')}${label}</a>` : ''
+const saveLink = (item, label, cover) => item ? `<a class="btn" href="${rawUrl(item.name)}&dl=1" download draggable="true" data-drag="${esc(item.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''}>${icon('download')}${label}</a>` : ''
 
 const lineHtml = ({ text, start }) => `<button class="work-line" data-start="${start}"><time>${clock(start)}</time><span>${esc(text)}</span></button>`
 
@@ -44,16 +44,17 @@ function formatDescription(text) {
   return out + esc(text.slice(at))
 }
 
-function copyBtn(kind, label) {
-  return `<button type="button" class="btn sm" data-copy="${kind}">${icon('copy')}${label}</button>`
+function copyBtn(kind, label, glyph = 'copy') {
+  return `<button type="button" class="btn sm" data-copy="${kind}">${icon(glyph)}${label}</button>`
 }
 
-function metaHtml(meta) {
+function metaHtml(meta, hasThumb) {
   const copies = [
     meta.title ? copyBtn('title', 'Title') : '',
     meta.description ? copyBtn('description', 'Description') : '',
     meta.tags.length ? copyBtn('tags', 'Tags') : '',
-    meta.hashtags.length ? copyBtn('hashtags', 'Hashtags') : ''
+    meta.hashtags.length ? copyBtn('hashtags', 'Hashtags') : '',
+    hasThumb ? copyBtn('thumbnail', 'Thumbnail', 'image') : ''
   ].filter(Boolean)
   const isLong = meta.description && (meta.description.split('\n').length > SHORT_DESC_LINES || meta.description.length > SHORT_DESC_CHARS)
   const desc = meta.description ? `<div class="work-desc${isLong ? ' collapsed' : ''}">${formatDescription(meta.description)}</div>${isLong ? '<button type="button" class="work-toggle" aria-expanded="false">Show more</button>' : ''}` : ''
@@ -72,7 +73,7 @@ export function watchHtml(work) {
       ${video ? `<video controls autoplay playsinline${cover ? ` poster="${rawUrl(cover.name)}"` : ''} src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}
       <h2>${esc(workTitle(work))}</h2>
       <div class="watch-acts"><span class="muted">${ago(at)} · ${bytes(mainOf(work).size)}</span>
-        ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn')}${saveLink(video, 'Video')}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
+        ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn', true)}${cacheHtml(work, 'btn work-cache-btn', true)}${saveLink(video, 'Video', cover)}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
       <div class="work-meta" hidden></div>
       <details class="work-script" open hidden><summary>${icon('list')}Script</summary><div class="work-lines"></div></details>
     </section>
@@ -80,7 +81,7 @@ export function watchHtml(work) {
   </div></div>`
 }
 
-export async function bindMeta(work, main) {
+export async function bindMeta(work, main, onCopyThumb) {
   let meta
   try {
     meta = await readMeta(work)
@@ -96,7 +97,7 @@ export async function bindMeta(work, main) {
   if (!hasMeta(meta) || player?.dataset.name !== work.name) return
   if (meta.title) $('h2', player).textContent = meta.title
   const box = $('.work-meta', player)
-  box.innerHTML = metaHtml(meta)
+  box.innerHTML = metaHtml(meta, Boolean(work.cover || work.video))
   box.hidden = false
   const sound = $('video, audio', player)
   const values = {
@@ -122,6 +123,10 @@ export async function bindMeta(work, main) {
     }
     const copy = target.closest('[data-copy]')
     if (copy) {
+      if (copy.dataset.copy === 'thumbnail') {
+        onCopyThumb?.(work).catch(() => {})
+        return
+      }
       const entry = values[copy.dataset.copy]
       if (entry?.[0]) run(navigator.clipboard.writeText(entry[0]), entry[1]).catch(() => {})
     }

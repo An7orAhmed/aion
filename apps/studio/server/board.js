@@ -6,7 +6,7 @@ import { placeOf } from '../../../core/output.js'
 import { PORT, hub } from './hub.js'
 
 const PAGE = fileURLToPath(new URL('./board.html', import.meta.url))
-const picturesDir = () => placeOf('board')
+export const boardDir = () => placeOf('board')
 const GAP_MS = 700
 const SAME_WORK_MS = 6 * 3600 * 1000
 const PAUSE_MS = 2 * 60 * 1000
@@ -18,11 +18,12 @@ const boards = new Map()
 
 export const boardName = file => path.parse(file).name
 const idOf = name => `studio-${crypto.createHash('sha1').update(name.normalize('NFC').toLowerCase()).digest('hex').slice(0, 12)}`
+export const boardPrefix = name => `${idOf(name)}-`
 export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 
 async function dropOldPictures() {
-  for (const name of await fsp.readdir(picturesDir()).catch(() => [])) {
-    const file = path.join(picturesDir(), name)
+  for (const name of await fsp.readdir(boardDir()).catch(() => [])) {
+    const file = path.join(boardDir(), name)
     const stat = await fsp.stat(file).catch(() => null)
     if (stat && Date.now() - stat.mtimeMs > KEEP_MS) await fsp.rm(file, { force: true })
   }
@@ -97,8 +98,8 @@ function createBoard(name) {
       await hub('POST', 'delete', { id })
     },
     async picture(key, bytes) {
-      await fsp.mkdir(picturesDir(), { recursive: true })
-      const file = path.join(picturesDir(), `${id}-${key}.jpg`)
+      await fsp.mkdir(boardDir(), { recursive: true })
+      const file = path.join(boardDir(), `${id}-${key}.jpg`)
       await fsp.writeFile(`${file}.part`, bytes)
       await fsp.rename(`${file}.part`, file)
       this.tell({}, { [key]: file })
@@ -132,8 +133,8 @@ export function boardOf(name, { run, opens = true } = {}) {
 }
 
 export async function boardPictures(name) {
-  const own = `${idOf(name)}-`
-  return (await fsp.readdir(picturesDir()).catch(() => [])).filter(file => file.startsWith(own)).map(file => path.join(picturesDir(), file))
+  const own = boardPrefix(name)
+  return (await fsp.readdir(boardDir()).catch(() => [])).filter(file => file.startsWith(own)).map(file => path.join(boardDir(), file))
 }
 
 export async function forgetBoard(name) {

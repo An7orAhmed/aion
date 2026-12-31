@@ -127,6 +127,33 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   assert.equal(await run('return [...document.querySelectorAll(".work-time")].map(el => el.textContent).sort().join()'), '0:02,0:03')
   const flags = () => run('return [...document.querySelectorAll("[data-act=workUploaded]")].map(el => `${el.dataset.name} ${el.getAttribute("aria-pressed")}`)')
   assert.deepEqual(await flags(), ['my-tale false'], 'only videos have the mark')
+  assert.equal(await run('return document.querySelector(\'.work[data-name="my-tale"] .work-flag\').textContent.trim()'), '', 'card uploaded badge is icon only')
+  assert.equal(await run('return Boolean(document.querySelector(\'.work[data-name="my-tale"] .work-cache\'))'), true, 'video with sources shows cache indicator')
+  assert.equal(await run('return Boolean(document.querySelector(\'.work[data-name="only voice #1"] .work-cache\'))'), false, 'audio work has no cache indicator')
+  const dragData = await run(`
+    const face = document.querySelector('.work[data-name="my-tale"] .work-face')
+    const data = {}
+    const dt = { setData: (k, v) => { data[k] = v }, setDragImage: () => {} }
+    const ev = new Event('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'dataTransfer', { value: dt })
+    face.dispatchEvent(ev)
+    return { draggable: face.draggable, imgDraggable: face.querySelector('img')?.draggable, downloadUrl: data.DownloadURL || '', uriList: data['text/uri-list'] || '' }
+  `)
+  assert.equal(dragData.draggable, true)
+  assert.equal(dragData.imgDraggable, false)
+  assert.ok(dragData.downloadUrl.startsWith('video/mp4:my-tale.mp4:http://'), dragData.downloadUrl)
+  assert.ok(dragData.downloadUrl.includes('&dl=1'))
+  const nativeDrag = await run(`
+    let got = null
+    window.__aionDragFile = async (file, cover) => { got = { file, cover } }
+    const face = document.querySelector('.work[data-name="my-tale"] .work-face')
+    const ev = new Event('dragstart', { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, 'dataTransfer', { value: { setData: () => {}, setDragImage: () => {} } })
+    face.dispatchEvent(ev)
+    delete window.__aionDragFile
+    return { prevented: ev.defaultPrevented, got }
+  `)
+  assert.deepEqual(nativeDrag, { prevented: true, got: { file: '~/Public/AION/Studio/my-tale/my-tale.mp4', cover: '~/Public/AION/Studio/my-tale/my-tale.png' } })
   await run('document.querySelector("[data-act=workUploaded]").click()')
   await until(async () => (await flags())[0] === 'my-tale true', 'the mark')
   if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, 'cards.png'), await browser.shot())
@@ -158,6 +185,8 @@ test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => 
   assert.deepEqual(await names(), ['only voice #1'], 'the open video is not in the list beside it')
   await until(() => run('return document.querySelectorAll(".work-line").length === 2'), 'the script')
   await until(() => run('return !document.querySelector(".work-meta")?.hidden && document.querySelectorAll(".work-tag").length === 3'), 'the video details')
+  assert.equal(await run('return Boolean(document.querySelector(\'.work-meta-head [data-copy="thumbnail"]\'))'), true, 'watch page has copy thumbnail button')
+  assert.equal(await run('return Boolean(document.querySelector(\'.watch-acts .work-cache-btn\'))'), true, 'watch page shows cache resource indicator')
   assert.equal(await run('return document.querySelector(".work-player h2").textContent'), 'আমার <b>ভিডিও</b> শিরোনাম')
   assert.equal(await run('return document.querySelector(".work-player h2 b")'), null, 'title is escaped')
   assert.deepEqual(await run('return [...document.querySelectorAll(".work-tag")].map(el => el.textContent)'), ['AI বাংলা', '<b>safe</b>', 'studio test'])

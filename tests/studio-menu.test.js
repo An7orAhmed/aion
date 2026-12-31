@@ -92,8 +92,23 @@ test('the right click menu works on a card', { skip, timeout: 60000 }, async () 
   await until(() => run('return document.querySelectorAll(".work").length === 2'), 'the works')
   await run('Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async text => { window.copied = text } } })')
   assert.ok(!(await labels('voice')).includes('Clear resources'))
+  assert.ok(!(await labels('voice')).includes('Copy thumbnail'))
   const all = await labels('my tale')
-  assert.equal(all.length, 8)
+  assert.equal(all.length, 9)
+  assert.ok(all.includes('Copy thumbnail'))
+  await run(`
+    window.copiedThumb = null
+    window.ClipboardItem = class { constructor(items) { this.items = items } }
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async text => { window.copied = text },
+        write: async items => { window.copiedThumb = await items[0].items['image/png'] }
+      }
+    })
+  `)
+  await pick('my tale', 'Copy thumbnail')
+  await until(() => run('return window.copiedThumb?.type === "image/png" && window.copiedThumb.size > 100'), 'the copied thumbnail')
   if (process.platform === 'darwin') {
     await pick('my tale', 'Show in Finder')
     await until(() => log().includes(`open -R ${film}\n`), 'Finder')
@@ -104,11 +119,13 @@ test('the right click menu works on a card', { skip, timeout: 60000 }, async () 
   }
   await pick('my tale', 'Copy path')
   await until(() => run('return window.copied === "~/Public/AION/Studio/my tale.mp4"'), 'the path')
-  await pick('my tale', 'Clear resources')
+  assert.equal(await run('return Boolean(document.querySelector(\'.work[data-name="my tale"] .work-cache\'))'), true, 'cache indicator shows before clear')
+  await run('document.querySelector(\'.work[data-name="my tale"] .work-cache\').click()')
   await until(() => run('return document.querySelector(".modal #ok")?.textContent === "Clear"'), 'the question')
   assert.ok(fs.existsSync(path.join(WORKS_DIR, 'my tale.m4a')), 'it asks first')
   await run('document.querySelector(".modal #ok").click()')
   await until(() => !fs.existsSync(path.join(WORKS_DIR, 'my tale.m4a')), 'the clearing')
+  await until(() => run('return !document.querySelector(\'.work[data-name="my tale"] .work-cache\')'), 'cache indicator hides after clear')
   assert.ok(fs.existsSync(film))
   await pick('my tale', 'Play')
   await until(() => run('return document.querySelector(".work-player video")?.duration > 0'), 'the player')

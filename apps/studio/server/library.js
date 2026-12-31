@@ -3,6 +3,7 @@ import path from 'node:path'
 import { DATA_DIR, atomicWrite, httpError } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
 import { metaFileOf, parseMeta } from '../shared/meta.js'
+import { resourceSizes } from './clean.js'
 
 const UPLOADED_FILE = path.join(DATA_DIR, 'uploaded.json')
 const NAME_WORDS = 6
@@ -52,6 +53,7 @@ async function readUploaded() {
 }
 
 const withFlag = (work, uploaded) => work.video && Object.hasOwn(uploaded, work.name) && uploaded[work.name] >= work.video.mtime ? { ...work, isUploaded: true } : work
+const withResource = (work, resources) => resources.has(work.name) ? { ...work, resourceBytes: resources.get(work.name) } : work
 
 async function withMeta(studio, work) {
   const file = metaFileOf(work)
@@ -75,7 +77,11 @@ export async function listWorks() {
     return {}
   })
   const list = [...inFolders, ...loose].filter(({ video, audio }) => video || audio).sort((a, b) => b.at - a.at).map(work => withFlag(work, uploaded))
-  return { works: await Promise.all(list.map(work => withMeta(studio, work))) }
+  const resources = await resourceSizes(list).catch(error => {
+    console.error(`Studio resources: ${error.message}`)
+    return new Map()
+  })
+  return { works: await Promise.all(list.map(work => withMeta(studio, withResource(work, resources)))) }
 }
 
 let marking = Promise.resolve()

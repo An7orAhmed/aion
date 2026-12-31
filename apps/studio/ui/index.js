@@ -9,8 +9,8 @@ import { uploadsBadge } from '../../shell/shared/badges.js'
 import '../../myvoice/ui/index.js'
 import './cast.js'
 import { voicesPage } from './voices.js'
-import { bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
-import { LIBRARY, pageUrl, readWorks, titleOf, workTitle } from './library.js'
+import { bindDragOut, bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
+import { LIBRARY, pageUrl, rawUrl, readWorks, thumbUrl, titleOf, workTitle } from './library.js'
 import { bindMeta, bindScript, watchHtml } from './watch.js'
 import { allUploads, refreshUploads } from '../../youtube/ui/index.js'
 
@@ -61,12 +61,13 @@ pages.studio = async (main, name) => {
   const host = $('.works', main)
   host.addEventListener('contextmenu', openCardMenu)
   bindPreviews(host)
+  bindDragOut(open ? main : host)
   bindSearch(drawWorks)
   drawWorks()
   if (isOther) main.scrollTop = 0
   if (!open) return
   if (open.video) refreshUploads()
-  await Promise.all([bindMeta(open, main), bindScript(open, main)])
+  await Promise.all([bindMeta(open, main, copyThumbnail), bindScript(open, main)])
 }
 
 const showFile = (path, how) => run(api('/api/fs/show', { method: 'POST', body: { project: LIBRARY, path, how } })).catch(() => {})
@@ -74,6 +75,39 @@ const clean = input => run(api('/api/tools/studio.clean', { method: 'POST', body
 
 async function copyPath(file) {
   await run(navigator.clipboard.writeText(`${LIBRARY}/${file}`), 'Path copied')
+}
+
+async function toPngBlob(url) {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Could not load thumbnail')
+  const blob = await response.blob()
+  if (blob.type === 'image/png') return blob
+  const bitmap = await createImageBitmap(blob)
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    canvas.getContext('2d').drawImage(bitmap, 0, 0)
+    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
+    if (!png) throw new Error('Could not encode thumbnail')
+    return png
+  } finally {
+    bitmap.close()
+  }
+}
+
+async function copyThumbnail(work) {
+  const url = work.cover ? rawUrl(work.cover.name) : work.video ? thumbUrl(work.video, 1280) : ''
+  if (!url) return toast('No thumbnail')
+  if (navigator.clipboard?.write && typeof ClipboardItem === 'function') {
+    await run(navigator.clipboard.write([new ClipboardItem({ 'image/png': toPngBlob(url) })]), 'Thumbnail copied')
+    return
+  }
+  if (work.cover) {
+    await copyFiles('copy', LIBRARY, [work.cover.name])
+    return
+  }
+  toast('Could not copy thumbnail here')
 }
 
 async function markUploaded(name) {
@@ -113,7 +147,7 @@ function openCardMenu(event) {
 function openWorkMenu(event, name) {
   const work = works.find(item => item.name === name)
   if (!work) return
-  const { video, audio } = work
+  const { video, audio, cover } = work
   const file = (video || audio).name
   openPopMenu(event, [
     ...(name === openName ? [] : [{ icon: 'play', label: 'Play', run: () => { location.hash = pageUrl(name) } }]),
@@ -121,6 +155,7 @@ function openWorkMenu(event, name) {
     { icon: 'folder', label: `Show in ${FOLDER_APP}`, run: () => showFile(file, 'reveal') },
     null,
     { icon: 'copy', label: video ? 'Copy video' : 'Copy voice', run: () => copyFiles('copy', LIBRARY, [file]) },
+    ...(cover || video ? [{ icon: 'image', label: 'Copy thumbnail', run: () => copyThumbnail(work).catch(() => {}) }] : []),
     { icon: 'link', label: 'Copy path', run: () => copyPath(file).catch(() => {}) },
     null,
     ...(video ? [{ icon: 'upload', label: work.isUploaded ? 'Not uploaded' : 'Mark as uploaded', run: () => markUploaded(name).catch(() => {}) }, { icon: 'broom', label: 'Clear resources', run: () => clearResources(name).catch(() => {}) }] : []),
@@ -130,6 +165,7 @@ function openWorkMenu(event, name) {
 
 on('workNew', () => openNewRun({ prompt: 'Make a one minute video with the AION Studio about ' }))
 on('workUploaded', el => markUploaded(el.dataset.name).catch(() => {}))
+on('workClean', el => clearResources(el.dataset.name).catch(() => {}))
 on('workMenu', el => {
   const { right, bottom } = el.getBoundingClientRect()
   openWorkMenu({ target: el, clientX: right, clientY: bottom + 4 }, el.dataset.name)

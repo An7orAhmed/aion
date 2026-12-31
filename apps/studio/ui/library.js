@@ -6,7 +6,7 @@ const THUMB_WIDTH = 480
 const place = file => `project=${encodeURIComponent(LIBRARY)}&path=${encodeURIComponent(file)}`
 
 export const rawUrl = file => `/api/media/raw?${place(file)}`
-export const thumbUrl = ({ name, mtime }) => `/api/media/thumb?${place(name)}&w=${THUMB_WIDTH}&v=${Math.round(mtime)}`
+export const thumbUrl = ({ name, mtime }, width = THUMB_WIDTH) => `/api/media/thumb?${place(name)}&w=${width}&v=${Math.round(mtime)}`
 export const pageUrl = name => `#/studio/${encodeURIComponent(name)}`
 export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 export const workTitle = work => work.title || titleOf(work.name)

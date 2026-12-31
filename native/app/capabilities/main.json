@@ -3,5 +3,5 @@
   "windows": ["main"],
   "local": false,
   "remote": { "urls": ["http://localhost:*"] },
-  "permissions": ["allow-notify"]
+  "permissions": ["allow-notify", "allow-drag-file"]
 }

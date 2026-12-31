@@ -1,4 +1,6 @@
 #[cfg(target_os = "macos")]
+mod drag;
+#[cfg(target_os = "macos")]
 mod notices;
 mod server;
 
@@ -21,6 +23,12 @@ static POPUPS: AtomicUsize = AtomicUsize::new(0);
 fn notify(app: AppHandle, id: String, title: String, body: String) {
   #[cfg(target_os = "macos")]
   notices::show(&app, id, title, body);
+}
+
+#[tauri::command]
+fn drag_file(app: AppHandle, window: WebviewWindow, path: String, image: Option<String>) {
+  #[cfg(target_os = "macos")]
+  drag::start(&app, &window, path, image);
 }
 
 pub fn show(window: &WebviewWindow) {
@@ -164,7 +172,7 @@ fn main() {
   let remember = tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED).with_filter(|label| label == MAIN);
   let app = tauri::Builder::default()
     .plugin(remember.build())
-    .invoke_handler(tauri::generate_handler![notify])
+    .invoke_handler(tauri::generate_handler![notify, drag_file])
     .menu(build_menu)
     .on_menu_event(|app, event| {
       if event.id() != "reload" {

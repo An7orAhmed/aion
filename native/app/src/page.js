@@ -17,4 +17,5 @@
   }
   Object.defineProperty(window, 'Notification', { value: Notice, configurable: true })
   Object.defineProperty(window, '__aionNoticeClick', { value: id => shown.get(id)?.onclick?.() })
+  Object.defineProperty(window, '__aionDragFile', { value: (path, image = null) => window.__TAURI_INTERNALS__.invoke('drag_file', { path: String(path), image: image ? String(image) : null }) })
 })()

@@ -3,6 +3,7 @@ import path from 'node:path'
 import { atomicWrite, readJson } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
 import { moveToTrash } from '../../../core/trash.js'
+import { boardDir, boardPrefix } from './board.js'
 import { listWorks } from './library.js'
 
 export const partsDir = () => placeOf('parts')
@@ -43,6 +44,44 @@ async function partsOnlyOf(name) {
 async function sizesOf(files) {
   const sizes = await Promise.all(files.map(file => fsp.stat(file).then(stat => stat.isFile() ? { file, size: stat.size } : null, () => null)))
   return sizes.filter(Boolean)
+}
+
+export async function resourceSizes(works) {
+  const videos = works.filter(work => work.video)
+  const sizes = new Map()
+  if (!videos.length) return sizes
+  const [partEntries, draftEntries, boardEntries] = await Promise.all([
+    fsp.readdir(partsDir()).catch(() => []),
+    fsp.readdir(draftsDir()).catch(() => []),
+    fsp.readdir(boardDir()).catch(() => [])
+  ])
+  const usedBy = new Map()
+  const ownerCount = new Map()
+  await Promise.all(partEntries.filter(file => file.endsWith('.json')).map(async file => {
+    const parts = await readUsed(path.join(partsDir(), file))
+    usedBy.set(file, parts)
+    for (const part of parts) ownerCount.set(part, (ownerCount.get(part) || 0) + 1)
+  }))
+  const drafts = new Set(draftEntries)
+  const studio = placeOf('studio')
+  await Promise.all(videos.map(async work => {
+    const files = work.files.filter(file => SOURCE.test(file) && !CREDIT.test(file)).map(file => path.join(studio, file))
+    const manifest = `${work.name}.json`
+    if (usedBy.has(manifest)) {
+      files.push(path.join(partsDir(), manifest))
+      for (const part of usedBy.get(manifest)) {
+        if (ownerCount.get(part) === 1) files.push(path.join(partsDir(), part))
+      }
+    }
+    if (drafts.has(`${work.name}.jpg`)) files.push(path.join(draftsDir(), `${work.name}.jpg`))
+    const prefix = boardPrefix(work.name)
+    for (const file of boardEntries) {
+      if (file.startsWith(prefix)) files.push(path.join(boardDir(), file))
+    }
+    const total = (await sizesOf(files)).reduce((sum, { size }) => sum + size, 0)
+    if (total > 0) sizes.set(work.name, total)
+  }))
+  return sizes
 }
 
 export async function cleanWork(name, { look, pictures, forget }) {
