@@ -10,6 +10,7 @@ export const thumbUrl = ({ name, mtime }, width = THUMB_WIDTH) => `/api/media/th
 export const pageUrl = name => `#/studio/${encodeURIComponent(name)}`
 export const titleOf = name => name.replaceAll('-', ' ').replace(/^./u, first => first.toUpperCase())
 export const workTitle = work => work.title || titleOf(work.name)
+export const coverOf = ({ tallCover, cover }) => tallCover || cover
 export const mainOf = ({ video, audio }) => video || audio
 
 export function clock(seconds) {

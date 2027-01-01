@@ -3,7 +3,7 @@ import { icon } from '../../shell/ui/icons.js'
 import { shareSlot } from '../../share/ui/index.js'
 import { hasMeta } from '../../share/shared/meta.js'
 import { cacheHtml, flagHtml } from './cards.js'
-import { clock, LIBRARY, mainOf, rawUrl, readLines, readMeta, workTitle } from './library.js'
+import { clock, coverOf, LIBRARY, mainOf, rawUrl, readLines, readMeta, workTitle } from './library.js'
 
 const TOKEN = /(https?:\/\/[^\s<>()]+)|((?<![:\d])(?:\d{1,2}:)?\d{1,2}:\d{2}(?![:\d]))|((?:^|(?<=[\s(]))#[\p{L}\p{M}\p{N}_]+)/gu
 const SHORT_DESC_LINES = 4
@@ -69,7 +69,8 @@ function metaHtml(meta, hasThumb) {
 }
 
 export function watchHtml(work) {
-  const { name, video, audio, cover, at } = work
+  const { name, video, audio, at } = work
+  const cover = coverOf(work)
   return `<div class="watch-box"><div class="watch">
     <section class="work-player" data-name="${esc(name)}">
       ${video ? `<video controls autoplay playsinline${cover ? ` poster="${rawUrl(cover.name)}"` : ''} src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}

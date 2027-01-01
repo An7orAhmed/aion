@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, api, bytes, confirmBox, empty, run, toast } from '../../shell/ui/core.js'
+import { $, $$, api, bytes, confirmBox, empty, esc, run, toast } from '../../shell/ui/core.js'
 import { bindSearch, match, nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { copyFiles } from '../../files/ui/fileclip.js'
@@ -8,12 +8,17 @@ import '../../myvoice/ui/index.js'
 import './cast.js'
 import { voicesPage } from './voices.js'
 import { bindDragOut, bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
-import { LIBRARY, pageUrl, rawUrl, readWorks, thumbUrl, titleOf, workTitle } from './library.js'
+import { coverOf, LIBRARY, pageUrl, rawUrl, readWorks, thumbUrl, titleOf, workTitle } from './library.js'
 import { bindMeta, bindScript, watchHtml } from './watch.js'
 import { refreshShares } from '../../share/ui/index.js'
 
 const VOICES = '~voices'
 const KINDS = [['all', 'All'], ['video', 'Videos'], ['audio', 'Audio']]
+const SECTIONS = [
+  ['full', 'Full videos', work => work.video && !work.isTall],
+  ['tall', 'Shorts & Reels', work => work.video && work.isTall],
+  ['audio', 'Audio', work => !work.video]
+]
 const FOLDER_APP = /Mac/.test(navigator.platform) ? 'Finder' : 'folder'
 let works = []
 let kind = 'all'
@@ -31,11 +36,18 @@ function chipsHtml(isVoices) {
   return `<nav class="studio-chips">${shown.map(chip).join('')}<a class="studio-chip ${isVoices ? 'on' : ''}" href="#/studio/${VOICES}">${icon('mic')}Voices</a></nav>`
 }
 
+function sectionsHtml(list) {
+  return SECTIONS.map(([id, label, belongs]) => {
+    const own = list.filter(belongs)
+    return own.length ? `<section class="work-group" data-group="${id}"><h2>${esc(label)}</h2><div class="work-grid">${own.map(work => cardHtml(work, id === 'tall')).join('')}</div></section>` : ''
+  }).join('')
+}
+
 function drawWorks() {
   const host = $('#main .works')
   if (!host) return
   const list = works.filter(work => work.name !== openName && (openName || isKind(work, kind)) && match(state.ui.q, workTitle(work), titleOf(work.name), work.name))
-  host.innerHTML = list.length ? list.map(cardHtml).join('') : openName && !state.ui.q ? '' : empty(works.length ? 'search' : 'film', works.length ? 'Nothing found' : 'No videos yet')
+  host.innerHTML = list.length ? openName ? list.map(work => cardHtml(work)).join('') : sectionsHtml(list) : openName && !state.ui.q ? '' : empty(works.length ? 'search' : 'film', works.length ? 'Nothing found' : 'No videos yet')
   showLengths(host)
 }
 
@@ -93,14 +105,15 @@ async function toPngBlob(url) {
 }
 
 async function copyThumbnail(work) {
-  const url = work.cover ? rawUrl(work.cover.name) : work.video ? thumbUrl(work.video, 1280) : ''
+  const cover = coverOf(work)
+  const url = cover ? rawUrl(cover.name) : work.video ? thumbUrl(work.video, 1280) : ''
   if (!url) return toast('No thumbnail')
   if (navigator.clipboard?.write && typeof ClipboardItem === 'function') {
     await run(navigator.clipboard.write([new ClipboardItem({ 'image/png': toPngBlob(url) })]), 'Thumbnail copied')
     return
   }
-  if (work.cover) {
-    await copyFiles('copy', LIBRARY, [work.cover.name])
+  if (cover) {
+    await copyFiles('copy', LIBRARY, [cover.name])
     return
   }
   toast('Could not copy thumbnail here')
@@ -144,7 +157,7 @@ function openCardMenu(event) {
 function openWorkMenu(event, name) {
   const work = works.find(item => item.name === name)
   if (!work) return
-  const { video, audio, cover } = work
+  const { video, audio } = work
   const file = (video || audio).name
   openPopMenu(event, [
     ...(name === openName ? [] : [{ icon: 'play', label: 'Play', run: () => { location.hash = pageUrl(name) } }]),
@@ -152,7 +165,7 @@ function openWorkMenu(event, name) {
     { icon: 'folder', label: `Show in ${FOLDER_APP}`, run: () => showFile(file, 'reveal') },
     null,
     { icon: 'copy', label: video ? 'Copy video' : 'Copy voice', run: () => copyFiles('copy', LIBRARY, [file]) },
-    ...(cover || video ? [{ icon: 'image', label: 'Copy thumbnail', run: () => copyThumbnail(work).catch(() => {}) }] : []),
+    ...(coverOf(work) || video ? [{ icon: 'image', label: 'Copy thumbnail', run: () => copyThumbnail(work).catch(() => {}) }] : []),
     { icon: 'link', label: 'Copy path', run: () => copyPath(file).catch(() => {}) },
     null,
     ...(video ? [{ icon: 'upload', label: work.isUploaded ? 'Not uploaded' : 'Mark as uploaded', run: () => markUploaded(name).catch(() => {}) }, { icon: 'broom', label: 'Clear resources', run: () => clearResources(name).catch(() => {}) }] : []),

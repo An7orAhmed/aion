@@ -1,7 +1,8 @@
 import { $$, ago, bytes, esc } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
-import { clock, LIBRARY, mainOf, pageUrl, rawUrl, thumbUrl, workTitle } from './library.js'
+import { clock, coverOf, LIBRARY, mainOf, pageUrl, rawUrl, thumbUrl, workTitle } from './library.js'
 
+const TALL_THUMB_WIDTH = 1600
 const PREVIEW_WAIT_MS = 400
 const MIME = { mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' }
 const lengths = new Map()
@@ -44,14 +45,15 @@ export function drawFlags({ name, isUploaded }) {
   }
 }
 
-export function cardHtml(work) {
-  const { name, video, cover, at } = work
+export function cardHtml(work, isTallFace = false) {
+  const { name, video, tallCover, at } = work
+  const cover = coverOf(work)
   const main = mainOf(work)
-  const picture = cover || video
+  const picture = isTallFace ? tallCover || video : work.cover || video
   const title = esc(workTitle(work))
   const badges = `${cacheHtml(work)}${flagHtml(work)}`
   return `<article class="work" data-name="${esc(name)}">
-    <a class="work-face" href="${pageUrl(name)}" draggable="true" data-drag="${esc(main.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''} aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${picture ? `<img loading="lazy" draggable="false" alt="" src="${thumbUrl(picture)}">` : icon('volume')}${timeHtml(main)}</a>
+    <a class="work-face" href="${pageUrl(name)}" draggable="true" data-drag="${esc(main.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''} aria-label="Play ${title}" ${video ? `data-film="${esc(video.name)}"` : ''}>${picture ? `<img loading="lazy" draggable="false" alt="" src="${thumbUrl(picture, isTallFace && tallCover ? TALL_THUMB_WIDTH : undefined)}">` : icon('volume')}${timeHtml(main)}</a>
     ${badges ? `<div class="work-badges">${badges}</div>` : ''}
     <div class="work-foot">
       <a class="work-about" href="${pageUrl(name)}" tabindex="-1"><b title="${title}">${title}</b><small>${ago(at)} · ${bytes(main.size)}</small></a>

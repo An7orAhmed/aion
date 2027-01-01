@@ -2,6 +2,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { DATA_DIR, atomicWrite, httpError } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
+import { tallOf } from '../../../core/videoshape.js'
 import { metaFileOf, parseMeta } from '../../share/shared/meta.js'
 import { resourceSizes } from './clean.js'
 
@@ -41,7 +42,7 @@ function coverOf(files, name) {
 
 function workOf(name, files, folder) {
   const [video, audio, cover] = [mainOf(files, VIDEO, name), mainOf(files, AUDIO, name), coverOf(files, name)]
-  return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), ...(video ? { video } : {}), ...(audio ? { audio } : {}), ...(cover ? { cover } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
+  return { name, ...(folder ? { folder } : {}), files: files.map(file => file.name), images: files.filter(file => IMAGE.test(file.name)), ...(video ? { video } : {}), ...(audio ? { audio } : {}), ...(cover ? { cover } : {}), at: Math.max(video?.mtime || 0, audio?.mtime || 0) }
 }
 
 async function readUploaded() {
@@ -54,6 +55,12 @@ async function readUploaded() {
 
 const withFlag = (work, uploaded) => work.video && Object.hasOwn(uploaded, work.name) && uploaded[work.name] >= work.video.mtime ? { ...work, isUploaded: true } : work
 const withResource = (work, resources) => resources.has(work.name) ? { ...work, resourceBytes: resources.get(work.name) } : work
+
+function withShape(work, tall, studio) {
+  if (!work.video || !tall.has(path.join(studio, work.video.name))) return work
+  const tallCover = work.images.find(file => workName(file.name) === `${workName(work.video.name)}-9x16`)
+  return { ...work, isTall: true, ...(tallCover ? { tallCover } : {}) }
+}
 
 async function withMeta(studio, work) {
   const file = metaFileOf(work)
@@ -81,7 +88,11 @@ export async function listWorks() {
     console.error(`Studio resources: ${error.message}`)
     return new Map()
   })
-  return { works: await Promise.all(list.map(work => withMeta(studio, withResource(work, resources)))) }
+  const tall = await tallOf(list.filter(({ video }) => video).map(({ video }) => path.join(studio, video.name)))
+  return { works: await Promise.all(list.map(work => {
+    const { images, ...shaped } = withShape(work, tall, studio)
+    return withMeta(studio, withResource(shaped, resources))
+  })) }
 }
 
 let marking = Promise.resolve()

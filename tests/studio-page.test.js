@@ -84,6 +84,57 @@ test('the uploaded mark belongs to one video file', async () => {
   fs.rmSync(marks)
 })
 
+test('wide and tall videos stand in their own sections', { skip, timeout: 60000 }, async () => {
+  fs.mkdirSync(inHome('.aion'), { recursive: true })
+  fs.writeFileSync(inHome('.aion/settings.json'), JSON.stringify({ studioEnabled: true }))
+  fs.rmSync(WORKS_DIR, { recursive: true, force: true })
+  const film = (name, size) => {
+    fs.mkdirSync(path.join(WORKS_DIR, name), { recursive: true })
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc=size=${size}:duration=1`, '-pix_fmt', 'yuv420p', path.join(WORKS_DIR, name, `${name}.mp4`)])
+  }
+  const picture = (name, file, size) => execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=c=0x1e293b:s=${size}:d=1`, '-frames:v', '1', path.join(WORKS_DIR, name, file)])
+  film('wide', '320x180')
+  film('square', '180x180')
+  film('reel', '180x320')
+  film('plain-reel', '180x320')
+  film('turned-source', '320x180')
+  fs.mkdirSync(path.join(WORKS_DIR, 'turned'))
+  execFileSync('ffmpeg', ['-v', 'error', '-display_rotation', '90', '-i', path.join(WORKS_DIR, 'turned-source/turned-source.mp4'), '-c', 'copy', path.join(WORKS_DIR, 'turned/turned.mp4')])
+  fs.rmSync(path.join(WORKS_DIR, 'turned-source'), { recursive: true })
+  picture('reel', 'reel.png', '320x180')
+  picture('reel', 'reel-9x16.jpg', '180x320')
+  picture('plain-reel', 'plain-reel.png', '320x180')
+  fs.mkdirSync(path.join(WORKS_DIR, 'broken'))
+  fs.writeFileSync(path.join(WORKS_DIR, 'broken/broken.mp4'), 'no film')
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=1', path.join(WORKS_DIR, 'talk.m4a')])
+  const tallNames = async () => (await listWorks()).works.filter(work => work.isTall).map(({ name }) => name).sort()
+  assert.deepEqual(await tallNames(), ['plain-reel', 'reel', 'turned'])
+  film('square', '180x322')
+  assert.deepEqual(await tallNames(), ['plain-reel', 'reel', 'square', 'turned'], 'a new file of the same name is measured again')
+  film('square', '180x180')
+  const [hub, browser] = await Promise.all([startAion(), startBrowser()])
+  open.push(hub, browser)
+  const { run, go, resize } = browser
+  const groups = () => run('return Object.fromEntries([...document.querySelectorAll(".work-group")].map(el => [el.querySelector("h2").textContent, [...el.querySelectorAll(".work")].map(({ dataset }) => dataset.name).sort()]))')
+  const expected = { 'Full videos': ['broken', 'square', 'wide'], 'Shorts & Reels': ['plain-reel', 'reel', 'turned'], Audio: ['talk'] }
+  for (const [width, height] of [[1200, 800], [390, 800]]) {
+    await resize(width, height)
+    await go(`${hub.url}/?width=${width}#/studio`)
+    await until(async () => Object.keys(await groups()).length === 3, 'the sections')
+    assert.deepEqual(await groups(), expected)
+    const ratio = name => run(`const { width, height } = document.querySelector('.work[data-name="${name}"] .work-face').getBoundingClientRect(); return Math.round(width / height * 100)`)
+    assert.deepEqual([await ratio('wide'), await ratio('reel')], [178, 56])
+    assert.equal(await run('const main = document.querySelector("#main"); return main.scrollWidth <= main.clientWidth'), true, 'no side scroll')
+  }
+  const source = name => run(`return document.querySelector('.work[data-name="${name}"] img').getAttribute('src')`)
+  assert.ok((await source('reel')).includes('reel-9x16.jpg'), 'the tall thumbnail')
+  assert.ok((await source('plain-reel')).includes('plain-reel.mp4'), 'a picture of the video, not a cut wide thumbnail')
+  await run('document.querySelector("[data-act=workKind][data-kind=video]").click()')
+  assert.deepEqual(Object.keys(await groups()), ['Full videos', 'Shorts & Reels'])
+  await run("const box = document.querySelector('#q'); box.value = 'wide'; box.dispatchEvent(new Event('input', { bubbles: true }))")
+  await until(async () => Object.keys(await groups()).join() === 'Full videos', 'no empty section in a search')
+})
+
 test('the page lists, plays and deletes', { skip, timeout: 60000 }, async () => {
   fs.mkdirSync(inHome('.aion'), { recursive: true })
   fs.writeFileSync(inHome('.aion/settings.json'), JSON.stringify({ studioEnabled: true }))
