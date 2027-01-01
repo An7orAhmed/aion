@@ -534,4 +534,4 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🧩 Layout | `apps/ai-agents/ui/layout.js` and `pages.css`, only under `.main.ai-page`: one bar, one number strip, a 12 column grid of panels. A new AI page calls `aiPage(name)` |
 | 💡 Ideas | `apps/ai-agents/shared/suggest.js`: failed chat, git state, project type, page, hour, disk and repeated asks, narrowed while typing |
 | 🫧 Auto close | `openRunDrawer` sends `aion:chat`, the bubble closes and keeps the typed text |
-| 📐 Sidebar | `sideLook` in the browser storage, `full` or `float`, Settings, Appearance |
+| 📐 Sidebar | `sideLook` in the browser storage, `full` or `float`, Settings, Appearance. Floating is as high as its content. The logo glows green when live, red when offline |

@@ -1,7 +1,7 @@
 import './drafts.js'
 import './tips.js'
 import { $, api, toast, run, closeLayer, empty, debounce } from './core.js'
-import { state, on, top, pages, renderSide, openFile, nav, handlers, setFull, openers, pageOptions, loadApp, loadOwner } from './shared.js'
+import { liveLabel, state, on, top, pages, renderSide, openFile, nav, handlers, setFull, openers, pageOptions, loadApp, loadOwner } from './shared.js'
 import './notify.js'
 import { connect, subscribe } from './live.js'
 import { POPOUT, onDockBack, closeFloatingWindow, cleanupDetachedWindows, renderTaskbar, relayoutWindows } from './dockwin.js'
@@ -112,9 +112,11 @@ nav.route = route
 let refreshTimer = null
 let lastRefresh = 0
 
-subscribe('connection', ({ online }) => {
-  const t = $('#livetext')
-  if (t) t.textContent = online ? 'Live' : 'Offline'
+subscribe('connection', () => {
+  const logo = $('#livelogo')
+  if (!logo) return
+  logo.title = liveLabel()
+  logo.setAttribute('aria-label', liveLabel())
 })
 subscribe('changed', ({ topic }) => {
   const { onChange, refreshOn } = pageOptions[lastPage] || {}

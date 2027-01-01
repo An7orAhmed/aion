@@ -56,17 +56,18 @@ export const lastAiTab = () => {
 
 export const navPage = page => aiTabOf(page) ? 'ai' : NAV_ALIAS[page] || page
 
+export const liveLabel = () => document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'
+
 export function renderSide(page) {
   const active = navPage(page)
   const links = state.apps.flatMap(app => app.nav || []).sort((a, b) => a.order - b.order)
   const visiblePages = links.filter(p => !p.when || state[p.when] !== false)
   document.title = `${links.find(p => p.id === active)?.label || 'Home'} · AION`
   $('#side').innerHTML = `
-    <div class="brand" title="Autonomous Intelligence Operating Network"><div class="logo">${icon('aion')}</div>AION</div>
+    <div class="brand" title="Autonomous Intelligence Operating Network"><div class="logo" id="livelogo" role="img" aria-label="${liveLabel()}" title="${liveLabel()}">${icon('aion')}</div>AION</div>
     ${visiblePages.map(p => `<a class="nav ${p.id === active ? 'on' : ''}" href="#/${p.id}" id="nav-${p.id}">${icon(p.icon)}<span>${p.label}</span>${navBadgeHtml(p.id)}</a>`).join('')}
     <div class="grow"></div>
-    <button class="nav side-toggle" data-act="toggleSide" title="Toggle sidebar">${icon('sidebar')}<span>Collapse</span></button>
-    <div class="status"><span class="dot live"></span><span id="livetext">${document.documentElement.dataset.live === 'on' ? 'Live' : 'Offline'}</span></div>`
+    <button class="nav side-toggle" data-act="toggleSide" title="Toggle sidebar">${icon('sidebar')}<span>Collapse</span></button>`
   checkNavBadges(visiblePages)
 }
 
