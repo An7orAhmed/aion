@@ -1,2 +1,2 @@
-- The Bangla speech model writes only Bangla letters. English words come back through the list in apps/dictation/shared/english.js, add missing words there
+- The Bangla speech model writes most English words in Bangla letters. English words come back through the list in apps/dictation/shared/english.js, add missing words there
 - Hey AION: whisper base with the name as hint finds it 95%, but writes the hint on music too. A second pass without the hint removed all false hits in 311 clips

@@ -123,11 +123,11 @@
   },
   "model": {
     "kind": "act",
-    "does": "downloads a speech model once, 75 MB to 575 MB, from Hugging Face",
+    "does": "downloads a speech model once, 37 MB to 547 MB, from Hugging Face and GitHub",
     "input": {
       "size": {
         "type": "choice",
-        "does": "tiny 75 MB, base 141 MB, small 465 MB, best 547 MB, bangla 514 MB for Bangla only",
+        "does": "tiny 75 MB, base 141 MB, small 465 MB, best 547 MB, bangla 37 MB for Bangla only",
         "options": [
           "tiny",
           "base",

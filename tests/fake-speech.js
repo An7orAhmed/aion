@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { fakeWasm } from './fake-wasm.js'
 import { inHome } from './home.js'
 import { MODELS, speechFile } from '../apps/voice/server/models.js'
 
@@ -20,16 +22,18 @@ const bin = name => inHome(`.local/bin/${name}`)
 export const says = (text, language = 'en (p = 0.98)') => {
   fs.writeFileSync(bin('said'), `${text}\n`)
   fs.writeFileSync(bin('language'), language)
+  fs.mkdirSync(path.dirname(speechFile('banglaEngine')), { recursive: true })
+  fs.writeFileSync(speechFile('banglaEngine'), fakeWasm(text, { size: MODELS.banglaEngine.size }))
 }
 export const askedWith = () => fs.readFileSync(bin('asked'), 'utf8')
 
-export function fakeSpeech({ models = ['base', 'best', 'bangla'] } = {}) {
+export function fakeSpeech({ models = ['base', 'best', 'bangla', 'banglaPauses'] } = {}) {
   fs.mkdirSync(inHome('.local/bin'), { recursive: true })
   if (!process.env.PATH.startsWith(inHome('.local/bin'))) process.env.PATH = `${inHome('.local/bin')}:${process.env.PATH}`
   fs.writeFileSync(bin('whisper-cli'), PROGRAM, { mode: 0o755 })
   for (const name of models) {
     fs.mkdirSync(path.dirname(speechFile(name)), { recursive: true })
-    fs.writeFileSync(speechFile(name), '')
+    fs.writeFileSync(speechFile(name), gzipSync('model'))
     fs.truncateSync(speechFile(name), MODELS[name].size)
   }
   says('Hello there')

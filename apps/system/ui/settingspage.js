@@ -142,8 +142,8 @@ const FEATURES = {
   },
   dictation: {
     box: 'dictationset', name: 'Speak to AION', icon: 'mic', label: 'Bangla and English', glyph: 'msg', key: 'dictationEnabled',
-    ask: 'Installs the speech engine and its models, about 1.3 GB once. Your voice stays on this computer.',
-    problem: 'Dictation of AION (speech to text with whisper-cli)',
+    ask: 'Installs the speech engine and its models, about 0.8 GB once. Your voice stays on this computer.',
+    problem: 'Dictation of AION (speech to text with whisper-cli, Bangla with TinyASR)',
     fix: 'GET /api/dictation shows every part. Find the cause and fix it on this computer. Then I turn it on again in Settings.'
   }
 }

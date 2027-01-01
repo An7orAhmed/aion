@@ -3,7 +3,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { ENV_PATH, childEnv, which } from '../../../core/platform.js'
-import { MODELS, arrivedBytes, fetchModel, hasModel, speechFile } from '../../voice/server/models.js'
+import { MODELS, arrivedBytes, fetchModel, hasModel, isWhole, speechFile } from '../../voice/server/models.js'
 
 const run = promisify(execFile)
 const INSTALL_MS = 1700 * 1000
@@ -13,7 +13,7 @@ const model = (id, name, size, need) => ({
   id: `${id}-model`, name, need,
   check: async () => {
     if (!hasModel(size)) return 'is not downloaded'
-    return (await fsp.stat(speechFile(size))).size === MODELS[size].size ? null : 'is damaged'
+    return await isWhole(size) ? null : 'is damaged'
   },
   repair: async () => {
     const file = speechFile(size)

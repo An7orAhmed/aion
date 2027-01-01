@@ -556,7 +556,7 @@
 - [x] Money, Papers, Building, Site audit, Voice
 - [ ] Pages in the UI for Money and Schedule
 - [ ] Bangla contracts and bills
-- [ ] Try voice.model and Bangla speech with a larger model
+- [x] Try voice.model and Bangla speech with another model
 
 ## Work beyond what is known
 - [x] Lab, Simulation, Signals, Chemistry, Sources, Science, three tools in Research
@@ -715,6 +715,8 @@
 - [ ] Microphone on the phone page, needs https there
 - [x] Desktop: works in other Mac apps and in websites in Safari and Chrome without screenshots or the mouse, `tests/desktop.test.js`, `npm run desktop:check`
 - [x] English words inside Bangla speech stay in English letters, `tests/dictation.test.js`
+- [x] Bangla speech runs on TinyASR: fewer errors, 37 MB and not 514 MB, English and Hey AION stay on whisper, `tests/dictation.test.js`
+- [ ] The speech guard `hasSpeech` drops real speech in noise
 - [ ] Desktop in Firefox, Edge and Brave, they are not on this Mac
 - [ ] Desktop on Windows and Linux
 - [x] AION Bot: one permission for all apps and sites, asks again only for sensitive acts, `tests/desktop.test.js`

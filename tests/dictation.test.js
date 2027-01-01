@@ -2,6 +2,7 @@ import { inHome } from './home.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import { fakeWasm } from './fake-wasm.js'
 import { FAKE_CLAUDE, askedWith, fakeSpeech, says } from './fake-speech.js'
 import { startAion, until } from './browser.js'
 import { writeWav } from '../core/wav.js'
@@ -10,7 +11,8 @@ import { smallTalk } from '../apps/ai-agents/shared/companion.js'
 import { rememberDictated, wasDictated } from '../apps/dictation/shared/dictated.js'
 import { withEnglish } from '../apps/dictation/shared/english.js'
 import { withSpokenNote } from '../apps/dictation/shared/note.js'
-import { cutAtPauses, decodeLines, hasSpeech, tidy } from '../apps/voice/server/speech.js'
+import { MODELS, banglaModel, isWhole, speechFile } from '../apps/voice/server/models.js'
+import { cutAtPauses, decodeLines, hasSpeech, hear, tidy } from '../apps/voice/server/speech.js'
 
 const RATE = 16000
 const sound = (seconds, isLoud) => Float32Array.from({ length: seconds * RATE }, (_, i) => isLoud(i / RATE) ? 0.3 * Math.sin(i * 0.8) : 0.0005 * Math.sin(i))
@@ -43,6 +45,35 @@ test('cleans what the engine writes', () => {
   assert.equal(tidy('go on go on go on go on now'), 'go on now')
   const bytes = Buffer.from('কথা বলি')
   assert.equal(decodeLines(Buffer.concat([bytes.subarray(0, 1), Buffer.from('\n'), bytes.subarray(1), Buffer.from('\n')])).trim(), 'কথা বলি')
+})
+
+test('Bangla goes to its own engine, which reaches nothing outside and fails in words', { timeout: 30000 }, async () => {
+  const speech = writeWav(sound(32, at => at % 4 < 3), RATE)
+  const engine = speechFile('banglaEngine')
+  const swap = (said, options) => fs.writeFileSync(engine, fakeWasm(said, options))
+  fakeSpeech()
+  says('পানি দাও।')
+  const { language, model, text, parts } = await hear(speech, { language: 'bn' })
+  assert.deepEqual([language, model, parts.length], ['bn', 'bangla', 3])
+  assert.equal(text, tidy('পানি দাও। '.repeat(3)))
+  assert.equal(parts.at(-1).to, 32)
+  await assert.rejects(hear(writeWav(sound(3, at => at % 1 < 0.6), 8000), { language: 'bn' }), /16000/)
+  swap('x', { asks: 'readFile' })
+  await assert.rejects(hear(speech, { language: 'bn' }), /engine failed.*readFile/)
+  swap('x', { isBroken: true })
+  await assert.rejects(hear(speech, { language: 'bn' }), /engine failed/)
+  assert.equal(await isWhole('bangla'), false)
+  says('ok')
+  assert.equal(await isWhole('bangla'), true)
+  fs.writeFileSync(speechFile('bangla'), 'no model')
+  await assert.rejects(hear(speech, { language: 'bn' }), /engine failed/)
+  fs.rmSync(speechFile('bangla'))
+  assert.equal(banglaModel(), undefined)
+  fs.writeFileSync(speechFile('banglaOld'), '')
+  assert.equal((await hear(speech, { language: 'bn' })).model, 'banglaOld', 'the old model works until the new one is there')
+  fs.rmSync(speechFile('banglaOld'))
+  fs.rmSync(inHome('.local/bin/asked'))
+  for (const { file, hash, from = '' } of Object.values(MODELS)) assert.ok(/^[0-9a-f]{64}$/.test(hash) && !/main\/$/.test(from), file)
 })
 
 test('the note goes only with dictated Bangla', () => {
@@ -117,7 +148,7 @@ test('optional, off by default, and the agent gets the note while the chat shows
   assert.match(askedWith(), /large-v3-turbo.*-l en/)
   says('বিল্ড ঠিক করো', 'hi (p = 0.7)')
   assert.deepEqual(await call('dictation/write', 'POST', speech), { status: 200, text: 'build ঠিক করো', language: 'bn' })
-  assert.match(askedWith(), /bengaliai.*-l bn/)
+  assert.doesNotMatch(askedWith(), /-l bn/, 'Bangla has its own engine')
   assert.deepEqual(await call('dictation/write', 'POST', writeWav(new Float32Array(RATE), RATE)), { status: 200, text: '', language: null })
   assert.equal((await call('dictation/write', 'POST', Buffer.from('no sound'))).status, 400)
   assert.equal((await call('settings', 'PUT', { dictationLanguage: 'en' })).dictationLanguage, 'en')

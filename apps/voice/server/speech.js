@@ -1,8 +1,9 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { readWav, writeWav } from '../../../core/wav.js'
-import { hasModel, speechFile } from './models.js'
+import { banglaModel, hasModel, speechFile } from './models.js'
 import { inTemp, runProgram } from './programs.js'
+import { hearBangla } from './tiny.js'
 
 const PART_SECONDS = 15
 const SHORTEST_CUT = 5
@@ -99,8 +100,8 @@ export async function hear(sound, { language = 'auto' } = {}) {
     const cuts = cutAtPauses(samples, rate)
     const files = await writeParts(dir, samples, rate, cuts)
     const spoken = language === 'auto' ? await findLanguage(files[0]) : language
-    const model = spoken === 'bn' && hasModel('bangla') ? 'bangla' : 'best'
-    const texts = await transcribe(files, model, spoken)
+    const model = spoken === 'bn' && banglaModel() || 'best'
+    const texts = model === 'bangla' ? (await hearBangla(cuts.map(({ from, to }) => samples.slice(from, to)), rate)).map(tidy) : await transcribe(files, model, spoken)
     const parts = cuts.map(({ from, to }, i) => ({ from: from / rate, to: to / rate, text: texts[i] })).filter(({ text }) => text)
     return { language: spoken, model, text: tidy(parts.map(({ text }) => text).join(' ')), parts }
   })
