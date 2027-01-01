@@ -218,6 +218,7 @@
       "value": 100
     },
     "words": "plc machine industrial register relay",
-    "ask": true
+    "ask": true,
+    "always": true
   }
 }

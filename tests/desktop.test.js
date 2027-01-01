@@ -26,8 +26,8 @@ const setWorld = change => fs.writeFileSync(WORLD, JSON.stringify({ ...START, ..
 process.env.AION_DESKTOP_WORLD = WORLD
 process.env.AION_DESKTOP_HELPER = path.resolve('tests/desktop-helper.js')
 setWorld()
-const { closedReason, isRisky } = await import('../apps/desktop/shared/risk.js')
-const { asks, tools } = await import('../apps/desktop/server/index.js')
+const { closedReason, isDangerous, isRisky } = await import('../apps/desktop/shared/risk.js')
+const { asks, dangers, tools } = await import('../apps/desktop/server/index.js')
 const allow = async (op, input) => tools[op](input, { allowed: await asks[op](input) })
 
 test('what asks every time and what is closed', () => {
@@ -52,6 +52,21 @@ test('what asks every time and what is closed', () => {
   assert.match(closedReason({ bundle: 'com.apple.Terminal' }, 9999), /terminal/)
   for (const site of ['localhost:9999', '127.0.0.1:9999', 'aion.local:9999']) assert.match(closedReason({ bundle: 'x', site }, 9999), /AION/)
   assert.equal(closedReason({ bundle: 'x', site: 'localhost:3000' }, 9999), null)
+})
+
+test('delete, pay and Mac settings are asked every time, a file is given only after a yes', async () => {
+  const press = (name, bundle = '') => isDangerous('press', { name, kind: 'button', bundle })
+  for (const name of ['Delete chat', 'Pay now', 'Place order', 'মুছে ফেলুন']) assert.equal(press(name), true, name)
+  for (const name of ['Send', 'Upload', 'Accept', 'Archive']) assert.equal(press(name), false, name)
+  assert.equal(press('Wi-Fi', 'com.apple.systempreferences'), true)
+  assert.equal(isDangerous('key', { focus: { kind: 'row', name: 'Photo' } }, { keys: 'cmd+delete' }), true)
+  assert.equal(isDangerous('key', { focus: { kind: 'button', name: 'Delete' } }, { keys: 'enter' }), true)
+  assert.equal(isDangerous('menu', {}, { path: 'File > Delete' }), true)
+  await tools.forget()
+  assert.equal(await dangers.look({ window: 'w1' }), true, 'the first question, also after Stop')
+  await allow('look', { window: 'w1' })
+  assert.equal(await asks.file({ window: 'w2', file: '/a/clip.mp4' }), 'AION Bot wants to give the file "/a/clip.mp4" to shop.example in Safari')
+  await assert.rejects(tools.file({ window: 'w2', file: '/a/clip.mp4' }), /has to allow/)
 })
 
 const FIRST = /^Let AION Bot work in your apps and websites\./

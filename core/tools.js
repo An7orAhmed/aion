@@ -18,7 +18,9 @@ const CLIP = 300
 const YES = new Set(['true', 'yes', '1', 'on'])
 const NO = new Set(['false', 'no', '0', 'off'])
 const HIDDEN = /token|password|secret|key$/i
+const SESSION_MS = 12 * 60 * 60 * 1000
 const approvals = new Map()
+const sessions = new Map()
 
 async function toolsOf(app) {
   const text = await fsp.readFile(new URL(`${app.id}/tools.json`, APPS), 'utf8').catch(error => {
@@ -206,17 +208,26 @@ async function perform(tool, input, by, run, allowed) {
   }
 }
 
-const publicApproval = ({ id, tool, does, input, by, at, status, result, error }) => ({ id, tool, does, input, by, at, status, result, error })
+const publicApproval = ({ id, tool, does, input, by, at, status, result, error, opens }) => ({ id, tool, does, input, by, at, status, result, error, opens })
 const announce = item => broadcast({ type: 'approval', approval: { ...forUser(item), result: undefined } })
 
-function askUser(tool, input, by, run, reason) {
-  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: reason || tool.does, showAll: tool.showAll, input, by, at: Date.now(), status: 'waiting' }
+const isOpen = run => Boolean(run) && Date.now() - (sessions.get(run) ?? -Infinity) < SESSION_MS
+
+async function isAlwaysAsked(tool, input, run) {
+  if (tool.ask === 'sometimes') return callHost(tool.app.id, tool.app.server, tool.name, input, { part: 'dangers', context: { run } })
+  if (typeof tool.always === 'object') return Object.entries(tool.always).some(([key, value]) => input[key] === value)
+  return tool.always === true
+}
+
+function askUser(tool, input, by, run, { reason, opens }) {
+  const item = { id: crypto.randomBytes(5).toString('hex'), tool: tool.id, does: reason || tool.does, showAll: tool.showAll, input, by, opens, at: Date.now(), status: 'waiting' }
   item.finished = new Promise(resolve => {
     item.finish = async allow => {
       clearTimeout(item.timer)
       item.status = allow ? 'running' : 'declined'
       announce(item)
       if (allow) {
+        if (opens) sessions.set(run, Date.now())
         try {
           item.result = await perform(tool, input, by, run, reason)
           item.status = 'done'
@@ -263,6 +274,9 @@ export async function runTool(id, input, { by = 'agent', run } = {}) {
   const tool = await findTool(id)
   const ready = readInput(tool, input)
   const reason = tool.ask === 'sometimes' ? await callHost(tool.app.id, tool.app.server, tool.name, ready, { part: 'asks', context: { run } }) : null
-  if (reason || tool.ask === true) return { approval: askUser(tool, ready, by, run, reason).id }
-  return { result: await perform(tool, ready, by, run) }
+  if (reason || tool.ask === true) {
+    const isAlways = await isAlwaysAsked(tool, ready, run)
+    if (isAlways || !isOpen(run)) return { approval: askUser(tool, ready, by, run, { reason, opens: Boolean(run) && !isAlways }).id }
+  }
+  return { result: await perform(tool, ready, by, run, reason) }
 }

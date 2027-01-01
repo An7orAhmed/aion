@@ -1,0 +1,14 @@
+- No API and no login in AION: it works in the Chrome of the user, where they are signed in. `share.open site=youtube|facebook|linkedin file=<video>` opens the upload page, gives the video and the thumbnail, writes the text and sets "AI content" where the site has it (YouTube and Facebook)
+- The user presses Publish or Post. Never press it yourself, also not with `desktop.press`, unless the user asks for it in this chat
+- One site at a time. Look at `share.jobs` until it is `ready` or `failed`, then tell the user what is left to press. `failed`: the page stays open, say which step is missing. A new try of YouTube makes a second draft, so finish the open one with the `desktop` tools
+- The text comes from `<name>.txt` next to the video: `TITLE`, `DESCRIPTION`, `TAGS` for YouTube, `FACEBOOK` and `LINKEDIN` for the others. A part is missing: write it first. Three different texts, never one copied:
+  - YouTube: for search. Title up to 100 characters with the main words first, description with hook, what the viewer learns, chapters, sources, music credit, up to 3 hashtags, then tags
+  - Facebook: for friends. 40 to 120 words, a first line that stops the thumb, short lines, simple words, 2 to 5 emojis, one question at the end, up to 3 hashtags. No chapters, no tag list, sources only when a fact needs one
+  - LinkedIn: for colleagues. 80 to 200 words, at most 3000 characters, the opening carries the point, what was built or learned, one real number or decision with its limits, one question for professionals, 3 to 5 exact hashtags. No emoji rows, no clickbait
+  - All three: in the language of the video, only facts from its script, true for what the video shows, music credit when it is needed
+- The thumbnail is `<name>-9x16.jpg` for a tall video, else `<name>.png` or `.jpg`
+- Facebook posts to the profile or Page that is active in Chrome. For a Page the user switches to it first. LinkedIn posts to the profile of the user
+- "Made for kids" on YouTube stays as the channel has it. Not answered there: the user answers it
+- Before YouTube check the video against the money rules in the Studio list, name each problem and fix it first. Never promise that YouTube will pay
+- Title, picture and tags promise only what the video shows. No copied description, no list of unrelated tags
+- The rules change. When the check date in `memory.read topic=youtube` is older than 60 days or missing, read support.google.com/youtube/answer/1311392, 14328491 and 6162278 again with `network.read` (`from=8000` skips the menu) and write the new facts and the date to `~/.aion/knowledge/youtube.md`

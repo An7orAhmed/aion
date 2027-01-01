@@ -1,7 +1,7 @@
 import { $, $$, ago, bytes, esc, run, safeHref } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
-import { youtubeSlot } from '../../youtube/ui/index.js'
-import { hasMeta } from '../shared/meta.js'
+import { shareSlot } from '../../share/ui/index.js'
+import { hasMeta } from '../../share/shared/meta.js'
 import { cacheHtml, flagHtml } from './cards.js'
 import { clock, LIBRARY, mainOf, rawUrl, readLines, readMeta, workTitle } from './library.js'
 
@@ -54,6 +54,8 @@ function metaHtml(meta, hasThumb) {
     meta.description ? copyBtn('description', 'Description') : '',
     meta.tags.length ? copyBtn('tags', 'Tags') : '',
     meta.hashtags.length ? copyBtn('hashtags', 'Hashtags') : '',
+    meta.facebook ? copyBtn('facebook', 'Facebook', 'facebook') : '',
+    meta.linkedin ? copyBtn('linkedin', 'LinkedIn', 'linkedin') : '',
     hasThumb ? copyBtn('thumbnail', 'Thumbnail', 'image') : ''
   ].filter(Boolean)
   const isLong = meta.description && (meta.description.split('\n').length > SHORT_DESC_LINES || meta.description.length > SHORT_DESC_CHARS)
@@ -73,7 +75,7 @@ export function watchHtml(work) {
       ${video ? `<video controls autoplay playsinline${cover ? ` poster="${rawUrl(cover.name)}"` : ''} src="${rawUrl(video.name)}"></video>` : `<div class="work-sound">${icon('volume')}<audio controls autoplay src="${rawUrl(audio.name)}"></audio></div>`}
       <h2>${esc(workTitle(work))}</h2>
       <div class="watch-acts"><span class="muted">${ago(at)} · ${bytes(mainOf(work).size)}</span>
-        ${video ? youtubeSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn', true)}${cacheHtml(work, 'btn work-cache-btn', true)}${saveLink(video, 'Video', cover)}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
+        ${video ? shareSlot(`${LIBRARY}/${video.name}`) : ''}${flagHtml(work, 'btn', true)}${cacheHtml(work, 'btn work-cache-btn', true)}${saveLink(video, 'Video', cover)}${saveLink(audio, 'Voice')}<button class="btn icon" data-act="workMenu" data-name="${esc(name)}" title="More" aria-label="More">${icon('more')}</button></div>
       <div class="work-meta" hidden></div>
       <details class="work-script" open hidden><summary>${icon('list')}Script</summary><div class="work-lines"></div></details>
     </section>
@@ -104,7 +106,9 @@ export async function bindMeta(work, main, onCopyThumb) {
     title: [meta.title, 'Title copied'],
     description: [meta.description, 'Description copied'],
     tags: [meta.tags.join(', '), 'Tags copied'],
-    hashtags: [meta.hashtags.join(' '), 'Hashtags copied']
+    hashtags: [meta.hashtags.join(' '), 'Hashtags copied'],
+    facebook: [meta.facebook, 'Facebook text copied'],
+    linkedin: [meta.linkedin, 'LinkedIn text copied']
   }
   box.addEventListener('click', ({ target }) => {
     const ts = target.closest('.work-ts')

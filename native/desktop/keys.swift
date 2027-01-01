@@ -18,7 +18,7 @@ enum Keys {
     "cmd": .maskCommand, "command": .maskCommand, "shift": .maskShift, "alt": .maskAlternate, "option": .maskAlternate, "ctrl": .maskControl, "control": .maskControl,
   ]
 
-  static func press(_ keys: String, in pid: pid_t) throws {
+  static func press(_ keys: String, in pid: pid_t?) throws {
     var flags: CGEventFlags = []
     let parts = keys.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
     for part in parts.dropLast() {
@@ -33,12 +33,12 @@ enum Keys {
     for character in text { post(0, [], Array(String(character).utf16), pid) }
   }
 
-  private static func post(_ code: CGKeyCode, _ flags: CGEventFlags, _ text: [UniChar]?, _ pid: pid_t) {
+  private static func post(_ code: CGKeyCode, _ flags: CGEventFlags, _ text: [UniChar]?, _ pid: pid_t?) {
     for isDown in [true, false] {
       guard let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: isDown) else { continue }
       event.flags = flags
       if let text { event.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text) }
-      event.postToPid(pid)
+      if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
       usleep(4000)
     }
   }

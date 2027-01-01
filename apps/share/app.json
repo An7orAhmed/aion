@@ -1,0 +1,12 @@
+{
+  "name": "Share",
+  "does": "opens the upload page of YouTube, Facebook or LinkedIn in Chrome, puts the video in and fills the text. The user presses Publish",
+  "words": "youtube facebook linkedin upload publish post video reel social",
+  "load": "demand",
+  "api": ["/api/share"],
+  "order": 72,
+  "server": "server/index.js",
+  "ui": "ui/index.js",
+  "styles": ["ui/share.css"],
+  "uses": ["ai-agents", "shell"]
+}

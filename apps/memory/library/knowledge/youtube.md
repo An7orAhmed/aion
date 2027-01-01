@@ -1,11 +1,11 @@
-# YouTube upload
-Checked 2026-12-27 on developers.google.com/youtube/data and support.google.com/cloud/answer/15549945
-- Since 2026-11-02 uploads from unverified API projects are no longer locked to private. Older help pages still say so.
-- videos.insert has its own quota: 100 uploads per day per project. Max file 256 GiB.
-- privacyStatus defaults to public when left out, so always set it.
-- OAuth user type Personal: only the Google account that made the project, no verification, no 7 day token expiry. Cannot be changed later. Testing mode tokens end after 7 days.
-- Tags: 500 characters in total. Flags to set: selfDeclaredMadeForKids, containsSyntheticMedia.
-- AION uploads with the youtube app (apps/youtube), setup link: console.cloud.google.com/auth/overview/personal
+# Posting a video through Chrome
+Checked 2027-01-01 on the real pages, English pages in Chrome
+- YouTube: youtube.com/upload opens the upload window. "Made for kids" can be set by the channel. AI question and tags are under "Show advanced settings". After Details come Video elements, Checks, Visibility
+- Facebook: facebook.com/reels/create takes the video and text, also for a profile, which the API does not allow. A new cover is taken at once without Save. "Add AI label" is on the last page
+- LinkedIn: linkedin.com/feed/?shareActive=true&text= opens the composer with the text in it. No AI switch was seen there
+- Typing key by key in Facebook turns words into mentions, so long texts are pasted
+- A Chrome window in the back does not draw new pages and can miss a press, bring it to the front first
+- A new Google Cloud project can be refused by the project limit of a free trial
 
 # YouTube money rules for AI videos
 Checked 2026-12-28 on support.google.com/youtube/answer/1311392 (monetization), 14328491 (AI label), 6162278 (ads)

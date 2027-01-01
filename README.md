@@ -57,7 +57,7 @@
 - **Papers and Documents**: quotes, invoices, contracts, PDF, Word and Excel
 
 **Skills, just ask**
-API tester, Building, Bytes, Chemistry, Data, Engineering, Factory, Images, IoT, Kaggle, Lab, Medical, Money, Network, Parts, Places, Radio, Research, Science, Signals, Simulation, Site audit, Sounds, Sources, Teaching, Test bench, Video, Voice, Workshop and YouTube. They start when used and sleep when idle.
+API tester, Building, Bytes, Chemistry, Data, Engineering, Factory, Images, IoT, Kaggle, Lab, Medical, Money, Network, Parts, Places, Radio, Research, Science, Signals, Simulation, Site audit, Sounds, Sources, Teaching, Test bench, Share (YouTube, Facebook and LinkedIn), Video, Voice and Workshop. They start when used and sleep when idle.
 
 **Safe by default**
 - Listens on `127.0.0.1` only. Phone access is a separate small server that you turn on

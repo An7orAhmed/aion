@@ -103,6 +103,17 @@
     "example": { "window": "Finder", "path": "File > New Folder" },
     "words": "menu bar command app"
   },
+  "file": {
+    "kind": "act",
+    "ask": "sometimes",
+    "does": "picks a file of this computer in the file window that an upload button opened",
+    "input": {
+      "window": { "type": "text", "need": true, "does": "Id from desktop.windows, or the app name" },
+      "file": { "type": "path", "need": true, "does": "The file to give" }
+    },
+    "example": { "window": "Safari", "file": "~/Downloads/photo.jpg" },
+    "words": "upload attach choose file dialog picture video"
+  },
   "wait": {
     "kind": "sense",
     "ask": "sometimes",

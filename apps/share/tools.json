@@ -1,0 +1,31 @@
+{
+  "text": {
+    "kind": "sense",
+    "does": "the saved text of a video for YouTube, Facebook or LinkedIn, with needed sound credits",
+    "api": "GET /api/share/text",
+    "input": {
+      "site": { "type": "choice", "does": "Where", "options": ["youtube", "facebook", "linkedin"], "need": true },
+      "file": { "type": "path", "does": "The video", "need": true }
+    },
+    "example": { "site": "facebook", "file": "{{studio}}/my-tale/my-tale.mp4" },
+    "words": "youtube facebook linkedin title description caption post"
+  },
+  "open": {
+    "kind": "act",
+    "does": "opens the upload page in Chrome, gives it the video and fills the text. Nothing is public until the user presses Publish",
+    "api": "POST /api/share/open",
+    "ask": true,
+    "input": {
+      "site": { "type": "choice", "does": "Where", "options": ["youtube", "facebook", "linkedin"], "need": true },
+      "file": { "type": "path", "does": "mp4, m4v, mov, webm or mkv with its text in the .txt next to it", "need": true }
+    },
+    "example": { "site": "youtube", "file": "{{studio}}/my-tale/my-tale.mp4" },
+    "words": "youtube facebook linkedin publish post upload video reel channel share"
+  },
+  "jobs": {
+    "kind": "sense",
+    "does": "how far each opened upload page is: working, ready or failed",
+    "api": "GET /api/share/jobs",
+    "words": "youtube facebook linkedin progress status upload"
+  }
+}

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { inHome } from './home.js'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
-import { countText, gitBadge, ordersBadge, procsBadge, runsBadge, tasksBadge, uploadsBadge } from '../apps/shell/shared/badges.js'
+import { countText, gitBadge, ordersBadge, procsBadge, runsBadge, tasksBadge } from '../apps/shell/shared/badges.js'
 
 const NOW = Date.now()
 const unread = () => false
@@ -33,7 +33,7 @@ test('badge rules', async t => {
     assert.equal(old, null)
     assert.deepEqual(pick(running), ['2', 'live'])
   })
-  await t.test('git, tasks, orders and uploads', () => {
+  await t.test('git, tasks and orders', () => {
     assert.deepEqual(pick(gitBadge({ changed: 3, ahead: 1, behind: 0, conflicts: 0 })), ['3', 'live'])
     assert.deepEqual(pick(gitBadge({ changed: 3, conflicts: 2 })), ['2', 'bad'])
     assert.deepEqual(pick(gitBadge({ changed: 0, ahead: 2, behind: 0 })), ['↑2', 'quiet'])
@@ -45,8 +45,6 @@ test('badge rules', async t => {
     assert.equal(tasksBadge(null), null)
     assert.deepEqual(pick(ordersBadge({ ship: 2, tickets: 1 })), ['3', 'ask'])
     assert.equal(ordersBadge({ ship: 0, tickets: 0 }), null)
-    assert.deepEqual(pick(uploadsBadge([{ status: 'sending' }, { status: 'done' }])), ['1', 'live'])
-    assert.deepEqual(pick(uploadsBadge([{ status: 'sending' }, { status: 'paused' }])), ['1', 'ask'])
     assert.equal(countText(100), '99+')
   })
 })

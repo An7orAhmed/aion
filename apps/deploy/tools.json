@@ -76,6 +76,7 @@
     },
     "words": "rsync ssh upload publish vps hosting",
     "ask": true,
+    "always": true,
     "seconds": 295
   },
   "vercel": {
@@ -103,6 +104,7 @@
     },
     "words": "publish hosting online nextjs website preview production",
     "ask": true,
+    "always": { "live": true },
     "seconds": 295
   },
   "list": {

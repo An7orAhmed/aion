@@ -1,5 +1,5 @@
 import { api } from '../../shell/ui/core.js'
-import { metaFileOf, parseMeta } from '../shared/meta.js'
+import { metaFileOf, parseMeta } from '../../share/shared/meta.js'
 
 export let LIBRARY = ''
 const THUMB_WIDTH = 480

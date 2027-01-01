@@ -54,6 +54,7 @@
       "voice": "Me"
     },
     "ask": true,
+    "always": true,
     "words": "clone own voice delete forget"
   }
 }

@@ -48,7 +48,8 @@
       "name": "SHOP_API_KEY"
     },
     "words": "password key token delete",
-    "ask": true
+    "ask": true,
+    "always": true
   },
   "run": {
     "kind": "act",
@@ -79,6 +80,7 @@
     },
     "words": "password key token env environment shell",
     "ask": true,
+    "always": true,
     "showAll": true,
     "seconds": 280
   }

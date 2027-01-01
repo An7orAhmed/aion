@@ -21,6 +21,8 @@ const CLOSED = {
 const CAREFUL_APPS = new Set(['com.apple.systempreferences'])
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|aion\.local)$/
 const RISKY = /\b(delete|remove|erase|discard|trash|empty|uninstall|install|reset|restart|shut ?down|log ?out|sign ?out|force|send|post|publish|share|submit|upload|tweet|comment|call|pay|buy|order|checkout|check ?out|purchase|subscribe|unsubscribe|donate|transfer|withdraw|deposit|book|confirm|accept|agree|approve|allow|authorize|grant|permission|merge|push|commit|deploy|replace|block|leave|invite)\b/i
+const DANGER = /\b(delete|remove|erase|discard|trash|empty|uninstall|reset|pay|buy|order|checkout|check ?out|purchase|subscribe|donate|transfer|withdraw|deposit)\b/i
+const DANGER_BANGLA = /মুছ|ডিলিট|আনইনস্টল|কিন|অর্ডার|পেমেন্ট|পরিশোধ/
 const RISKY_BANGLA = /মুছ|ডিলিট|পাঠা|সেন্ড|পোস্ট|শেয়ার|জমা|কিন|অর্ডার|পেমেন্ট|পরিশোধ|নিশ্চিত|অনুমতি|সম্মত|লগ ?আউট|সাইন ?আউট|আনইনস্টল|ইনস্টল/
 const GOES = /search|find|filter|address|url|খুঁজ|অনুসন্ধান|সার্চ|ঠিকানা/i
 const NOT_AN_ACT = new Set(['field', 'row', 'tab', 'arrow', 'slider', 'text', 'image'])
@@ -59,8 +61,17 @@ function isRiskyKey({ bundle, focus }, keys) {
 }
 
 export function isRisky(op, target, input = {}) {
+  if (op === 'file') return true
   if (op === 'press') return isRiskyPress(target)
   if (op === 'write') return CAREFUL_APPS.has(target.bundle) || (Boolean(input.enter) && !GOES.test(target.name || ''))
   if (op === 'key') return isRiskyKey(target, input.keys)
   return op === 'menu' && isRiskyName(input.path)
+}
+
+export function isDangerous(op, target, input = {}) {
+  if (!isRisky(op, target, input)) return false
+  if (CAREFUL_APPS.has(target.bundle)) return true
+  const text = { press: target.name, key: target.focus?.name, menu: input.path, write: target.name }[op] || ''
+  const isDeleteKey = op === 'key' && /(delete|backspace)$/i.test(input.keys.trim()) && target.focus?.kind !== 'field'
+  return isDeleteKey || DANGER.test(text) || DANGER_BANGLA.test(text)
 }

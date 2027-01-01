@@ -1,5 +1,5 @@
-const SECTION = /^(?:#{1,3}\s*)?(?:\*\*)?(TITLE|DESCRIPTION|TAGS|HASHTAGS)(?:\*\*)?\s*:?$/i
-const INLINE = /^(TITLE|DESCRIPTION|TAGS|HASHTAGS)\s*:\s*(.+)$/
+const SECTION = /^(?:#{1,3}\s*)?(?:\*\*)?(TITLE|DESCRIPTION|TAGS|HASHTAGS|FACEBOOK|LINKEDIN)(?:\*\*)?\s*:?$/i
+const INLINE = /^(TITLE|DESCRIPTION|TAGS|HASHTAGS|FACEBOOK|LINKEDIN)\s*:\s*(.+)$/
 
 function splitTags(text, prefix = '') {
   const seen = new Set()
@@ -26,7 +26,7 @@ export function metaFileOf(work) {
 export function parseMeta(raw) {
   const text = String(raw || '').replace(/\r\n?/g, '\n').trim()
   if (!text) return { title: '', description: '', tags: [], hashtags: [] }
-  const buckets = { title: [], description: [], tags: [], hashtags: [] }
+  const buckets = { title: [], description: [], tags: [], hashtags: [], facebook: [], linkedin: [] }
   let current = null
   let found = false
   for (const line of text.split('\n')) {
@@ -51,7 +51,8 @@ export function parseMeta(raw) {
   const description = buckets.description.join('\n').trim()
   const tags = splitTags(buckets.tags.join('\n'))
   const hashtags = splitTags(buckets.hashtags.join('\n').replace(/\s+#/g, ',#'), '#')
-  return { title, description, tags, hashtags }
+  const posts = ['facebook', 'linkedin'].map(site => [site, buckets[site].join('\n').trim()]).filter(([, post]) => post)
+  return { title, description, tags, hashtags, ...Object.fromEntries(posts) }
 }
 
 export const hasMeta = meta => Boolean(meta && (meta.title || meta.description || meta.tags?.length || meta.hashtags?.length))

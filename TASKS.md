@@ -607,7 +607,8 @@
 - [x] Bad takes are noticed and spoken again
 - [x] Word by word captions: `words` in `studio.video`, times worked out from the word length
 - [ ] Word times measured from the voice
-- [x] YouTube: sign in, upload from the Studio page and `youtube.upload`, goes on after a lost connection
+- [x] Share: YouTube, Facebook and LinkedIn buttons on the Studio page fill the upload page in Chrome with video, text, thumbnail and AI label. Replaced the YouTube API
+- [x] One Allow per chat, only delete, pay, live deploy, machines and saved keys ask every time
 - [x] Live window for every video: steps, lines to hear, scenes as they are drawn, notes per scene, `tests/studio-board.test.js`
 - [x] `studio.preview`: one picture of every scene before the full video, `studio.tell`, `studio.feedback`
 - [x] 3D engine: soft shadows, area lights, reflections, glass, depth and motion blur, 16 camera moves, 7 effects, kits with poses and moods, real AION designs, `tests/studio-world.test.js`
@@ -618,7 +619,6 @@
 - [x] Live window plays the draft with its voice, one player for draft and film, quick notes, read marks, time left, old films leave
 - [x] Presenter only for video: no window for a plain voice, a failed call or a test
 - [ ] Live window on the phone page
-- [ ] YouTube: first real private upload with the user's own Google client
 
 ## Board in the real world
 - [x] `validate`: impedance, pairs, delay, skew, clock budget, heat, track current, voltage drop, at every temperature setup

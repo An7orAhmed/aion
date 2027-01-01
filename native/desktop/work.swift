@@ -8,6 +8,7 @@ final class Work {
   private static let betweenPresses = 0.06
   private static let wakeTries = 20
   let desk = Desk()
+  private lazy var chooser = Chooser(desk)
 
   func run(_ op: String, _ input: [String: Any]) throws -> Any {
     let window = input["window"] as? String ?? ""
@@ -22,6 +23,7 @@ final class Work {
     case "key": return try key(window, input["keys"] as? String ?? "", times: input["times"] as? Int ?? 1)
     case "scroll": return try scroll(window, to: input["to"] as? String ?? "down")
     case "menu": return try menu(window, input["path"] as? String ?? "")
+    case "file": return try chooser.choose(input["file"] as? String ?? "", in: desk.window(window))
     case "open": return try open(input["app"] as? String ?? "", input["url"] as? String ?? "")
     default: throw Refusal("No work called \(op)")
     }
@@ -206,6 +208,32 @@ final class Work {
     return false
   }
 
+  private func keepsLines(_ element: Element, _ text: String) -> Bool {
+    let lines = { (value: String) in value.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+    return lines(element.text("AXValue")) == lines(text)
+  }
+
+  private func paste(_ text: String, in pid: pid_t, until isDone: () -> Bool) throws {
+    let board = NSPasteboard.general
+    let before = (board.pasteboardItems ?? []).map { item in
+      let copy = NSPasteboardItem()
+      for type in item.types { item.data(forType: type).map { _ = copy.setData($0, forType: type) } }
+      return copy
+    }
+    board.clearContents()
+    board.setString(text, forType: .string)
+    board.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+    let count = board.changeCount
+    defer {
+      if board.changeCount == count {
+        board.clearContents()
+        board.writeObjects(before)
+      }
+    }
+    try Keys.press("cmd+v", in: pid)
+    _ = isDone()
+  }
+
   private func write(_ id: String, _ text: String, enter: Bool) throws -> Any {
     let (item, window) = try desk.item(id)
     guard item.kind != "password" else { throw Refusal("Passwords are typed by the user") }
@@ -220,10 +248,11 @@ final class Work {
       guard item.kind == "field" else { throw Refusal("\(id) is a \(item.kind), not a field") }
       item.element.set("AXFocused", kCFBooleanTrue)
       item.element.set("AXValue", text as CFString)
-      if !isWritten(item.element, text) {
+      let isLong = text.contains(where: \.isNewline)
+      if !isWritten(item.element, text) || (isLong && !keepsLines(item.element, text)) {
         guard item.element.value("AXFocused") as? Bool == true else { throw Refusal("\(id) did not take the text") }
         try Keys.press("cmd+a", in: pid)
-        if text.isEmpty { try Keys.press("delete", in: pid) } else { Keys.type(text, in: pid) }
+        if text.isEmpty { try Keys.press("delete", in: pid) } else if isLong { try paste(text, in: pid) { isWritten(item.element, text) } } else { Keys.type(text, in: pid) }
         guard isWritten(item.element, text) else { throw Refusal("\(id) did not keep the text, it now has \"\(Tree.clean(item.element.text("AXValue")))\"") }
       }
       if enter { try Keys.press("enter", in: pid) }

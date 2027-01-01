@@ -2,7 +2,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { DATA_DIR, atomicWrite, httpError } from '../../../core/files.js'
 import { placeOf, workName } from '../../../core/output.js'
-import { metaFileOf, parseMeta } from '../shared/meta.js'
+import { metaFileOf, parseMeta } from '../../share/shared/meta.js'
 import { resourceSizes } from './clean.js'
 
 const UPLOADED_FILE = path.join(DATA_DIR, 'uploaded.json')

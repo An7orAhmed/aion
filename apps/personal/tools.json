@@ -38,6 +38,7 @@
     "does": "deletes one entry of the Personal page",
     "api": "DELETE /api/personal/items",
     "ask": true,
+    "always": true,
     "input": {
       "kind": {
         "type": "choice",
@@ -133,6 +134,7 @@
     "does": "puts a website of the Personal page online from its source folder, with Vercel or on its server",
     "api": "POST /api/personal/publish",
     "ask": true,
+    "always": true,
     "input": {
       "id": { "type": "text", "does": "Id of the website from personal.look", "need": true }
     },

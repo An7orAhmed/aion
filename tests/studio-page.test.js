@@ -6,7 +6,7 @@ import test, { after } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 const { listWorks, markUploaded, newPlace } = await import('../apps/studio/server/library.js')
-const { hasMeta, metaFileOf, parseMeta } = await import('../apps/studio/shared/meta.js')
+const { hasMeta, metaFileOf, parseMeta } = await import('../apps/share/shared/meta.js')
 const { placeOf } = await import('../core/output.js')
 const WORKS_DIR = placeOf('studio')
 const skip = NO_BROWSER || spawnSync('ffmpeg', ['-version']).error && 'needs ffmpeg'

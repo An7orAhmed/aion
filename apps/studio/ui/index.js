@@ -4,15 +4,13 @@ import { bindSearch, match, nav, on, pageOptions, pages, state, top } from '../.
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { copyFiles } from '../../files/ui/fileclip.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
-import { addNavBadge } from '../../shell/ui/navbadge.js'
-import { uploadsBadge } from '../../shell/shared/badges.js'
 import '../../myvoice/ui/index.js'
 import './cast.js'
 import { voicesPage } from './voices.js'
 import { bindDragOut, bindPreviews, cardHtml, drawFlags, showLengths } from './cards.js'
 import { LIBRARY, pageUrl, rawUrl, readWorks, thumbUrl, titleOf, workTitle } from './library.js'
 import { bindMeta, bindScript, watchHtml } from './watch.js'
-import { allUploads, refreshUploads } from '../../youtube/ui/index.js'
+import { refreshShares } from '../../share/ui/index.js'
 
 const VOICES = '~voices'
 const KINDS = [['all', 'All'], ['video', 'Videos'], ['audio', 'Audio']]
@@ -22,8 +20,6 @@ let kind = 'all'
 let openName = null
 
 pageOptions.studio = { layout: () => 'studio-page' }
-
-addNavBadge('studio', () => uploadsBadge(allUploads()))
 
 const headHtml = (options = {}) => top('Studio', { ...options, actions: `<button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })
 const isKind = (work, wanted) => wanted === 'all' || (work.video ? 'video' : 'audio') === wanted
@@ -66,7 +62,7 @@ pages.studio = async (main, name) => {
   drawWorks()
   if (isOther) main.scrollTop = 0
   if (!open) return
-  if (open.video) refreshUploads()
+  if (open.video) refreshShares()
   await Promise.all([bindMeta(open, main, copyThumbnail), bindScript(open, main)])
 }
 

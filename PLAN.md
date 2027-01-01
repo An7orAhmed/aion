@@ -428,14 +428,15 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🔒 Page | `page.js` adds theme colors and the `aion` bridge. The frame is sandboxed with its own rules: no network, no access to AION |
 | 🪟 Window | Same window system as Painter and Notepad. Shown while AION is closed: opens at the next start, up to 10 minutes later |
 
-## Phase 31: YouTube
+## Phase 31: Share
 
 | Area | How |
 |---|---|
-| 📺 App | `apps/youtube` runs in the main process, not in Studio, because an own process stops after 2 idle minutes |
-| 🔑 Sign in | `auth.js`: Desktop client, `http://127.0.0.1` with a free port, PKCE. Login in `~/.aion/youtube/auth.json`, only for the user |
-| ⬆️ Upload | `send.js` sends 8 MB parts and asks YouTube where it stopped. `uploads.js` keeps the list, a restart makes it paused |
-| 🧪 Test | `tests/fake-google.js` stands in for Google and is stricter than a mock: it checks PKCE, positions and sizes |
+| 📺 App | `apps/share`: YouTube, Facebook and LinkedIn through the Chrome of the user, no API and no keys. The user presses Publish |
+| 🧭 Pages | `sites.js` has the steps of each site. `chrome.js` finds, presses, ticks and checks with the `desktop` tools, only on the hosts of that site |
+| 📎 File | `desktop.file`, `native/desktop/chooser.swift`: picks a file in the macOS file window. Long texts are pasted, the clipboard comes back |
+| 📝 Text | `shared/meta.js` reads `TITLE DESCRIPTION TAGS FACEBOOK LINKEDIN` from the `.txt`, `text.js` checks the limits |
+| ✋ Asking | One Allow opens the whole chat (`sessions` in `core/tools.js`, 12 h, gone after a restart). Tools with `always` and dangerous presses (`isDangerous`) ask every time |
 
 ## Phase 32: fresh chats and more news
 

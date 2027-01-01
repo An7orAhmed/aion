@@ -17,7 +17,7 @@ function paint() {
       <p class="gw-does">${esc(item.does)}</p>
       <p class="small muted gw-does">${esc(item.by)} · ${esc(item.tool)}</p>
       <div class="gw-pairs">${inputRows(item.input)}</div>
-      <div class="actions">${button(item.id, 'Later')}${button(item.id, 'No', '', 'danger')}${button(item.id, 'Allow', '1', 'primary')}</div>
+      <div class="actions">${button(item.id, 'Later')}${button(item.id, 'No', '', 'danger')}${button(item.id, item.opens ? 'Allow in this chat' : 'Allow', '1', 'primary')}</div>
     </div>` : ''
 }
 

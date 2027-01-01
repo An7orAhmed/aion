@@ -1,5 +1,5 @@
 import { httpError } from '../../../core/files.js'
-import { closedReason, isRisky } from '../shared/risk.js'
+import { closedReason, isDangerous, isRisky } from '../shared/risk.js'
 import { forget as forgetGrant, grant, isGranted } from './grants.js'
 import { createHelper } from './helper.js'
 
@@ -68,6 +68,7 @@ const SAYS = {
   press: ({ targets }, { how }) => `${how === 'press' ? 'press' : `${how} on`} ${targets.map(({ kind, name }) => `${kind} ${quote(name)}`).join(', ')}`,
   write: ({ kind, name }, { text, enter }) => `write ${quote(text)} in ${kind} ${quote(name)}${enter ? ' and press Enter' : ''}`,
   key: (place, { keys, times }) => `press the keys ${keys}${times > 1 ? ` ${times} times` : ''}`,
+  file: (place, { file }) => `give the file ${quote(file)}`,
   menu: (place, { path }) => `use the menu ${quote(path)}`,
   open: (place, { url }) => url ? `open ${url}` : 'open it'
 }
@@ -80,8 +81,9 @@ async function judge(op, input) {
   const isNew = !isGranted()
   const does = SAYS[op]?.(place, input)
   const isSensitive = (place.targets || [place]).some(target => isRisky(op, target, input))
-  const reason = [isNew && FIRST_ASK, isSensitive && `AION Bot wants to ${does} in ${labelOf(place)}`].filter(Boolean).join('. ') || null
-  return { place, isNew, reason }
+  const reason = [isNew && FIRST_ASK, isSensitive && `AION Bot wants to ${does} ${op === 'file' ? 'to' : 'in'} ${labelOf(place)}`].filter(Boolean).join('. ') || null
+  const isAlways = isNew || (place.targets || [place]).some(target => isDangerous(op, target, input))
+  return { place, isNew, reason, isAlways }
 }
 
 async function guarded(op, input, allowed, work) {
@@ -122,6 +124,7 @@ async function forget() {
   return { ok: true }
 }
 
-const OPS = ['look', 'read', 'press', 'write', 'key', 'scroll', 'menu', 'open']
+const OPS = ['look', 'read', 'press', 'write', 'key', 'scroll', 'menu', 'open', 'file']
 export const tools = { status, windows, wait, forget, ...Object.fromEntries(OPS.map(op => [op, direct(op)])) }
+export const dangers = Object.fromEntries([...OPS, 'wait'].map(op => [op, async input => (await judge(op, input)).isAlways]))
 export const asks = Object.fromEntries([...OPS, 'wait'].map(op => [op, async input => (await judge(op, input)).reason]))

@@ -36,8 +36,3 @@ export function ordersBadge({ ship, tickets }) {
   const labels = [ship && `${ship} to ship`, tickets && `${tickets} open tickets`].filter(Boolean)
   return labels.length ? { text: countText(ship + tickets), tone: 'ask', title: labels.join(' · ') } : null
 }
-
-export function uploadsBadge(uploads) {
-  const count = status => uploads.filter(upload => upload.status === status).length
-  return badge(count('paused'), 'ask', 'paused') || badge(count('sending'), 'live', 'uploading')
-}
