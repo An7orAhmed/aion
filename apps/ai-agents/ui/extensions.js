@@ -1,10 +1,14 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, safeHref, api, run, modal, closeLayer, toast, loading, empty, debounce } from '../../shell/ui/core.js'
+import { aiPage, bar, count, gap, pill } from './layout.js'
 import { on, state, top, pages, nav, agentPicker, bindPicker, match } from '../../shell/ui/shared.js'
 
 const TABS = [['mcp', 'plug', 'MCP servers'], ['plugins', 'puzzle', 'Plugins'], ['mcp-catalog', 'globe', 'Browse MCP'], ['plugin-catalog', 'store', 'Browse plugins']]
+const PLUGINS_SHOWN = 240
 
-export const extTabs = active => `<div class="tabs" style="margin-bottom:14px">${TABS.map(([id, ic, label]) => `<a class="tab ${id === active ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>`
+aiPage(['mcp-catalog', 'plugin-catalog'])
+
+export const extBar = (active, ...more) => bar(`<nav class="tabs" aria-label="Extensions">${TABS.map(([id, ic, label]) => `<a class="tab ${id === active ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`, gap, ...more)
 
 const catalog = { popular: [], servers: [], next: null, q: '', items: new Map() }
 
@@ -14,33 +18,33 @@ const kind = c => c.transport === 'stdio' ? (c.command === 'docker' ? 'docker' :
 function card(item, installed) {
   catalog.items.set(item.id || item.name, item)
   const c = item.configs ? item.configs[0] : item
-  return `<div class="card col" style="gap:8px">
-    <div class="row"><div class="avatar" style="background:var(--panel-2);color:var(--text)">${icon(c.transport === 'stdio' ? 'terminal' : 'globe')}</div>
+  return `<div class="card ai-tool">
+    <div class="row"><div class="avatar">${icon(c.transport === 'stdio' ? 'terminal' : 'globe')}</div>
       <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(item.title || item.name)}</b><span class="small muted ellipsis mono">${esc(item.id || item.name)}</span></div>
       ${installed ? `<span class="chip ok">${icon('check')}Added</span>` : ''}</div>
     <div class="small muted clamp" title="${esc(item.description)}">${esc(item.description) || '–'}</div>
-    <div class="row" style="gap:6px;margin-top:auto">
+    <div class="row" style="gap:6px">
       <span class="chip">${esc(kind(c))}</span>${item.configs?.length > 1 ? `<span class="chip">+${item.configs.length - 1}</span>` : ''}
       ${safeHref(item.website) ? `<a class="chip" href="${esc(safeHref(item.website))}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
       <span class="sp" style="flex:1"></span>
-      <button class="btn sm primary" data-act="mcpInstall" data-id="${esc(item.id || item.name)}">${icon('plus')}Add</button>
+      <button class="btn sm" data-act="mcpInstall" data-id="${esc(item.id || item.name)}">${icon('plus')}Add</button>
     </div>
   </div>`
 }
 
 pages['mcp-catalog'] = async main => {
-  main.innerHTML = top('Extensions') + extTabs('mcp-catalog') + loading()
+  main.innerHTML = top('Extensions') + extBar('mcp-catalog') + loading()
   const [data, installed] = await Promise.all([api('/api/catalog/mcp').catch(e => ({ popular: [], servers: [], error: e.message })), api('/api/mcp')])
   const names = new Set(installed.flatMap(g => g.servers.map(s => s.name)))
   Object.assign(catalog, { popular: data.popular || [], servers: data.servers || [], next: data.next || null, q: '' })
-  main.innerHTML = top('Extensions') + extTabs('mcp-catalog') + `
-    <div class="section-title">${icon('zap')}Popular</div>
-    <div class="grid g3">${catalog.popular.map(p => card(p, names.has(p.name))).join('')}</div>
-    <div class="section-title section">${icon('globe')}MCP Registry<span class="sp"></span>
-      <div class="search">${icon('search')}<input id="regq" placeholder="Search registry" autocomplete="off"></div></div>
+  const title = (glyph, text, total) => `<div class="ai-head">${icon(glyph)}<b>${text}</b>${total ? count(total) : ''}</div>`
+  main.innerHTML = top('Extensions') + extBar('mcp-catalog', `<div class="search">${icon('search')}<input id="regq" placeholder="Search registry" autocomplete="off"></div>`) + `
+    <div class="ai-stack" id="popular">${title('zap', 'Popular', catalog.popular.length)}<div class="ai-cards">${catalog.popular.map(p => card(p, names.has(p.name))).join('')}</div></div>
+    ${title('globe', 'MCP Registry')}
     <div id="reg">${data.error ? empty('alert', data.error) : ''}</div>`
   const render = () => {
-    $('#reg').innerHTML = catalog.servers.length ? `<div class="grid g3">${catalog.servers.map(s => card(s, names.has(s.name))).join('')}</div>${catalog.next ? `<div class="row" style="justify-content:center;margin-top:14px"><button class="btn" data-act="regMore">${icon('download')}More</button></div>` : ''}` : empty('globe', 'Nothing found')
+    $('#popular').hidden = Boolean(catalog.q)
+    $('#reg').innerHTML = catalog.servers.length ? `<div class="ai-cards">${catalog.servers.map(s => card(s, names.has(s.name))).join('')}</div>${catalog.next ? `<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="regMore">${icon('download')}More</button></div>` : ''}` : empty('globe', 'Nothing found')
   }
   if (!data.error) render()
   $('#regq').addEventListener('input', debounce(async e => {
@@ -101,33 +105,23 @@ on('mcpInstall', el => {
 
 pages['plugin-catalog'] = async main => {
   const actions = `<button class="btn" data-act="mktUpdate" title="Update marketplaces">${icon('refresh')}<span class="hide-sm">Update</span></button>`
-  main.innerHTML = top('Extensions', { search: 'Search plugins', actions }) + extTabs('plugin-catalog') + loading()
+  main.innerHTML = top('Extensions', { search: 'Search plugins', actions }) + extBar('plugin-catalog') + loading()
   const data = await api('/api/catalog/plugins')
   const cats = ['all', 'installed', ...[...new Set(data.plugins.map(p => p.category))].sort()]
   const render = () => {
     const f = state.ui.plugCat || 'all'
     const list = data.plugins.filter(p => (f === 'all' || (f === 'installed' ? p.installed : p.category === f)) && match(state.ui.q, p.name, p.title, p.description, p.author))
-    $('#pcats').innerHTML = cats.map(c => `<button class="chip ${c === f ? 'on' : ''}" data-act="plugCat" data-c="${esc(c)}">${esc(c)}</button>`).join('') + `<span class="small muted">${list.length}</span>`
-    $('#plist').innerHTML = list.length ? `<div class="grid g3">${list.slice(0, 240).map(p => `
-      <div class="card col" style="gap:8px">
-        <div class="row"><div class="avatar" style="background:var(--panel-2);color:var(--text)">${icon('puzzle')}</div>
-          <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(p.title)}</b><span class="small muted ellipsis">${esc(p.marketplace)}${p.author ? ` · ${esc(p.author)}` : ''}</span></div></div>
+    $('#pcats').innerHTML = cats.map(c => pill('plugCat', 'c', c, f, esc(c[0].toUpperCase() + c.slice(1)))).join('')
+    $('#ptotal').textContent = list.length
+    $('#plist').innerHTML = list.slice(0, PLUGINS_SHOWN).map(p => `
+      <div class="card ai-tool">
+        <div class="row"><div class="avatar">${icon('puzzle')}</div><div class="col ai-grow" style="gap:1px"><b class="ellipsis">${esc(p.title)}</b><span class="small muted ellipsis">${esc(p.author || p.marketplace)}</span></div></div>
         <div class="small muted clamp" title="${esc(p.description)}">${esc(p.description) || '–'}</div>
-        <div class="row" style="gap:6px;margin-top:auto">
-          <span class="chip">${esc(p.category)}</span>
-          ${safeHref(p.homepage) ? `<a class="chip" href="${esc(safeHref(p.homepage))}" target="_blank" rel="noopener">${icon('link')}</a>` : ''}
-          <span class="sp" style="flex:1"></span>
-          ${p.installed ? `<button class="btn sm danger" data-act="plugUninstall" data-id="${esc(p.id)}">${icon('trash')}Remove</button>` : `<button class="btn sm primary" data-act="plugInstall" data-id="${esc(p.id)}">${icon('download')}Install</button>`}
-        </div>
-      </div>`).join('')}</div>` : empty('puzzle', 'Nothing found')
+        <div class="row" style="gap:6px"><span class="chip">${esc(p.category)}</span>${safeHref(p.homepage) ? `<a class="chip" href="${esc(safeHref(p.homepage))}" target="_blank" rel="noopener" aria-label="Website">${icon('link')}</a>` : ''}<span class="sp"></span>${p.installed ? `<button class="btn sm danger" data-act="plugUninstall" data-id="${esc(p.id)}">${icon('trash')}Remove</button>` : `<button class="btn sm" data-act="plugInstall" data-id="${esc(p.id)}">${icon('download')}Install</button>`}</div>
+      </div>`).join('') || empty('puzzle', 'Nothing found')
   }
-  main.innerHTML = top('Extensions', { search: 'Search plugins', actions }) + extTabs('plugin-catalog') + `
-    <div class="card row" style="gap:10px;margin-bottom:14px;flex-wrap:wrap">${icon('store')}
-      ${data.marketplaces.map(mk => `<span class="chip" title="${esc(mk.source)}">${esc(mk.name)}</span>`).join('')}
-      <span class="sp" style="flex:1"></span>
-      <form class="row" id="mktadd" style="gap:6px"><input class="input mono" placeholder="owner/repo" style="width:200px;height:30px"><button class="btn sm">${icon('plus')}Marketplace</button></form>
-    </div>
-    <div class="filters" id="pcats"></div><div id="plist"></div>`
+  const markets = data.marketplaces.map(mk => `<span class="chip" title="${esc(mk.source)}">${icon('store')}${esc(mk.name)}</span>`).join('')
+  main.innerHTML = top('Extensions', { search: 'Search plugins', actions }) + extBar('plugin-catalog', markets, `<form class="row" id="mktadd" style="gap:6px"><input class="input mono" placeholder="owner/repo" aria-label="Marketplace" style="width:150px"><button class="btn sm icon" title="Add marketplace" aria-label="Add marketplace">${icon('plus')}</button></form>`) + bar('<div class="ai-line" id="pcats"></div>', '<span class="ai-count" id="ptotal"></span>') + '<div class="ai-cards" id="plist"></div>'
   render()
   const q = $('#q')
   q?.addEventListener('input', debounce(() => {

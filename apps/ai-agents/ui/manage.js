@@ -8,8 +8,9 @@ export function installBadge(status) {
   if (!status) return ''
   const n = status.installs.length
   if (!n) return '<span class="chip">Not installed</span>'
-  const v = status.installs[0].version
-  return `<span class="chip ok">${icon('check')}${esc(METHOD[status.installs[0].method] || status.installs[0].method)}${v ? ` ${esc(String(v).slice(0, 12))}` : ''}</span>${n > 1 ? `<span class="chip bad" title="Installed ${n} times">×${n}</span>` : ''}`
+  const [{ method, version }] = status.installs
+  const how = METHOD[method] || method
+  return `<span class="chip ok" title="${esc(how)}">${icon('check')}${esc(version ? String(version).slice(0, 12) : how)}</span>${n > 1 ? `<span class="chip bad" title="Installed ${n} times">×${n}</span>` : ''}`
 }
 
 export async function manageTab(el, id) {
@@ -20,8 +21,8 @@ export async function manageTab(el, id) {
   const configFiles = a.files.filter(f => f.kind === 'config' && f.exists)
   const total = s.leftovers.reduce((sum, f) => sum + f.size, 0)
   el.innerHTML = `
-    <div class="grid g2">
-      <div class="card">
+    <div class="ai-grid">
+      <div class="card ai-panel w6">
         <h3>${icon('download')}Install<span class="sp"></span>${installed ? '' : s.canInstall ? `<button class="btn primary sm" data-act="agentInstall" data-id="${id}">${icon('download')}Install · ${esc(METHOD[s.installWith] || s.installWith)}</button>` : ''}</h3>
         ${installed ? `<div class="list">${s.installs.map(i => `
           <div class="item" style="cursor:default">
@@ -31,7 +32,7 @@ export async function manageTab(el, id) {
           </div>`).join('')}</div>
           ${s.installs.length > 1 ? `<div class="chips" style="margin-top:10px"><span class="chip bad">${icon('alert')}Installed ${s.installs.length} times</span></div>` : ''}` : empty('download', s.canInstall ? 'Not installed' : 'Not installed · no auto installer')}
       </div>
-      <div class="card">
+      <div class="card ai-panel w6">
         <h3>${icon('settings')}Config</h3>
         <div class="list">
           <div class="item" style="cursor:default">${icon('restore')}<div class="col" style="flex:1"><b>Reset config</b><span class="small muted">${configFiles.length ? `${configFiles.length} file${configFiles.length > 1 ? 's' : ''} to defaults · backup kept` : 'No config files'}</span></div>
@@ -40,15 +41,15 @@ export async function manageTab(el, id) {
             <button class="btn sm danger" data-act="agentClear" data-id="${id}" ${s.leftovers.some(f => f.path === a.root) ? '' : 'disabled'}>${icon('trash')}<span class="hide-sm">Clear</span></button></div>
         </div>
       </div>
-    </div>
-    <div class="card section">
+    <div class="card ai-panel ${s.jobs.length ? 'w8' : 'w12'}">
       <h3>${icon('broom')}${installed ? 'Data on disk' : 'Leftovers'}<span class="chip">${bytes(total)}</span><span class="sp"></span>
         ${s.leftovers.length ? `<button class="btn sm ${installed ? '' : 'primary'}" data-act="agentLeftovers" data-id="${id}" data-installed="${installed}">${icon('broom')}Remove selected</button>` : ''}</h3>
-      ${s.leftovers.length ? `<div class="list" id="leftovers">${s.leftovers.map(f => `
+      ${s.leftovers.length ? `<div class="list ai-scroll" id="leftovers">${s.leftovers.map(f => `
         <label class="item"><input type="checkbox" value="${esc(f.path)}" ${installed ? '' : 'checked'}>${icon('folder')}<span class="mono ellipsis" style="flex:1">${esc(f.path)}</span><span class="small muted">${bytes(f.size)}</span></label>`).join('')}</div>` : empty('check', 'Clean')}
     </div>
-    ${s.jobs.length ? `<div class="card section"><h3>${icon('terminal')}Recent jobs</h3><div class="list">${s.jobs.map(j => `
-      <div class="item" data-act="job" data-job="${j.id}">${icon(j.status === 'done' ? 'check' : j.status === 'failed' ? 'alert' : 'refresh')}<b>${esc(j.action)}</b><span class="sp" style="flex:1"></span><span class="chip ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'bad' : 'on'}">${esc(j.status)}</span><span class="small muted">${ago(j.started)}</span></div>`).join('')}</div></div>` : ''}`
+    ${s.jobs.length ? `<div class="card ai-panel w4 wide"><h3>${icon('terminal')}Recent jobs</h3><div class="list ai-scroll">${s.jobs.map(j => `
+      <div class="item" data-act="job" data-job="${j.id}">${icon(j.status === 'done' ? 'check' : j.status === 'failed' ? 'alert' : 'refresh')}<b>${esc(j.action)}</b><span class="sp" style="flex:1"></span><span class="chip ${j.status === 'done' ? 'ok' : j.status === 'failed' ? 'bad' : 'on'}">${esc(j.status)}</span><span class="small muted">${ago(j.started)}</span></div>`).join('')}</div></div>` : ''}
+    </div>`
 }
 
 const refreshAgents = async () => {

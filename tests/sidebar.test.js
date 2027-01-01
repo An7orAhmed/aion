@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import './home.js'
+import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
+
+test('the sidebar is full height or floating', { skip: NO_BROWSER, timeout: 60000 }, async t => {
+  const [aion, page] = await Promise.all([startAion(), startBrowser()])
+  t.after(() => Promise.all([aion.stop(), page.stop()]))
+  const box = selector => page.run(`const r = document.querySelector('${selector}').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }`)
+  const radius = () => page.run('return parseFloat(getComputedStyle(document.querySelector("#side")).borderTopLeftRadius)')
+  const pick = look => page.run(`document.querySelector('[data-look="${look}"]').click()`)
+  const settings = () => until(() => page.run('return Boolean(document.querySelector("[data-look]"))'), 'the choice')
+  await page.resize(1280, 800)
+  await page.go(`${aion.url}/#/settings/appearance`)
+  await settings()
+  assert.deepEqual([(await box('#side')).left, await radius()], [0, 0])
+  await pick('float')
+  await until(async () => await radius() > 8, 'the floating sidebar')
+  await until(async () => (await box('#main')).left === 244, 'the room for it')
+  const side = await box('#side')
+  const main = await box('#main')
+  assert.ok(side.left > 0 && side.top > 0 && side.right <= main.left && side.bottom < main.bottom)
+  assert.equal(await page.run('return document.querySelector("[data-look=float]").getAttribute("aria-pressed")'), 'true')
+  if (process.env.AION_SHOTS) fs.writeFileSync(`${process.env.AION_SHOTS}/float.png`, await page.shot())
+  await page.go(`${aion.url}/?again#/settings/appearance`)
+  await settings()
+  assert.ok(await radius() > 8)
+  await page.run('document.querySelector("[data-act=toggleSide]").click()')
+  await until(async () => (await box('#main')).left === 84, 'the closed sidebar')
+  if (process.env.AION_SHOTS) fs.writeFileSync(`${process.env.AION_SHOTS}/float-closed.png`, await page.shot())
+  await page.resize(390, 800)
+  await until(async () => (await box('#main')).left === 0, 'the phone layout')
+  assert.equal((await box('#side')).left, 0)
+  await page.resize(1280, 800)
+  await pick('full')
+  await until(async () => (await box('#main')).left === 64, 'full height again')
+  await page.run('localStorage.setItem("sideLook", "<b>")')
+  await page.go(`${aion.url}/?bad#/settings/appearance`)
+  assert.equal(await page.run('return document.documentElement.dataset.sideLook'), 'full')
+})

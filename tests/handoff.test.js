@@ -5,11 +5,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { inHome } from './home.js'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
-import { shortHandoff, SHORT_CHARS } from '../apps/ai-agents/server/handoff.js'
+import { fullHandoff, shortHandoff, SHORT_CHARS, withoutHandoff } from '../apps/ai-agents/server/handoff.js'
 
 const user = text => ({ kind: 'user', text })
 const answer = text => ({ kind: 'text', text, agent: 'claude' })
 const tool = (name, text) => ({ kind: 'tool', name, text })
+
+test('a continued chat is named by the new message, not by the handoff', () => {
+  for (const make of [() => shortHandoff([user('Old goal'), answer('Done')], 'claude'), () => fullHandoff([user('Old goal'), answer('Done')], 'claude', 'codex')]) assert.equal(withoutHandoff(`${make()}Add a relay`), 'Add a relay')
+  assert.equal(withoutHandoff('New message from the user:\nhello'), 'New message from the user:\nhello')
+})
 
 test('a short handoff keeps the goal, the changed files and the latest messages', () => {
   const text = shortHandoff([user('Build the pump timer'), tool('Write', '/x/pump.js'), tool('Edit', '/x/pump.js'), tool('Read', '/x/other.js'), answer('Timer works'), user('Now add a relay'), answer('Relay added')], 'claude')

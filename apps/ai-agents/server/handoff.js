@@ -27,7 +27,13 @@ function newest(lines, room) {
   return kept
 }
 
-const wrap = (intro, body) => `${intro}\n\n<previous_chat>\n${body}\n</previous_chat>\n\nNew message from the user:\n`
+const NEW_MESSAGE = '</previous_chat>\n\nNew message from the user:\n'
+const wrap = (intro, body) => `${intro}\n\n<previous_chat>\n${body}\n${NEW_MESSAGE}`
+
+export function withoutHandoff(text) {
+  const at = text.lastIndexOf(NEW_MESSAGE)
+  return at < 0 ? text : text.slice(at + NEW_MESSAGE.length)
+}
 
 export function fullHandoff(events, from, to) {
   const [first, ...lines] = events.map(event => transcriptLine(event, from)).filter(Boolean)

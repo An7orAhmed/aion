@@ -559,7 +559,10 @@ document.addEventListener('change', e => {
   if (el) changeConfig(el)
 })
 
+export const CHAT_OPENED = 'aion:chat'
+
 export async function openRunDrawer(id, { forceDock = false } = {}) {
+  dispatchEvent(new Event(CHAT_OPENED))
   if (focusWindowByKey(`run:${id}`)) return
   const r = getRunMeta(id)
   if (!r) return toast('Run not found', 'bad')

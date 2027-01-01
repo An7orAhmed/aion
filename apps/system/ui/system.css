@@ -9,6 +9,10 @@
 .theme-pick { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; text-align: left; }
 .theme-pick:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .theme-pick.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.side-prev { display: grid; grid-template-columns: 26% 1fr; height: 64px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); overflow: hidden; }
+.side-prev i:first-child { border-right: 1px solid var(--line); background: var(--accent-soft); }
+.side-prev.float i:first-child { margin: 6px 0 6px 6px; border: 1px solid var(--line); border-radius: 7px; }
+.side-prev i:last-child { margin: 10px; border-radius: 5px; background: var(--panel); }
 .theme-pick .row { gap: 7px; font-size: 13px; }
 .theme-prev { height: 70px; border-radius: 8px; display: grid; grid-template-columns: 26% 1fr; grid-template-rows: 1fr 1fr; gap: 6px; padding: 8px; border: 1px solid rgba(128, 128, 128, .2); }
 .theme-prev i { border-radius: 4px; }

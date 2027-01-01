@@ -91,6 +91,7 @@ const mood = () => moodOf({ online, runs: allRuns(), isIdle: Date.now() - lastMo
 
 export const companionHtml = () => `<div class="ch-bubble" role="status" aria-live="polite" hidden></div>`
 export const quietButton = () => `<button class="btn sm icon ch-quiet" data-ch="quiet">${icon('bell')}</button>`
+export const newsButton = () => `<button type="button" class="btn sm icon" data-ch="news" title="What's going on?" aria-label="What's going on?">${icon('pulse')}</button>`
 export const moodButton = () => `<button type="button" class="ch-mood" data-ch="mood" title="AION mood">Calm</button>`
 
 function paintFace() {

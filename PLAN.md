@@ -527,3 +527,11 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 |---|---|
 | 38 Small models | Step runner, score per model on own test tasks, model pick by task |
 | 39 More apps | Schedule page |
+
+## AI pages, bubble and sidebar
+| Part | How |
+|---|---|
+| 🧩 Layout | `apps/ai-agents/ui/layout.js` and `pages.css`, only under `.main.ai-page`: one bar, one number strip, a 12 column grid of panels. A new AI page calls `aiPage(name)` |
+| 💡 Ideas | `apps/ai-agents/shared/suggest.js`: failed chat, git state, project type, page, hour, disk and repeated asks, narrowed while typing |
+| 🫧 Auto close | `openRunDrawer` sends `aion:chat`, the bubble closes and keeps the typed text |
+| 📐 Sidebar | `sideLook` in the browser storage, `full` or `float`, Settings, Appearance |

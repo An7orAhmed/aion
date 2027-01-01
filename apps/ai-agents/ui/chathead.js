@@ -1,24 +1,26 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, api, run, toast } from '../../shell/ui/core.js'
 import { currentPage, dot, navPage, on, state } from '../../shell/ui/shared.js'
-import { subscribe, allRuns, getRunMeta } from '../../shell/ui/live.js'
-import { openNewRun, openRunDrawer } from './runs.js'
+import { subscribe, allRuns, getRunMeta, getSystem } from '../../shell/ui/live.js'
+import { CHAT_OPENED, openNewRun, openRunDrawer } from './runs.js'
 import { projectPrefs } from './aiprefs.js'
 import { pickProject } from './route.js'
 import { attachButton, attachList, bindAttach } from './attach.js'
-import { answerSmallTalk, companionClick, companionHtml, moodButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
+import { answerSmallTalk, companionClick, companionHtml, moodButton, newsButton, mountCompanion, openTalk, quietButton, react } from './companion.js'
 import { canDictate, insertText, rememberDictated, wasDictated } from '../../dictation/ui/index.js'
 import { splitNewChat } from '../../dictation/shared/wake.js'
 import { bindHead } from './headgrip.js'
 import { mountVoice, voiceHtml } from './headvoice.js'
 import { faceHtml } from '../shared/face.js'
-import { PC, chatsOf, findPlace, ideasOf } from '../shared/place.js'
+import { PC, chatsOf, findPlace } from '../shared/place.js'
+import { suggest } from '../shared/suggest.js'
 import { chatCommand, pageCommand } from '../shared/command.js'
 
 const AUTO = ''
 const FOLLOW_MS = 400
 const BEHIND_WAIT_MS = 200
 const HIDDEN_WAIT_MS = 600
+const RECENT_SHOWN = 3
 let root = null
 let voice = null
 let projects = []
@@ -85,21 +87,33 @@ function targetOptions() {
 function recentHtml() {
   const { chats, isHere } = chatsOf(place, allRuns())
   if (!chats.length) return ''
-  const rows = chats.map(r => `<button class="ch-run" data-chrun="${r.id}">${dot(r.agent)}<span class="ellipsis">${esc(r.title)}</span>${isHere && r.project === place.project ? '' : `<span class="chip">${esc(nameOf(r.project))}</span>`}</button>`)
+  const rows = chats.slice(0, RECENT_SHOWN).map(r => `<button class="ch-run" data-chrun="${r.id}">${dot(r.agent)}<span class="ellipsis">${esc(r.title)}</span>${isHere && r.project === place.project ? '' : `<span class="chip">${esc(nameOf(r.project))}</span>`}</button>`)
   return `<div class="ch-place">${isHere ? placeLabel() : `${icon('history')}Recent`}</div>${rows.join('')}`
 }
 
-const ideasHtml = () => ideasOf(place, getProjects()).map(text => `<button type="button" class="chip ch-pick" data-chidea="${esc(text)}">${icon('sparkles')}${esc(text.trim())}</button>`).join('')
+function ideasHtml() {
+  const typed = draft.trim() === lastIdea ? '' : draft
+  return suggest(place, { projects: getProjects(), runs: allRuns(), system: getSystem(), typed }).map(({ icon: glyph, text, fills }) => `<button type="button" class="ch-idea" data-chidea="${esc(text)}" ${fills ? 'data-fills' : ''} title="${esc(text.trim())}">${icon(glyph)}<span>${esc(text.trim())}</span></button>`).join('')
+}
 
-function paintRecent() {
-  const box = root && $('.ch-recent', root)
-  if (box) box.innerHTML = recentHtml()
+function paint(selector, html) {
+  const box = root && $(selector, root)
+  if (!box || box.painted === html) return
+  box.painted = html
+  box.innerHTML = html
+}
+
+const paintRecent = () => paint('.ch-recent', recentHtml())
+const paintIdeas = () => paint('.ch-ideas', ideasHtml())
+
+function paintChats() {
+  paintRecent()
+  paintIdeas()
 }
 
 function paintPlace() {
   $('.ch-target', root).innerHTML = targetOptions()
-  $('.ch-ideas', root).innerHTML = ideasHtml()
-  paintRecent()
+  paintChats()
 }
 
 function follow(force = false) {
@@ -121,17 +135,12 @@ function panelHtml() {
     <div class="ch-head">
       <button type="button" class="ch-mini" data-ch="mood" title="AION mood">${faceHtml()}</button>
       <div class="ch-id"><b>AION</b>${moodButton()}</div>
-      <select class="ch-target" title="Where to work">${targetOptions()}</select>
-      ${quietButton()}
+      ${newsButton()}${quietButton()}
       <button class="btn sm icon" data-ch="close" title="Close" aria-label="Close">${icon('x')}</button>
     </div>
     <div class="ch-talk" aria-live="polite"></div>
-    <div class="chips ch-quick">
-      <button type="button" class="chip ch-pick" data-ch="news">${icon('pulse')}What's going on?</button>
-      <button type="button" class="chip ch-pick ch-runai" data-ch="runai" title="Choose agent, model and options">${icon('sliders')}Run AI</button>
-    </div>
+    <div class="ch-ideas" role="group" aria-label="Ideas"></div>
     <div class="ch-recent"></div>
-    <div class="chips ch-ideas"></div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
       ${attachList()}
@@ -139,6 +148,9 @@ function panelHtml() {
         <textarea rows="2" placeholder="Ask or give a task">${esc(draft)}</textarea>
         <div class="ch-bar">
           <div class="ch-tools">${attachButton()}</div>
+          <select class="ch-target" title="Where to work" aria-label="Where to work">${targetOptions()}</select>
+          <span class="sp"></span>
+          <button type="button" class="btn sm icon ch-runai" data-ch="runai" title="Choose agent, model and options" aria-label="Run AI">${icon('sliders')}</button>
           <button class="btn primary sm icon ch-send" title="Send (Enter)" aria-label="Send">${icon('send')}</button>
         </div>
       </div>
@@ -215,6 +227,7 @@ async function send() {
   if (!attached.length && answerSmallTalk(prompt)) {
     draft = ''
     $('textarea', root).value = ''
+    paintIdeas()
     return setStatus('')
   }
   busy = true
@@ -238,12 +251,13 @@ function openCustomize() {
   openNewRun({ project: target, prompt, source: { kind: 'chathead', label: 'AION', page: place.page } })
 }
 
-function useIdea(text) {
+function useIdea(text, fills) {
   const field = $('textarea', root)
   const typed = field.value.trim()
-  draft = field.value = typed && typed !== lastIdea ? `${typed}\n${text}` : text
+  draft = field.value = typed && typed !== lastIdea && !fills ? `${typed}\n${text}` : text
   lastIdea = text.trim()
   field.focus()
+  paintIdeas()
 }
 
 const openPages = () => state.apps.flatMap(app => app.nav || []).filter(({ when }) => !when || state[when] !== false).map(({ id }) => id)
@@ -304,6 +318,7 @@ export function mountChatHead(host = document.body) {
   files = bindAttach({ button: $('.attach-btn', root), list: $('.attach-list', root), field: ta, items: attached })
   ta.addEventListener('input', () => {
     draft = ta.value
+    paintIdeas()
     if (draft.trim().length === 1) react('curious', 2500)
   })
   ta.addEventListener('keydown', e => {
@@ -333,8 +348,8 @@ export function mountChatHead(host = document.body) {
       root.pendingPrompt = null
       return start(pick.dataset.chpick, prompt)
     }
-    const idea = e.target.closest('[data-chidea]')?.dataset.chidea
-    if (idea) return useIdea(idea)
+    const idea = e.target.closest('[data-chidea]')?.dataset
+    if (idea) return useIdea(idea.chidea, 'fills' in idea)
     const runBtn = e.target.closest('[data-chrun]')
     if (runBtn) openRunDrawer(runBtn.dataset.chrun)
   })
@@ -371,8 +386,9 @@ subscribe('wake', message => {
   if (message.state === 'heard') takeCall(message).catch(error => toast(error.message, 'bad'))
   else voice.called(message.state)
 })
-subscribe('run.update', paintRecent)
-subscribe('run.delete', paintRecent)
+subscribe('run.update', paintChats)
+subscribe('run.delete', paintChats)
+addEventListener(CHAT_OPENED, () => root?.classList.contains('open') && toggle(false))
 subscribe('changed', ({ topic }) => {
   if (topic === 'workspace' && root?.isConnected) {
     projects = []

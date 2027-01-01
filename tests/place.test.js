@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chatsOf, findPlace, ideasOf, projectOf } from '../apps/ai-agents/shared/place.js'
+import { chatsOf, findPlace, projectOf } from '../apps/ai-agents/shared/place.js'
 
 const projects = [{ path: '~/Work/box', types: ['repo'] }, { path: '~/Work/box/board', types: ['circuit'], git: { changed: 3 } }, { path: '~/Work/boxer' }]
 
@@ -31,10 +31,4 @@ test('chats of this place come first, else the recent ones of the bubble', () =>
   assert.deepEqual(ids({ project: '~' }), [4])
   assert.deepEqual(ids({ project: '', page: 'business' }), [3])
   assert.deepEqual(chatsOf({ project: '', page: 'studio' }, runs), { isHere: false, chats: [runs[0], runs[2]] })
-})
-
-test('ideas fit the place', () => {
-  assert.deepEqual(ideasOf({ project: '~/Work/box/board' }, projects), ['Review my changes', 'Check the schematic and board', 'Make the parts list'])
-  assert.deepEqual(ideasOf({ project: '~/Unknown' }, projects), ['What is left to do?', 'Explain this project'])
-  assert.deepEqual(ideasOf({ project: '', page: 'nothing' }, projects), [])
 })

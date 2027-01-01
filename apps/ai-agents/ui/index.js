@@ -12,7 +12,6 @@ import { POPOUT } from '../../shell/ui/dockwin.js'
 import './pages.js'
 import './drop.js'
 
-pageOptions.insights = { refreshOn: ['sessions'] }
 pageOptions.tracker = { refreshOn: ['sessions', 'tracker'] }
 
 setGlobalAi(state.settings.ai)

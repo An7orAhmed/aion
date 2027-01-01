@@ -4,7 +4,7 @@ import { $, toast, api, esc, fmt, usd, run, confirmBox, loading } from '../../sh
 import { pages, top, on, state, renderSide } from '../../shell/ui/shared.js'
 import { prefs, setPref } from '../../shell/ui/prefs.js'
 import { tung, askPermission } from '../../shell/ui/notify.js'
-import { THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
+import { SIDE_LOOKS, currentSideLook, setSideLook, THEMES, accentSwatches, currentTheme, currentAccent, hasCustomAccent, setTheme, setAccent } from './appearance.js'
 import { setGlobalAi } from '../../ai-agents/ui/aiprefs.js'
 import { microphoneSlot, showMicrophones } from '../../dictation/ui/microphone.js'
 import { onWakeChange, wakeRows } from '../../dictation/ui/wakeset.js'
@@ -53,6 +53,10 @@ function appearanceHtml() {
   <div class="card">
     ${head('sun', 'Color')}
     ${row('target', theme === 'jarvis' ? 'HUD color' : 'Accent color', `<div class="hud-swatches">${swatches.map(([c, label]) => `<button type="button" class="hud-sw ${c.toLowerCase() === accent.toLowerCase() ? 'on' : ''}" style="--c:${c}" title="${label}" data-act="pickAccent" data-color="${c}"></button>`).join('')}<label class="hud-sw custom ${custom && !known ? 'on' : ''}" title="Custom" style="--c:${accent}"><input type="color" id="accentcustom" value="${accent}"></label>${custom ? `<button type="button" class="btn sm" data-act="resetAccent" title="Reset to theme default">Reset</button>` : ''}</div>`)}
+  </div>
+  <div class="card">
+    ${head('sidebar', 'Sidebar')}
+    <div class="theme-picks">${SIDE_LOOKS.map(([id, label]) => `<button type="button" class="theme-pick ${id === currentSideLook() ? 'on' : ''}" data-act="pickSideLook" data-look="${id}" aria-pressed="${id === currentSideLook()}"><span class="side-prev ${id}"><i></i><i></i></span><span class="row">${label}</span></button>`).join('')}</div>
   </div>`
 }
 
@@ -443,6 +447,11 @@ on('pickTheme', el => {
   setTheme(el.dataset.theme)
 })
 addEventListener('themechange', () => $('[data-act="pickTheme"]') && rerender())
+on('pickSideLook', el => {
+  setSideLook(el.dataset.look)
+  rerender()
+  $(`#main [data-look="${el.dataset.look}"]`)?.focus()
+})
 on('pickAccent', el => {
   setAccent(el.dataset.color)
 })

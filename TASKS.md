@@ -763,3 +763,8 @@
 - [x] Rules and lessons ship with the repo, `memory.read` joins them with the own ones, `tests/shipped.test.js`
 - [x] README with features, pictures and install guides
 - [ ] Signed and notarized app, Intel download
+
+## AI pages, bubble and sidebar
+- [x] All AI pages share one compact layout, skills are grouped, history by day
+- [x] Bubble with ideas that fit the place, closes when a chat opens, `tests/suggest.test.js`, `tests/chathead.test.js`
+- [x] Floating or full height sidebar, `tests/sidebar.test.js`

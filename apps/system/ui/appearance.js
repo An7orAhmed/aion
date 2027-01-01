@@ -148,3 +148,14 @@ export function setAccent(color, theme = currentTheme()) {
   saveAccents(map)
   applyAccent(theme)
 }
+
+const SLIDE_MS = 220
+export const SIDE_LOOKS = [['full', 'Full height'], ['float', 'Floating']]
+export const currentSideLook = () => document.documentElement.dataset.sideLook
+
+export function setSideLook(look) {
+  if (!SIDE_LOOKS.some(([id]) => id === look)) return
+  document.documentElement.dataset.sideLook = look
+  localStorage.setItem('sideLook', look)
+  setTimeout(() => dispatchEvent(new Event('resize')), SLIDE_MS)
+}

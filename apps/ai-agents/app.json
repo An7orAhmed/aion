@@ -13,7 +13,8 @@
     }
   ],
   "styles": [
-    "ui/ai-agents.css"
+    "ui/ai-agents.css",
+    "ui/pages.css"
   ],
   "uses": [
     "dictation",

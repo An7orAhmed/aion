@@ -73,7 +73,7 @@ test('chat work is checked, and shown in the page', { skip: NO_BROWSER, timeout:
   })
   await t.test('knowledge and lessons are listed, opened and deleted', async () => {
     await page.go(`${aion.url}/#/agents`)
-    const rows = () => page.run('return [...document.querySelectorAll("#learned + .grid .item")].map(item => item.dataset.title)')
+    const rows = () => page.run('return [...document.querySelectorAll("#learned .item")].map(item => item.dataset.title)')
     assert.deepEqual(await until(async () => (await rows()).length && rows(), 'the lists'), ['parts', 'circuit'])
     assert.match((await call('GET', '/api/file?path=~/.aion/lessons/circuit.md')).content, /Pour last/)
     assert.equal((await call('DELETE', '/api/memory', { path: '~/.aion/settings.md' })).status, 400)

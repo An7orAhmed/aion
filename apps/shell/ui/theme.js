@@ -17,3 +17,4 @@ if (saved) {
 }
 root.style.setProperty('--hud', accents.jarvis || localStorage.getItem('hud') || '#00e5ff')
 root.dataset.side = localStorage.getItem('side') || 'open'
+root.dataset.sideLook = localStorage.getItem('sideLook') === 'float' ? 'float' : 'full'

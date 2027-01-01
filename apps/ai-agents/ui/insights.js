@@ -2,12 +2,13 @@ import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, fmt, usd, pct, ago, run, modal, closeLayer, loading, empty, confirmBox } from '../../shell/ui/core.js'
 import { stackedBars, hbars, heatmap, meter } from '../../shell/ui/charts.js'
 import { matchPrice } from '../shared/pricematch.js'
-import { AGENT_SERIES, on, agentName, dot, chartWidth, top, pages, fillDays, nav } from '../../shell/ui/shared.js'
+import { aiPage, panel, strip } from './layout.js'
+import { AGENT_SERIES, on, agentName, dot, top, pages, fillDays, nav } from '../../shell/ui/shared.js'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const PERIODS = { daily: 'Today', weekly: 'This week', monthly: 'This month' }
 
-const kpi = (ic, k, v, s = '') => `<div class="tile"><div class="k">${icon(ic)}${k}</div><div class="v">${v}</div><div class="s">${s || '&nbsp;'}</div></div>`
+aiPage('insights', { redraw: true, refreshOn: ['sessions'] })
 
 function delta(now, before) {
   if (!before) return ''
@@ -18,18 +19,16 @@ function delta(now, before) {
 export function budgetCard(list, { compact = false } = {}) {
   const rows = list.filter(b => b.budget || !compact)
   if (!rows.length) return ''
-  return `<div class="card${compact ? '' : ' section'}">
-    <h3>${icon('gauge')}Budgets<span class="sp"></span><button class="btn sm" data-act="settings">${icon('settings')}<span class="hide-sm">Edit</span></button></h3>
-    <div class="col" style="gap:12px">${rows.map(b => {
-      const isTokens = b.budget?.unit === 'tokens'
-      const used = isTokens ? fmt(b.used.tokens) : usd(b.used.cost)
-      const limit = b.budget ? (isTokens ? fmt(b.budget.limit) : usd(b.budget.limit)) : null
-      return `<div class="col" style="gap:6px">
-        <div class="row small"><b>${PERIODS[b.period]}</b><span class="sp"></span><span>${used}${limit ? ` / ${limit}` : ''}</span>${b.budget ? `<span class="chip ${b.pct >= 1 ? 'bad' : b.pct >= 0.8 ? '' : 'ok'}">${pct(b.pct)}</span>` : '<span class="chip">No limit</span>'}</div>
-        ${b.budget ? meter(b.pct) : ''}
-      </div>`
-    }).join('')}</div>
-  </div>`
+  const body = `<div class="ai-budgets">${rows.map(b => {
+    const isTokens = b.budget?.unit === 'tokens'
+    const used = isTokens ? fmt(b.used.tokens) : usd(b.used.cost)
+    const limit = b.budget ? (isTokens ? fmt(b.budget.limit) : usd(b.budget.limit)) : null
+    return `<div class="col" style="gap:6px">
+      <div class="row small"><b>${PERIODS[b.period]}</b><span class="sp"></span><span>${used}${limit ? ` / ${limit}` : ''}</span>${b.budget ? `<span class="chip ${b.pct >= 1 ? 'bad' : b.pct >= 0.8 ? 'warn' : 'ok'}">${pct(b.pct)}</span>` : '<span class="chip">No limit</span>'}</div>
+      ${meter(b.pct || 0)}
+    </div>`
+  }).join('')}</div>`
+  return panel('gauge', 'Budgets', body, { size: compact ? '' : 'w4', tools: `<button class="btn sm icon" data-act="settings" title="Edit budgets" aria-label="Edit budgets">${icon('pencil')}</button>` })
 }
 
 pages.insights = async main => {
@@ -40,40 +39,30 @@ pages.insights = async main => {
   const costDays = fillDays(usage.days, 30).map(d => ({ date: d.date, ...(d.costByAgent || {}) }))
   const unpriced = usage.models.filter(m => !m.priced)
   const a = ins.averages
-  main.innerHTML = top('Insights', { actions }) + `
-    <div class="kpis">
-      ${kpi('dollar', 'This month', usd(ins.month.cost), `≈ ${usd(ins.month.projected)} by month end`)}
-      ${kpi('trend', 'Last 7 days', usd(ins.last7.cost), `${fmt(ins.last7.tokens)} tokens ${delta(ins.last7.tokens, ins.prev7.tokens)}`)}
-      ${kpi('flame', 'Streak', `${ins.streak.current}d`, `best ${ins.streak.longest}d · ${ins.streak.activeDays} active days`)}
-      ${kpi('db', 'Cache hit', pct(ins.cacheHit), `${pct(ins.outputShare, 1)} output`)}
-      ${kpi('wrench', 'Tool calls', fmt(ins.toolCalls), `${pct(ins.errorRate, 1)} errors`)}
-      ${kpi('clock', 'Avg session', `${Math.round(a.minutes)}m`, `${fmt(a.tokens)} tokens · ${usd(a.cost)}`)}
-      ${kpi('msg', 'Per prompt', usd(a.costPerPrompt), `${a.prompts.toFixed(1)} prompts per session`)}
-      ${ins.busiest ? kpi('sun', 'Busiest day', fmt(ins.busiest.tokens), `${esc(ins.busiest.date)} · ${usd(ins.busiest.cost)}`) : ''}
-    </div>
-    ${budgetCard(budgets)}
-    <div class="card section" id="burn"><h3>${icon('flame')}Token burn</h3>${loading()}</div>
-    <div class="card section">
-      <h3>${icon('clock')}When you work<span class="sp"></span><span class="chip">${icon('flame')}${DAYS[ins.peakDay]}</span><span class="chip">${icon('clock')}${String(ins.peakHour).padStart(2, '0')}:00</span></h3>
-      ${ins.heat.flat().some(Boolean) ? heatmap(ins.heat) : empty('clock', 'No activity yet')}
-    </div>
-    <div class="card section">
-      <h3>${icon('dollar')}Cost per day · 30 days</h3>
-      ${stackedBars(costDays, series, { width: chartWidth(), format: usd })}
-      ${unpriced.length ? `<div class="chips" style="margin-top:10px"><span class="small muted">No price</span>${unpriced.map(m => `<button class="chip" data-act="prices">${esc(m.model)}</button>`).join('')}</div>` : ''}
-    </div>
-    <div class="grid g2 section">
-      <div class="card"><h3>${icon('wrench')}Top tools</h3>${ins.tools.length ? hbars(ins.tools, { label: t => t.name, value: t => t.count, limit: 10 }) : empty('wrench', 'No tool calls')}</div>
-      <div class="card"><h3>${icon('brain')}Cost by model</h3>${hbars(usage.models.filter(m => m.cost), { label: m => m.model, value: m => m.cost, format: usd }) || empty('dollar', 'No priced usage')}</div>
-    </div>
-    <div class="grid g2 section">
-      <div class="card"><h3>${icon('folder')}Cost by project</h3>${hbars(usage.projects.filter(p => p.cost), { label: p => p.project.split('/').slice(-2).join('/'), title: p => p.project, value: p => p.cost, format: usd }) || empty('folder', 'No priced usage')}</div>
-      <div class="card"><h3>${icon('coins')}Costliest sessions</h3><div class="list">${ins.topSessions.map(s => `
-        <div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(s.project)}" data-title="${esc(s.title)}">
-          ${dot(s.agent)}<div class="col" style="flex:1"><span class="ellipsis">${esc(s.title)}</span><span class="small muted ellipsis">${esc(s.project)} · ${ago(s.end)}</span></div>
-          <span class="chip">${usd(s.cost)}</span>
-        </div>`).join('') || empty('coins', 'No sessions')}</div></div>
+  const costs = hbars(usage.models.filter(m => m.cost), { label: m => m.model, value: m => m.cost, format: usd })
+  const projects = hbars(usage.projects.filter(p => p.cost), { label: p => p.project.split('/').slice(-2).join('/'), title: p => p.project, value: p => p.cost, format: usd })
+  const sessions = ins.topSessions.map(s => `<div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(s.project)}" data-title="${esc(s.title)}">${dot(s.agent)}<div class="col ai-grow"><span class="ellipsis">${esc(s.title)}</span><span class="small muted ellipsis">${esc(s.project)} · ${ago(s.end)}</span></div><span class="chip">${usd(s.cost)}</span></div>`).join('')
+  main.innerHTML = top('Insights', { actions }) + strip([
+    { glyph: 'dollar', label: 'This month', value: usd(ins.month.cost), note: `≈ ${usd(ins.month.projected)} by end` },
+    { glyph: 'trend', label: 'Last 7 days', value: usd(ins.last7.cost), note: `${fmt(ins.last7.tokens)} ${delta(ins.last7.tokens, ins.prev7.tokens)}` },
+    { glyph: 'flame', label: 'Streak', value: `${ins.streak.current}d`, note: `best ${ins.streak.longest}d · ${ins.streak.activeDays} days` },
+    { glyph: 'db', label: 'Cache hit', value: pct(ins.cacheHit), note: `${pct(ins.outputShare, 1)} output` },
+    { glyph: 'wrench', label: 'Tool calls', value: fmt(ins.toolCalls), note: `${pct(ins.errorRate, 1)} errors` },
+    { glyph: 'clock', label: 'Avg session', value: `${Math.round(a.minutes)}m`, note: `${fmt(a.tokens)} · ${usd(a.cost)}` },
+    { glyph: 'msg', label: 'Per prompt', value: usd(a.costPerPrompt), note: `${a.prompts.toFixed(1)} per session` },
+    ins.busiest && { glyph: 'sun', label: 'Busiest day', value: fmt(ins.busiest.tokens), note: `${esc(ins.busiest.date.slice(5))} · ${usd(ins.busiest.cost)}` }
+  ]) + `<div class="ai-grid">
+      ${panel('dollar', 'Cost per day', `<div class="ai-chart"></div>${unpriced.length ? `<div class="chips" style="margin-top:8px"><span class="small muted">No price</span>${unpriced.map(m => `<button class="chip" data-act="prices">${esc(m.model)}</button>`).join('')}</div>` : ''}`, { size: 'w8', tools: '<span class="small muted">30 days</span>' })}
+      ${panel('brain', 'Cost by model', costs || empty('dollar', 'No priced usage'), { size: 'w4 wide' })}
+      ${panel('clock', 'When you work', ins.heat.flat().some(Boolean) ? heatmap(ins.heat) : empty('clock', 'No activity yet'), { size: 'w8', tools: `<span class="chip">${icon('flame')}${DAYS[ins.peakDay]}</span><span class="chip">${icon('clock')}${String(ins.peakHour).padStart(2, '0')}:00</span>` })}
+      ${budgetCard(budgets).replace('w4', 'w4 wide')}
+      ${panel('wrench', 'Top tools', ins.tools.length ? hbars(ins.tools, { label: t => t.name, value: t => t.count, limit: 8 }) : empty('wrench', 'No tool calls'), { size: 'w4' })}
+      ${panel('folder', 'Cost by project', projects || empty('folder', 'No priced usage'), { size: 'w4' })}
+      ${panel('coins', 'Costliest sessions', sessions ? `<div class="list ai-scroll" style="max-height:250px">${sessions}</div>` : empty('coins', 'No sessions'), { size: 'w4 wide' })}
+      <section class="card ai-panel w12" id="burn"><h3>${icon('flame')}Token burn</h3>${loading()}</section>
     </div>`
+  const chart = $('.ai-chart', main)
+  chart.innerHTML = stackedBars(costDays, series, { width: chart.clientWidth, height: chart.clientHeight - (series.length > 1 ? 32 : 0), format: usd })
   loadBurn()
 }
 
@@ -112,12 +101,12 @@ async function loadBurn() {
       ${b.staticTokens ? `<span class="chip bad" title="Fixable tokens loaded every session">${icon('flame')}~${k(b.staticTokens)} fixable</span>` : ''}
     </h3>
     ${b.tips.map(t => `<div class="burn-tipbox ${t.level}">${icon('alert')}<span>${esc(t.text)}</span></div>`).join('')}
-    <div class="grid g2" style="margin-top:10px">
-      <div><div class="pp-title">${icon('db')}Loaded every session</div>
+    <div class="ai-grid" style="margin-top:8px">
+      <div class="w6"><div class="ai-group">Loaded every session</div>
         <div class="list">${shown.map(burnRow).join('') || empty('check', 'Nothing heavy')}</div>
         ${hidden > 0 || burnAll ? `<button class="btn sm" data-act="burnMore" style="margin-top:8px">${burnAll ? 'Show less' : `Show ${hidden} more`}</button>` : ''}
       </div>
-      <div><div class="pp-title">${icon('wrench')}Tool output · 30 days</div>
+      <div class="w6"><div class="ai-group">Tool output · 30 days</div>
         ${b.tools.length ? `<div class="list">${b.tools.map(t => `<div class="item burn-row">
           <div class="col" style="flex:1;min-width:0"><span class="ellipsis mono" title="${esc(t.name)}">${esc(t.name)}</span><span class="small muted">${fmt(t.calls)} calls · ~${k(t.perCall)} per call</span><span class="small burn-tip">${esc(t.tip)}</span></div>
           <span class="chip">~${k(t.tokens)}</span>
@@ -208,12 +197,8 @@ export function startLivePoll(render) {
 }
 
 export function liveCard(list) {
-  if (!list.length) return `<div class="card row" id="live"><span class="dot"></span><span class="small muted">No active sessions</span></div>`
-  return `<div class="card" id="live"><h3><span class="live-dot"></span>Live now<span class="chip">${list.length}</span></h3><div class="list">${list.map(s => `
-    <div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(s.project)}" data-title="${esc(s.title)}">
-      ${dot(s.agent)}<div class="col" style="flex:1"><span class="ellipsis">${esc(s.title)}</span><span class="small muted ellipsis">${esc(s.project)} · ${ago(s.end)} · ${s.prompts} prompts</span></div>
-      <span class="chip">${icon('coins')}${fmt(s.tokens)}</span><span class="chip">${usd(s.cost)}</span>
-    </div>`).join('')}</div></div>`
+  const rows = list.map(s => `<div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(s.project)}" data-title="${esc(s.title)}">${dot(s.agent)}<div class="col ai-grow"><span class="ellipsis">${esc(s.title)}</span><span class="small muted ellipsis">${esc(s.project.split('/').pop())} · ${ago(s.end)} · ${s.prompts} prompt${s.prompts === 1 ? '' : 's'}</span></div><div class="col" style="align-items:flex-end;gap:1px"><span class="small">${usd(s.cost)}</span><span class="small muted">${fmt(s.tokens)}</span></div></div>`).join('')
+  return panel('pulse', 'Live now', rows ? `<div class="list ai-scroll" style="max-height:220px">${rows}</div>` : '<span class="small muted">No active sessions</span>', { id: 'live', total: list.length, tools: list.length ? '<span class="live-dot"></span>' : '' })
 }
 
 export const refreshLive = list => {

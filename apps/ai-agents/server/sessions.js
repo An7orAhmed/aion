@@ -5,9 +5,11 @@ import readline from 'node:readline'
 import { Worker } from 'node:worker_threads'
 import { expand, tilde, DATA_DIR, httpError, readJson, atomicWrite } from '../../../core/files.js'
 import { costOf, loadPrices } from './pricing.js'
+import { withoutHandoff } from './handoff.js'
 
 const CACHE_FILE = path.join(DATA_DIR, 'sessions-cache.json')
-const CACHE_VERSION = 7
+const CACHE_VERSION = 8
+const PROMPT_CHARS = 300
 const ROOTS = { claude: expand('~/.claude/projects'), codex: expand('~/.codex/sessions'), antigravity: expand('~/.gemini/antigravity-cli/brain') }
 const SCAN_TTL = 20000
 
@@ -108,7 +110,7 @@ async function parseClaude(file) {
       if (typeof o.message.content === 'string' || (Array.isArray(o.message.content) && o.message.content.some(c => c.type === 'text'))) {
         if (!isNoise(text)) {
           s.prompts++
-          if (!s.firstPrompt) s.firstPrompt = text.slice(0, 300)
+          if (!s.firstPrompt) s.firstPrompt = withoutHandoff(text).trim().slice(0, PROMPT_CHARS)
         }
       }
     }
@@ -194,7 +196,7 @@ async function parseCodex(file) {
       const text = promptText(p.content)
       if (!isNoise(text)) {
         s.prompts++
-        if (!s.firstPrompt) s.firstPrompt = text.slice(0, 300)
+        if (!s.firstPrompt) s.firstPrompt = withoutHandoff(text).trim().slice(0, PROMPT_CHARS)
       }
     }
     if (o.type === 'response_item' && /call$/.test(p.type || '')) {
@@ -279,7 +281,7 @@ async function parseAntigravity(file, workspaces) {
       const text = agyPrompt(o.content)
       if (!isNoise(text)) {
         s.prompts++
-        if (!s.firstPrompt) s.firstPrompt = text.slice(0, 300)
+        if (!s.firstPrompt) s.firstPrompt = withoutHandoff(text).trim().slice(0, PROMPT_CHARS)
       }
     }
     if (o.type === 'PLANNER_RESPONSE') {
