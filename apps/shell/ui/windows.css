@@ -49,6 +49,14 @@
 
 .ppanel.is-popup > .dock-grip,
 .drawer.is-popup > .dock-grip { display: none; }
+.is-popup.dw-pinned { left: auto !important; right: 0 !important; width: min(var(--dock-w, 640px), 100vw) !important; border-width: 0 0 0 1px; box-shadow: none; }
+.is-popup.dw-pinned.dw-active { box-shadow: none; }
+.is-popup.dw-pinned > .dw-rh { display: none; }
+@media (min-width: 901px) {
+  body.has-pin .main { margin-right: min(var(--dock-w, 640px), 100vw); }
+  body.has-pin.has-taskbar .chathead:not(.moved) { right: calc(min(var(--dock-w, 640px), 100vw) + 18px); }
+  .is-popup.dw-pinned > .dock-grip { display: block; left: 0; }
+}
 .ppanel.is-popup > .pp-head,
 .drawer.is-popup > .drawer-head,
 .drawer.is-popup .run-head { cursor: grab; user-select: none; -webkit-user-select: none; }

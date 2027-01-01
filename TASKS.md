@@ -776,6 +776,7 @@
 - [x] Canvas behind the glass sidebar, `tests/sidebar.test.js`
 - [x] Sticky head on AI, Backups and Settings, `tests/sticky-head.test.js`
 - [x] A click on a task selects it, several go to one AI chat, done has its own button with Undo, `tests/task-pick.test.js`
+- [x] Pin the side dock from its window menu, it stays on every page, `tests/dock-pin.test.js`
 
 ## Circuit simulation
 The engine comes from KitSim. Its source lives in `native/sim` now, change and build it here
@@ -790,5 +791,6 @@ The engine comes from KitSim. Its source lives in `native/sim` now, change and b
 - [ ] Models for boost and charger chips, they are left out and named
 - [x] Firmware in the chips (HEX, ELF, BIN), serial monitor, logic view, LEDs, LCD, TFT and digits, `tests/sim-chip.test.js`, `tests/sim-chip-page.test.js`
 - [x] Short pulses stay in an endless run, its time tolerance follows the step and not the far end
+- [x] Scope, Analyzer, Serial and Screen as windows, log and properties in the right side bar, `tests/sim-page.test.js`
 - [ ] ESP32 and ESP8266 with Arduino or ESP-IDF firmware, they need the chip ROM. Only bare firmware runs now
 - [ ] Models for ATtiny, RP2040, ESP32-S3 and SSD1306, they are left out and named

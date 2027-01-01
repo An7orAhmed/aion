@@ -51,14 +51,26 @@ export function createTrace(stride, limit = MAX_ROWS) {
   }
 }
 
-export function createScope(canvas) {
-  const context = canvas.getContext('2d')
+export function createRecord() {
   let trace = null
+  return {
+    trace: () => trace,
+    add: rows => trace.add(rows),
+    pulse: (column, span, time) => trace && pulseOf(levelsOf(trace, column, trace.from(Math.max(span, time) - span))),
+    reset(stride) {
+      trace = stride ? createTrace(stride, Math.min(MAX_ROWS, Math.floor(MAX_NUMBERS / stride))) : null
+    }
+  }
+}
+
+export function createScope(canvas, record) {
+  const context = canvas.getContext('2d')
   let last = null
   let pointer = null
 
   const draw = ({ traces, span, time, isLogic }) => {
     last = { traces, span, time, isLogic }
+    const trace = record.trace()
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
     const ratio = devicePixelRatio || 1
@@ -155,12 +167,5 @@ export function createScope(canvas) {
   }
   canvas.addEventListener('pointermove', event => point(event.offsetX))
   canvas.addEventListener('pointerleave', () => point(null))
-  return {
-    draw,
-    pulse: (column, span, time) => trace && pulseOf(levelsOf(trace, column, trace.from(Math.max(span, time) - span))),
-    reset(stride) {
-      trace = stride ? createTrace(stride, Math.min(MAX_ROWS, Math.floor(MAX_NUMBERS / stride))) : null
-    },
-    add: rows => trace.add(rows)
-  }
+  return { draw }
 }

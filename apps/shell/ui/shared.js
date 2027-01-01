@@ -250,6 +250,7 @@ export async function openText(path, { readonly = false, title, deletable = fals
     const subEl = $('.drawer-head .small', loadDrawer)
     if (subEl) subEl.textContent = file.path
   } else {
+    if (loadDrawer.classList.contains('is-popup')) dropLoading()
     d = drawer(title || path.split('/').pop(), body, {
       sub: esc(file.path),
       docked: true,

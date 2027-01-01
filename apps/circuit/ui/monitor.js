@@ -42,6 +42,8 @@ export function createMonitor(host, onSend) {
       texts = {}
       bauds = {}
       if (!names.includes(chosen)) chosen = names[0] || ''
+      output.dataset.empty = chosen ? 'Nothing yet' : 'No firmware in a chip'
+      for (const control of [field, $('form .btn', host)]) control.disabled = !chosen
       showChips()
       show()
       return names.length

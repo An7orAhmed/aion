@@ -109,6 +109,27 @@ function getKindRect(kind) {
   return r && Number.isFinite(r.w) && Number.isFinite(r.h) ? r : null
 }
 
+const pinnedWindow = () => [...wins.values()].find(rec => rec.snap === 'pin' && rec.el.isConnected)
+const pinWidth = () => {
+  const rec = pinnedWindow()
+  return rec && !rec.minimized ? Math.round(rec.el.getBoundingClientRect().width) : 0
+}
+const syncPin = () => {
+  const pinned = pinnedWindow()
+  for (const { el } of wins.values()) el.classList.toggle('dw-pinned', el === pinned?.el)
+  document.body.classList.toggle('has-pin', Boolean(pinned) && !pinned.minimized)
+}
+
+export const hasPinnedDock = () => Boolean(pinnedWindow())
+
+export function togglePin(box) {
+  const rec = wins.get(box.dataset.winId)
+  if (rec?.snap !== 'pin') return snapWindow(box, 'pin')
+  const home = box.matches('.biz-panel') ? '.biz-canvas' : '.home'
+  if (box.matches('.ppanel') && !$(home)) snapWindow(rec.id, null)
+  else setPopup(box, false)
+}
+
 function tileArea() {
   const sideEl = !POPOUT ? $('#side') : null
   const sideRect = sideEl && getComputedStyle(sideEl).display !== 'none' && getComputedStyle(sideEl).position !== 'fixed'
@@ -116,7 +137,7 @@ function tileArea() {
     : null
   const left = Math.round(sideRect?.right || 0)
   const top = 0
-  const right = Math.max(left + MIN_W, innerWidth)
+  const right = Math.max(left + MIN_W, innerWidth - pinWidth())
   const bottom = Math.max(top + MIN_H, innerHeight - (POPOUT ? 0 : bottomInset()))
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
@@ -287,6 +308,7 @@ function snapTargetRect(zone) {
   const ta = tileArea()
   const halfW = Math.floor(ta.w / 2)
   const halfH = Math.floor(ta.h / 2)
+  if (zone === 'pin') return { x: innerWidth - MIN_W, y: ta.top, w: MIN_W, h: ta.h }
   if (zone === 'max') return { x: ta.left, y: ta.top, w: ta.w, h: ta.h }
   if (zone === 'left') return { x: ta.left, y: ta.top, w: halfW, h: ta.h }
   if (zone === 'right') return { x: ta.left + halfW, y: ta.top, w: ta.w - halfW, h: ta.h }
@@ -382,6 +404,7 @@ export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
   closeWinMenu()
   const on = box.classList.contains('is-popup')
   const rec = wins.get(box.dataset.winId)
+  const isPinned = rec?.snap === 'pin'
   const isMax = Boolean(rec?.snap === 'max' || box.classList.contains('full'))
   const allowPopout = btn.dataset.popout !== '0'
   const popoutFn = onPopout || popoutHandler
@@ -393,6 +416,7 @@ export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
     `<div class="dw-wm-group" role="group" aria-label="Window mode">
       <button type="button" class="dw-wm-icon${on ? ' on' : ''}" data-wm="popup" title="${on ? 'Dock to side' : 'Float as window'}" aria-label="${on ? 'Dock to side' : 'Float as window'}">${icon(on ? 'dockRight' : 'winPopup')}</button>
       <button type="button" class="dw-wm-icon${isMax ? ' on' : ''}" data-wm="max" title="${isMax ? 'Restore' : 'Maximize'}" aria-label="${isMax ? 'Restore' : 'Maximize'}">${icon(isMax ? 'winRestore' : 'winMax')}</button>
+      <button type="button" class="dw-wm-icon${isPinned ? ' on' : ''}" data-wm="pin" aria-pressed="${isPinned}" title="${isPinned ? 'Unpin' : 'Pin to side'}" aria-label="${isPinned ? 'Unpin' : 'Pin to side'}">${icon(isPinned ? 'pinOff' : 'pin')}</button>
     </div>`,
     `<div class="dw-wm-group" role="group" aria-label="Snap layout">
       <button type="button" class="dw-wm-icon${rec?.snap === 'left' ? ' on' : ''}" data-wm="left" title="Snap left" aria-label="Snap left">${icon('snapLeft')}</button>
@@ -431,6 +455,7 @@ export function openWinMenu(btn, { onPopup, onMax, onSnap, onPopout } = {}) {
     if (act === 'popup') onPopup ? onPopup(box) : setPopup(box, !on)
     else if (act === 'max') onMax ? onMax(box) : toggleMaximize(box)
     else if (act === 'left' || act === 'right') onSnap ? onSnap(box, act) : snapWindow(box, act)
+    else if (act === 'pin') togglePin(box)
     else if (act === 'popout') popoutFn?.(box)
   })
 }
@@ -645,10 +670,12 @@ export function snapWindow(elOrId, zone) {
       setPopup(rec.el, false)
       return
     }
+    if (rec.restoreToPin && prevMax) return snapWindow(rec.id, 'pin')
     const target = rec.restoreRect || defaultRect(rec.el, rec.kind)
     rec.snap = null
     rec.restoreToDock = false
     rec.el.classList.remove('dw-snapped', 'dw-maximized')
+    syncPin()
     applyRect(rec.el, target)
     syncPopupBtns(rec.el)
     if (prevMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
@@ -660,11 +687,15 @@ export function snapWindow(elOrId, zone) {
   else if (zone !== 'max') rec.restoreToDock = false
   const target = snapTargetRect(zone)
   if (!target) return
+  const pinned = pinnedWindow()
+  if (zone === 'pin' && pinned) snapWindow(pinned.id, null)
+  rec.restoreToPin = zone === 'max' && rec.snap === 'pin'
   rec.snap = zone
   rec.el.classList.toggle('dw-snapped', zone !== 'max')
   rec.el.classList.toggle('dw-maximized', zone === 'max')
   applyRect(rec.el, target, { flush: true })
   focusWindow(rec.id)
+  syncPin()
   syncPopupBtns(rec.el)
   const nextMax = rec.el.classList.contains('dw-maximized')
   if (prevMax !== nextMax) rec.el.dispatchEvent(new CustomEvent('fullchange'))
@@ -721,7 +752,7 @@ export function resetPopup(el) {
     if (activeWinId === id) activeWinId = topVisibleWinId()
   }
   delete el.dataset.winId
-  el.classList.remove('is-popup', 'dw-active', 'dw-minimized', 'dw-snapped', 'dw-maximized', 'dw-pulse')
+  el.classList.remove('is-popup', 'dw-active', 'dw-minimized', 'dw-snapped', 'dw-maximized', 'dw-pulse', 'dw-pinned')
   el.style.left = ''
   el.style.top = ''
   el.style.width = ''
@@ -798,6 +829,8 @@ export function setPopup(el, on, { onClose: customOnClose } = {}) {
     const stage = $('#win-stage')
     const layer = $('#layer')
     if (el.matches('.drawer') && stage?.contains(el) && layer) {
+      const pinned = pinnedWindow()
+      if (pinned && pinned.el !== el) snapWindow(pinned.id, null)
       const existingDrawer = $('.drawer', layer)
       if (existingDrawer && existingDrawer !== el) setPopup(existingDrawer, true)
       const onClose = rec?.onClose || null
@@ -854,7 +887,7 @@ export function cleanupDetachedWindows() {
 
 export function arrangeWindows(mode) {
   cleanupDetachedWindows()
-  const all = [...wins.values()].filter(r => r.el.isConnected)
+  const all = [...wins.values()].filter(r => r.el.isConnected && (r.snap !== 'pin' || mode === 'closeAll' || mode === 'restoreAll'))
   if (!all.length) return
 
   if (mode === 'minimizeAll') {
@@ -1081,6 +1114,7 @@ function applyDragMove() {
         rec.snap = null
         rec.restoreToDock = false
         activeBox.classList.remove('dw-snapped', 'dw-maximized')
+        syncPin()
         syncPopupBtns(activeBox)
         if (wasMax) activeBox.dispatchEvent(new CustomEvent('fullchange'))
       }
@@ -1437,7 +1471,7 @@ export function toggleTaskbarMenu() {
 
 export function toggleShowCanvas() {
   cleanupDetachedWindows()
-  const all = [...wins.values()].filter(r => r.el.isConnected)
+  const all = [...wins.values()].filter(r => r.el.isConnected && (r.snap !== 'pin' || r.minimized))
   if (!all.length) return
   const visible = all.filter(r => !r.minimized)
   if (visible.length) {
@@ -1502,6 +1536,7 @@ if (!POPOUT) {
 
 export function renderTaskbar() {
   if (POPOUT) return
+  syncPin()
   const bar = $('#taskbar')
   if (!bar) return
   isTaskbarStale = isTaskbarHeld
@@ -1540,7 +1575,7 @@ export function renderTaskbar() {
     </div>`
   }).join('')
 
-  const hasVisibleWins = winList.some(r => !r.minimized)
+  const hasVisibleWins = winList.some(r => !r.minimized && r.snap !== 'pin')
   const hasMinWins = winList.some(r => r.minimized)
   const showTools = winList.length > 0
 

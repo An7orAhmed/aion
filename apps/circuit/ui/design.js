@@ -33,8 +33,8 @@ import { diffSheets } from '../shared/diffsheet.js'
 import { landsOn } from '../shared/overlap.js'
 import { netLengths } from '../shared/lengths.js'
 import { classEditor } from './classeditor.js'
-import { createSim, loadLibrary } from './sim.js'
-import { mountSimFields } from './simpart.js'
+import { createPartPanel } from './partpanel.js'
+import { createSim } from './sim.js'
 import { CHECK_COUNT, openCheckDialog, savedChecks } from './checkdialog.js'
 import { SILK, layerLabel, layerMiniIcon, openLayerMenu } from './layermenu.js'
 import { askDelete, askDuplicate, askRename, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
@@ -58,6 +58,7 @@ const CHECK_NAMES = { sch: ['ERC', 'Electrical rules check'], pcb: ['DRC', 'Rule
 const LEVELS = { error: ['bad', 'x', 'Errors'], warn: ['warn', 'alert', 'Warnings'], info: ['', 'sparkles', 'Hints and open points'] }
 const FOCUS_WIDTH = { sch: 90, pcb: 26 }
 const MAX_MARKS = 150
+const PART_MARGIN = 40
 const FOLLOW_KEY = 'design-follow-width'
 const PAD_KEY = 'design-pad'
 const padIcon = ({ kind, shape }) => `pad${kind === 'tht' ? 'Tht' : 'Smd'}${shape[0].toUpperCase()}${shape.slice(1)}`
@@ -399,6 +400,7 @@ function createView(host, project, file) {
       <button class="btn sm" data-do="bom" title="Bill of Materials">${icon('bomList')}<span class="cv-blbl">BOM</span></button>
       <button class="btn sm icon" data-do="export" title="Export PDF / KiCad / Gerber / BOM">${icon('upload')}</button>
     </div>
+    ${kind === 'sch' ? '<section class="cv-sim" aria-label="Simulation" hidden></section>' : ''}
     <div class="cv-diff" hidden><div class="cv-diff-head"></div><div class="cv-diff-list"></div></div>
     <div class="cv-body">
       <div class="cv-rail" role="toolbar" aria-label="Tools and view" aria-orientation="vertical">
@@ -412,9 +414,13 @@ function createView(host, project, file) {
         <button class="btn sm icon" data-do="help" title="Keyboard shortcuts (?)">${icon('helpCircle')}</button>
       </div>
       <svg class="cv-svg ${kind}" tabindex="0"></svg>
-      <aside class="cv-checks" aria-label="${CHECK_NAMES[kind][1]}" hidden></aside>
+      <aside class="cv-side">
+        ${kind === 'sch' ? '<section class="cv-part-panel" aria-label="Properties" hidden></section>' : ''}
+        <section class="cv-checks" aria-label="${CHECK_NAMES[kind][1]}" hidden></section>
+        ${kind === 'sch' ? '<section class="cv-log" aria-label="Simulation log" hidden></section>' : ''}
+      </aside>
+      ${kind === 'sch' ? '<div class="cv-wins" hidden></div>' : ''}
     </div>
-    ${kind === 'sch' ? '<section class="cv-sim" aria-label="Simulation" hidden></section>' : ''}
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
   </div>`
   const svg = $('svg.cv-svg', host)
@@ -533,6 +539,8 @@ function createView(host, project, file) {
 
   const sim = kind === 'sch' ? createSim({
     panel: $('.cv-sim', host),
+    layer: $('.cv-wins', host),
+    logEl: $('.cv-log', host),
     svg,
     project,
     getDesign: () => view.design,
@@ -550,9 +558,42 @@ function createView(host, project, file) {
     },
     onFix: ids => {
       select(ids)
-      editPart(ids.length > 1)
+      partPanel.focus('#cvsim')
     }
   }) : null
+  const partPanel = kind === 'sch' ? createPartPanel({
+    host: $('.cv-part-panel', host),
+    project,
+    getDesign: () => view.design,
+    onChange: mutate => change(mutate),
+    onClose: () => {
+      select([])
+      svg.focus()
+    }
+  }) : null
+  let isPressed = false
+  const syncPart = () => {
+    if (!partPanel || isPressed || drag || view.float || !view.design) return
+    const panelEl = $('.cv-part-panel', host)
+    const wasHidden = panelEl.hidden
+    const before = svg.getBoundingClientRect()
+    partPanel.sync(view.selected)
+    if (panelEl.hidden === wasHidden || !view.box || !before.width) return
+    const [x, y, w, h] = view.box
+    const scale = Math.min(before.width / w, before.height / h)
+    const after = svg.getBoundingClientRect()
+    view.box = [x + w / 2 - before.width / scale / 2, y + h / 2 - before.height / scale / 2, after.width / scale, after.height / scale]
+    const part = !panelEl.hidden && view.design.parts.find(({ id }) => view.selected.has(id))
+    if (part) {
+      const side = $('.cv-side', host).getBoundingClientRect()
+      const isBelow = side.left < after.right - 1
+      const room = [isBelow ? after.width : side.left - after.left, isBelow ? side.top - after.top : after.height]
+      const over = [(part.x - view.box[0]) * scale - room[0] + PART_MARGIN, (part.y - view.box[1]) * scale - room[1] + PART_MARGIN]
+      if (over[0] > 0) view.box[0] += over[0] / scale
+      if (over[1] > 0 && isBelow) view.box[1] += over[1] / scale
+    }
+    applyBox()
+  }
 
   const activeSheet = () => {
     const { sheets } = view.design
@@ -1044,6 +1085,7 @@ function createView(host, project, file) {
     renderSheets()
     renderDiff(diff)
     renderChecks()
+    syncPart()
     status(bstate)
     updateCoords()
   }
@@ -1642,47 +1684,45 @@ function createView(host, project, file) {
     $('#cvq', m).focus()
   }
 
-  function editPart(isForAll = false) {
-    const part = view.design.parts.find(item => view.selected.has(item.id))
+  function editPart() {
+    const picked = view.design.parts.filter(item => view.selected.has(item.id))
+    const [part] = picked
     if (!part) return
-    if (kind === 'pcb' && isPad(part)) return askPad(part)
+    if (partPanel) {
+      if (picked.some(item => item.part !== part.part)) select([part.id])
+      return partPanel.focus('#cvval')
+    }
+    if (isPad(part)) return askPad(part)
     const m = modal(part.ref, `
       <div class="field"><label>Ref</label><input class="input mono" id="cvref" value="${esc(part.ref)}" data-nodraft></div>
       <div class="field"><label>Value</label><input class="input mono" id="cvval" value="${esc(part.value)}" data-nodraft></div>
       <div class="field"><label>Footprint</label><input class="input mono" id="cvfp" value="${esc(part.footprint || '')}" list="cvfps" data-nodraft><datalist id="cvfps"></datalist></div>
-      ${kind === 'pcb' ? `<div class="field"><label for="cvmodel">3D model</label><div class="row" style="gap:6px"><select class="input mono" id="cvmodel" style="flex:1"><option value="">Auto</option></select><input type="file" id="cvwrl" accept=".wrl" hidden><button type="button" class="btn" id="cvwrlpick">${icon('in')}WRL</button></div></div>` : '<div class="cv-simfields"></div>'}`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
+      <div class="field"><label for="cvmodel">3D model</label><div class="row" style="gap:6px"><select class="input mono" id="cvmodel" style="flex:1"><option value="">Auto</option></select><input type="file" id="cvwrl" accept=".wrl" hidden><button type="button" class="btn" id="cvwrlpick">${icon('in')}WRL</button></div></div>`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
     const modelPick = $('#cvmodel', m)
-    const same = kind === 'sch' ? view.design.parts.filter(other => other.part === part.part && other.value === part.value) : []
-    const simFields = kind === 'sch' ? mountSimFields($('.cv-simfields', m), { part, same, pinsOf: item => pinsOf(view.design, item), load: loadLibrary, listFirmware: () => api(`/api/circuit/firmware?project=${encodeURIComponent(project)}`), isForAll: isForAll === true }) : null
     const listModels = async picked => {
       const names = await api('/api/circuit/models').catch(() => [])
       const known = picked && !names.includes(picked) ? [picked, ...names] : names
       modelPick.innerHTML = `<option value="">Auto</option>${known.map(name => `<option value="${esc(name)}" ${name === picked ? 'selected' : ''}>${esc(name.replace(/^my-/, ''))}</option>`).join('')}`
     }
-    if (modelPick) {
-      listModels(part.model)
-      $('#cvwrlpick', m).addEventListener('click', () => $('#cvwrl', m).click())
-      $('#cvwrl', m).addEventListener('change', async event => {
-        const [source] = event.target.files
-        const done = source && await run(api('/api/circuit/import', { method: 'POST', body: { name: source.name, text: await source.text() } }), 'Model added').catch(() => null)
-        if (done?.model) await listModels(done.model)
-      })
-    }
+    listModels(part.model)
+    $('#cvwrlpick', m).addEventListener('click', () => $('#cvwrl', m).click())
+    $('#cvwrl', m).addEventListener('change', async event => {
+      const [source] = event.target.files
+      const done = source && await run(api('/api/circuit/import', { method: 'POST', body: { name: source.name, text: await source.text() } }), 'Model added').catch(() => null)
+      if (done?.model) await listModels(done.model)
+    })
     $('#cvfp', m).addEventListener('input', debounce(async () => {
       const list = await api(`/api/circuit/parts?kind=footprint&q=${encodeURIComponent($('#cvfp', m).value)}`).catch(() => [])
       $('#cvfps', m).innerHTML = list.map(item => `<option value="${esc(item.id)}">`).join('')
     }, 250))
     $('#ok', m).addEventListener('click', () => {
       const values = { ref: $('#cvref', m).value.trim() || part.ref, value: $('#cvval', m).value, footprint: $('#cvfp', m).value.trim() }
-      const problem = simFields?.problem()
-      if (problem) return toast(problem, 'bad')
       change(() => {
         setPartDetails(part, values)
-        simFields?.save()
-        if (modelPick?.value) part.model = modelPick.value
+        if (modelPick.value) part.model = modelPick.value
         else delete part.model
       })
-      if (kind === 'pcb') view.stamp = ''
+      view.stamp = ''
       closeLayer()
     })
   }
@@ -2558,6 +2598,12 @@ function createView(host, project, file) {
     const pick = drag?.pick
     drag = null
     if (pick && (view.selected.size > 1 || !view.selected.has(pick))) select([pick])
+  })
+
+  svg.addEventListener('pointerdown', () => { isPressed = true }, true)
+  for (const type of ['pointerup', 'pointercancel']) svg.addEventListener(type, () => {
+    isPressed = false
+    syncPart()
   })
 
   svg.addEventListener('contextmenu', event => {

@@ -1,6 +1,6 @@
 import { prefs } from './prefs.js'
 import { icon } from './icons.js'
-import { dockWinBtns, hasFloatingWindows, renderTaskbar, setPopup } from './dockwin.js'
+import { dockWinBtns, hasFloatingWindows, hasPinnedDock, renderTaskbar, setPopup } from './dockwin.js'
 
 export const $ = (sel, root = document) => root.querySelector(sel)
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
@@ -151,7 +151,7 @@ export function closeLayer() {
 
 export function drawer(title, body, { sub = '', actions = '', onClose, docked = false, cls = '', newWindow = false, forceDock = false } = {}) {
   const stage = $('#win-stage')
-  const openAsWindow = Boolean(stage && (newWindow || (docked && !forceDock && hasFloatingWindows() && !$('#layer .drawer'))))
+  const openAsWindow = Boolean(stage && (newWindow || (docked && (hasPinnedDock() || (!forceDock && hasFloatingWindows() && !$('#layer .drawer'))))))
   if (openAsWindow) {
     const tmp = document.createElement('div')
     tmp.innerHTML = `<aside class="drawer docked ${cls}" role="dialog" aria-label="${esc(title)}">

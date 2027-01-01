@@ -16,9 +16,9 @@ const option = (value, label, picked) => `<option value="${esc(value)}" ${String
 const paramsShown = model => isWave(model) ? [] : model.params.filter(({ kind, attrs }) => kind !== 'table' && !HIDDEN_GROUPS.has(attrs.kit_group)).slice(0, MAX_PARAMS)
 const pinLabel = pin => pin.name && String(pin.name) !== String(pin.num) ? `${pin.num} ${pin.name}` : String(pin.num)
 
-export function mountSimFields(host, { part, same, pinsOf, load, listFirmware, isForAll }) {
+export function mountSimFields(host, { part, sameCount, pinsOf, load, listFirmware }) {
   const pins = pinsOf(part)
-  const own = structuredClone(part.sim || {})
+  let own = structuredClone(part.sim || {})
   let library = null
   host.innerHTML = `
     <div class="field"><label for="cvsim">Simulation</label><select class="input" id="cvsim" disabled><option>…</option></select><div class="cv-simnote"></div></div>
@@ -26,7 +26,7 @@ export function mountSimFields(host, { part, same, pinsOf, load, listFirmware, i
     <div class="field" data-row="firmware" hidden><label for="cvsimfw">Firmware</label><input class="input mono" id="cvsimfw" list="cvsimfws" maxlength="400" placeholder=".hex .elf .bin" spellcheck="false" data-nodraft><datalist id="cvsimfws"></datalist></div>
     <div class="cv-simgrid" data-row="params" hidden></div>
     <div class="cv-simgrid" data-row="pins" hidden></div>
-    ${same.length > 1 ? `<label class="cv-simsame"><input type="checkbox" id="cvsimall" ${isForAll ? 'checked' : ''}>All ${same.length} of these</label>` : ''}`
+    ${sameCount > 1 ? `<label class="cv-simsame"><input type="checkbox" id="cvsimall">All ${sameCount} of these</label>` : ''}`
   const pick = $('#cvsim', host)
   const valueEl = $('#cvsimval', host)
   const noteEl = $('.cv-simnote', host)
@@ -116,21 +116,19 @@ export function mountSimFields(host, { part, same, pinsOf, load, listFirmware, i
     noteEl.classList.add('bad')
   })
 
-  const targets = () => $('#cvsimall', host)?.checked ? same : [part]
-  const apply = list => {
-    for (const item of list) setSim(item, pinsOf(item), library.models, read())
-  }
   return {
     ready,
-    problem() {
-      if (!library) return ''
-      try {
-        apply([{ ...part }])
-        return ''
-      } catch (error) {
-        return error.message
-      }
+    isForAll: () => Boolean($('#cvsimall', host)?.checked),
+    apply(parts) {
+      if (library) for (const item of parts) setSim(item, pinsOf(item), library.models, read())
     },
-    save: () => library && apply(targets())
+    refresh(next) {
+      const isNewValue = next.value !== part.value
+      part = next
+      own = structuredClone(part.sim || {})
+      if (!library) return
+      if (isNewValue) showFields()
+      else showNote()
+    }
   }
 }
