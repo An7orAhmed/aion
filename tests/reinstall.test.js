@@ -57,6 +57,6 @@ test('AION waits for its chats, closes, gets the new build and opens again', { s
   await done
   assert.equal(app.signalCode, 'SIGTERM')
   assert.equal(fs.readFileSync(program, 'utf8'), 'new')
-  assert.match(fs.readFileSync(notes, 'utf8'), new RegExp(`open ${installed}\n$`))
+  assert.match(fs.readFileSync(notes, 'utf8'), new RegExp(`open ${installed}\nlaunchctl bootout gui/\\d+/local\\.aion\\.reinstall\n$`))
   assert.ok(!fs.existsSync(plist))
 })

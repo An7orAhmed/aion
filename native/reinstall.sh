@@ -14,6 +14,7 @@ TRIES=480
 is_busy() { curl -fsS -m 10 -H 'x-aion: 1' "$URL" 2>/dev/null | grep -qE '"status":"(running|starting|queued)"'; }
 is_open() { pgrep -f "^$RUNNING" >/dev/null; }
 forget() { rm -f "$PLIST"; }
+unload() { launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true; }
 
 case "${1:-}" in
   at)
@@ -36,17 +37,18 @@ case "${1:-}" in
 </plist>
 EOF
     plutil -lint -s "$PLIST"
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    unload
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
     echo "AION closes, installs and opens once at $2"
     ;;
   off)
     forget
-    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+    unload
     echo "No reinstall planned"
     ;;
   now)
     forget
+    trap unload EXIT
     for ((turn = 0; turn < TRIES; turn++)); do is_busy || break; sleep "$WAIT"; done
     if is_busy; then echo "$(date) a chat still runs, nothing was changed"; exit 1; fi
     if is_open; then
@@ -54,7 +56,7 @@ EOF
       for ((turn = 0; turn < 60; turn++)); do is_open || break; sleep 0.5; done
       if is_open; then echo "$(date) AION did not close, nothing was changed"; exit 1; fi
     fi
-    trap 'open "$INSTALLED"' EXIT
+    trap 'open "$INSTALLED"; unload' EXIT
     "$HERE/install.sh"
     echo "$(date) done"
     ;;
