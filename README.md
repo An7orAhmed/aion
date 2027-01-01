@@ -139,6 +139,7 @@ The app runs AION live from the cloned folder, its place is in `~/.aion/source`.
 | `npm run desktop:check` | AION Bot in the real Safari, Chrome and Calculator, on its own test page |
 | `npm run ear:check` | Hey AION with made voices, the real speech engine and voice check |
 | `npm run native` | only the page drawer and the Mac helper |
+| `native/reinstall.sh at 04:00` | waits for running chats, closes AION, installs the new build and opens it, once. `now` and `off` too |
 | `npm run sim` | the circuit simulator, builds only when its source changed |
 | `npm run sim:test` | the tests of the simulator engine |
 

@@ -557,3 +557,13 @@
   .me-pv-desk { padding: 10px; }
   .me-letter-sheet { padding: 20px; }
 }
+@media print {
+  .me-print { font-size: 14px; line-height: 1.6; overflow-wrap: break-word; }
+  .me-print :is(h1, h2, h3, h4, h5, h6) { margin: 20px 0 8px; break-after: avoid; }
+  .me-print h1 { font-size: 24px; }
+  .me-print h2 { padding-bottom: 5px; border-bottom: 1px solid var(--line); font-size: 19px; }
+  .me-print h3 { font-size: 16px; }
+  .me-print > :first-child { margin-top: 0; }
+  .me-print :is(blockquote, tr, pre, img) { break-inside: avoid; }
+  .me-print :is(pre, pre code) { overflow: visible; white-space: pre-wrap; }
+}

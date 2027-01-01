@@ -1,6 +1,7 @@
 import { $, $$, api, closeLayer, confirmBox, empty, esc, modal, run, safeHref, toast } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { md } from '../../shell/ui/md.js'
+import { printPage } from '../../shell/ui/print.js'
 import { bindSearch, currentPage, match, nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
@@ -502,9 +503,10 @@ async function prepareJob(id) {
 async function openGuide(id) {
   const { file, text } = await run(api(`/api/personal/notes?${new URLSearchParams({ id })}`))
   const item = data.jobs.find(entry => entry.id === id)
-  const box = modal(nameOf('jobs', item), `<div class="msg md me-guide">${md(text)}</div>`, `<button class="btn" id="me-guide-copy">${icon('copy')}Copy</button><button class="btn primary" data-act="open" data-path="${esc(file)}">${icon('pencil')}Edit</button>`)
+  const box = modal(nameOf('jobs', item), `<div class="msg md me-guide">${md(text)}</div>`, `<button class="btn" id="me-guide-copy">${icon('copy')}Copy</button><button class="btn" id="me-guide-print">${icon('printer')}Print</button><button class="btn primary" data-act="open" data-path="${esc(file)}">${icon('pencil')}Edit</button>`)
   box.classList.add('me-modal', 'me-pv-modal')
   $('#me-guide-copy', box).onclick = () => run(navigator.clipboard.writeText(text), 'Copied').catch(() => {})
+  $('#me-guide-print', box).onclick = () => run(printPage(`<div class="md me-print">${md(text, { headingShift: 0 })}</div>`, file.split('/').pop().replace(/\.md$/, ''))).catch(() => {})
 }
 
 const INPUTS = {
