@@ -6,6 +6,7 @@ import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead,
 import { badgeHtml, paintBadge } from '../../shell/ui/navbadge.js'
 import { gitBadge, procsBadge, runsBadge, tasksBadge } from '../../shell/shared/badges.js'
 import { openNewRun, openRunDrawer, PERM_LABELS, effortSelect, modelSelect } from '../../ai-agents/ui/runs.js'
+import { openTasks, pickBar, taskRow } from '../../ai-agents/ui/tasklist.js'
 import { bindSlashCommands } from '../../ai-agents/ui/slash.js'
 import { projectAgent, agentPrefs, saveAiPrefs } from '../../ai-agents/ui/aiprefs.js'
 import { typeBadge, fileIcon } from '../../shell/ui/types.js'
@@ -563,7 +564,9 @@ async function aiTab(p, body) {
 }
 
 async function tasksTab(p, body) {
-  body.innerHTML = busyBox('Loading')
+  const scope = `tasks:${p.path}`
+  const isReload = $('.task-list', body)?.dataset.picks === scope
+  if (!isReload) body.innerHTML = busyBox('Loading')
   const [projects, tracker] = await Promise.all([api('/api/projects'), api('/api/tracker')])
   if (!isShown(p, 'tasks', body)) return
   const info = projects.find(x => x.path === p.path)
@@ -575,21 +578,24 @@ async function tasksTab(p, body) {
   const taskTitle = tasks ? `${multiTasks ? 'Tasks' : esc(taskRel)} · ${tasks.done}/${tasks.total}` : 'Tasks'
   const docs = (info?.followups || []).filter(f => !f.done)
   const follow = tracker.followups.filter(f => f.project.replace(/^\/Users\/[^/]+/, '~') === p.path && !f.done)
-  const row = (item, toggle, play, showDoc = true) => `<div class="check ${item.done ? 'done' : ''}" ${toggle}>${icon(item.done ? 'checkbox' : 'square')}<span style="flex:1">${esc(item.text)}</span>${showDoc && item.doc ? `<span class="chip" title="${esc(item.file)}">${icon('file')}${esc(item.doc)}</span>` : ''}${item.done ? '' : `<button class="btn sm icon play" ${play} title="Run agent">${icon('play')}</button>`}</div>`
-  const followRows = [...docs.map(f => row(f, `data-act="ppDocFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`)), ...follow.map(f => row(f, `data-act="ppFollow" data-file="${esc(f.file)}" data-line="${f.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(f.file)}" data-text="${esc(f.text)}"`))]
-  const items = tasks?.items || []
-  const done = items.filter(t => t.done).length
-  const counts = { all: items.length, done, left: items.length - done, follow: followRows.length }
-  const hasStats = items.length > 0 || followRows.length > 0
+  const taskItems = (tasks?.items || []).map(t => ({ ...t, kind: 'task', project: p.path, file: t.file || tasks.file }))
+  const followItems = [...docs.map(f => ({ ...f, kind: 'doc', project: p.path })), ...follow.map(f => ({ ...f, kind: 'log', project: p.path }))]
+  openTasks(scope, [...taskItems, ...followItems], () => redraw(p, 'tasks'))
+  const done = taskItems.filter(t => t.done).length
+  const counts = { all: taskItems.length, done, left: taskItems.length - done, follow: followItems.length }
+  const hasStats = taskItems.length > 0 || followItems.length > 0
   const view = document.createElement('div')
+  view.className = 'task-list'
+  view.dataset.picks = scope
   const render = () => {
     const filter = hasStats && state.ui.taskFilter || 'all'
-    const shown = filter === 'all' ? items : items.filter(t => t.done === (filter === 'done'))
+    const shown = filter === 'all' ? taskItems : taskItems.filter(t => t.done === (filter === 'done'))
     const stats = hasStats ? `<div class="pp-stats" role="group" aria-label="Filter tasks">${TASK_STATS.map(([id, ic, label]) => `<button class="pp-stat ${id} ${filter === id ? 'on' : ''}" data-filter="${id}" aria-pressed="${filter === id}"><span class="k">${icon(ic)}${label}</span><b>${counts[id]}</b></button>`).join('')}</div>` : ''
-    const taskList = shown.length ? shown.map(t => row(t, `data-act="ppTask" data-file="${esc(t.file || tasks.file)}" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-file="${esc(t.doc || '')}" data-text="${esc(t.text)}"`, multiTasks)).join('') : `<div class="small muted">${!items.length ? 'No TASKS.md checklist' : filter === 'done' ? 'Nothing done yet' : 'All done'}</div>`
+    const taskList = shown.length ? shown.map(t => taskRow(scope, t, { doc: multiTasks ? t.doc : '', playFile: t.doc || '' })).join('') : `<div class="small muted">${!taskItems.length ? 'No TASKS.md checklist' : filter === 'done' ? 'Nothing done yet' : 'All done'}</div>`
     view.innerHTML = stats +
       (filter === 'follow' ? '' : `<div class="pp-section"><div class="pp-title">${taskTitle}</div>${taskList}</div>`) +
-      (filter === 'all' || filter === 'follow' ? `<div class="pp-section"><div class="pp-title">Open follow-ups</div>${followRows.join('') || '<div class="small muted">All caught up</div>'}</div>` : '')
+      (filter === 'all' || filter === 'follow' ? `<div class="pp-section"><div class="pp-title">Open follow-ups</div>${followItems.map(f => taskRow(scope, f, { doc: f.doc })).join('') || '<div class="small muted">All caught up</div>'}</div>` : '') +
+      pickBar(scope)
   }
   view.addEventListener('click', e => {
     const id = e.target.closest('[data-filter]')?.dataset.filter
@@ -599,7 +605,9 @@ async function tasksTab(p, body) {
     $(`[data-filter="${id}"]`, view).focus({ preventScroll: true })
   })
   render()
+  const scroll = isReload ? body.scrollTop : 0
   body.replaceChildren(view)
+  body.scrollTop = scroll
 }
 
 function renderBody(p, panel) {
@@ -1485,21 +1493,6 @@ on('ppCmdDel', async el => {
     if (body) body.scrollTop = scroll
   }
   refresh()
-})
-on('ppTask', async el => {
-  await run(api('/api/projects/task', { method: 'POST', body: { project: current, file: el.dataset.file, line: Number(el.dataset.line), done: el.dataset.done !== 'true' } }))
-  const p = project()
-  if (p) redraw(p, 'tasks')
-})
-on('ppDocFollow', async el => {
-  await run(api('/api/projects/followup', { method: 'POST', body: { project: current, file: el.dataset.file, line: Number(el.dataset.line), done: true } }))
-  const p = project()
-  if (p) redraw(p, 'tasks')
-})
-on('ppFollow', async el => {
-  await run(api('/api/tracker/toggle', { method: 'POST', body: { file: el.dataset.file, line: Number(el.dataset.line), done: true } }))
-  const p = project()
-  if (p) redraw(p, 'tasks')
 })
 
 subscribe('proc.log', ({ id, lines }) => {

@@ -771,3 +771,4 @@
 - [x] One prompt box for every chat, `tests/promptbox.test.js`
 - [x] Canvas behind the glass sidebar, `tests/sidebar.test.js`
 - [x] Sticky head on AI, Backups and Settings, `tests/sticky-head.test.js`
+- [x] A click on a task selects it, several go to one AI chat, done has its own button with Undo, `tests/task-pick.test.js`

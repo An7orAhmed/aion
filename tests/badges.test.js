@@ -113,8 +113,8 @@ test('badges in the page', { skip: NO_BROWSER, timeout: 90000 }, async t => {
   })
   await t.test('a finished task and a commit lower the count', async () => {
     await page.run('document.querySelector("#ppanel .tab[data-tab=tasks]").click()')
-    await until(() => page.run('return Boolean(document.querySelector("#ppanel [data-act=ppTask][data-done=false]"))'), 'the task list')
-    await page.run('document.querySelector("#ppanel [data-act=ppTask][data-done=false]").click()')
+    await until(() => page.run('return Boolean(document.querySelector("#ppanel [data-task][data-done=false]"))'), 'the task list')
+    await page.run('document.querySelector("#ppanel [data-task][data-done=false] [data-act=taskMark]").click()')
     await shows(() => tab('tasks'), ['1', 'quiet'], 'one task')
     git('add', '-A')
     git('commit', '-q', '-m', 'Second')

@@ -60,10 +60,10 @@ test('project tabs as windows', { skip: NO_BROWSER, timeout: 240000 }, async t =
     await popOut('files')
     await isTrue(`document.querySelector('${win('files')} [data-path="garden.js"]')`, 'the files')
     await click(`${docked} .tab[data-tab=tasks]`)
-    await isTrue(`document.querySelector('${docked} [data-act=ppTask]')`, 'the tasks')
+    await isTrue(`document.querySelector('${docked} [data-task]')`, 'the tasks')
     await click(`${win('files')} [data-path="garden.js"]`)
     await isTrue(`document.querySelector('${win('files')} .pp-editor .ce')`, 'the editor')
-    assert.equal(await count(`${docked} [data-act=ppTask]`), 1)
+    assert.equal(await count(`${docked} [data-task]`), 1)
     assert.equal(await count(`${win('git')} #gmsg`), 1)
   })
   await t.test('a command from the Run window shows in a Logs window', async () => {

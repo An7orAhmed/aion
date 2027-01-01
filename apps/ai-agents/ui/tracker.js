@@ -1,15 +1,12 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc, api, fmt, usd, ago, shortPath, run, drawer, loading, empty } from '../../shell/ui/core.js'
+import { $, esc, api, fmt, usd, ago, shortPath, drawer, loading, empty } from '../../shell/ui/core.js'
 import { meter } from '../../shell/ui/charts.js'
+import { openTasks, pickBar, taskRow } from './tasklist.js'
 import { on, agentId, dot, top, pages, bindSearch, match, state, nav } from '../../shell/ui/shared.js'
 
 const TABS = [['projects', 'Overview', 'grid'], ['followups', 'Follow-ups', 'checkbox'], ['logs', 'Logs', 'book']]
 const sameProject = (a, b) => shortPath(a) === shortPath(b)
 const rel = (file, root) => file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file.split('/').pop()
-
-function check(item, attrs, play = '', showDoc = true) {
-  return `<div class="check ${item.done ? 'done' : ''}" ${attrs}>${icon(item.done ? 'checkbox' : 'square')}<span style="flex:1">${esc(item.text)}</span>${showDoc && item.doc ? `<span class="chip" title="${esc(item.file)}">${icon('file')}${esc(item.doc)}</span>` : ''}${!item.done && play ? `<button class="btn sm icon play" ${play} title="Run agent">${icon('play')}</button>` : ''}</div>`
-}
 
 function projectCard(p) {
   const tasks = p.tasks
@@ -36,6 +33,8 @@ pages.tracker = pages.projects = async main => {
   main.innerHTML = top('Projects', { search: 'Search' }) + tabs + loading()
   const [projects, tracker] = await Promise.all([api('/api/projects/known'), api('/api/tracker')])
   state.projects = projects
+  const followups = tracker.followups.map(f => ({ ...f, kind: 'log', project: shortPath(f.project) }))
+  openTasks('followups', followups, () => nav.route())
   const openCount = tracker.followups.filter(f => !f.done).length
   const doneTasks = projects.reduce((a, p) => a + (p.tasks?.done || 0), 0)
   const allTasks = projects.reduce((a, p) => a + (p.tasks?.total || 0), 0)
@@ -55,13 +54,13 @@ pages.tracker = pages.projects = async main => {
     }
     if (tab === 'followups') {
       const f = state.ui.fuFilter || 'open'
-      const list = tracker.followups.filter(x => (f === 'all' || (f === 'open' ? !x.done : x.done)) && match(q, x.text, x.title, x.project))
+      const list = followups.filter(x => (f === 'all' || (f === 'open' ? !x.done : x.done)) && match(q, x.text, x.title, x.project))
       const groups = Object.groupBy(list, x => x.file)
       el.innerHTML = `<div class="filters">${['open', 'done', 'all'].map(x => `<button class="chip ${x === f ? 'on' : ''}" data-act="fuFilter" data-f="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}<span class="small muted">${list.length}</span></div>` +
         (Object.keys(groups).length ? Object.entries(groups).map(([file, items]) => `<div class="card" style="margin-bottom:12px">
           <h3>${dot(agentId(items[0].tool))}<span class="ellipsis">${esc(items[0].title)}</span><span class="sp"></span><span class="small muted hide-sm">${esc(shortPath(items[0].project))}</span><button class="btn sm icon" data-act="open" data-path="${esc(file)}" title="Open log">${icon('file')}</button></h3>
-          ${items.map(x => check(x, `data-act="fuToggle" data-file="${esc(x.file)}" data-line="${x.line}" data-done="${x.done}"`, `data-act="runFollowup" data-project="${esc(shortPath(x.project))}" data-file="${esc(x.file)}" data-text="${esc(x.text)}"`)).join('')}
-        </div>`).join('') : empty('checkbox', f === 'open' ? 'All caught up' : 'Nothing here'))
+          ${items.map(x => taskRow('followups', x)).join('')}
+        </div>`).join('') : empty('checkbox', f === 'open' ? 'All caught up' : 'Nothing here')) + pickBar('followups')
       return
     }
     const list = tracker.logs.filter(l => match(q, l.title, l.project, l.tool, l.status, l.next))
@@ -74,7 +73,7 @@ pages.tracker = pages.projects = async main => {
         <button class="btn sm icon play" data-act="runLog" data-project="${esc(shortPath(l.project))}" data-file="${esc(l.file)}" data-title="${esc(l.title)}" title="Continue">${icon('play')}</button>
       </div>`).join('')}</div>` : empty('book', 'No logs')
   }
-  main.innerHTML = top('Projects', { search: 'Search' }) + tabs + summary + '<div id="track"></div>'
+  main.innerHTML = top('Projects', { search: 'Search' }) + tabs + summary + '<div id="track" class="task-list" data-picks="followups"></div>'
   render()
   bindSearch(render)
   on('fuFilter', el => {
@@ -88,13 +87,6 @@ on('trackTab', el => {
   nav.route()
 })
 
-on('fuToggle', async el => {
-  const done = el.dataset.done !== 'true'
-  await run(api('/api/tracker/toggle', { method: 'POST', body: { file: el.dataset.file, line: Number(el.dataset.line), done } }))
-  await nav.route()
-  if ($('.drawer') && state.openProject) showProject(state.openProject)
-})
-
 async function showProject(path) {
   const p = state.projects.find(x => x.path === path)
   if (!p) return
@@ -106,7 +98,14 @@ async function showProject(path) {
   const follow = tracker.followups.filter(f => sameProject(f.project, p.path) && !f.done)
   const docs = (p.followups || []).filter(f => !f.done)
   const tasks = p.tasks
-  const body = `
+  const scope = `project:${p.path}`
+  const taskItems = (tasks?.items || []).map(t => ({ ...t, kind: 'task', project: p.path, file: t.file || tasks.file }))
+  const followItems = [...docs.map(f => ({ ...f, kind: 'doc', project: p.path })), ...follow.map(f => ({ ...f, kind: 'log', project: p.path }))]
+  openTasks(scope, [...taskItems, ...followItems], async () => {
+    state.projects = await api('/api/projects/known')
+    await showProject(path)
+  })
+  const body = `<div class="task-list" data-picks="${esc(scope)}">
     <div class="kpis" style="margin-bottom:16px">
       <div class="tile"><div class="k">${icon('history')}Sessions</div><div class="v">${own.length}</div></div>
       <div class="tile"><div class="k">${icon('coins')}Tokens</div><div class="v">${fmt(p.tokens)}</div></div>
@@ -120,26 +119,12 @@ async function showProject(path) {
       ${p.plan ? `<button class="chip" data-act="open" data-path="${esc(p.plan)}">${icon('file')}${esc(rel(p.plan, p.path))}</button>` : ''}
     </div>
     ${tasks?.items.length ? `<div class="section-title">${icon('checkbox')}Tasks<span class="chip">${tasks.done}/${tasks.total}</span></div>
-      <div class="card" style="margin-bottom:16px">${meter(tasks.done / tasks.total, { progress: true })}<div style="margin-top:8px">${tasks.items.map(t => check(t, `data-act="taskToggle" data-project="${esc(p.path)}" data-file="${esc(t.file || tasks.file)}" data-line="${t.line}" data-done="${t.done}"`, `data-act="runTask" data-project="${esc(p.path)}" data-file="${esc(t.doc || '')}" data-text="${esc(t.text)}"`, (tasks.files?.length || 0) > 1)).join('')}</div></div>` : ''}
-    ${follow.length || docs.length ? `<div class="section-title">${icon('target')}Open follow-ups</div><div class="card" style="margin-bottom:16px">${docs.map(x => check(x, `data-act="docFuToggle" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-line="${x.line}"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-text="${esc(x.text)}"`)).join('')}${follow.map(x => check(x, `data-act="fuToggle" data-file="${esc(x.file)}" data-line="${x.line}" data-done="false"`, `data-act="runFollowup" data-project="${esc(p.path)}" data-file="${esc(x.file)}" data-text="${esc(x.text)}"`)).join('')}</div>` : ''}
+      <div class="card" style="margin-bottom:16px">${meter(tasks.done / tasks.total, { progress: true })}<div style="margin-top:8px">${taskItems.map(t => taskRow(scope, t, { doc: tasks.files?.length > 1 ? t.doc : '', playFile: t.doc || '' })).join('')}</div></div>` : ''}
+    ${followItems.length ? `<div class="section-title">${icon('target')}Open follow-ups</div><div class="card" style="margin-bottom:16px">${followItems.map(f => taskRow(scope, f, { doc: f.doc })).join('')}</div>` : ''}
     ${logs.length ? `<div class="section-title">${icon('book')}Logs</div><div class="card list" style="margin-bottom:16px">${logs.map(l => `<div class="item" data-act="open" data-path="${esc(l.file)}" data-title="${esc(l.title)}">${dot(agentId(l.tool))}<span class="ellipsis" style="flex:1">${esc(l.title)}</span><span class="chip status-chip ${esc(l.status)}">${esc(l.status)}</span></div>`).join('')}</div>` : ''}
-    ${own.length ? `<div class="section-title">${icon('history')}Sessions</div><div class="card list">${own.slice(0, 60).map(s => `<div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(p.path)}" data-title="${esc(s.title || s.firstPrompt || 'Session')}">${dot(s.agent)}<span class="ellipsis" style="flex:1">${esc(s.title || s.firstPrompt || 'Untitled')}</span><span class="chip">${usd(s.cost)}</span><span class="small muted">${ago(s.end)}</span></div>`).join('')}</div>` : ''}`
+    ${own.length ? `<div class="section-title">${icon('history')}Sessions</div><div class="card list">${own.slice(0, 60).map(s => `<div class="item" data-act="session" data-agent="${s.agent}" data-id="${esc(s.file || '')}" data-sid="${esc(s.session || '')}" data-project="${esc(p.path)}" data-title="${esc(s.title || s.firstPrompt || 'Session')}">${dot(s.agent)}<span class="ellipsis" style="flex:1">${esc(s.title || s.firstPrompt || 'Untitled')}</span><span class="chip">${usd(s.cost)}</span><span class="small muted">${ago(s.end)}</span></div>`).join('')}</div>` : ''}${pickBar(scope)}</div>`
   const bodyEl = $('.drawer-body', d)
   if (bodyEl) bodyEl.innerHTML = body
 }
 
 on('project', el => showProject(el.dataset.path))
-
-on('docFuToggle', async el => {
-  await run(api('/api/projects/followup', { method: 'POST', body: { project: el.dataset.project, file: el.dataset.file, line: Number(el.dataset.line), done: true } }))
-  state.projects = await api('/api/projects/known')
-  showProject(el.dataset.project)
-})
-
-on('taskToggle', async el => {
-  const done = el.dataset.done !== 'true'
-  await run(api('/api/projects/task', { method: 'POST', body: { project: el.dataset.project, file: el.dataset.file, line: Number(el.dataset.line), done } }))
-  state.projects = await api('/api/projects/known')
-  showProject(el.dataset.project)
-})
-
