@@ -37,7 +37,7 @@
 - **Project panel**: dev commands, files, Git, logs, tasks and disk cleanup
 - **AION Bot**: works in your other Mac apps and in websites through short text, no screenshots and no moving mouse. Run `npm run desktop` once and allow "AION Bot" in System Settings, Privacy & Security
 - **AION works in its own window**: say "dark theme" or "show backups". A change shows a question first
-- **Speak to AION**: hold the bubble, or say "Hey AION". Bangla and English, heard on your Mac. Turn it on in Settings, General
+- **Speak to AION**: hold the bubble, or say "Hey AION". Your words show while you speak. Bangla and English, heard on your Mac. Turn it on in Settings, General
 - **Phone**: chats and projects on a paired phone in the same network
 - **Notepad and Painter**: notes with live preview, diagrams that stay editable
 - **Schedule**: reminders, any tool again and again, a note when a watched site goes down

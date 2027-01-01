@@ -6,6 +6,7 @@ import { makeSwitch } from '../../system/server/turnon.js'
 import { hear } from '../../voice/server/speech.js'
 import { withEnglish } from '../shared/english.js'
 import { forgetOwner, ownerSaved, prepare, teach } from './owner.js'
+import { MAX_PIECE, startLive, stopLive, writePiece } from './live.js'
 import { engine } from './parts.js'
 import { restWake, startWake, stopWake, takeOrder, wakeState } from './wake.js'
 
@@ -18,6 +19,7 @@ async function followSettings() {
 }
 
 async function mute(isMuted) {
+  if (isMuted) stopLive()
   await setMuted(isMuted)
   broadcast({ type: 'microphone', isMuted })
 }
@@ -29,7 +31,10 @@ async function changeMute({ body }) {
 }
 
 async function switchTo(on) {
-  if (!on) await mute(false)
+  if (!on) {
+    stopLive()
+    await mute(false)
+  }
   await setDictation(on)
   followSettings().catch(console.error)
   broadcast({ type: 'dictation', on })
@@ -44,6 +49,17 @@ async function write({ req }) {
   if (sound.toString('latin1', 0, 4) !== 'RIFF') throw httpError(400, 'This is no WAV recording')
   const { text, language } = await hear(sound, { language: dictationLanguage })
   return { text: language === 'bn' ? withEnglish(text) : text, language }
+}
+
+async function openLiveText() {
+  const { dictationEnabled, dictationLanguage, microphoneMuted } = await getSettings()
+  if (!dictationEnabled) throw httpError(409, 'Turn on Dictation in Settings first')
+  if (microphoneMuted) throw httpError(409, 'The microphone is muted')
+  return startLive(dictationLanguage)
+}
+
+async function writeLiveText({ params: { id }, req }) {
+  return writePiece(id, await readBytes(req, MAX_PIECE))
 }
 
 async function wake() {
@@ -81,6 +97,9 @@ export function routes(route) {
   route('GET', '/api/dictation', state)
   route('POST', '/api/dictation', ({ body }) => feature.set(body))
   route('POST', '/api/dictation/write', write, { rawBody: true })
+  route('POST', '/api/dictation/live', openLiveText)
+  route('POST', '/api/dictation/live/:id', writeLiveText, { rawBody: true })
+  route('DELETE', '/api/dictation/live/:id', ({ params }) => stopLive(params.id))
   route('POST', '/api/dictation/mute', changeMute)
   route('POST', '/api/dictation/wake', changeWake)
   route('POST', '/api/dictation/wake/take', ({ body }) => takeOrder(body.id))

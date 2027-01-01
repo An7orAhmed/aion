@@ -7,7 +7,7 @@ import { react } from './companion.js'
 
 const SEND_MS = 1500
 
-export const voiceHtml = () => '<div class="ch-voice" role="status" hidden></div>'
+export const voiceHtml = () => '<div class="ch-voice" role="status" hidden></div><div class="ch-live" aria-hidden="true" hidden><span></span></div>'
 
 const VIEWS = {
   opening: () => '<span class="spin sm"></span>',
@@ -20,6 +20,7 @@ const VIEWS = {
 
 export function mountVoice(root, { onCommand, onLong }) {
   const pill = $('.ch-voice', root)
+  const live = $('.ch-live', root)
   let talk = null
   let wave = null
   let kind = ''
@@ -40,6 +41,7 @@ export function mountVoice(root, { onCommand, onLong }) {
     isCalled = false
     pill.hidden = true
     pill.innerHTML = ''
+    live.hidden = true
     root.classList.remove('talking', 'listening', 'away')
   }
 
@@ -58,10 +60,15 @@ export function mountVoice(root, { onCommand, onLong }) {
     wave = drawWave({ host: root, startedAt: () => talk.startedAt, onGone: () => talk.cancel() })
   }
 
+  function showWords(text) {
+    live.firstChild.textContent = text
+    live.hidden = false
+  }
+
   function begin(next) {
     hide()
     kind = next
-    talk = startTalk({ onState: follow, onLevel: peak => wave?.push(peak), onFull: finish })
+    talk = startTalk({ onState: follow, onLevel: peak => wave?.push(peak), onFull: finish, onText: showWords })
     talk.ready.catch(error => {
       react('worried', 4000)
       toast(error.message, 'bad')

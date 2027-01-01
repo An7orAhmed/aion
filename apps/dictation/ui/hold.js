@@ -101,8 +101,10 @@ async function open(isAgain = false) {
 export function borrowMicrophone(events) {
   if (!held || isMuted) return null
   const mine = user = events
-  const { start, stop: end } = held
+  const { start, stop: end, rate, since } = held
   return {
+    rate,
+    since,
     start,
     stop: end,
     close() {

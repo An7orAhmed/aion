@@ -2,6 +2,7 @@ import { inHome } from './home.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
 import { fakeWasm } from './fake-wasm.js'
 import { FAKE_CLAUDE, askedWith, fakeSpeech, says } from './fake-speech.js'
 import { startAion, until } from './browser.js'
@@ -187,4 +188,56 @@ test('optional, off by default, and the agent gets the note while the chat shows
 
   assert.equal((await call('dictation', 'POST', { on: false })).on, false)
   assert.equal((await call('dictation/write', 'POST', speech)).status, 409)
+})
+
+test('live words: only while it is on, one recording at a time, bad pieces are refused', { timeout: 60000 }, async t => {
+  fakeSpeech()
+  const aion = await startAion()
+  t.after(aion.stop)
+  const call = async (path, method = 'GET', body, headers = { 'x-aion': '1' }) => {
+    const res = await fetch(`${aion.url}/api/dictation${path}`, { method, headers, body: Buffer.isBuffer(body) ? body : body && JSON.stringify(body) })
+    return { status: res.status, ...await res.json() }
+  }
+  const pieceOf = samples => Buffer.from(Int16Array.from(samples, value => value * 32767).buffer)
+  const voice = pieceOf(sound(2, at => at % 1 < 0.6))
+  const start = async () => (await call('/live', 'POST')).id
+  assert.equal((await call('/live', 'POST')).status, 409, 'off')
+  await call('', 'POST', { on: true })
+  await until(async () => (await call('')).on, 'the switch')
+
+  await fetch(`${aion.url}/api/settings`, { method: 'PUT', headers: { 'x-aion': '1' }, body: JSON.stringify({ dictationLanguage: 'auto' }) })
+  says('বিল্ড ঠিক করো।', 'hi (p = 0.7)')
+  const first = await start()
+  assert.deepEqual(await call(`/live/${first}`, 'POST', pieceOf(new Float32Array(RATE * 3))), { status: 200, text: '', language: null })
+  assert.deepEqual(await call(`/live/${first}`, 'POST', voice), { status: 200, text: 'build ঠিক করো', language: 'bn' })
+  for (const bad of [Buffer.alloc(0), Buffer.alloc(3)]) assert.equal((await call(`/live/${first}`, 'POST', bad)).status, 400)
+  const tooBig = await new Promise(resolve => {
+    const req = http.request(`${aion.url}/api/dictation/live/${first}`, { method: 'POST', headers: { 'x-aion': '1' }, agent: false }, res => resolve(res.resume().statusCode))
+    req.on('error', ({ code }) => resolve(code)).end(Buffer.alloc(3 * 1024 * 1024))
+  })
+  assert.ok([413, 'ECONNRESET', 'EPIPE'].includes(tooBig), `${tooBig}`)
+  for (const headers of [{}, { 'x-aion': '1', origin: 'https://evil.example' }]) assert.equal((await call(`/live/${first}`, 'POST', undefined, headers)).status, 403)
+  const both = await Promise.all([call(`/live/${first}`, 'POST', voice), call(`/live/${first}`, 'POST', voice)])
+  assert.ok(both.some(({ status }) => status === 200) && both.every(({ status }) => [200, 409].includes(status)))
+
+  const second = await start()
+  assert.equal((await call(`/live/${first}`, 'POST', voice)).status, 404, 'a new recording ends the old one')
+  says('Water the garden')
+  const third = await start()
+  assert.deepEqual(await call(`/live/${third}`, 'POST', voice), { status: 200, text: 'Water the garden', language: 'en' })
+  assert.match(askedWith(), /ggml-base/)
+  assert.equal((await call(`/live/${second}`, 'DELETE')).ok, false, 'an old page cannot stop it')
+  assert.equal((await call(`/live/${third}`, 'DELETE')).ok, true)
+
+  says('x', 'bn (p = 0.9)')
+  fs.writeFileSync(speechFile('banglaEngine'), fakeWasm('x', { isBroken: true }))
+  const broken = await start()
+  const answer = await call(`/live/${broken}`, 'POST', voice)
+  assert.deepEqual([answer.status, /engine failed/.test(answer.error)], [503, true])
+  assert.equal((await call(`/live/${broken}`, 'POST', voice)).status, 404)
+
+  const last = await start()
+  await call('/mute', 'POST', { on: true })
+  assert.equal((await call(`/live/${last}`, 'POST', voice)).status, 404, 'mute ends it')
+  assert.equal((await call('/live', 'POST')).status, 409, 'muted')
 })

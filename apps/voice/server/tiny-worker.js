@@ -35,6 +35,8 @@ const need = handle => {
 }
 const model = withBytes(unpack(files.model), (...speech) => withBytes(unpack(files.pauses), (...pauses) => need(engine.tinyasr_load(...speech, ...pauses, problem, ERROR_BYTES))))
 
+const textOf = words => words.map(({ text, join }, i) => i && !join ? ` ${text}` : text).join('')
+
 function hear(sound) {
   const listener = need(engine.tinyasr_file_new(model, spoken, 0, problem, ERROR_BYTES))
   const words = []
@@ -46,7 +48,25 @@ function hear(sound) {
   engine.tinyasr_file_finish(listener)
   collect()
   engine.tinyasr_file_free(listener)
-  return words.map(({ text, join }, i) => i && !join ? ` ${text}` : text).join('')
+  return textOf(words)
 }
 
-parentPort.postMessage(sounds.map(hear))
+function openSession() {
+  const session = need(engine.tinyasr_session_new(model, spoken, 0, 0, 0, problem, ERROR_BYTES))
+  const sure = []
+  let open = []
+  return sound => {
+    const events = JSON.parse(textAt(withBytes(sound, at => engine.tinyasr_session_push(session, at, sound.length))))
+    for (const { type, words, open: now = [], tail = [] } of events) {
+      if (type === 'commit') sure.push(...words)
+      if (type === 'commit' || type === 'partial') open = [...now, ...tail]
+    }
+    return textOf([...sure, ...open])
+  }
+}
+
+if (sounds) parentPort.postMessage(sounds.map(hear))
+else {
+  const write = openSession()
+  parentPort.on('message', sound => parentPort.postMessage(write(sound)))
+}

@@ -1,5 +1,6 @@
 import { subscribe } from '../../shell/ui/live.js'
 import { openMicrophone } from '../../myvoice/ui/recorder.js'
+import { LIVE_RATE, writeLive } from './live.js'
 import { borrowMicrophone, isMicrophoneMuted } from './hold.js'
 import { chosenMicrophone } from './microphone.js'
 
@@ -26,10 +27,11 @@ async function writeDown(sound) {
   return out
 }
 
-export function startTalk({ onState, onLevel, onFull }) {
+export function startTalk({ onState, onLevel, onFull, onText }) {
   current?.cancel()
   let microphone = null
   let limit = 0
+  let stopLive = null
   const talk = { state: 'opening', startedAt: 0 }
   const isOver = () => talk.state === 'over'
   const change = state => {
@@ -39,6 +41,8 @@ export function startTalk({ onState, onLevel, onFull }) {
   }
   const close = () => {
     clearTimeout(limit)
+    stopLive?.()
+    stopLive = null
     microphone?.close()
     microphone = null
   }
@@ -68,6 +72,7 @@ export function startTalk({ onState, onLevel, onFull }) {
     microphone.start()
     talk.startedAt = performance.now()
     limit = setTimeout(onFull, MAX_SECONDS * 1000)
+    if (onText && microphone.rate === LIVE_RATE) stopLive = writeLive({ since: microphone.since, onText })
     change('listening')
   }).catch(error => {
     if (isOver()) return

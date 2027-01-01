@@ -97,6 +97,8 @@ export async function openMicrophone({ wanted, onLevel, onLost, sound = RAW, rat
   source.connect(node)
   stream.getAudioTracks()[0].addEventListener('ended', onLost)
   return {
+    rate: context.sampleRate,
+    since: at => (chunks || []).slice(at),
     start: () => (chunks = []),
     stop() {
       const sound = wavOf(chunks || [], context.sampleRate)

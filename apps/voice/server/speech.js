@@ -5,6 +5,7 @@ import { hasModel, speechFile } from './models.js'
 import { inTemp, runProgram } from './programs.js'
 import { hearBangla } from './tiny.js'
 
+const SPEECH_RATE = 16000
 const PART_SECONDS = 15
 const SHORTEST_CUT = 5
 const FRAME_SECONDS = 0.03
@@ -101,12 +102,17 @@ export const glance = (wav, prompt) => inTemp(async dir => {
   return (await transcribe([file], 'base', 'en', prompt))[0]
 })
 
-async function findLanguage(file) {
+async function languageOf(file) {
   if (!hasModel('base')) return 'en'
   const { stdout, stderr } = await runProgram('whisper-cli', ['-m', speechFile('base'), '-f', file, '-l', 'auto', '-dl'])
   const [, language, chance] = FOUND.exec(stdout + stderr) || []
   return language === 'en' && Number(chance) >= SURE_ENGLISH ? 'en' : 'bn'
 }
+
+export const findLanguage = samples => inTemp(async dir => {
+  const [file] = await writeParts(dir, samples, SPEECH_RATE, [{ from: 0, to: samples.length }])
+  return languageOf(file)
+})
 
 export async function hear(sound, { language = 'auto' } = {}) {
   const { samples, rate } = readWav(sound)
@@ -114,9 +120,8 @@ export async function hear(sound, { language = 'auto' } = {}) {
   return inTemp(async dir => {
     const cuts = cutAtPauses(samples, rate)
     const files = await writeParts(dir, samples, rate, cuts)
-    const spoken = language === 'auto' ? await findLanguage(files[0]) : language
+    const spoken = language === 'auto' ? await languageOf(files[0]) : language
     const model = spoken === 'bn' ? 'bangla' : 'best'
-    if (model === 'bangla' && !hasModel(model)) throw new Error('Bangla is not installed. Press Repair at Speak to AION in Settings')
     const texts = model === 'bangla' ? (await hearBangla(cuts.map(({ from, to }) => samples.slice(from, to)), rate)).map(tidy) : await transcribe(files, model, spoken)
     const parts = cuts.map(({ from, to }, i) => ({ from: from / rate, to: to / rate, text: texts[i] })).filter(({ text }) => text)
     return { language: spoken, model, text: tidy(parts.map(({ text }) => text).join(' ')), parts }

@@ -32,3 +32,7 @@ html:not([data-dictation]) .mic-btn, html:not([data-dictation]) .mic-group { dis
 .wake-steps i.done { background: var(--series-1); }
 .mic-hold[data-hold="on"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--series-1), var(--series-3)); }
 .mic-mute[data-muted="true"] { color: color-mix(in srgb, var(--bad) 80%, var(--text)); border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.dict-live { display: flex; flex-direction: column-reverse; max-height: 120px; padding: 0 4px 2px; overflow: hidden; font-size: 13.5px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.prompt-box textarea[data-live] { min-height: 0; }
+.prompt-box textarea[data-live]:placeholder-shown { height: 2px; padding-block: 0; }
+textarea[data-live]::placeholder { color: transparent; }

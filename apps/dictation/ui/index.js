@@ -3,6 +3,7 @@ import { toast } from '../../shell/ui/core.js'
 import { on, state } from '../../shell/ui/shared.js'
 import { subscribe } from '../../shell/ui/live.js'
 import { rememberDictated, wasDictated } from '../shared/dictated.js'
+import { showLive } from './live.js'
 import { startTalk } from './session.js'
 import { drawWave, waveHtml } from './wave.js'
 
@@ -45,6 +46,7 @@ const LABELS = { opening: 'Cancel', listening: 'Stop', writing: 'Cancel', over: 
 
 function dictate(button, field) {
   let wave = null
+  const live = showLive(field)
   const paint = now => {
     wave?.stop()
     wave = null
@@ -53,13 +55,15 @@ function dictate(button, field) {
     button.title = LABELS[now]
     button.setAttribute('aria-label', LABELS[now])
     if (now === 'listening') wave = drawWave({ host: button, startedAt: () => talk.startedAt, onGone: finish })
-    if (now === 'over' && active?.button === button) active = null
+    if (now !== 'over') return
+    live.clear()
+    if (active?.button === button) active = null
   }
   const finish = async () => {
     const text = await heardText(talk).catch(error => void toast(error.message, 'bad'))
     if (text) insertText(field, text)
   }
-  const talk = startTalk({ onState: paint, onLevel: peak => wave?.push(peak), onFull: finish })
+  const talk = startTalk({ onState: paint, onLevel: peak => wave?.push(peak), onFull: finish, onText: live.write })
   active = { button, talk, finish }
   talk.ready.catch(error => toast(error.message, 'bad'))
 }

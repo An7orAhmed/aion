@@ -717,6 +717,7 @@
 - [x] English words inside Bangla speech stay in English letters, `tests/dictation.test.js`
 - [x] Bangla speech runs on TinyASR: fewer errors, 37 MB and not 514 MB, English and Hey AION stay on whisper, `tests/dictation.test.js`
 - [x] The speech guard `hasSpeech` hears speech in noise, short Bangla commands keep their words, Settings shows a muted microphone, `tests/dictation.test.js`, `tests/wake.test.js`
+- [x] Words show while you speak, Bangla and English, in every chat box and at the bubble, `tests/dictation.test.js`, `tests/dictation-page.test.js`
 - [ ] `ear.swift` starts on the loudness of high tones, test Hey AION in a loud room
 - [ ] Desktop in Firefox, Edge and Brave, they are not on this Mac
 - [ ] Desktop on Windows and Linux

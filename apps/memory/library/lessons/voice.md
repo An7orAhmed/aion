@@ -4,3 +4,4 @@
 - Is somebody speaking: compare loud and quiet frames between 250 and 1000 Hz. On 36 real clips with noise at 5 dB the lowest ratio was 4.9, noise alone stayed under 1.5. The first difference used before lost 34 of 36 at 5 dB white noise
 - TinyASR loses words of short sounds: half a second of silence on both sides brought wrong words in 10 short Bangla commands from 13 to 9 of 21. Long clips gain nothing (13.7% and 14.0%)
 - Spoken language: whisper base with -dl takes 0.2 s, call it English only from p 0.6. Large turbo calls Bangla Hindi or Gujarati
+- Live words: TinyASR session for Bangla (push 16 kHz pieces, 1 s behind), whisper base again and again on the open part for English (0.4 to 1 s). Language at 1.5 s was wrong for 2 of 8 clips, a second look at 4 s fixed both. Show it as a preview and write the final text from the whole recording
