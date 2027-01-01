@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, drawer, esc, toast } from '../../shell/ui/core.js'
+import { $, drawer, esc, run, saveUrlAs, toast } from '../../shell/ui/core.js'
 import { focusWindowByKey, resizeWindow, updateWindowMeta, workArea } from '../../shell/ui/dockwin.js'
 
 const FRAME = { delta: 0, key: 1, png: 2 }
@@ -34,7 +34,7 @@ const headHtml = actions => `${actions}<span class="chip" data-m="state"></span>
 
 const bodyHtml = (serial, name) => `<div class="mirror-stage" data-m="stage"><canvas data-m="canvas" tabindex="0" aria-label="${esc(name)} screen"></canvas><div class="mirror-cover" data-m="cover"></div></div>
   <div class="mirror-bar">${VOLUME.map(button).join('')}<span style="flex:1"></span>${NAV.map(button).join('')}<span style="flex:1"></span>
-    <a class="btn icon" title="Screenshot" aria-label="Screenshot" href="/api/adb/screenshot?serial=${encodeURIComponent(serial)}" download="${esc(name.replace(/\W+/g, '-'))}.png">${icon('camera')}</a>${button(POWER)}</div>`
+    <button class="btn icon" data-m="photo" title="Screenshot" aria-label="Screenshot">${icon('camera')}</button>${button(POWER)}</div>`
 
 export function openMirror(serial, name, { key = '', actions = '', connect } = {}) {
   if (focusWindowByKey(key || `mirror:${serial}`)) return
@@ -43,10 +43,10 @@ export function openMirror(serial, name, { key = '', actions = '', connect } = {
   Object.assign(box.dataset, { serial, winKey: key })
   $('[data-act="dockWinMenu"]', box).dataset.popout = '0'
   updateWindowMeta(box)
-  mirror = mountMirror(box, serial, connect)
+  mirror = mountMirror(box, serial, name, connect)
 }
 
-function mountMirror(root, serial, connect) {
+function mountMirror(root, serial, name, connect) {
   let quality = savedQuality()
   let socket = null
   let decoder = null
@@ -67,6 +67,8 @@ function mountMirror(root, serial, connect) {
   const stage = part('stage')
   const cover = part('cover')
   const context = canvas.getContext('2d', { alpha: false })
+
+  const savePhoto = () => run(saveUrlAs(`/api/adb/screenshot?serial=${encodeURIComponent(serial)}`, `${name.replace(/\W+/g, '-')}.png`)).catch(() => {})
 
   const send = message => {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -278,6 +280,7 @@ function mountMirror(root, serial, connect) {
   }
   document.addEventListener('paste', onPaste, true)
   root.addEventListener('click', event => {
+    if (event.target.closest('[data-m="photo"]')) return savePhoto()
     const key = event.target.closest('[data-key]')?.dataset.key
     if (!key) return
     press(key)

@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty } from '../../shell/ui/core.js'
+import { $, $$, esc, api, fmt, usd, bytes, ago, shortPath, toast, run, drawer, modal, closeLayer, confirmBox, loading, empty, saveAs } from '../../shell/ui/core.js'
 import { stackedBars, hbars } from '../../shell/ui/charts.js'
 import { lastAiTab, MODE_LABELS, AGENT_SERIES, state, on, agentOf, agentName, dot, avatar, top, match, pages, fillDays, bindSearch, openFile, agentPicker, bindPicker, nav } from '../../shell/ui/shared.js'
 import { budgetCard, liveCard, refreshLive, startLivePoll } from './insights.js'
@@ -537,11 +537,7 @@ on('caveMode', async el => {
 on('csv', () => {
   const rows = [['date', 'input', 'output', 'cache_read', 'cache_write', 'total', 'cost_usd', 'claude', 'codex', 'antigravity'], ...(state.csvDays || []).map(d => [d.date, d.input, d.output, d.cacheRead, d.cacheWrite, d.total, (d.cost || 0).toFixed(4), d.byAgent.claude || 0, d.byAgent.codex || 0, d.byAgent.antigravity || 0])]
   const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = `agent-usage-${new Date().toLocaleDateString('en-CA')}.csv`
-  a.click()
-  URL.revokeObjectURL(a.href)
+  run(saveAs(blob, `agent-usage-${new Date().toLocaleDateString('en-CA')}.csv`)).catch(() => {})
 })
 
 async function keepScroll(fn) {

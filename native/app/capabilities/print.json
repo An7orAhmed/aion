@@ -1,0 +1,7 @@
+{
+  "identifier": "print",
+  "windows": ["main", "popup*"],
+  "local": false,
+  "remote": { "urls": ["http://localhost:*"] },
+  "permissions": ["core:webview:allow-print"]
+}

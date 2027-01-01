@@ -165,7 +165,7 @@ export async function saveAs({ name, start, content }) {
   if (!hasEnd && fs.existsSync(full)) return { error: `${path.basename(full)} is already there` }
   if (isSecret(full)) return { error: 'Protected name' }
   try {
-    await atomicWrite(full, content)
+    await atomicWrite(full, typeof content === 'function' ? content() : content)
   } catch (error) {
     return { error: `Cannot save in ${tilde(path.dirname(full))}: ${error.code || error.message}` }
   }

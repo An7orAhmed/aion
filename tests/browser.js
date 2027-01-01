@@ -58,7 +58,8 @@ export async function startBrowser() {
     await mouse('up', spot)
   }
   const shot = () => page.shot({ type: 'png' })
+  const pdf = file => page.pdf(file)
   const resize = (width, height) => call('resize', { width, height })
   const shown = async () => (await call('dialogs')).map(({ type: kind }) => kind)
-  return { run, go, type, mouse, drag, press, shot, resize, shown, stop: browser.stop }
+  return { run, go, type, mouse, drag, press, shot, pdf, resize, shown, stop: browser.stop }
 }

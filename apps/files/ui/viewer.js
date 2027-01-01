@@ -75,7 +75,7 @@ async function openViewer(path, { title, newWindow = false, forceDock = false } 
   main.innerHTML = `<div class="fv-bar"><span class="chip">${folder ? 'Folder' : bytes(file.size)}</span><span class="chip">${ago(file.mtime)}</span><span class="sp"></span><div class="row fv-acts">
     ${kind === 'image' && isDrawable(file.path) ? action('sketch', 'brush', 'Edit in Sketch') : ''}
     ${kind === 'table' || extensionOf(file.path) === 'svg' ? action('text', 'code', 'Edit as text') : ''}
-    ${folder ? '' : `<a class="btn sm icon" href="${url('raw', file.path, '&dl=1')}" title="Download" aria-label="Download">${icon('download')}</a>`}
+    ${folder ? '' : `<a class="btn sm icon" href="${url('raw', file.path, '&dl=1')}" data-act="saveFile" data-path="${esc(file.path)}" title="Save as" aria-label="Save as">${icon('download')}</a>`}
     ${action('reveal', 'folderOpen', 'Show in folder')}
     ${LAUNCHABLE.includes(kind) ? action('open', 'external', 'Open in its own app') : ''}
   </div></div><div class="md-pvbody"></div>`

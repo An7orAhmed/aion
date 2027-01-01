@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, esc, api, run, toast, bytes } from '../../shell/ui/core.js'
+import { $, $$, esc, api, run, toast, bytes, saveAs } from '../../shell/ui/core.js'
 import { subscribe } from '../../shell/ui/live.js'
 
 export const FIRMWARE = ['platformio', 'arduino', 'esp-idf', 'zephyr', 'mplabx', 'stm32cube', 'keil', 'iar', 'atmelstudio', 'mikroc', 'ccs', 'picbasic', 'firmware']
@@ -261,11 +261,8 @@ async function connect() {
 function saveLog() {
   const text = view.term.textContent
   if (!text) return toast('Nothing to save', 'bad')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))
-  a.download = `${view.p.name}-uart-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.txt`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  const name = `${view.p.name}-uart-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.txt`
+  run(saveAs(new Blob([text], { type: 'text/plain' }), name, view.p.path)).catch(() => {})
 }
 
 function onKey(e) {

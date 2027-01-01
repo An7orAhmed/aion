@@ -7,6 +7,7 @@ import { MASKS, boardFrame, buildBoard, drawFace, faceColors, surfaceColors } fr
 import { buildParts, modelNames, partKey, visibleParts } from '../shared/parts3d.js'
 import { createRenderer, cross, dot, packLabels, unit } from './gl3d.js'
 import { icon } from '../../shell/ui/icons.js'
+import { run, saveAs } from '../../shell/ui/core.js'
 
 const TANGENT = Math.tan(0.3)
 const POLE = Math.PI / 2
@@ -446,14 +447,8 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
 
   const savePhoto = () => {
     draw()
-    canvas.toBlob(blob => {
-      if (!blob) return
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = 'board-3d.png'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-    })
+    const [name, ...folders] = board.split('/').reverse()
+    canvas.toBlob(blob => blob && run(saveAs(blob, `${name.replace(/\.[^.]+$/, '') || 'board'}-3d.png`, folders.reverse().join('/'))).catch(() => {}))
   }
 
   const nudge = (yaw, pitch) => {

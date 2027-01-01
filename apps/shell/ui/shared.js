@@ -1,7 +1,7 @@
 import { icon } from './icons.js'
 import { BRANDS } from './brands.js'
 import { createEditor } from './editor.js'
-import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer } from './core.js'
+import { $, $$, esc, api, bytes, ago, toast, run, drawer, loading, empty, debounce, closeLayer, saveFileAs } from './core.js'
 import { getRunMeta } from './live.js'
 import { checkNavBadges, navBadgeHtml } from './navbadge.js'
 import {
@@ -349,6 +349,8 @@ export async function loadOwner(kind, name) {
 }
 
 export const nav = { route: () => {} }
+
+on('saveFile', el => run(saveFileAs(el.dataset.path, el.dataset.start)).catch(() => {}))
 
 document.addEventListener('click', e => {
   const ref = e.target.closest?.('.md-file-ref')

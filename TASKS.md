@@ -777,6 +777,8 @@
 - [x] Sticky head on AI, Backups and Settings, `tests/sticky-head.test.js`
 - [x] A click on a task selects it, several go to one AI chat, done has its own button with Undo, `tests/task-pick.test.js`
 - [x] Pin the side dock from its window menu, it stays on every page, `tests/dock-pin.test.js`
+- [x] Every export asks where to save and starts in the project folder, `tests/save-as.test.js`, `tests/print.test.js`
+- [x] Print in Notepad, Sketch and invoices through `printPage` in `print.js`, in the Mac app too, `tests/print.test.js`
 
 ## Circuit simulation
 The engine comes from KitSim. Its source lives in `native/sim` now, change and build it here
@@ -794,6 +796,6 @@ The engine comes from KitSim. Its source lives in `native/sim` now, change and b
 - [x] Scope, Analyzer, Serial and Screen as windows, log and properties in the right side bar, `tests/sim-page.test.js`
 - [x] Buttons, switches, knobs and displays work on the sheet itself, `tests/sim-sheet.test.js`, `tests/sim-sheet-page.test.js`
 - [x] Every model of the engine has a part in the library, `BSource` runs its formula, `tests/sim-blocks.test.js`
-- [ ] LED matrix bigger than 8x8 without MAX7219, KitSim has it
+- [x] LED matrix up to 80x40 and 1 to 8 digits; graphic LCD, MAX7219 and HUB75 tested with firmware, `tests/sim-blocks.test.js`, `tests/sim-display-page.test.js`
 - [ ] ESP32 and ESP8266 with Arduino or ESP-IDF firmware, they need the chip ROM. Only bare firmware runs now
 - [ ] Models for ATtiny, RP2040, ESP32-S3 and SSD1306, they are left out and named

@@ -6,7 +6,7 @@
   "build": { "frontendDist": "ui" },
   "app": {
     "windows": [],
-    "security": { "csp": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "capabilities": ["main"] }
+    "security": { "csp": "default-src 'none'; style-src 'unsafe-inline'; img-src data:", "capabilities": ["main", "print"] }
   },
   "bundle": {
     "active": true,

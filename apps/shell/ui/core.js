@@ -19,17 +19,32 @@ export async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
+const download = (href, name) => Object.assign(document.createElement('a'), { href, download: name }).click()
+
 function downloadBlob(blob, name) {
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  const url = URL.createObjectURL(blob)
+  download(url, name)
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
-export async function saveAs(blob, name, start) {
+export async function saveAs(blob, name, start = '') {
   const res = await fetch(`/api/save-as?${new URLSearchParams({ name, start })}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-aion': '1' }, body: blob })
   const out = await res.json().catch(() => ({}))
   if (out.unavailable) return downloadBlob(blob, name)
   if (!res.ok || out.error) throw new Error(out.error || res.statusText)
+  if (out.short) toast(`Saved ${out.short}`)
+}
+
+export async function saveUrlAs(url, name, start) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText)
+  return saveAs(await res.blob(), name, start)
+}
+
+export async function saveFileAs(path, start = '') {
+  const out = await api('/api/open/save-as', { method: 'POST', body: { path, start } })
+  if (out.unavailable) return download(`/api/open/raw?path=${encodeURIComponent(path)}&dl=1`, path.split('/').pop())
+  if (out.error) throw new Error(out.error)
   if (out.short) toast(`Saved ${out.short}`)
 }
 

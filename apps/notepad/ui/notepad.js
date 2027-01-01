@@ -1,7 +1,8 @@
 import { addApp } from '../../shell/ui/appcenter.js'
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, ago, api, closeLayer, debounce, drawer, empty, esc, toast } from '../../shell/ui/core.js'
-import { on, openFile } from '../../shell/ui/shared.js'
+import { $, $$, ago, api, closeLayer, debounce, drawer, empty, esc, saveAs, toast } from '../../shell/ui/core.js'
+import { on, openFile, state } from '../../shell/ui/shared.js'
+import { printPage } from '../../shell/ui/print.js'
 import { createKeep } from '../../shell/ui/keep.js'
 import { createEditor } from '../../shell/ui/editor.js'
 import { md } from '../../shell/ui/md.js'
@@ -15,6 +16,7 @@ const KEEP_KEY = 'hub.notepad.kept'
 const SAVE_DELAY_MS = 600
 const RETRY_MS = 5000
 const PREVIEW_DELAY_MS = 80
+const TITLE_LENGTH = 60
 const MOD = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+'
 const WORD = /[\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*/gu
 const VIEWS = [['write', 'pencil', 'Write'], ['split', 'columns', 'Split'], ['read', 'eye', 'Read']]
@@ -72,7 +74,7 @@ const bodyHtml = isLibrary => `
       ${isLibrary ? '' : '<input class="input np-name" value="untitled.md" aria-label="File name" spellcheck="false" autocomplete="off" data-nodraft hidden>'}
       <span class="np-info np-words"></span><span class="np-info np-state" role="status"></span>
       <span class="np-space"></span>
-      ${button('copy', 'copy', 'Copy')}${button('download', 'download', 'Download')}
+      ${button('copy', 'copy', 'Copy')}${button('download', 'download', 'Save as')}${button('print', 'printer', `Print (${MOD}P)`)}
       ${isLibrary ? button('remove', 'trash', 'Delete') : `${button('discard', 'trash', 'Discard changes')}<button type="button" class="btn sm primary" data-do="save" title="${MOD}S">${icon('save')}Save</button>`}
     </div>
   </div>`
@@ -144,6 +146,11 @@ function createPad(el, { path = 'note.md', actions, onInput, resolveLink = () =>
       await el.ownerDocument.defaultView.navigator.clipboard.writeText(text())
       toast('Copied')
     },
+    print: () => {
+      if (!text().trim()) throw new Error('Nothing to print')
+      const content = isPlain ? `<pre class="np-plain">${esc(text())}</pre>` : md(text(), { headingShift: 0, highlight: true, image: resolveImage })
+      return printPage(`<div class="np-page md">${content}</div>`, titleOf(text()))
+    },
     ...actions
   }
 
@@ -197,6 +204,7 @@ function createPad(el, { path = 'note.md', actions, onInput, resolveLink = () =>
     const isInput = event.target === input
     if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
       if (key === 's') return act('save')
+      if (key === 'p') return act('print')
       if (key === 'e' && !isPlain) return setView(VIEWS[(VIEWS.findIndex(([name]) => name === currentView()) + 1) % VIEWS.length][0])
       if (isInput && !isPlain && FORMAT_KEYS[key]) return apply(FORMATS[FORMAT_KEYS[key]](selection()))
       return false
@@ -237,11 +245,8 @@ function createPad(el, { path = 'note.md', actions, onInput, resolveLink = () =>
   }
 }
 
-function downloadText(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }))
-  Object.assign(document.createElement('a'), { href: url, download: name }).click()
-  setTimeout(() => URL.revokeObjectURL(url), 5000)
-}
+const saveTextAs = (name, text, start) => saveAs(new Blob([text], { type: 'text/markdown' }), name, start)
+const titleOf = text => (text.split('\n').find(line => line.trim()) || '').replace(/^[\s>#*+-]+/, '').replace(/[*_`~]{1,3}/g, '').trim().slice(0, TITLE_LENGTH)
 
 function openWindow(key, title, onClose) {
   const el = drawer(title, bodyHtml(key === LIBRARY), {
@@ -317,7 +322,7 @@ function createLibrary() {
         side.hidden = !side.hidden
         savePrefs({ side: !side.hidden })
       },
-      download: () => downloadText(note.id, pad.text()),
+      download: () => saveTextAs(`${titleOf(pad.text()) || 'note'}.md`, pad.text(), state.ui.lastProject),
       remove
     }
   })
@@ -562,7 +567,7 @@ function openFileWindow({ project, path = '', folder, content = '' }) {
     actions: {
       save,
       discard,
-      download: () => downloadText(path ? baseName(path) : fileName(), pad.text())
+      download: () => saveTextAs(path ? baseName(path) : fileName(), pad.text(), join(project, dir))
     }
   })
 

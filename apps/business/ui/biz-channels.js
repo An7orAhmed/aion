@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { $, esc, safeHref, api, fmt, ago, run, modal, drawer, closeLayer, toast } from '../../shell/ui/core.js'
+import { $, esc, safeHref, api, fmt, ago, run, modal, drawer, closeLayer, toast, saveAs } from '../../shell/ui/core.js'
 import { on } from '../../shell/ui/shared.js'
 import { modelSelect } from '../../ai-agents/ui/runs.js'
 import { B, CH_COLORS, chIcon, money, todayStr, datalist } from './biz-shared.js'
@@ -229,14 +229,7 @@ export function renderBusinessSettings(el) {
   if (view === 'data') {
     $('#bizbkdl2', el).onclick = async () => {
       const data = await run(api('/api/business/backup'))
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `business-backup-${todayStr()}.json`
-      a.click()
-      URL.revokeObjectURL(url)
-      toast('Backup exported')
+      await run(saveAs(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `business-backup-${todayStr()}.json`)).catch(() => {})
     }
     $('#bizbkup2', el).onchange = async e => {
       const f = e.target.files?.[0]

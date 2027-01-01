@@ -1,7 +1,8 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, run, modal, drawer, closeLayer, confirmBox, empty, toast } from '../../shell/ui/core.js'
 import { on, match } from '../../shell/ui/shared.js'
-import { B, money, chBadge, chOptions, statusPill, PAY_LABELS, SALE_STATUSES, INV_STATUSES, todayStr, downloadCsv, datalist, suggestCustomers, findCustomerByName, suggestCouriers, suggestProdCategories, suggestUnits, suggestSuppliers, suggestExpenseCategories, suggestTags } from './biz-shared.js'
+import { printPage } from '../../shell/ui/print.js'
+import { B, money, chBadge, chOptions, statusPill, PAY_LABELS, SALE_STATUSES, INV_STATUSES, todayStr, saveCsv, datalist, suggestCustomers, findCustomerByName, suggestCouriers, suggestProdCategories, suggestUnits, suggestSuppliers, suggestExpenseCategories, suggestTags } from './biz-shared.js'
 
 export function renderSales(el) {
   const mode = B.sub.sales || 'orders'
@@ -646,7 +647,7 @@ on('bizInvView', el => { B.sub.inv = el.dataset.v; B.reload(true) })
 on('bizProdView', el => { B.sub.prodView = el.dataset.v; B.sub.prodLow = el.dataset.v === 'low'; B.reload(true) })
 on('bizCustTab', el => { B.sub.custView = el.dataset.v; B.reload(true) })
 on('bizPurView', el => { B.sub.pur = el.dataset.v; B.reload(true) })
-on('bizCsv', el => downloadCsv(el.dataset.kind))
+on('bizCsv', el => saveCsv(el.dataset.kind))
 on('bizImportCsv', el => {
   const kind = el.dataset.kind || 'sales'
   const hint = kind === 'products'
@@ -815,11 +816,7 @@ function openInvoicePrint(inv) {
     </div>`, {
     actions: `<button class="btn primary sm" id="bizdoprint">${icon('printer')}Print / Save PDF</button>`
   })
-  $('#bizdoprint', d).onclick = () => {
-    document.body.classList.add('biz-printing')
-    window.print()
-    setTimeout(() => document.body.classList.remove('biz-printing'), 300)
-  }
+  $('#bizdoprint', d).onclick = () => run(printPage($('.biz-inv-sheet', d).outerHTML, inv.number)).catch(() => {})
 }
 
 on('bizInvPrint', el => {

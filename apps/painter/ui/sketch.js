@@ -1,8 +1,9 @@
 import { addApp } from '../../shell/ui/appcenter.js'
 import { icon } from '../../shell/ui/icons.js'
-import { $, $$, api, closeLayer, debounce, drawer, esc, toast } from '../../shell/ui/core.js'
+import { $, $$, api, closeLayer, debounce, drawer, esc, saveAs, toast } from '../../shell/ui/core.js'
 import { createKeep } from '../../shell/ui/keep.js'
-import { on } from '../../shell/ui/shared.js'
+import { on, state } from '../../shell/ui/shared.js'
+import { printPage } from '../../shell/ui/print.js'
 import { attachTargetFor, latestAttachTarget } from '../../ai-agents/ui/attach.js'
 import { POPOUT, closeFloatingWindow, focusWindow, isWindowOpen } from '../../shell/ui/dockwin.js'
 import { openPopMenu, pageMenu } from '../../shell/ui/popmenu.js'
@@ -62,6 +63,8 @@ function dataUrlBlob(url) {
   const [head, data] = url.split(',')
   return new Blob([Uint8Array.from(atob(data), char => char.charCodeAt(0))], { type: head.slice(5).split(';')[0] })
 }
+
+const svgUrl = markup => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`
 
 async function decodeImage(src) {
   const image = new Image()
@@ -145,7 +148,8 @@ const bodyHtml = (prefs, folder) => `
     <div class="sk-format" role="group" aria-label="Format"><button type="button" data-format="png">PNG</button><button type="button" data-format="svg">SVG</button></div>
     <span class="sk-space"></span>
     <button type="button" class="btn sm icon" data-do="copy" title="Copy image" aria-label="Copy image">${icon('copy')}</button>
-    <button type="button" class="btn sm icon" data-do="download" title="Download" aria-label="Download">${icon('download')}</button>
+    <button type="button" class="btn sm icon" data-do="download" title="Save as" aria-label="Save as">${icon('download')}</button>
+    <button type="button" class="btn sm icon" data-do="print" title="Print" aria-label="Print">${icon('printer')}</button>
     <button type="button" class="btn sm" data-do="save" title="${esc(folder ? `${folder.project}/${folder.dir}` : '')}" ${folder ? '' : 'hidden'}>${icon('save')}Save</button>
     <button type="button" class="btn sm primary" data-do="attach">${icon('clip')}Attach</button>
   </div>`
@@ -583,7 +587,7 @@ function createSketch(el, { onDone, target, folder }) {
     finishText()
     const { svg: markup, width, height } = sketchSvg(shapes, { paper, editable: format === 'svg' })
     if (format === 'svg') return new Blob([markup], { type: 'image/svg+xml' })
-    const image = await decodeImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`)
+    const image = await decodeImage(svgUrl(markup))
     const scale = Math.min(2, MAX_PNG / Math.max(width, height))
     const blob = await new Promise(resolve => drawToCanvas(image, width * scale, height * scale).toBlob(resolve, 'image/png'))
     if (!blob) throw new Error('Could not make the PNG')
@@ -627,10 +631,12 @@ function createSketch(el, { onDone, target, folder }) {
       await view.navigator.clipboard.write([new view.ClipboardItem({ 'image/png': exportBlob('png') })])
       toast('Copied')
     },
-    download: async () => {
-      const url = URL.createObjectURL(await exportBlob())
-      Object.assign(document.createElement('a'), { href: url, download: fileName() }).click()
-      setTimeout(() => URL.revokeObjectURL(url), 5000)
+    download: async () => saveAs(await exportBlob(), fileName(), folder ? [folder.project, folder.dir].filter(Boolean).join('/') : state.ui.lastProject),
+    print: () => {
+      finishText()
+      if (!shapes.length) throw new Error('Nothing to print')
+      const { svg: markup } = sketchSvg(shapes, { paper, editable: false })
+      return printPage(`<img class="sk-print" src="${svgUrl(markup)}" alt="">`, fileName().replace(/\.[^.]+$/, ''))
     },
     save: async () => {
       const query = new URLSearchParams({ project: folder.project, path: folder.dir, name: fileName() })
@@ -794,6 +800,7 @@ function createSketch(el, { onDone, target, folder }) {
       else if (key === 'y') act('redo')
       else if (key === 'd') duplicate()
       else if (key === 'a') selectAll()
+      else if (key === 'p') act('print')
       else return false
       return true
     }

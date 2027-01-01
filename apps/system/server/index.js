@@ -7,7 +7,7 @@ import { IS_WIN, openCommand, pickFolder, saveAs } from '../../../core/platform.
 import { PORT, readBytes } from '../../../core/http.js'
 import { listJobs, getJob } from '../../../core/jobs.js'
 import { isHostBusy } from '../../../core/host.js'
-import { moveOutput, outputRoot, outputState } from '../../../core/output.js'
+import { moveOutput, outputRoot, outputState, placeOf } from '../../../core/output.js'
 import { readText, writeText, httpError, listBackups, readBackup, restoreBackup } from '../../../core/files.js'
 import { hasActiveChat } from '../../ai-agents/server/runs.js'
 import { quickScan, quickClean } from './quickclean.js'
@@ -55,7 +55,7 @@ export function routes(route) {
   route('GET', '/api/jobs', () => listJobs())
   route('GET', '/api/jobs/:id', ({ params }) => getJob(params.id))
   route('POST', '/api/pick-folder', ({ body }) => pickFolder(body))
-  route('POST', '/api/save-as', async ({ req, query }) => saveAs({ name: query.get('name'), start: query.get('start'), content: await readBytes(req, MAX_SAVE) }), { rawBody: true })
+  route('POST', '/api/save-as', async ({ req, query }) => saveAs({ name: query.get('name'), start: query.get('start') || placeOf('files'), content: await readBytes(req, MAX_SAVE) }), { rawBody: true })
   route('GET', '/api/cleaner', () => scanCleaner())
   route('POST', '/api/cleaner', ({ body }) => runCleaner(body.ids))
   route('GET', '/api/quickclean', () => quickScan())

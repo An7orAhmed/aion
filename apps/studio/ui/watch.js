@@ -9,7 +9,7 @@ const TOKEN = /(https?:\/\/[^\s<>()]+)|((?<![:\d])(?:\d{1,2}:)?\d{1,2}:\d{2}(?![
 const SHORT_DESC_LINES = 4
 const SHORT_DESC_CHARS = 260
 
-const saveLink = (item, label, cover) => item ? `<a class="btn" href="${rawUrl(item.name)}&dl=1" download draggable="true" data-drag="${esc(item.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''}>${icon('download')}${label}</a>` : ''
+const saveLink = (item, label, cover) => item ? `<a class="btn" href="${rawUrl(item.name)}&dl=1" data-act="saveFile" data-path="${esc(`${LIBRARY}/${item.name}`)}" draggable="true" data-drag="${esc(item.name)}"${cover ? ` data-cover="${esc(cover.name)}"` : ''}>${icon('download')}${label}</a>` : ''
 
 const lineHtml = ({ text, start }) => `<button class="work-line" data-start="${start}"><time>${clock(start)}</time><span>${esc(text)}</span></button>`
 

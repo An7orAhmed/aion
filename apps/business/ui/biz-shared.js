@@ -1,5 +1,5 @@
 import { icon } from '../../shell/ui/icons.js'
-import { esc, fmt } from '../../shell/ui/core.js'
+import { esc, fmt, run, saveUrlAs } from '../../shell/ui/core.js'
 
 export const B = {
   data: null,
@@ -158,9 +158,4 @@ export function statusPill(st) {
   return `<span class="biz-pill ${cls}">${esc(st)}</span>`
 }
 
-export function downloadCsv(kind) {
-  const a = document.createElement('a')
-  a.href = `/api/business/export?kind=${encodeURIComponent(kind)}`
-  a.download = `business-${kind}-${todayStr()}.csv`
-  a.click()
-}
+export const saveCsv = kind => run(saveUrlAs(`/api/business/export?kind=${encodeURIComponent(kind)}`, `business-${kind}-${todayStr()}.csv`)).catch(() => {})

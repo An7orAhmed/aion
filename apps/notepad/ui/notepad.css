@@ -68,3 +68,10 @@ body.popout-mode .drawer.note-cover { z-index: 50; }
   .np-body[data-view="split"] { flex-direction: column; }
   .np-body[data-view="split"] .np-view { border-top: 1px solid var(--line); border-left: 0; }
 }
+@media print {
+  .np-page { padding: 0; }
+  .np-page :is(pre, blockquote, img, tr) { break-inside: avoid; }
+  .np-page :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .np-page :is(pre, pre code) { overflow: visible; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .np-plain { margin: 0; font: 13px/1.6 var(--mono); }
+}

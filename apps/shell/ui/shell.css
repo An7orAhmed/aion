@@ -31,7 +31,7 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 }
 
-:root[data-theme="light"] {
+:root[data-theme="light"], #printout {
   color-scheme: light;
   --bg: #f5f5f4;
   --panel: #ffffff;
@@ -1175,6 +1175,12 @@ body:has(.dv, .cv-pdf-modal) #layer .modal, body:has(.dv) #layer .drawer { z-ind
 .dock-grip:hover, body.dock-resizing .dock-grip { background: linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }
 body.dock-resizing { user-select: none; cursor: col-resize; }
 @media (max-width: 900px) { .dock-grip { display: none; } }
+#printout { display: none; }
+@page { margin: 16mm; }
 @media print {
   html, body, .app, .main { height: auto; overflow: visible; }
+  html.is-printing { color-scheme: light; background: #fff; }
+  .is-printing body { background: none !important; }
+  .is-printing body::before, .is-printing body::after, .is-printing body > :not(#printout) { display: none !important; }
+  .is-printing #printout { display: block; color: var(--text); }
 }

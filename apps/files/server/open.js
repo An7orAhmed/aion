@@ -1,8 +1,10 @@
+import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { HOME, DATA_DIR, checkPath, expand, httpError, isSecret, realPlace, tilde, writeText } from '../../../core/files.js'
 import { callHost } from '../../../core/host.js'
 import { outputRoot } from '../../../core/output.js'
+import { saveAs } from '../../../core/platform.js'
 import { knownProjectPaths } from '../../projects/server/workspace.js'
 import { fileKind } from '../shared/kinds.js'
 import { sendFile, sendThumb } from './media.js'
@@ -59,6 +61,11 @@ export async function openRaw({ req, res, query }) {
 export async function openThumb({ req, res, query }) {
   const { real } = await locateFile(query.get('path'))
   return sendThumb(req, res, real, Number(query.get('w')) || 1600)
+}
+
+export async function saveOpenAs({ path: given, start } = {}) {
+  const { full, real } = await locateFile(given)
+  return saveAs({ name: path.basename(full), start: start || path.dirname(full), content: () => fs.createReadStream(real) })
 }
 
 export async function openDocument(given) {

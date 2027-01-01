@@ -23,3 +23,5 @@
 - A page that owns a dock saves it in `pageOptions.<page>.onLeave`, it runs before closeLayer on a page change. `drawer(..., { forceDock: true })` docks also while windows float
 - In page tests `go()` to the same address with another hash never loads, set `location.hash` with run()
 - Full test set: `npm test`, 4 files at once, about 3 minutes. safety.check stops at 250 s
+- Saving a file for the user goes through `saveAs`, `saveUrlAs` or `saveFileAs` in `apps/shell/ui/core.js`, never an `a download` link, those land in Downloads without a question
+- Print through `printPage` in `apps/shell/ui/print.js`. In the Mac app `window.print` needs the `print` capability, a new capability file counts only when its name is in `tauri.conf.json`. Look at the PDF in a dark theme too, the page prints dark when only the body is light

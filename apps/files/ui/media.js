@@ -122,6 +122,8 @@ function tile(i) {
   return `<div ${attrs}><div class="md-thumb">${thumb}</div><div class="md-name ellipsis">${esc(i.name)}</div><div class="md-meta">${i.dir ? `${i.count} item${i.count === 1 ? '' : 's'}` : bytes(i.size)}</div><span class="md-check">${icon('check')}</span></div>`
 }
 
+const saveAttrs = rel => `href="${rawUrl(M.project, rel, true)}" data-act="saveFile" data-path="${esc(join(M.project, rel))}" data-start="${esc(M.project)}"`
+
 function paintSel() {
   const bar = $('#mdsel', M.host)
   if (!bar) return
@@ -132,7 +134,7 @@ function paintSel() {
       <button class="btn sm icon" data-act="mdClip" data-mode="cut" data-tip="Cut · Cmd+X" aria-label="Cut">${icon('scissors')}</button>
       ${paste}
       ${one ? `<button class="btn sm icon" data-act="mdRename" data-tip="Rename · F2" aria-label="Rename">${icon('pencil')}</button>` : ''}
-      ${one && !one.dir ? `<a class="btn sm icon" href="${rawUrl(M.project, [...M.sel][0], true)}" data-tip="Download" aria-label="Download">${icon('download')}</a>` : ''}
+      ${one && !one.dir ? `<a class="btn sm icon" ${saveAttrs([...M.sel][0])} data-tip="Save as" aria-label="Save as">${icon('download')}</a>` : ''}
       <button class="btn sm icon danger" data-act="mdDelete" data-tip="Delete · Del" aria-label="Delete">${icon('trash')}</button>
       <span class="chip on">${n} selected</span>
       <span class="sp"></span><button class="btn sm icon" data-act="mdNone" data-tip="Clear selection · Esc" aria-label="Clear selection">${icon('x')}</button>`
@@ -192,7 +194,7 @@ function tileMenu(rel) {
     item ? menuItem(item.dir ? 'folder' : 'eye', 'Open', 'mdOpen', `data-rel="${esc(rel)}"`) : '',
     item && !item.dir && isDrawable(rel) ? menuItem('brush', 'Edit in Sketch', 'mdSketch', `data-rel="${esc(rel)}"`) : '',
     item && !item.dir && isNote(rel) ? menuItem('notebook', 'Open in Notepad', 'mdNote', `data-rel="${esc(rel)}"`) : '',
-    item && !item.dir ? `<a class="ctx-item" href="${rawUrl(M.project, rel, true)}">${icon('download')}<span>Download</span></a>` : '',
+    item && !item.dir ? `<a class="ctx-item" ${saveAttrs(rel)}>${icon('download')}<span>Save as</span></a>` : '',
     item ? MENU_SEP : '',
     menuItem('copy', n > 1 ? `Copy ${n}` : 'Copy', 'mdClip', 'data-mode="copy"'),
     menuItem('scissors', n > 1 ? `Cut ${n}` : 'Cut', 'mdClip', 'data-mode="cut"'),
@@ -525,7 +527,7 @@ function preview(rel) {
       <div class="col" style="flex:1;min-width:0"><b class="ellipsis">${esc(item.name)}</b><span class="small muted">${idx + 1} / ${files.length} · ${bytes(item.size)} · ${ago(item.mtime)}<span id="mddims"></span></span></div>
       ${body.includes('md-stage') ? `<div class="md-zoom"><button class="btn sm icon" data-act="mdZoom" data-z="out" title="Zoom out (-)">−</button><button class="btn sm" data-act="mdZoom" data-z="fit" id="mdzl" title="Fit (0)">Fit</button><button class="btn sm icon" data-act="mdZoom" data-z="in" title="Zoom in (+)">+</button></div>` : ''}
       <a class="btn sm icon" href="${url}" target="_blank" rel="noopener" title="Open in new tab">${icon('globe')}</a>
-      <a class="btn sm icon" href="${rawUrl(M.project, rel, true)}" title="Download">${icon('download')}</a>
+      <a class="btn sm icon" ${saveAttrs(rel)} title="Save as" aria-label="Save as">${icon('download')}</a>
       <button class="btn sm icon danger" data-act="mdPvDelete" title="Delete">${icon('trash')}</button>
       <button class="btn sm icon" data-act="mdPvClose" title="Close (Esc)">${icon('x')}</button>
     </div><div class="md-pvbody">${body}</div>`

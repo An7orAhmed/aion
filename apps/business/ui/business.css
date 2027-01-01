@@ -170,13 +170,7 @@
   .biz-pos { grid-template-columns: 1fr; }
   .biz-item-row { grid-template-columns: 1fr 1fr; }
 }
-@media print {
-  body.biz-printing > *:not(#layer) { display: none !important; }
-  body.biz-printing #layer { position: static !important; }
-  body.biz-printing .overlay, body.biz-printing .drawer-head { display: none !important; }
-  body.biz-printing .drawer { position: static !important; width: 100% !important; max-width: none !important; box-shadow: none !important; border: 0 !important; background: #fff !important; }
-  body.biz-printing .drawer-body { padding: 0 !important; overflow: visible !important; }
-}
+@media print { .biz-inv-sheet { padding: 0; } }
 
 /* Business Canvas Mind Map & Side Panel */
 .biz-cnode { width: 244px; }
