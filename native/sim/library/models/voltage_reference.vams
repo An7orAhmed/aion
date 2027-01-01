@@ -1,0 +1,21 @@
+`include "disciplines.vams"
+
+(* kit_symbol="voltage_reference", kit_category="analog", kit_prefix="U", kit_icon="voltage_reference" *)
+module voltage_reference(a, c);
+  inout a, c;
+  electrical a, c;
+  (* units="V", desc="Reference voltage", kit_group="main" *) parameter real vref = 2.5 from (0:inf);
+  (* units="Ohm", desc="Dynamic impedance" *) parameter real rz = 0.3 from (0:inf);
+  (* units="A", desc="Min operating current", kit_group="advanced" *) parameter real imin = 60u from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 15m from (0:inf);
+  real vk, w, shunt, vd, fwd;
+  analog begin
+    vk = V(c, a) - vref;
+    w = imin * rz;
+    shunt = (vk + sqrt(vk * vk + w * w)) / (2 * rz);
+    vd = $limit(V(a, c), "pnjlim", $vt, 0.6);
+    fwd = 1e-14 * (limexp(vd / $vt) - 1);
+    I(c, a) <+ shunt - fwd + $simparam("gmin", 1e-12) * V(c, a);
+    $kit_limit(shunt, imax, "Current over rating");
+  end
+endmodule

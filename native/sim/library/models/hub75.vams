@@ -1,0 +1,30 @@
+`include "disciplines.vams"
+
+(* kit_symbol="hub75", kit_category="displays", kit_prefix="DS", kit_native="hub75", kit_native_pins=14 *)
+module hub75(r1, g1, b1, r2, g2, b2, a, b, c, d, e, clk, lat, oe, vcc, gnd);
+  inout r1, g1, b1, r2, g2, b2, a, b, c, d, e, clk, lat, oe, vcc, gnd;
+  electrical r1, g1, b1, r2, g2, b2, a, b, c, d, e, clk, lat, oe, vcc, gnd;
+  (* desc="Pixels", kit_options="64x32 1/16|32x16 1/8|64x64 1/32|128x64 1/32|32x32 1/16", kit_group="main" *) parameter integer size = 0 from [0:4];
+  (* desc="Pitch", kit_options="P2|P2.5|P3|P4|P5|P6|P8|P10", kit_group="main" *) parameter integer pitch = 4 from [0:7];
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 2 from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vcc, gnd) <+ V(vcc, gnd) * isupply / 5;
+    I(gnd) <+ V(gnd) / rleak;
+    I(r1, gnd) <+ V(r1, gnd) / rleak;
+    I(g1, gnd) <+ V(g1, gnd) / rleak;
+    I(b1, gnd) <+ V(b1, gnd) / rleak;
+    I(r2, gnd) <+ V(r2, gnd) / rleak;
+    I(g2, gnd) <+ V(g2, gnd) / rleak;
+    I(b2, gnd) <+ V(b2, gnd) / rleak;
+    I(a, gnd) <+ V(a, gnd) / rleak;
+    I(b, gnd) <+ V(b, gnd) / rleak;
+    I(c, gnd) <+ V(c, gnd) / rleak;
+    I(d, gnd) <+ V(d, gnd) / rleak;
+    I(e, gnd) <+ V(e, gnd) / rleak;
+    I(clk, gnd) <+ V(clk, gnd) / rleak;
+    I(lat, gnd) <+ V(lat, gnd) / rleak;
+    I(oe, gnd) <+ V(oe, gnd) / rleak;
+    $kit_limit(V(vcc, gnd), 5.5, "VCC over 5.5 V");
+  end
+endmodule

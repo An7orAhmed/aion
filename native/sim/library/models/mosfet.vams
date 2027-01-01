@@ -1,0 +1,79 @@
+`include "disciplines.vams"
+
+(* kit_symbol="mosfet", kit_category="semiconductors", kit_prefix="M", kit_icon="mosfet" *)
+module mosfet(d, g, s, b);
+  inout d, g, s, b;
+  electrical d, g, s, b;
+  (* desc="Type", kit_options="nmos|pmos", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="V", desc="Threshold voltage", kit_group="main" *) parameter real vto = 1;
+  (* units="A/V2", desc="Transconductance" *) parameter real kp = 2e-5 from (0:inf);
+  (* units="m", desc="Channel width" *) parameter real w = 100u from (0:inf);
+  (* units="m", desc="Channel length" *) parameter real l = 10u from (0:inf);
+  (* desc="Level", kit_options="square|ekv", kit_group="advanced" *) parameter integer level = 0 from [0:1];
+  (* desc="EKV slope factor", kit_group="advanced" *) parameter real n = 1.3 from [1:inf);
+  (* units="1/V", desc="Channel modulation", kit_group="advanced" *) parameter real lambda = 0 from [0:inf);
+  (* units="sqrtV", desc="Body effect", kit_group="advanced" *) parameter real gamma = 0 from [0:inf);
+  (* units="V", desc="Surface potential", kit_group="advanced" *) parameter real phi = 0.6 from (0:inf);
+  (* units="A", desc="Bulk junction current", kit_group="advanced" *) parameter real is = 1e-14 from (0:inf);
+  (* units="F/m", desc="GS overlap capacitance", kit_group="advanced" *) parameter real cgso = 0 from [0:inf);
+  (* units="F/m", desc="GD overlap capacitance", kit_group="advanced" *) parameter real cgdo = 0 from [0:inf);
+  (* units="F/m", desc="GB overlap capacitance", kit_group="advanced" *) parameter real cgbo = 0 from [0:inf);
+  (* units="A", desc="Drain current rating" *) parameter real idmax = 1 from (0:inf);
+  (* units="V", desc="DS voltage rating" *) parameter real vdsmax = 60 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 1 from (0:inf);
+  real tp, vth0, vcrit, vbsj, vbdj, vgs, vds, vbs, vbd, vgx, vbx, vdx, sarg, vgst, beta, id, gmin, vp, xf, xr, ff, fr;
+  analog begin
+    tp = 1 - 2 * type;
+    vth0 = tp * vto;
+    vgs = $limit(tp * V(g, s), "fetlim", vth0);
+    vds = tp * V(d, s);
+    vbs = tp * V(b, s);
+    vbd = vbs - vds;
+    vcrit = $vt * ln($vt / (`M_SQRT2 * is));
+    vbsj = $limit(tp * V(b, s), "pnjlim", $vt, vcrit);
+    vbdj = $limit(tp * V(b, d), "pnjlim", $vt, vcrit);
+    if (vds >= 0) begin
+      vgx = vgs;
+      vbx = vbs;
+      vdx = vds;
+    end else begin
+      vgx = vgs - vds;
+      vbx = vbd;
+      vdx = -vds;
+    end
+    sarg = sqrt(phi);
+    if (vbx <= 0)
+      sarg = sqrt(phi - vbx);
+    else
+      sarg = max(0, sarg - vbx / (2 * sarg));
+    vgst = vgx - vth0 - gamma * (sarg - sqrt(phi));
+    beta = kp * w / l;
+    if (level == 1) begin
+      vp = (vgx - vbx - vth0 - gamma * (sarg - sqrt(phi))) / n;
+      xf = (vp + vbx) / (2 * $vt);
+      xr = (vp + vbx - vdx) / (2 * $vt);
+      if (xf > 30) ff = xf;
+      else ff = ln(1 + exp(xf));
+      if (xr > 30) fr = xr;
+      else fr = ln(1 + exp(xr));
+      id = 2 * n * beta * $vt * $vt * (ff * ff - fr * fr) * (1 + lambda * vdx);
+    end else if (vgst <= 0)
+      id = 0;
+    else if (vgst <= vdx)
+      id = beta / 2 * vgst * vgst * (1 + lambda * vdx);
+    else
+      id = beta * vdx * (vgst - vdx / 2) * (1 + lambda * vdx);
+    if (vds < 0)
+      id = -id;
+    gmin = $simparam("gmin", 1e-12);
+    I(d, s) <+ tp * id;
+    I(b, s) <+ tp * (is * (limexp(vbsj / $vt) - 1) + gmin * vbsj);
+    I(b, d) <+ tp * (is * (limexp(vbdj / $vt) - 1) + gmin * vbdj);
+    I(g, s) <+ ddt(cgso * w * V(g, s));
+    I(g, d) <+ ddt(cgdo * w * V(g, d));
+    I(g, b) <+ ddt(cgbo * l * V(g, b));
+    $kit_limit(abs(id), idmax, "Drain current over rating");
+    $kit_limit(abs(vds), vdsmax, "DS voltage over rating");
+    $kit_limit(id * vds, pmax, "Power over rating");
+  end
+endmodule

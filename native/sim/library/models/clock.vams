@@ -1,0 +1,13 @@
+(* kit_symbol="clock", kit_category="digital", kit_prefix="CLK" *)
+module clock(clk);
+  output reg clk;
+  (* units="Hz", desc="Frequency", kit_group="main" *) parameter real freq = 1k from (0:inf);
+  (* units="%", desc="Duty" *) parameter real duty = 50 from (0:100);
+  initial begin
+    clk = 0;
+    forever begin
+      #((1 - duty / 100) / freq) clk = 1;
+      #(duty / 100 / freq) clk = 0;
+    end
+  end
+endmodule

@@ -29,6 +29,9 @@ import { atomicWrite } from '../../core/files.js'
 import { partShapes } from './shared/parts3d.js'
 import { handCount, releaseHand } from './shared/hand.js'
 import { listModels } from './server/models.js'
+import { loadEngine } from './server/simulate.js'
+import { LEFT_OUT, WIRE, isSimulated, setSim } from './shared/sim/resolve.js'
+import { parseValue } from './shared/sim/value.js'
 import { RULES } from './server/rules.js'
 import { AIR } from './shared/heat.js'
 import { environmentOf } from './shared/power.js'
@@ -57,6 +60,9 @@ const HELP = `design <command>
   sheet <sch> remove <number or name> [--force]
   add <file> <partId> [--sheet number or name] [--at x,y] [--ref R1] [--value 1k] [--footprint id] [--rot 90]
   set <file> <ref> [--value v] [--footprint id] [--sheet number or name] [--at x,y] [--rot deg] [--side F|B] [--model name|auto]
+  set <sch> <ref> --sim auto|none|wire|<model> [--sim-value "IRF3205" or 12 or "sin(0 5 1k)"] [--sim-pins p=2,n=1] [--sim-set bf=120,is=1f] [--sim-firmware ../firmware/main.hex] [--same]
+        what a part is in the simulation. none leaves it out, wire joins its pins, --same also sets every part with the same symbol and value
+  sim [model]                                  models for --sim with their pins and values
   connect <sch> <REF.PIN> <REF.PIN> [--net NAME]
   wire <sch> [--dry]
   route <pcb> <REF.PAD> <REF.PAD> [--via x,y ...] [--layer F.Cu|B.Cu] [--width mm] [--clearance 0.2] [--radius mm] [--direct]
@@ -110,11 +116,28 @@ const { values: flags, positionals } = parseArgs({
     'min-width': { type: 'string' }, gap: { type: 'string' }, spoke: { type: 'string' }, solid: { type: 'boolean' }, thermal: { type: 'boolean' },
     sheet: { type: 'string' }, paper: { type: 'string' }, name: { type: 'string' }, portrait: { type: 'boolean' }, landscape: { type: 'boolean' }, force: { type: 'boolean' },
     isolation: { type: 'string' }, match: { type: 'string' }, rough: { type: 'boolean' }, limit: { type: 'string' }, rounds: { type: 'string' }, wide: { type: 'string', multiple: true },
-    direct: { type: 'boolean' }, all: { type: 'boolean' }, model: { type: 'string' }, views: { type: 'string' }, layers: { type: 'string' }, '3d': { type: 'boolean' }, reroute: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
+    direct: { type: 'boolean' }, all: { type: 'boolean' }, model: { type: 'string' }, views: { type: 'string' }, layers: { type: 'string' }, '3d': { type: 'boolean' }, reroute: { type: 'boolean' }, sim: { type: 'string' }, 'sim-value': { type: 'string' }, 'sim-pins': { type: 'string' }, 'sim-set': { type: 'string' }, 'sim-firmware': { type: 'string' }, same: { type: 'boolean' }, note: { type: 'string' }, sch: { type: 'string' }, pcb: { type: 'string' }
   },
   strict: false
 })
 const [command, ...args] = positionals
+
+const SIM_FLAGS = ['sim', 'sim-value', 'sim-pins', 'sim-set', 'sim-firmware']
+const pairs = (text, read = value => value) => Object.fromEntries(String(text || '').split(',').filter(Boolean).map(item => {
+  const at = item.indexOf('=')
+  const value = at > 0 ? read(item.slice(at + 1).trim()) : null
+  if (value === null || value === '') throw new Error(`Cannot read "${item}", write name=value`)
+  return [item.slice(0, at).trim(), value]
+}))
+function simulateAs(design, part) {
+  if (design.kind !== 'sch') throw new Error('Only a part in a schematic has a simulation model')
+  const { models } = loadEngine()
+  const wanted = flags.sim === 'auto' ? undefined : flags.sim ?? part.sim?.model
+  const sim = { model: wanted, value: flags['sim-value'], pins: pairs(flags['sim-pins']), params: pairs(flags['sim-set'], parseValue), firmware: flags['sim-firmware'] ?? part.sim?.firmware }
+  const parts = flags.same ? design.parts.filter(other => other.part === part.part && other.value === part.value) : [part]
+  for (const item of parts) setSim(item, pinsOf(design, item), models, structuredClone(sim))
+  return `${parts.map(({ ref }) => ref).join(' ')}: ${part.sim ? JSON.stringify(part.sim) : 'auto'}`
+}
 
 const numbers = text => String(text).split(',').map(Number)
 const given = (names, read = Number) => Object.fromEntries(names.filter(name => flags[name] !== undefined).map(name => [name, read(flags[name])]))
@@ -270,7 +293,17 @@ const commands = {
       part.model = flags.model
     }
     await fillDefs(design)
+    if (SIM_FLAGS.some(name => flags[name] !== undefined)) return simulateAs(design, part)
   }),
+  sim() {
+    const { models } = loadEngine()
+    const known = Object.values(models).filter(isSimulated)
+    if (!args[0]) return console.log(`${[LEFT_OUT, WIRE, ...known.map(({ name }) => name)].join(' ')}`)
+    const model = known.find(({ name }) => name === args[0])
+    if (!model) throw new Error(`No model ${args[0]}`)
+    console.log(`pins ${model.ports.join(' ')}`)
+    for (const { name, default: usual, attrs } of model.params) console.log(`${name} ${usual ?? ''}${attrs.units ? ` ${attrs.units}` : ''} ${attrs.desc || ''}${attrs.kit_options ? ` 0=${attrs.kit_options.split('|').map((option, index) => index ? `${index}=${option}` : option).join(' ')}` : ''}`)
+  },
   connect: () => edit(args[0], design => {
     const { net, wired } = wirePins(design, args[1], args[2], flags.net)
     return `net ${net} ${wired ? 'wired' : 'joined by labels'}`

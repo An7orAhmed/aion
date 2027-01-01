@@ -33,3 +33,4 @@ credentials.json
 /native/target/
 /native/app/bin/
 /native/app/gen/
+/native/sim/engine/target/

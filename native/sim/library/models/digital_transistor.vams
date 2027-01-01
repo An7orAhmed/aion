@@ -1,0 +1,18 @@
+`include "disciplines.vams"
+
+(* kit_symbol="digital_transistor", kit_category="semiconductors", kit_prefix="Q", kit_icon="digital_transistor" *)
+module digital_transistor(c, b, e);
+  inout c, b, e;
+  electrical c, b, e, bi;
+  (* desc="Type", kit_options="npn|pnp", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="Ohm", desc="Base resistor", kit_group="main" *) parameter real r1 = 10k from (0:inf);
+  (* units="Ohm", desc="Base emitter resistor, 0 off", kit_group="main" *) parameter real r2 = 10k from [0:inf);
+  (* desc="Forward beta" *) parameter real bf = 80 from (0:inf);
+  (* units="A", desc="Collector current rating" *) parameter real icmax = 100m from (0:inf);
+  (* units="V", desc="CE voltage rating" *) parameter real vcemax = 50 from (0:inf);
+  bjt #(.type(type), .bf(bf), .icmax(icmax), .vcemax(vcemax), .pmax(0.2)) q (c, bi, e);
+  resistor #(.r(r1), .watt(1)) rb (b, bi);
+  analog begin
+    if (r2 > 0) I(bi, e) <+ V(bi, e) / r2;
+  end
+endmodule

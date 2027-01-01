@@ -1,0 +1,17 @@
+`include "disciplines.vams"
+
+(* kit_symbol="rtc", kit_category="modules", kit_prefix="U", kit_native="ds1307", kit_native_pins=2 *)
+module rtc(sda, scl, vcc, gnd);
+  inout sda, scl, vcc, gnd;
+  electrical sda, scl, vcc, gnd;
+
+  (* desc="Start", kit_options="Real time|Fixed", kit_group="main" *) parameter integer start = 0 from [0:1];
+  (* desc="Epoch", kit_hide="Real time|Fixed" *) parameter real epoch = 0 from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * 1.5m / 5;
+    I(sda, gnd) <+ V(sda, gnd) / rleak;
+    I(scl, gnd) <+ V(scl, gnd) / rleak;
+  end
+endmodule

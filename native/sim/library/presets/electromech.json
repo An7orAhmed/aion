@@ -1,0 +1,266 @@
+[
+  {
+    "id": "pot-1k-lin",
+    "model": "potentiometer",
+    "name": "1kΩ linear",
+    "group": "Potentiometer",
+    "params": {
+      "r": "1k",
+      "taper": "0",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "pot-10k-lin",
+    "model": "potentiometer",
+    "name": "10kΩ linear",
+    "group": "Potentiometer",
+    "params": {
+      "r": "10k",
+      "taper": "0",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "pot-50k-lin",
+    "model": "potentiometer",
+    "name": "50kΩ linear",
+    "group": "Potentiometer",
+    "params": {
+      "r": "50k",
+      "taper": "0",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "pot-100k-lin",
+    "model": "potentiometer",
+    "name": "100kΩ linear",
+    "group": "Potentiometer",
+    "params": {
+      "r": "100k",
+      "taper": "0",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "pot-10k-log",
+    "model": "potentiometer",
+    "name": "10kΩ audio",
+    "group": "Potentiometer",
+    "params": {
+      "r": "10k",
+      "taper": "1",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "pot-100k-log",
+    "model": "potentiometer",
+    "name": "100kΩ audio",
+    "group": "Potentiometer",
+    "params": {
+      "r": "100k",
+      "taper": "1",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "trim-100",
+    "model": "variable_resistor",
+    "name": "100Ω trimmer",
+    "group": "Trimmer",
+    "params": {
+      "r": "100",
+      "watt": "0.5"
+    }
+  },
+  {
+    "id": "trim-1k",
+    "model": "variable_resistor",
+    "name": "1kΩ trimmer",
+    "group": "Trimmer",
+    "params": {
+      "r": "1k",
+      "watt": "0.5"
+    }
+  },
+  {
+    "id": "trim-10k",
+    "model": "variable_resistor",
+    "name": "10kΩ trimmer",
+    "group": "Trimmer",
+    "params": {
+      "r": "10k",
+      "watt": "0.5"
+    }
+  },
+  {
+    "id": "trim-100k",
+    "model": "variable_resistor",
+    "name": "100kΩ trimmer",
+    "group": "Trimmer",
+    "params": {
+      "r": "100k",
+      "watt": "0.5"
+    }
+  },
+  {
+    "id": "toggle-spst",
+    "model": "switch_spst",
+    "name": "Toggle SPST 3A",
+    "group": "Toggle",
+    "params": {
+      "rating": "3",
+      "ron": "10m"
+    }
+  },
+  {
+    "id": "rocker-spst",
+    "model": "switch_spst",
+    "name": "Rocker 10A",
+    "group": "Toggle",
+    "params": {
+      "rating": "10",
+      "ron": "5m"
+    }
+  },
+  {
+    "id": "slide-spdt",
+    "model": "switch_spdt",
+    "name": "Slide SPDT 0.3A",
+    "group": "Toggle",
+    "params": {
+      "rating": "0.3",
+      "ron": "30m"
+    }
+  },
+  {
+    "id": "toggle-spdt",
+    "model": "switch_spdt",
+    "name": "Toggle SPDT 5A",
+    "group": "Toggle",
+    "params": {
+      "rating": "5",
+      "ron": "10m"
+    }
+  },
+  {
+    "id": "tact-6mm",
+    "model": "button",
+    "name": "Tactile 6mm",
+    "group": "Button",
+    "params": {
+      "contact": "0",
+      "rating": "50m",
+      "ron": "100m"
+    }
+  },
+  {
+    "id": "push-no-1a",
+    "model": "button",
+    "name": "Push NO 1A",
+    "group": "Button",
+    "params": {
+      "contact": "0",
+      "rating": "1",
+      "ron": "30m"
+    }
+  },
+  {
+    "id": "push-nc-1a",
+    "model": "button",
+    "name": "Push NC 1A",
+    "group": "Button",
+    "params": {
+      "contact": "1",
+      "rating": "1",
+      "ron": "30m"
+    }
+  },
+  {
+    "id": "relay-5v",
+    "model": "relay",
+    "name": "5V 10A 70Ω",
+    "group": "Relay",
+    "params": {
+      "vcoil": "5",
+      "rcoil": "70",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "relay-12v",
+    "model": "relay",
+    "name": "12V 10A 400Ω",
+    "group": "Relay",
+    "params": {
+      "vcoil": "12",
+      "rcoil": "400",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "relay-24v",
+    "model": "relay",
+    "name": "24V 10A 1.6kΩ",
+    "group": "Relay",
+    "params": {
+      "vcoil": "24",
+      "rcoil": "1.6k",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "relay-3v-signal",
+    "model": "relay",
+    "name": "3V signal 2A",
+    "group": "Relay",
+    "params": {
+      "vcoil": "3",
+      "rcoil": "64",
+      "rating": "2",
+      "lcoil": "5m",
+      "tau": "1m"
+    }
+  },
+  {
+    "id": "buzzer-5v",
+    "model": "buzzer",
+    "name": "Active 5V 2.3kHz",
+    "group": "Buzzer",
+    "params": {
+      "vrated": "5",
+      "irated": "30m",
+      "tone": "2.3k",
+      "vmin": "3",
+      "vmax": "8"
+    }
+  },
+  {
+    "id": "buzzer-3v",
+    "model": "buzzer",
+    "name": "Active 3V 2.7kHz",
+    "group": "Buzzer",
+    "params": {
+      "vrated": "3",
+      "irated": "25m",
+      "tone": "2.7k",
+      "vmin": "2",
+      "vmax": "5"
+    }
+  },
+  {
+    "id": "buzzer-12v",
+    "model": "buzzer",
+    "name": "Active 12V 2.4kHz",
+    "group": "Buzzer",
+    "params": {
+      "vrated": "12",
+      "irated": "30m",
+      "tone": "2.4k",
+      "vmin": "8",
+      "vmax": "16"
+    }
+  }
+]

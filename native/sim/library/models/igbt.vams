@@ -1,0 +1,24 @@
+`include "disciplines.vams"
+
+(* kit_symbol="igbt", kit_category="semiconductors", kit_prefix="Q", kit_icon="mosfet" *)
+module igbt(c, g, e);
+  inout c, g, e;
+  electrical c, g, e, x, bk;
+  (* units="V", desc="Gate threshold", kit_group="main" *) parameter real vto = 5.5;
+  (* units="A/V2", desc="Transconductance" *) parameter real kp = 0.4 from (0:inf);
+  (* desc="PNP gain", kit_group="advanced" *) parameter real bf = 2 from (0:inf);
+  (* units="F", desc="Input capacitance", kit_group="advanced" *) parameter real cies = 1n from [0:inf);
+  (* desc="Diode", kit_options="none|freewheel", kit_group="main" *) parameter integer fwd = 1 from [0:1];
+  (* units="A", desc="Collector current rating" *) parameter real icmax = 20 from (0:inf);
+  (* units="V", desc="CE voltage rating" *) parameter real vcemax = 600 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 100 from (0:inf);
+  mosfet #(.type(0), .vto(vto), .kp(kp), .w(1), .l(1), .lambda(0.01), .idmax(icmax), .vdsmax(vcemax), .pmax(pmax)) m1 (x, g, e, bk);
+  bjt #(.type(1), .is(1e-12), .bf(bf), .icmax(icmax), .vcemax(vcemax), .pmax(pmax)) q1 (e, x, c);
+  resistor #(.r(1)) rb (bk, e);
+  real vd;
+  analog begin
+    I(g, e) <+ cies * ddt(V(g, e)) + $simparam("gmin", 1e-12) * V(g, e);
+    vd = $limit(V(e, c), "pnjlim", 1.5 * $vt, 0.8);
+    if (fwd == 1) I(e, c) <+ 1e-9 * (limexp(vd / (1.5 * $vt)) - 1);
+  end
+endmodule

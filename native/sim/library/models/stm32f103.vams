@@ -1,0 +1,51 @@
+`include "disciplines.vams"
+
+(* kit_symbol="stm32f103", kit_category="mcu", kit_prefix="U", kit_native="stm32f103", kit_native_pins=35 *)
+module stm32f103(pa0, pa1, pa2, pa3, pa4, pa5, pa6, pa7, pa8, pa9, pa10, pa11, pa12, pa13, pa14, pa15, pb0, pb1, pb2, pb3, pb4, pb5, pb6, pb7, pb8, pb9, pb10, pb11, pb12, pb13, pb14, pb15, pc13, pc14, pc15, vdd, vss);
+  inout pa0, pa1, pa2, pa3, pa4, pa5, pa6, pa7, pa8, pa9, pa10, pa11, pa12, pa13, pa14, pa15, pb0, pb1, pb2, pb3, pb4, pb5, pb6, pb7, pb8, pb9, pb10, pb11, pb12, pb13, pb14, pb15, pc13, pc14, pc15, vdd, vss;
+  electrical pa0, pa1, pa2, pa3, pa4, pa5, pa6, pa7, pa8, pa9, pa10, pa11, pa12, pa13, pa14, pa15, pb0, pb1, pb2, pb3, pb4, pb5, pb6, pb7, pb8, pb9, pb10, pb11, pb12, pb13, pb14, pb15, pc13, pc14, pc15, vdd, vss;
+  (* desc="Chip", kit_options="STM32F103C8|STM32F103CB|STM32F103C6|STM32F101C6|STM32F100C4", kit_group="main" *) parameter integer chip = 0 from [0:4];
+  (* units="Hz", desc="Crystal" *) parameter real hse = 8M from (0:inf);
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 5k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vdd, vss) <+ V(vdd, vss) / rsupply;
+    I(vss) <+ V(vss) / rleak;
+    I(pa0) <+ V(pa0) / rleak;
+    I(pa1) <+ V(pa1) / rleak;
+    I(pa2) <+ V(pa2) / rleak;
+    I(pa3) <+ V(pa3) / rleak;
+    I(pa4) <+ V(pa4) / rleak;
+    I(pa5) <+ V(pa5) / rleak;
+    I(pa6) <+ V(pa6) / rleak;
+    I(pa7) <+ V(pa7) / rleak;
+    I(pa8) <+ V(pa8) / rleak;
+    I(pa9) <+ V(pa9) / rleak;
+    I(pa10) <+ V(pa10) / rleak;
+    I(pa11) <+ V(pa11) / rleak;
+    I(pa12) <+ V(pa12) / rleak;
+    I(pa13) <+ V(pa13) / rleak;
+    I(pa14) <+ V(pa14) / rleak;
+    I(pa15) <+ V(pa15) / rleak;
+    I(pb0) <+ V(pb0) / rleak;
+    I(pb1) <+ V(pb1) / rleak;
+    I(pb2) <+ V(pb2) / rleak;
+    I(pb3) <+ V(pb3) / rleak;
+    I(pb4) <+ V(pb4) / rleak;
+    I(pb5) <+ V(pb5) / rleak;
+    I(pb6) <+ V(pb6) / rleak;
+    I(pb7) <+ V(pb7) / rleak;
+    I(pb8) <+ V(pb8) / rleak;
+    I(pb9) <+ V(pb9) / rleak;
+    I(pb10) <+ V(pb10) / rleak;
+    I(pb11) <+ V(pb11) / rleak;
+    I(pb12) <+ V(pb12) / rleak;
+    I(pb13) <+ V(pb13) / rleak;
+    I(pb14) <+ V(pb14) / rleak;
+    I(pb15) <+ V(pb15) / rleak;
+    I(pc13) <+ V(pc13) / rleak;
+    I(pc14) <+ V(pc14) / rleak;
+    I(pc15) <+ V(pc15) / rleak;
+    $kit_limit(V(vdd, vss), 4.0, "VDD over 4.0 V");
+  end
+endmodule

@@ -1,0 +1,13 @@
+(* kit_symbol="jkff", kit_category="digital", kit_prefix="U", kit_tag="JK" *)
+module jkff(j, k, clk, rst, q, qn);
+  input j, k, clk, rst;
+  output reg q = 0;
+  output qn;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign qn = ~q;
+  always @(posedge clk or posedge rst)
+    if (rst) q <= #tpd 0;
+    else if (j & k) q <= #tpd ~q;
+    else if (j) q <= #tpd 1;
+    else if (k) q <= #tpd 0;
+endmodule

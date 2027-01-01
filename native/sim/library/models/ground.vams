@@ -1,0 +1,7 @@
+`include "disciplines.vams"
+
+(* kit_symbol="ground", kit_category="sources", kit_prefix="GND", kit_icon="ground", kit_ground="1" *)
+module ground(g);
+  inout g;
+  electrical g;
+endmodule

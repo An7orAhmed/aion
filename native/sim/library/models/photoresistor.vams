@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="photoresistor", kit_category="sensors", kit_prefix="R", kit_icon="photoresistor" *)
+module photoresistor(a, b);
+  inout a, b;
+  electrical a, b, l;
+  (* units="%", desc="Light", kit_group="main", kit_live="slider", kit_scale="0.1 10k lx log" *) parameter real light = 50 from [0:100];
+  (* units="Ohm", desc="Resistance at 10 lux", kit_group="main" *) parameter real r10 = 10k from (0:inf);
+  (* desc="Gamma", kit_group="advanced" *) parameter real gamma = 0.7 from (0:inf);
+  (* units="Ohm", desc="Dark resistance", kit_group="advanced" *) parameter real rdark = 1M from (0:inf);
+  (* units="s", desc="Response time", kit_group="advanced" *) parameter real tau = 10m from (0:inf);
+  (* units="W", desc="Power rating", kit_group="advanced" *) parameter real watt = 0.1 from (0:inf);
+  real r, g;
+  analog begin
+    I(l) <+ tau * ddt(V(l)) + V(l) - (5 * $kit_in("light") / 100 - 1);
+    r = r10 * pow(10, -gamma * (V(l) - 1));
+    g = 1 / r + 1 / rdark;
+    I(a, b) <+ g * V(a, b);
+    $kit_out("lux", pow(10, V(l)));
+    $kit_limit(g * V(a, b) * V(a, b), watt, "Power over rating");
+  end
+endmodule

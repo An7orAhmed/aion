@@ -1,0 +1,11 @@
+`include "disciplines.vams"
+
+(* kit_symbol="bsource", kit_category="sources", kit_prefix="B", kit_icon="diamond", kit_expr="V(a,b)" *)
+module bsource(p, n, a, b);
+  inout p, n, a, b;
+  electrical p, n, a, b;
+  (* desc="Output", kit_options="voltage|current" *) parameter integer mode = 0 from [0:1];
+  analog begin
+    V(p, n) <+ V(a, b);
+  end
+endmodule

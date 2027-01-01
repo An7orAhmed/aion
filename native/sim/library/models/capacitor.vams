@@ -1,0 +1,13 @@
+`include "disciplines.vams"
+
+(* kit_symbol="capacitor", kit_category="passive", kit_prefix="C", kit_icon="capacitor" *)
+module capacitor(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="F", desc="Capacitance", kit_group="main" *) parameter real c = 1u from (0:inf);
+  (* units="V", desc="Voltage rating" *) parameter real vmax = 50 from (0:inf);
+  analog begin
+    I(p, n) <+ ddt(c * V(p, n));
+    $kit_limit(abs(V(p, n)), vmax, "Voltage over rating");
+  end
+endmodule

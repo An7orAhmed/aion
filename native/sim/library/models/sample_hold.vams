@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="sample_hold", kit_category="analog", kit_prefix="U", kit_icon="capacitor" *)
+module sample_hold(in, ctrl, out, gnd);
+  inout in, ctrl, out, gnd;
+  electrical in, ctrl, out, gnd, h;
+  (* units="F", desc="Hold capacitor", kit_group="main" *) parameter real ch = 10n from (0:inf);
+  (* units="V", desc="Control threshold", kit_group="advanced" *) parameter real vth = 1.4;
+  (* units="Ohm", desc="Switch resistance", kit_group="advanced" *) parameter real ron = 300 from (0:inf);
+  (* units="Ohm", desc="Hold leakage", kit_group="advanced" *) parameter real rleak = 1T from (0:inf);
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 10G from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 1 from (0:inf);
+  real track;
+  analog begin
+    track = 0.5 + 0.5 * tanh((V(ctrl, gnd) - vth) / 50m);
+    I(in, gnd) <+ V(in, gnd) / rin;
+    I(ctrl, gnd) <+ V(ctrl, gnd) / rin;
+    I(h, gnd) <+ ch * ddt(V(h, gnd)) + track * (V(h, gnd) - V(in, gnd)) / ron + V(h, gnd) / rleak;
+    I(out, gnd) <+ (V(out, gnd) - V(h, gnd)) / rout;
+    $kit_out("track", track);
+  end
+endmodule

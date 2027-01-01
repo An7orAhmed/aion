@@ -1,0 +1,40 @@
+`include "disciplines.vams"
+
+(* kit_symbol="timer555", kit_category="analog", kit_prefix="U", kit_icon="timer555" *)
+module timer555(gnd, trig, out, rst, ctrl, thr, dis, vcc);
+  inout gnd, trig, out, rst, ctrl, thr, dis, vcc;
+  electrical gnd, trig, out, rst, ctrl, thr, dis, vcc, low, q;
+  (* units="s", desc="Response time" *) parameter real tpd = 100n from (0:inf);
+  (* units="V", desc="Output high drop", kit_group="advanced" *) parameter real vohd = 1.7 from [0:inf);
+  (* units="V", desc="Output low level", kit_group="advanced" *) parameter real vol = 0.1 from [0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 10 from (0:inf);
+  (* units="Ohm", desc="Discharge resistance", kit_group="advanced" *) parameter real ron = 10 from (0:inf);
+  (* units="A", desc="Output current limit", kit_group="advanced" *) parameter real ilim = 200m from (0:inf);
+  (* units="Ohm", desc="Divider resistors", kit_group="advanced" *) parameter real rdiv = 5k from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real iq = 3m from [0:inf);
+  (* units="V", desc="Supply rating" *) parameter real vsmax = 16 from (0:inf);
+  real set, clear, hold, target, on, vt, io, isrc, isnk;
+  analog begin
+    I(vcc, ctrl) <+ V(vcc, ctrl) / rdiv;
+    I(ctrl, low) <+ V(ctrl, low) / rdiv;
+    I(low, gnd) <+ V(low, gnd) / rdiv;
+    set = 0.5 + 0.5 * tanh(V(low, trig) / 5m);
+    clear = 0.5 + 0.5 * tanh(V(thr, ctrl) / 5m);
+    hold = 0.5 + 0.5 * tanh((V(q, gnd) - 0.5) / 0.2);
+    target = (0.5 + 0.5 * tanh((V(rst, gnd) - 0.7) / 50m)) * (set + (1 - set) * (1 - clear) * hold);
+    I(q, gnd) <+ V(q, gnd) - target + tpd * ddt(V(q, gnd));
+    on = 0.5 + 0.5 * tanh((V(q, gnd) - 0.5) / 0.02);
+    vt = V(gnd) + vol + on * (V(vcc, gnd) - vohd - vol);
+    io = ilim * tanh((vt - V(out)) / (rout * ilim));
+    isrc = (io + sqrt(io * io + 1e-12)) / 2;
+    isnk = isrc - io;
+    I(vcc, out) <+ isrc;
+    I(out, gnd) <+ isnk;
+    I(dis, gnd) <+ (1 - on) * ilim * tanh(V(dis, gnd) / (ron * ilim)) + 1e-9 * V(dis, gnd);
+    I(vcc, gnd) <+ iq * tanh(V(vcc, gnd));
+    if (abs(V(q, gnd) - target) > 10m)
+      $bound_step(tpd);
+    $kit_out("high", on);
+    $kit_limit(V(vcc, gnd), vsmax, "Supply over rating");
+  end
+endmodule

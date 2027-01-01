@@ -1,0 +1,9 @@
+`include "disciplines.vams"
+
+(* kit_symbol="power", kit_category="sources", kit_prefix="PWR", kit_icon="power" *)
+module power(p);
+  inout p;
+  electrical p;
+  (* units="V", desc="Voltage", kit_group="main" *) parameter real v = 5;
+  analog V(p) <+ v;
+endmodule

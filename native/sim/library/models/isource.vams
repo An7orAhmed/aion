@@ -1,0 +1,71 @@
+`include "disciplines.vams"
+
+(* kit_symbol="isource", kit_category="sources", kit_prefix="I", kit_icon="circle-arrow-up" *)
+module isource(p, n);
+  inout p, n;
+  electrical p, n;
+  (* desc="Waveform", kit_options="dc|sine|pulse|pwl", kit_group="main" *) parameter integer wave = 0 from [0:3];
+  (* units="A", desc="DC or offset", kit_group="main", kit_hide="pwl" *) parameter real dc = 1m;
+  (* units="A", desc="Amplitude", kit_group="sine" *) parameter real ampl = 1;
+  (* units="Hz", desc="Frequency", kit_group="sine" *) parameter real freq = 1k from (0:inf);
+  (* units="deg", desc="Phase", kit_group="sine" *) parameter real phase = 0;
+  (* units="1/s", desc="Damping", kit_group="sine" *) parameter real theta = 0;
+  (* units="A", desc="Pulse level", kit_group="pulse" *) parameter real level = 0;
+  (* units="s", desc="Rise time", kit_group="pulse" *) parameter real rise = 1n from (0:inf);
+  (* units="s", desc="Fall time", kit_group="pulse" *) parameter real fall = 1n from (0:inf);
+  (* units="s", desc="Pulse width", kit_group="pulse" *) parameter real width = 500u from (0:inf);
+  (* units="s", desc="Period", kit_group="pulse" *) parameter real period = 1m from [0:inf);
+  (* units="s,A", desc="Time value pairs", kit_group="pwl" *) parameter real points[] = '{0, 0, 1m, 1m, 2m, 1m, 3m, 0};
+  (* units="s", desc="Repeat period, 0 off", kit_group="pwl" *) parameter real cycle = 0 from [0:inf);
+  (* units="s", desc="Delay", kit_group="advanced" *) parameter real delay = 0 from [0:inf);
+  real t, tp, start, value, next;
+  analog begin
+    value = dc;
+    next = inf;
+    t = $abstime - delay;
+    case (wave)
+      1: begin
+        if (t > 0)
+          value = dc + ampl * exp(-theta * t) * sin(`M_TWO_PI * freq * t + phase * `M_PI / 180);
+        else
+          value = dc + ampl * sin(phase * `M_PI / 180);
+        $bound_step(0.02 / freq);
+      end
+      2: begin
+        if (t < 0)
+          next = delay;
+        else begin
+          tp = period > 0 ? t % period : t;
+          start = $abstime - tp;
+          if (tp < rise) begin
+            value = dc + (level - dc) * tp / rise;
+            next = start + rise;
+          end else if (tp < rise + width) begin
+            value = level;
+            next = start + rise + width;
+          end else if (tp < rise + width + fall) begin
+            value = level + (dc - level) * (tp - rise - width) / fall;
+            next = start + rise + width + fall;
+          end else
+            next = period > 0 ? start + period : inf;
+        end
+        $kit_breakpoint(next);
+      end
+      3: begin
+        if (t < 0) begin
+          value = $kit_pwl(points, 0);
+          next = delay;
+        end else begin
+          tp = cycle > 0 ? t % cycle : t;
+          start = $abstime - tp;
+          value = $kit_pwl(points, tp);
+          next = start + $kit_pwl_next(points, tp);
+          if (cycle > 0 && next > start + cycle)
+            next = start + cycle;
+        end
+        $kit_breakpoint(next);
+      end
+    endcase
+    I(n, p) <+ value * $simparam("sourceScaleFactor", 1);
+  end
+endmodule

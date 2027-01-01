@@ -1,0 +1,11 @@
+`include "disciplines.vams"
+
+(* kit_symbol="vcvs", kit_category="sources", kit_prefix="E", kit_icon="diamond" *)
+module vcvs(p, n, cp, cn);
+  inout p, n, cp, cn;
+  electrical p, n, cp, cn;
+  (* desc="Voltage gain", kit_group="main" *) parameter real gain = 1;
+  analog begin
+    V(p, n) <+ gain * V(cp, cn);
+  end
+endmodule

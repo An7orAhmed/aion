@@ -1,0 +1,39 @@
+`include "disciplines.vams"
+
+(* kit_symbol="relay", kit_category="electromech", kit_prefix="K", kit_icon="relay" *)
+module relay(c1, c2, com, no, nc);
+  inout c1, c2, com, no, nc;
+  electrical c1, c2, com, no, nc, state, mid;
+  (* units="V", desc="Coil voltage", kit_group="main" *) parameter real vcoil = 5 from (0:inf);
+  (* units="Ohm", desc="Coil resistance", kit_group="main" *) parameter real rcoil = 70 from (0:inf);
+  (* units="%", desc="Pull in", kit_group="advanced" *) parameter real pull = 75 from (0:100];
+  (* units="%", desc="Drop out", kit_group="advanced" *) parameter real drop = 10 from (0:100];
+  (* units="H", desc="Coil inductance", kit_group="advanced" *) parameter real lcoil = 20m from [0:inf);
+  (* units="s", desc="Operate time", kit_group="advanced" *) parameter real tau = 2m from (0:inf);
+  (* units="Ohm", desc="Contact resistance", kit_group="advanced" *) parameter real ron = 50m from (0:inf);
+  (* units="A", desc="Contact rating", kit_group="advanced" *) parameter real rating = 10 from (0:inf);
+  real icoil, ipull, idrop, width, up, down, hold, closed, made, broken, gno, gnc;
+  analog begin
+    I(c1, mid) <+ V(c1, mid) / rcoil;
+    V(mid, c2) <+ lcoil * ddt(I(mid, c2));
+    I(c1, c2) <+ V(c1, c2) / (100 * rcoil);
+    icoil = abs(I(mid, c2));
+    ipull = vcoil * pull / 100 / rcoil;
+    idrop = vcoil * drop / 100 / rcoil;
+    width = 0.02 * ipull;
+    up = 0.5 + 0.5 * tanh((icoil - ipull) / width);
+    down = 0.5 + 0.5 * tanh((idrop - icoil) / width);
+    hold = 0.5 + 0.5 * tanh((V(state) - 0.5) / 0.05);
+    I(state) <+ tau * ddt(V(state)) + V(state) - (up + (1 - up) * (1 - down) * hold);
+    closed = min(max((V(state) - 0.1) / 0.8, 0), 1);
+    made = min(max((V(state) - 0.55) / 0.35, 0), 1);
+    broken = min(max((V(state) - 0.1) / 0.35, 0), 1);
+    gno = made / ron + (1 - made) * 1n;
+    gnc = (1 - broken) / ron + broken * 1n;
+    I(com, no) <+ gno * V(com, no);
+    I(com, nc) <+ gnc * V(com, nc);
+    $kit_out("state", closed);
+    $kit_limit(abs(gno * V(com, no)) + abs(gnc * V(com, nc)), rating, "Contact over rating");
+    $kit_limit(icoil * rcoil, 1.5 * vcoil, "Coil over voltage");
+  end
+endmodule

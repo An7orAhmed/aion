@@ -1,0 +1,51 @@
+`include "disciplines.vams"
+
+(* kit_symbol="esp32", kit_category="mcu", kit_prefix="U", kit_native="esp32", kit_native_pins=26 *)
+module esp32(io0, io1, io2, io3, io4, io5, io12, io13, io14, io15, io16, io17, io18, io19, io21, io22, io23, io25, io26, io27, io32, io33, io34, io35, io36, io39, vin, v3, gnd, en);
+  inout io0, io1, io2, io3, io4, io5, io12, io13, io14, io15, io16, io17, io18, io19, io21, io22, io23, io25, io26, io27, io32, io33, io34, io35, io36, io39, vin, v3, gnd, en;
+  electrical io0, io1, io2, io3, io4, io5, io12, io13, io14, io15, io16, io17, io18, io19, io21, io22, io23, io25, io26, io27, io32, io33, io34, io35, io36, io39, vin, v3, gnd, en;
+  (* desc="Chip", kit_options="ESP32 DevKit V1", kit_group="main" *) parameter integer chip = 0 from [0:0];
+  (* desc="CPU clock", kit_options="240 MHz|160 MHz|80 MHz", kit_group="main" *) parameter integer clock = 0 from [0:2];
+  (* units="V", desc="Regulator output", kit_group="advanced" *) parameter real vreg = 3.3 from (0:inf);
+  (* units="Ohm", desc="Regulator resistance", kit_group="advanced" *) parameter real rreg = 0.5 from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 80m from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  real on, out;
+  analog begin
+    on = min(1, max(0, V(vin, gnd) - 4));
+    out = min(vreg, max(0, V(vin, gnd) - 1.1));
+    I(v3, gnd) <+ (V(v3, gnd) - out) / (rreg + 1M * (1 - on));
+    I(v3, gnd) <+ V(v3, gnd) * isupply / vreg;
+    I(vin, gnd) <+ V(vin, gnd) / rleak;
+    I(gnd) <+ V(gnd) / rleak;
+    I(en, gnd) <+ V(en, gnd) / rleak;
+    I(io0) <+ V(io0) / rleak;
+    I(io1) <+ V(io1) / rleak;
+    I(io2) <+ V(io2) / rleak;
+    I(io3) <+ V(io3) / rleak;
+    I(io4) <+ V(io4) / rleak;
+    I(io5) <+ V(io5) / rleak;
+    I(io12) <+ V(io12) / rleak;
+    I(io13) <+ V(io13) / rleak;
+    I(io14) <+ V(io14) / rleak;
+    I(io15) <+ V(io15) / rleak;
+    I(io16) <+ V(io16) / rleak;
+    I(io17) <+ V(io17) / rleak;
+    I(io18) <+ V(io18) / rleak;
+    I(io19) <+ V(io19) / rleak;
+    I(io21) <+ V(io21) / rleak;
+    I(io22) <+ V(io22) / rleak;
+    I(io23) <+ V(io23) / rleak;
+    I(io25) <+ V(io25) / rleak;
+    I(io26) <+ V(io26) / rleak;
+    I(io27) <+ V(io27) / rleak;
+    I(io32) <+ V(io32) / rleak;
+    I(io33) <+ V(io33) / rleak;
+    I(io34) <+ V(io34) / rleak;
+    I(io35) <+ V(io35) / rleak;
+    I(io36) <+ V(io36) / rleak;
+    I(io39) <+ V(io39) / rleak;
+    $kit_limit(V(v3, gnd), 3.6, "3V3 over 3.6 V");
+    $kit_limit(V(vin, gnd), 12, "VIN over 12 V");
+  end
+endmodule

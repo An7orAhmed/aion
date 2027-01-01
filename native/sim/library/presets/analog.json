@@ -1,0 +1,36 @@
+[
+  { "id": "lm358", "model": "opamp", "name": "LM358", "group": "General", "params": { "a0": "100k", "gbw": "1M", "sr": "300k", "rin": "10M", "rout": "50", "ilim": "40m", "vsat": "1.5", "iq": "0.5m", "vsmax": "32" } },
+  { "id": "lm324", "model": "opamp", "name": "LM324", "group": "General", "params": { "a0": "100k", "gbw": "1.2M", "sr": "500k", "rin": "10M", "rout": "50", "ilim": "40m", "vsat": "1.5", "iq": "0.7m", "vsmax": "32" } },
+  { "id": "ua741", "model": "opamp", "name": "µA741", "group": "General", "params": { "a0": "200k", "gbw": "1M", "sr": "500k", "rin": "2M", "rout": "75", "ilim": "25m", "vsat": "2", "iq": "1.7m", "vsmax": "44" } },
+  { "id": "tl072", "model": "opamp", "name": "TL072", "group": "Audio", "params": { "a0": "200k", "gbw": "3M", "sr": "13M", "rin": "1T", "rout": "100", "ilim": "25m", "vsat": "1.5", "iq": "1.4m", "vsmax": "36" } },
+  { "id": "ne5532", "model": "opamp", "name": "NE5532", "group": "Audio", "params": { "a0": "100k", "gbw": "10M", "sr": "9M", "rin": "300k", "rout": "30", "ilim": "38m", "vsat": "1", "iq": "4m", "vsmax": "44" } },
+  { "id": "mcp6002", "model": "opamp", "name": "MCP6002", "group": "Rail to rail", "params": { "a0": "400k", "gbw": "1M", "sr": "600k", "rin": "10T", "rout": "100", "ilim": "23m", "vsat": "25m", "iq": "100u", "vsmax": "6" } },
+  { "id": "lmv358", "model": "opamp", "name": "LMV358", "group": "Rail to rail", "params": { "a0": "100k", "gbw": "1M", "sr": "1M", "rin": "10M", "rout": "100", "ilim": "60m", "vsat": "20m", "iq": "210u", "vsmax": "5.5" } },
+
+  { "id": "lm393", "model": "comparator", "name": "LM393", "group": "Open collector", "params": { "type": "1", "tpd": "1.3u", "rin": "10M", "rout": "20", "ilim": "16m", "vsat": "0.25", "iq": "0.4m", "vsmax": "36" } },
+  { "id": "lm339", "model": "comparator", "name": "LM339", "group": "Open collector", "params": { "type": "1", "tpd": "1.3u", "rin": "10M", "rout": "20", "ilim": "16m", "vsat": "0.25", "iq": "0.8m", "vsmax": "36" } },
+  { "id": "lm311", "model": "comparator", "name": "LM311", "group": "Open collector", "params": { "type": "1", "tpd": "200n", "rin": "10M", "rout": "10", "ilim": "50m", "vsat": "0.4", "iq": "5m", "vsmax": "36" } },
+  { "id": "tlv3501", "model": "comparator", "name": "TLV3501", "group": "Push pull", "params": { "type": "0", "tpd": "4.5n", "vhys": "6m", "rin": "10M", "rout": "20", "ilim": "50m", "vsat": "0.1", "iq": "3.2m", "vsmax": "5.5" } },
+
+  { "id": "lm7805", "model": "linear_regulator", "name": "7805 5V", "group": "78xx", "params": { "vout": "5", "vdrop": "2", "ilim": "1.5", "iq": "5m", "rout": "8m", "vinmax": "35", "pmax": "15" } },
+  { "id": "lm7809", "model": "linear_regulator", "name": "7809 9V", "group": "78xx", "params": { "vout": "9", "vdrop": "2", "ilim": "1.5", "iq": "5m", "rout": "12m", "vinmax": "35", "pmax": "15" } },
+  { "id": "lm7812", "model": "linear_regulator", "name": "7812 12V", "group": "78xx", "params": { "vout": "12", "vdrop": "2", "ilim": "1.5", "iq": "5m", "rout": "18m", "vinmax": "35", "pmax": "15" } },
+  { "id": "ams1117-3v3", "model": "linear_regulator", "name": "AMS1117 3.3V", "group": "LDO", "params": { "vout": "3.3", "vdrop": "1.1", "ilim": "1", "iq": "5m", "rout": "20m", "vinmax": "15", "pmax": "1" } },
+  { "id": "ams1117-5v0", "model": "linear_regulator", "name": "AMS1117 5V", "group": "LDO", "params": { "vout": "5", "vdrop": "1.1", "ilim": "1", "iq": "5m", "rout": "20m", "vinmax": "15", "pmax": "1" } },
+  { "id": "lm2940-5", "model": "linear_regulator", "name": "LM2940 5V", "group": "LDO", "params": { "vout": "5", "vdrop": "0.5", "ilim": "1", "iq": "10m", "rout": "35m", "vinmax": "26", "pmax": "15" } },
+  { "id": "mcp1700-3v3", "model": "linear_regulator", "name": "MCP1700 3.3V", "group": "LDO", "params": { "vout": "3.3", "vdrop": "0.178", "ilim": "0.25", "iq": "1.6u", "rout": "100m", "vinmax": "6", "pmax": "0.5" } },
+
+  { "id": "tl431", "model": "voltage_reference", "name": "TL431", "group": "Shunt", "params": { "vref": "2.495", "rz": "0.2", "imin": "1m", "imax": "100m" } },
+  { "id": "lm4040-2v5", "model": "voltage_reference", "name": "LM4040 2.5V", "group": "Shunt", "params": { "vref": "2.5", "rz": "0.3", "imin": "60u", "imax": "15m" } },
+  { "id": "lm4040-4v1", "model": "voltage_reference", "name": "LM4040 4.096V", "group": "Shunt", "params": { "vref": "4.096", "rz": "0.5", "imin": "68u", "imax": "15m" } },
+  { "id": "lm336-2v5", "model": "voltage_reference", "name": "LM336 2.5V", "group": "Shunt", "params": { "vref": "2.49", "rz": "0.6", "imin": "400u", "imax": "10m" } },
+  { "id": "lm385-1v2", "model": "voltage_reference", "name": "LM385 1.235V", "group": "Shunt", "params": { "vref": "1.235", "rz": "1", "imin": "15u", "imax": "20m" } },
+
+  { "id": "ne555", "model": "timer555", "name": "NE555", "group": "Bipolar", "params": { "tpd": "100n", "vohd": "1.7", "vol": "0.1", "rout": "10", "ron": "10", "ilim": "200m", "rdiv": "5k", "iq": "3m", "vsmax": "16" } },
+  { "id": "lmc555", "model": "timer555", "name": "LMC555", "group": "CMOS", "params": { "tpd": "100n", "vohd": "0.3", "vol": "0.1", "rout": "30", "ron": "20", "ilim": "50m", "rdiv": "100k", "iq": "100u", "vsmax": "15" } },
+  { "id": "tlc555", "model": "timer555", "name": "TLC555", "group": "CMOS", "params": { "tpd": "100n", "vohd": "0.6", "vol": "0.1", "rout": "20", "ron": "15", "ilim": "100m", "rdiv": "100k", "iq": "170u", "vsmax": "15" } },
+  { "id": "icm7555", "model": "timer555", "name": "ICM7555", "group": "CMOS", "params": { "tpd": "100n", "vohd": "0.4", "vol": "0.1", "rout": "30", "ron": "20", "ilim": "50m", "rdiv": "100k", "iq": "60u", "vsmax": "18" } },
+  {"id": "ad620", "model": "inamp", "name": "AD620", "group": "In amp", "params": {"rk": "49.4k", "gbw": "1M", "rout": "10", "ilim": "20m", "vsat": "1.2", "iq": "0.9m", "vsmax": "36"}},
+  {"id": "ina128", "model": "inamp", "name": "INA128", "group": "In amp", "params": {"rk": "50k", "gbw": "1.3M", "rout": "10", "ilim": "6m", "vsat": "1.4", "iq": "0.7m", "vsmax": "36"}},
+  {"id": "lf398", "model": "sample_hold", "name": "LF398", "group": "Sample hold", "params": {"ch": "10n", "vth": "1.4", "ron": "300", "rleak": "1T", "rout": "1"}}
+]

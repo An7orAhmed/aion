@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="solenoid", kit_category="motion", kit_prefix="L", kit_icon="solenoid" *)
+module solenoid(p, n);
+  inout p, n;
+  electrical p, n, s;
+  (* units="V", desc="Rated voltage", kit_group="main" *) parameter real vrated = 12 from (0:inf);
+  (* units="Ohm", desc="Coil resistance", kit_group="main" *) parameter real rcoil = 30 from (0:inf);
+  (* units="%", desc="Pull in", kit_group="advanced" *) parameter real pull = 60 from (0:100];
+  (* units="H", desc="Coil inductance", kit_group="advanced" *) parameter real lcoil = 20m from [0:inf);
+  (* units="s", desc="Stroke time", kit_group="advanced" *) parameter real tau = 10m from (0:inf);
+  real i, ipull, up;
+  analog begin
+    i = I(p, n);
+    V(p, n) <+ rcoil * i + lcoil * (1 + V(s)) * ddt(i);
+    ipull = vrated * pull / 100 / rcoil;
+    up = 0.5 + 0.5 * tanh((abs(i) - ipull) / (0.05 * ipull));
+    I(s) <+ tau * ddt(V(s)) + V(s) - up;
+    $kit_out("stroke", min(max(V(s), 0), 1));
+    $kit_limit(abs(i) * rcoil, 1.5 * vrated, "Coil over voltage");
+  end
+endmodule

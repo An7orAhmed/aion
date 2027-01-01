@@ -1,0 +1,17 @@
+`include "disciplines.vams"
+
+(* kit_category="digital", kit_prefix="U", kit_tag="PWM AVG", kit_outputs="out", kit_native="pwm_average", kit_native_pins=3 *)
+module pwm_average(a, b, out, gnd);
+  inout a, b, out, gnd;
+  electrical a, b, out, gnd;
+  (* units="V", desc="Output at 50% duty", kit_group="main" *) parameter real offset = 1.65;
+  (* units="V", desc="Gain per full duty", kit_group="main" *) parameter real gain = 3.3;
+  (* units="s", desc="Average window", kit_group="main" *) parameter real period = 500u from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(a, gnd) <+ V(a, gnd) / rleak;
+    I(b, gnd) <+ V(b, gnd) / rleak;
+    I(out, gnd) <+ V(out, gnd) / rleak;
+  end
+endmodule

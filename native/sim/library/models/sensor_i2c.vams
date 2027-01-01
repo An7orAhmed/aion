@@ -1,0 +1,16 @@
+`include "disciplines.vams"
+
+(* kit_symbol="sensor_i2c", kit_category="sensors", kit_prefix="U", kit_native="lm75", kit_native_pins=2 *)
+module sensor_i2c(sda, scl, vcc, gnd);
+  inout sda, scl, vcc, gnd;
+  electrical sda, scl, vcc, gnd;
+  (* units="%", desc="Reading", kit_group="main", kit_live="slider", kit_scale="0 100 degC" *) parameter real value = 25 from [0:100];
+  (* desc="Address pins", kit_group="main" *) parameter integer a = 0 from [0:7];
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * 0.25m / 5;
+    I(sda, gnd) <+ V(sda, gnd) / rleak;
+    I(scl, gnd) <+ V(scl, gnd) / rleak;
+  end
+endmodule

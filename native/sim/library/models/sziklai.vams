@@ -1,0 +1,15 @@
+`include "disciplines.vams"
+
+(* kit_symbol="bjt", kit_category="semiconductors", kit_prefix="Q", kit_icon="bjt" *)
+module sziklai(c, b, e);
+  inout c, b, e;
+  electrical c, b, e, x;
+  (* desc="Type", kit_options="npn|pnp", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* desc="Beta of each stage", kit_group="main" *) parameter real bf = 100 from (0:inf);
+  (* units="A", desc="Saturation current" *) parameter real is = 1e-14 from (0:inf);
+  (* units="A", desc="Collector current rating" *) parameter real icmax = 1 from (0:inf);
+  (* units="V", desc="CE voltage rating" *) parameter real vcemax = 40 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 1 from (0:inf);
+  bjt #(.type(type), .is(is), .bf(bf), .icmax(icmax), .vcemax(vcemax), .pmax(pmax)) q1 (x, b, e);
+  bjt #(.type(1 - type), .is(is), .bf(bf), .icmax(icmax), .vcemax(vcemax), .pmax(pmax)) q2 (e, x, c);
+endmodule

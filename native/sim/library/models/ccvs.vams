@@ -1,0 +1,12 @@
+`include "disciplines.vams"
+
+(* kit_symbol="ccvs", kit_category="sources", kit_prefix="H", kit_icon="diamond" *)
+module ccvs(p, n, cp, cn);
+  inout p, n, cp, cn;
+  electrical p, n, cp, cn;
+  (* units="Ohm", desc="Transresistance", kit_group="main" *) parameter real rm = 1k;
+  analog begin
+    V(cp, cn) <+ 0;
+    V(p, n) <+ rm * I(cp, cn);
+  end
+endmodule

@@ -1,0 +1,11 @@
+(* kit_symbol="counter", kit_category="digital", kit_prefix="U", kit_tag="CTR4" *)
+module counter(clk, en, rst, q, co);
+  input clk, en, rst;
+  output reg [3:0] q = 0;
+  output co;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign co = en & (&q);
+  always @(posedge clk or posedge rst)
+    if (rst) q <= #tpd 0;
+    else if (en) q <= #tpd q + 1;
+endmodule

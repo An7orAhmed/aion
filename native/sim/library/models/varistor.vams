@@ -1,0 +1,18 @@
+`include "disciplines.vams"
+
+(* kit_symbol="varistor", kit_category="passive", kit_prefix="RV", kit_icon="zap" *)
+module varistor(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="V", desc="Voltage at 1 mA", kit_group="main" *) parameter real vn = 390 from (0:inf);
+  (* desc="Nonlinearity", kit_group="main" *) parameter real alpha = 30 from (1:inf);
+  (* units="F", desc="Capacitance", kit_group="advanced" *) parameter real c = 100p from [0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 0.6 from (0:inf);
+  real v, i;
+  analog begin
+    v = V(p, n);
+    i = 1m * v / vn * limexp((alpha - 1) * ln(abs(v) / vn + 1e-30));
+    I(p, n) <+ i + $simparam("gmin", 1e-12) * v + ddt(c * v);
+    $kit_limit(abs(v * i), pmax, "Power over rating");
+  end
+endmodule

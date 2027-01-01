@@ -1,0 +1,7 @@
+(* kit_symbol="tristate", kit_category="digital", kit_prefix="U" *)
+module tristate(a, en, y);
+  input a, en;
+  output y;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd y = en ? a : 1'bz;
+endmodule

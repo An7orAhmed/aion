@@ -1,0 +1,34 @@
+`include "disciplines.vams"
+
+(* kit_symbol="vco", kit_category="analog", kit_prefix="U", kit_icon="sine" *)
+module vco(vin, out, gnd);
+  inout vin, out, gnd;
+  electrical vin, out, gnd, ramp, dir;
+  (* desc="Wave", kit_options="square|triangle|sine", kit_group="main" *) parameter integer wave = 0 from [0:2];
+  (* units="Hz", desc="Frequency at 0 V", kit_group="main" *) parameter real f0 = 1k from [0:inf);
+  (* units="Hz/V", desc="Tuning gain", kit_group="main" *) parameter real kv = 1k;
+  (* units="V", desc="Output amplitude", kit_group="advanced" *) parameter real ampl = 5 from (0:inf);
+  (* units="Hz", desc="Lowest frequency", kit_group="advanced" *) parameter real fmin = 1 from (0:inf);
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 1M from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 50 from (0:inf);
+  real tune, freq, low, high, hold, target, level;
+  analog begin
+    I(vin, gnd) <+ V(vin, gnd) / rin;
+    tune = f0 + kv * V(vin, gnd) - fmin;
+    freq = fmin + max(tune, 0) + fmin * ln(1 + exp(-abs(tune) / fmin));
+    I(ramp) <+ ddt(V(ramp)) - 2 * freq * (2 * V(dir) - 1) + 1n * (V(ramp) - 0.5);
+    low = 0.5 + 0.5 * tanh(-V(ramp) / 2m);
+    high = 0.5 + 0.5 * tanh((V(ramp) - 1) / 2m);
+    hold = 0.5 + 0.5 * tanh((V(dir) - 0.5) / 0.05);
+    target = low + (1 - low) * (1 - high) * hold;
+    I(dir) <+ 0.002 / freq * ddt(V(dir)) + V(dir) - target;
+    case (wave)
+      0: level = ampl * (0.5 + 0.5 * tanh((V(dir) - 0.5) / 0.02));
+      1: level = ampl * min(max(V(ramp), 0), 1);
+      default: level = ampl * (0.5 - 0.5 * cos(3.141593 * min(max(V(ramp), 0), 1)));
+    endcase
+    I(out, gnd) <+ (V(out, gnd) - level) / rout;
+    $bound_step(0.02 / freq);
+    $kit_out("freq", freq);
+  end
+endmodule

@@ -1,0 +1,10 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="7400", kit_package="dip" *)
+module ic7400(a1, b1, y1, a2, b2, y2, gnd, y3, a3, b3, y4, a4, b4, vcc);
+  input a1, b1, a2, b2, a3, b3, a4, b4, vcc, gnd;
+  output y1, y2, y3, y4;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd y1 = ~(a1 & b1);
+  assign #tpd y2 = ~(a2 & b2);
+  assign #tpd y3 = ~(a3 & b3);
+  assign #tpd y4 = ~(a4 & b4);
+endmodule

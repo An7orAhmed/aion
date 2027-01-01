@@ -1,0 +1,20 @@
+`include "disciplines.vams"
+
+(* kit_symbol="variable_resistor", kit_category="passive", kit_prefix="RV", kit_icon="variable_resistor" *)
+module variable_resistor(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="Ohm", desc="Resistance", kit_group="main" *) parameter real r = 10k from (0:inf);
+  (* units="%", desc="Position", kit_group="main", kit_live="slider" *) parameter real pos = 50 from [0:100];
+  (* desc="Taper", kit_options="linear|log", kit_group="main" *) parameter integer taper = 0 from [0:1];
+  (* units="W", desc="Power rating" *) parameter real watt = 0.25 from (0:inf);
+  (* units="Ohm", desc="Min resistance", kit_group="advanced" *) parameter real rmin = 1 from (0:inf);
+  real s, f, reff;
+  analog begin
+    s = pos / 100;
+    f = taper == 1 ? (pow(10, 2 * s) - 1) / 99 : s;
+    reff = r * f + rmin;
+    I(p, n) <+ V(p, n) / reff;
+    $kit_limit(V(p, n) * V(p, n) / reff, watt, "Power over rating");
+  end
+endmodule

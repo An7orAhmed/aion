@@ -1,0 +1,95 @@
+`include "disciplines.vams"
+
+(* kit_symbol="bjt", kit_category="semiconductors", kit_prefix="Q", kit_icon="bjt" *)
+module bjt(c, b, e);
+  inout c, b, e;
+  electrical c, b, e, ci, bi, ei;
+  (* desc="Type", kit_options="npn|pnp", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="A", desc="Saturation current" *) parameter real is = 1e-16 from (0:inf);
+  (* desc="Forward beta", kit_group="main" *) parameter real bf = 100 from (0:inf);
+  (* desc="Reverse beta", kit_group="advanced" *) parameter real br = 1 from (0:inf);
+  (* desc="Forward emission", kit_group="advanced" *) parameter real nf = 1 from (0:inf);
+  (* desc="Reverse emission", kit_group="advanced" *) parameter real nr = 1 from (0:inf);
+  (* units="V", desc="Forward Early voltage, 0 off", kit_group="advanced" *) parameter real vaf = 0 from [0:inf);
+  (* units="V", desc="Reverse Early voltage, 0 off", kit_group="advanced" *) parameter real var = 0 from [0:inf);
+  (* units="A", desc="Forward knee current, 0 off", kit_group="advanced" *) parameter real ikf = 0 from [0:inf);
+  (* units="A", desc="Reverse knee current, 0 off", kit_group="advanced" *) parameter real ikr = 0 from [0:inf);
+  (* units="A", desc="BE leakage current", kit_group="advanced" *) parameter real ise = 0 from [0:inf);
+  (* desc="BE leakage emission", kit_group="advanced" *) parameter real ne = 1.5 from (0:inf);
+  (* units="A", desc="BC leakage current", kit_group="advanced" *) parameter real isc = 0 from [0:inf);
+  (* desc="BC leakage emission", kit_group="advanced" *) parameter real nc = 2 from (0:inf);
+  (* units="Ohm", desc="Base resistance", kit_group="advanced" *) parameter real rb = 0 from [0:inf);
+  (* units="Ohm", desc="Collector resistance", kit_group="advanced" *) parameter real rc = 0 from [0:inf);
+  (* units="Ohm", desc="Emitter resistance", kit_group="advanced" *) parameter real re = 0 from [0:inf);
+  (* units="F", desc="BE zero bias capacitance", kit_group="advanced" *) parameter real cje = 0 from [0:inf);
+  (* units="V", desc="BE junction potential", kit_group="advanced" *) parameter real vje = 0.75 from (0:inf);
+  (* desc="BE grading", kit_group="advanced" *) parameter real mje = 0.33 from (0:1);
+  (* units="F", desc="BC zero bias capacitance", kit_group="advanced" *) parameter real cjc = 0 from [0:inf);
+  (* units="V", desc="BC junction potential", kit_group="advanced" *) parameter real vjc = 0.75 from (0:inf);
+  (* desc="BC grading", kit_group="advanced" *) parameter real mjc = 0.33 from (0:1);
+  (* units="s", desc="Forward transit time", kit_group="advanced" *) parameter real tf = 0 from [0:inf);
+  (* units="s", desc="Reverse transit time", kit_group="advanced" *) parameter real tr = 0 from [0:inf);
+  (* desc="Depletion cap coefficient", kit_group="advanced" *) parameter real fc = 0.5 from (0:1);
+  (* units="A", desc="Collector current rating" *) parameter real icmax = 0.5 from (0:inf);
+  (* units="V", desc="CE voltage rating" *) parameter real vcemax = 40 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 0.5 from (0:inf);
+  real tp, vtf, vtr, vcrit, vbe, vbc, gmin, cbe, cbc, ibe, ibc, q1, q2, qb, it, qbe, qbc, f1, f2, f3, power;
+  analog begin
+    tp = 1 - 2 * type;
+    vtf = nf * $vt;
+    vtr = nr * $vt;
+    vcrit = vtf * ln(vtf / (`M_SQRT2 * is));
+    vbe = $limit(tp * V(bi, ei), "pnjlim", vtf, vcrit);
+    vbc = $limit(tp * V(bi, ci), "pnjlim", vtr, vcrit);
+    gmin = $simparam("gmin", 1e-12);
+    cbe = is * (limexp(vbe / vtf) - 1);
+    cbc = is * (limexp(vbc / vtr) - 1);
+    ibe = cbe / bf + gmin * vbe;
+    ibc = cbc / br + gmin * vbc;
+    if (ise > 0)
+      ibe = ibe + ise * (limexp(vbe / (ne * $vt)) - 1);
+    if (isc > 0)
+      ibc = ibc + isc * (limexp(vbc / (nc * $vt)) - 1);
+    q1 = 1;
+    if (vaf > 0)
+      q1 = q1 - vbc / vaf;
+    if (var > 0)
+      q1 = q1 - vbe / var;
+    q1 = 1 / q1;
+    q2 = 0;
+    if (ikf > 0)
+      q2 = q2 + cbe / ikf;
+    if (ikr > 0)
+      q2 = q2 + cbc / ikr;
+    qb = q1 * (1 + sqrt(1 + 4 * q2)) / 2;
+    it = (cbe - cbc) / qb;
+    f2 = pow(1 - fc, 1 + mje);
+    f3 = 1 - fc * (1 + mje);
+    if (vbe < fc * vje)
+      qbe = cje * vje / (1 - mje) * (1 - pow(1 - vbe / vje, 1 - mje));
+    else begin
+      f1 = vje / (1 - mje) * (1 - pow(1 - fc, 1 - mje));
+      qbe = cje * (f1 + (f3 * (vbe - fc * vje) + mje / (2 * vje) * (vbe * vbe - fc * fc * vje * vje)) / f2);
+    end
+    f2 = pow(1 - fc, 1 + mjc);
+    f3 = 1 - fc * (1 + mjc);
+    if (vbc < fc * vjc)
+      qbc = cjc * vjc / (1 - mjc) * (1 - pow(1 - vbc / vjc, 1 - mjc));
+    else begin
+      f1 = vjc / (1 - mjc) * (1 - pow(1 - fc, 1 - mjc));
+      qbc = cjc * (f1 + (f3 * (vbc - fc * vjc) + mjc / (2 * vjc) * (vbc * vbc - fc * fc * vjc * vjc)) / f2);
+    end
+    qbe = qbe + tf * cbe / qb;
+    qbc = qbc + tr * cbc;
+    I(ci, ei) <+ tp * it;
+    I(bi, ei) <+ tp * (ibe + ddt(qbe));
+    I(bi, ci) <+ tp * (ibc + ddt(qbc));
+    I(b, bi) <+ V(b, bi) / max(rb, 1m);
+    I(c, ci) <+ V(c, ci) / max(rc, 1m);
+    I(e, ei) <+ V(e, ei) / max(re, 1m);
+    power = (it - ibc) * (vbe - vbc) + ibe * vbe + ibc * vbc;
+    $kit_limit(abs(it - ibc), icmax, "Collector current over rating");
+    $kit_limit(tp * V(c, e), vcemax, "CE voltage over rating");
+    $kit_limit(power, pmax, "Power over rating");
+  end
+endmodule

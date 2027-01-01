@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="photodiode", kit_category="sensors", kit_prefix="D", kit_icon="photodiode" *)
+module photodiode(a, c);
+  inout a, c;
+  electrical a, c;
+  (* units="%", desc="Light", kit_group="main", kit_live="slider" *) parameter real light = 50 from [0:100];
+  (* units="A", desc="Current at full light", kit_group="main" *) parameter real iph = 100u from [0:inf);
+  (* units="A", desc="Dark current", kit_group="advanced" *) parameter real idark = 1n from (0:inf);
+  (* desc="Emission coefficient", kit_group="advanced" *) parameter real n = 1.2 from (0:inf);
+  (* units="F", desc="Junction capacitance", kit_group="advanced" *) parameter real cj = 10p from [0:inf);
+  (* units="V", desc="Reverse rating", kit_group="advanced" *) parameter real vrmax = 30 from (0:inf);
+  real vte, vcrit, vd;
+  analog begin
+    vte = n * $vt;
+    vcrit = vte * ln(vte / (`M_SQRT2 * idark));
+    vd = $limit(V(a, c), "pnjlim", vte, vcrit);
+    I(a, c) <+ idark * (limexp(vd / vte) - 1) + $simparam("gmin", 1e-12) * vd - iph * $kit_in("light") / 100;
+    I(a, c) <+ cj * ddt(V(a, c));
+    $kit_limit(-V(a, c), vrmax, "Reverse voltage over rating");
+  end
+endmodule

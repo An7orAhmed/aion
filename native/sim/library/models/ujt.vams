@@ -1,0 +1,25 @@
+`include "disciplines.vams"
+
+(* kit_symbol="ujt", kit_category="semiconductors", kit_prefix="Q", kit_icon="bjt" *)
+module ujt(e, b1, b2);
+  inout e, b1, b2;
+  electrical e, b1, b2, x;
+  (* desc="Intrinsic standoff ratio", kit_group="main" *) parameter real eta = 0.65 from (0:1);
+  (* units="Ohm", desc="Interbase resistance", kit_group="main" *) parameter real rbb = 7k from (0:inf);
+  (* units="A", desc="Modulation current", kit_group="advanced" *) parameter real imod = 0.2m from (0:inf);
+  (* units="A", desc="Emitter saturation current", kit_group="advanced" *) parameter real is = 1e-12 from (0:inf);
+  (* units="F", desc="Emitter capacitance", kit_group="advanced" *) parameter real cje = 20p from [0:inf);
+  (* units="A", desc="Peak emitter current rating" *) parameter real iemax = 2 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 0.3 from (0:inf);
+  real vd, id, ib1;
+  analog begin
+    vd = $limit(V(e, x), "pnjlim", $vt, 0.6);
+    id = is * (limexp(vd / $vt) - 1);
+    I(e, x) <+ id + cje * ddt(V(e, x)) + $simparam("gmin", 1e-12) * V(e, x);
+    I(b2, x) <+ V(b2, x) / ((1 - eta) * rbb);
+    ib1 = V(x, b1) * (1 + max(id, 0) / imod) / (eta * rbb);
+    I(x, b1) <+ ib1;
+    $kit_limit(abs(id), iemax, "Emitter current over rating");
+    $kit_limit(abs(V(x, b1) * ib1) + V(b2, x) * V(b2, x) / ((1 - eta) * rbb), pmax, "Power over rating");
+  end
+endmodule

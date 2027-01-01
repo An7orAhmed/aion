@@ -1,0 +1,28 @@
+`include "disciplines.vams"
+
+(* kit_category="electromech", kit_prefix="K", kit_tag="SSR", kit_outputs="l1|l2" *)
+module ssr(p, n, l1, l2);
+  inout p, n, l1, l2;
+  electrical p, n, l1, l2, state;
+  (* units="A", desc="Turn on current", kit_group="main" *) parameter real ion = 5m from (0:inf);
+  (* units="A", desc="Load rating", kit_group="main" *) parameter real rating = 2 from (0:inf);
+  (* units="V", desc="LED forward voltage", kit_group="advanced" *) parameter real vf = 1.2 from (0:inf);
+  (* units="Ohm", desc="On resistance", kit_group="advanced" *) parameter real ron = 100m from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 100M from (0:inf);
+  (* units="s", desc="Turn on time", kit_group="advanced" *) parameter real tau = 1m from (0:inf);
+  real vte, is, vcrit, vd, id, on, g;
+  analog begin
+    vte = 2 * $vt;
+    is = ion / (exp(vf / vte) - 1);
+    vcrit = vte * ln(vte / (`M_SQRT2 * is));
+    vd = $limit(V(p, n), "pnjlim", vte, vcrit);
+    id = is * (limexp(vd / vte) - 1) + $simparam("gmin", 1e-12) * vd;
+    I(p, n) <+ id;
+    on = 0.5 + 0.5 * tanh((id - 0.6 * ion) / (0.1 * ion));
+    I(state) <+ tau * ddt(V(state)) + V(state) - on;
+    g = min(max(V(state), 0), 1) / ron + 1 / roff;
+    I(l1, l2) <+ g * V(l1, l2);
+    $kit_out("state", min(max(V(state), 0), 1));
+    $kit_limit(abs(g * V(l1, l2)), rating, "Load current over rating");
+  end
+endmodule

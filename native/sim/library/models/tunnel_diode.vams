@@ -1,0 +1,21 @@
+`include "disciplines.vams"
+
+(* kit_symbol="tunnel_diode", kit_category="semiconductors", kit_prefix="D", kit_icon="diode" *)
+module tunnel_diode(a, c);
+  inout a, c;
+  electrical a, c;
+  (* units="A", desc="Peak current", kit_group="main" *) parameter real ip = 4.7m from (0:inf);
+  (* units="V", desc="Peak voltage", kit_group="main" *) parameter real vp = 65m from (0:inf);
+  (* units="V", desc="Forward voltage at peak current", kit_group="advanced" *) parameter real vfp = 0.5 from (0:inf);
+  (* desc="Emission coefficient", kit_group="advanced" *) parameter real n = 1 from (0:inf);
+  (* units="F", desc="Capacitance", kit_group="advanced" *) parameter real c = 5p from [0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 50m from (0:inf);
+  real v, itunnel, idiff;
+  analog begin
+    v = V(a, c);
+    itunnel = ip * v / vp * limexp(1 - v / vp);
+    idiff = ip * (limexp((v - vfp) / (n * $vt)) - limexp(-vfp / (n * $vt)));
+    I(a, c) <+ itunnel + idiff + c * ddt(v) + $simparam("gmin", 1e-12) * v;
+    $kit_limit(abs(itunnel + idiff), imax, "Current over rating");
+  end
+endmodule

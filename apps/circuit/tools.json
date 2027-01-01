@@ -44,6 +44,66 @@
     },
     "words": "pcb signal integrity emi noise shake moisture creepage thermal temperature environment skew delay current simulate real"
   },
+  "simulate": {
+    "kind": "sense",
+    "does": "runs a schematic over time, with the real firmware in its chips, and measures every net, source current, LED, display text and serial output",
+    "api": "GET /api/circuit/simulate",
+    "input": {
+      "project": {
+        "type": "project",
+        "does": "Project folder",
+        "need": true
+      },
+      "file": {
+        "type": "text",
+        "does": "Schematic file name, .ahsch",
+        "need": true
+      },
+      "span": {
+        "type": "text",
+        "does": "How long to run, like 10m or 2. Usual: it follows the sources"
+      },
+      "from": {
+        "type": "text",
+        "does": "Measure only after this time, like 5m. Usual: 0"
+      },
+      "nets": {
+        "type": "text",
+        "does": "Only these nets, like OUT,5V. Usual: all"
+      },
+      "points": {
+        "type": "number",
+        "does": "Also this many samples over time, up to 200"
+      },
+      "feed": {
+        "type": "text",
+        "does": "Sources for this run only, like 12V=12; IN=sin(0 5 1k)"
+      },
+      "set": {
+        "type": "text",
+        "does": "Switches as 0 or 1 and sliders from 0 to 100, like SW1=1,RV1=30"
+      },
+      "leave": {
+        "type": "text",
+        "does": "Parts to leave out of this run, like C40,U3"
+      },
+      "firmware": {
+        "type": "text",
+        "does": "Firmware for this run only, like U1=firmware/app.hex. HEX for every chip, ELF for AVR, STM32 and bare ESP, BIN for STM32. Usual: the one saved in the part"
+      },
+      "send": {
+        "type": "text",
+        "does": "Serial text for a chip, sent at half of the run, like U1=hello"
+      }
+    },
+    "example": {
+      "project": "~/Projects/Embedded/psu",
+      "file": "psu.ahsch",
+      "span": "10m",
+      "feed": "VIN=12"
+    },
+    "words": "spice transient voltage current waveform scope schematic run test circuit ripple firmware mcu serial lcd led display arduino avr stm32 pic dspic esp32 logic"
+  },
   "parts": {
     "kind": "sense",
     "does": "finds symbols or footprints",

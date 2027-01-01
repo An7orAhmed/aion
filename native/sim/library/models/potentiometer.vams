@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="potentiometer", kit_category="passive", kit_prefix="RV", kit_icon="potentiometer" *)
+module potentiometer(a, w, b);
+  inout a, w, b;
+  electrical a, w, b;
+  (* units="Ohm", desc="Resistance", kit_group="main" *) parameter real r = 10k from (0:inf);
+  (* units="%", desc="Position", kit_group="main", kit_live="slider" *) parameter real pos = 50 from [0:100];
+  (* desc="Taper", kit_options="linear|log", kit_group="main" *) parameter integer taper = 0 from [0:1];
+  (* units="W", desc="Power rating" *) parameter real watt = 0.25 from (0:inf);
+  (* units="Ohm", desc="End resistance", kit_group="advanced" *) parameter real rend = 1 from (0:inf);
+  real s, f, ra, rb;
+  analog begin
+    s = pos / 100;
+    f = taper == 1 ? (pow(10, 2 * s) - 1) / 99 : s;
+    ra = r * f + rend;
+    rb = r * (1 - f) + rend;
+    I(a, w) <+ V(a, w) / ra;
+    I(w, b) <+ V(w, b) / rb;
+    $kit_limit(V(a, w) * V(a, w) / ra + V(w, b) * V(w, b) / rb, watt, "Power over rating");
+  end
+endmodule

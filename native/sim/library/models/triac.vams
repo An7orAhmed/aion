@@ -1,0 +1,40 @@
+`include "disciplines.vams"
+
+(* kit_symbol="triac", kit_category="semiconductors", kit_prefix="TR", kit_icon="diode" *)
+module triac(mt2, mt1, g);
+  inout mt2, mt1, g;
+  electrical mt2, mt1, g, state;
+  (* units="A", desc="Gate trigger current", kit_group="main" *) parameter real igt = 10m from (0:inf);
+  (* units="A", desc="Holding current", kit_group="main" *) parameter real ih = 15m from (0:inf);
+  (* units="V", desc="Gate trigger voltage", kit_group="advanced" *) parameter real vgt = 0.8 from (0:inf);
+  (* units="V", desc="Breakover voltage", kit_group="advanced" *) parameter real vbo = 600 from (0:inf);
+  (* units="V", desc="On state threshold", kit_group="advanced" *) parameter real vt0 = 1 from [0:inf);
+  (* units="Ohm", desc="On state resistance", kit_group="advanced" *) parameter real ron = 30m from (0:inf);
+  (* units="s", desc="Turn on time", kit_group="advanced" *) parameter real ton = 2u from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real itmax = 4 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 8 from (0:inf);
+  (* units="Ohm", desc="Gate resistance", kit_group="advanced" *) parameter real rgk = 20 from (0:inf);
+  real vg0, v, ig, fwd, rev, ion, fire, brk, hold, target, closed, current;
+  analog begin
+    v = V(mt2, mt1);
+    vg0 = vgt - igt * rgk;
+    ig = (max(V(g, mt1) - vg0, 0) + 25m * ln(1 + exp(-abs(V(g, mt1) - vg0) / 25m)) - max(-V(g, mt1) - vg0, 0) - 25m * ln(1 + exp(-abs(V(g, mt1) + vg0) / 25m))) / rgk;
+    I(g, mt1) <+ ig + $simparam("gmin", 1e-12) * V(g, mt1);
+    fwd = max(v - vt0, 0) + 25m * ln(1 + exp(-abs(v - vt0) / 25m));
+    rev = max(-v - vt0, 0) + 25m * ln(1 + exp(-abs(v + vt0) / 25m));
+    ion = (fwd + rev) / ron;
+    fire = (0.5 + 0.5 * tanh((abs(ig) - igt) / (0.1 * igt))) * (0.5 + 0.5 * tanh((abs(v) - 0.3) / 0.05));
+    brk = 0.5 + 0.5 * tanh((abs(v) - vbo + 0.1 * vbo * V(state)) / 1);
+    closed = min(max((V(state) - 0.3) / 0.4, 0), 1);
+    hold = (0.5 + 0.5 * tanh((closed * ion - ih) / (0.1 * ih))) * (0.5 + 0.5 * tanh((V(state) - 0.2) / 0.03));
+    target = 1 - (1 - fire) * (1 - brk) * (1 - hold);
+    I(state) <+ ton * ddt(V(state)) + V(state) - target;
+    current = closed * (fwd - rev) / ron;
+    I(mt2, mt1) <+ current + 1n * v;
+    if (abs(V(state) - target) > 10m)
+      $bound_step(ton);
+    $kit_out("on", closed);
+    $kit_limit(abs(current), itmax, "Current over rating");
+    $kit_limit(abs(current * v), pmax, "Power over rating");
+  end
+endmodule

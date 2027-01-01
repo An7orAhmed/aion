@@ -1,0 +1,42 @@
+`include "disciplines.vams"
+
+(* kit_symbol="glcd", kit_category="displays", kit_prefix="LCD", kit_native="glcd", kit_native_pins=15 *)
+module glcd(rs, rw, e, d0, d1, d2, d3, d4, d5, d6, d7, cs1, cs2, rst, psb, vss, vdd, v0, bla, blk);
+  inout rs, rw, e, d0, d1, d2, d3, d4, d5, d6, d7, cs1, cs2, rst, psb, vss, vdd, v0, bla, blk;
+  electrical rs, rw, e, d0, d1, d2, d3, d4, d5, d6, d7, cs1, cs2, rst, psb, vss, vdd, v0, bla, blk;
+  (* desc="Controller", kit_options="KS0108|ST7920", kit_group="main" *) parameter integer controller = 0 from [0:1];
+  (* desc="Color", kit_options="blue|green|black|white", kit_group="main" *) parameter integer color = 0 from [0:3];
+  (* units="V", desc="Backlight drop", kit_group="advanced" *) parameter real vf = 3 from (0:inf);
+  (* units="A", desc="Backlight current", kit_group="advanced" *) parameter real ifwd = 20m from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 2m from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  real vte, is, vd, id, on;
+  analog begin
+    vte = 2 * $vt;
+    is = ifwd / (exp(vf / vte) - 1);
+    vd = $limit(V(bla, blk), "pnjlim", vte, vte * ln(vte / (`M_SQRT2 * is)));
+    id = is * (limexp(vd / vte) - 1) + $simparam("gmin", 1e-12) * vd;
+    on = min(1, max(0, (V(vdd, vss) - 4) * 2));
+    I(bla, blk) <+ id;
+    I(vss) <+ V(vss) * 1k;
+    I(vdd, vss) <+ V(vdd, vss) * isupply / 5;
+    I(v0, vss) <+ V(v0, vss) / rleak;
+    I(rs, vss) <+ V(rs, vss) / rleak;
+    I(rw, vss) <+ V(rw, vss) / rleak;
+    I(e, vss) <+ V(e, vss) / rleak;
+    I(d0, vss) <+ V(d0, vss) / rleak;
+    I(d1, vss) <+ V(d1, vss) / rleak;
+    I(d2, vss) <+ V(d2, vss) / rleak;
+    I(d3, vss) <+ V(d3, vss) / rleak;
+    I(d4, vss) <+ V(d4, vss) / rleak;
+    I(d5, vss) <+ V(d5, vss) / rleak;
+    I(d6, vss) <+ V(d6, vss) / rleak;
+    I(d7, vss) <+ V(d7, vss) / rleak;
+    I(cs1, vss) <+ V(cs1, vss) / rleak;
+    I(cs2, vss) <+ V(cs2, vss) / rleak;
+    I(rst, vss) <+ V(rst, vss) / rleak;
+    I(psb, vss) <+ V(psb, vss) / rleak;
+    $kit_out("light", on * (0.35 + 0.65 * min(1, max(0, id / ifwd))));
+    $kit_limit(id, 2 * ifwd, "Backlight over current");
+  end
+endmodule

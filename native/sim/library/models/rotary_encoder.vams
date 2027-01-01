@@ -1,0 +1,23 @@
+`include "disciplines.vams"
+
+(* kit_category="electromech", kit_prefix="SW", kit_tag="ENC", kit_outputs="a|b|sw" *)
+module rotary_encoder(com, a, b, sw);
+  inout com, a, b, sw;
+  electrical com, a, b, sw;
+  (* units="%", desc="Position", kit_group="main", kit_live="slider" *) parameter real pos = 0 from [0:100];
+  (* desc="Button", kit_options="up|pressed", kit_group="main", kit_live="momentary" *) parameter integer pressed = 0 from [0:1];
+  (* units="Ohm", desc="On resistance", kit_group="advanced" *) parameter real ron = 1 from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 100M from (0:inf);
+  real step, phase, ga, gb, gs;
+  analog begin
+    step = floor($kit_in("pos") + 0.5);
+    phase = step - 4 * floor(step / 4);
+    ga = phase == 1 || phase == 2 ? 1 / ron : 1 / roff;
+    gb = phase >= 2 ? 1 / ron : 1 / roff;
+    gs = $kit_in("pressed") == 1 ? 1 / ron : 1 / roff;
+    I(a, com) <+ ga * V(a, com);
+    I(b, com) <+ gb * V(b, com);
+    I(sw, com) <+ gs * V(sw, com);
+    $kit_out("step", step);
+  end
+endmodule

@@ -1,0 +1,13 @@
+`include "disciplines.vams"
+
+(* kit_symbol="inductor", kit_category="passive", kit_prefix="L", kit_icon="inductor" *)
+module inductor(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="H", desc="Inductance", kit_group="main" *) parameter real l = 1m from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 1 from (0:inf);
+  analog begin
+    V(p, n) <+ ddt(l * I(p, n));
+    $kit_limit(abs(I(p, n)), imax, "Current over rating");
+  end
+endmodule

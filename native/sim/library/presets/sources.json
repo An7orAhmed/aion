@@ -1,0 +1,409 @@
+[
+  {
+    "id": "vs-aa",
+    "model": "vsource",
+    "name": "AA cell 1.5V",
+    "group": "Battery",
+    "params": {
+      "wave": "0",
+      "dc": "1.5"
+    }
+  },
+  {
+    "id": "vs-liion",
+    "model": "vsource",
+    "name": "Li-ion 3.7V",
+    "group": "Battery",
+    "params": {
+      "wave": "0",
+      "dc": "3.7"
+    }
+  },
+  {
+    "id": "vs-9v",
+    "model": "vsource",
+    "name": "9V battery",
+    "group": "Battery",
+    "params": {
+      "wave": "0",
+      "dc": "9"
+    }
+  },
+  {
+    "id": "vs-3v3",
+    "model": "vsource",
+    "name": "3.3V rail",
+    "group": "Supply",
+    "params": {
+      "wave": "0",
+      "dc": "3.3"
+    }
+  },
+  {
+    "id": "vs-usb",
+    "model": "vsource",
+    "name": "USB 5V",
+    "group": "Supply",
+    "params": {
+      "wave": "0",
+      "dc": "5"
+    }
+  },
+  {
+    "id": "vs-12v",
+    "model": "vsource",
+    "name": "12V supply",
+    "group": "Supply",
+    "params": {
+      "wave": "0",
+      "dc": "12"
+    }
+  },
+  {
+    "id": "vs-24v",
+    "model": "vsource",
+    "name": "24V supply",
+    "group": "Supply",
+    "params": {
+      "wave": "0",
+      "dc": "24"
+    }
+  },
+  {
+    "id": "vs-mains-230",
+    "model": "vsource",
+    "name": "Mains 230V 50Hz",
+    "group": "AC",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "325",
+      "freq": "50"
+    }
+  },
+  {
+    "id": "vs-mains-120",
+    "model": "vsource",
+    "name": "Mains 120V 60Hz",
+    "group": "AC",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "170",
+      "freq": "60"
+    }
+  },
+  {
+    "id": "vs-trafo-12",
+    "model": "vsource",
+    "name": "12V AC 50Hz",
+    "group": "AC",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "17",
+      "freq": "50"
+    }
+  },
+  {
+    "id": "vs-audio-1k",
+    "model": "vsource",
+    "name": "1kHz 1V sine",
+    "group": "Signal",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "1",
+      "freq": "1k"
+    }
+  },
+  {
+    "id": "vs-line",
+    "model": "vsource",
+    "name": "Line level 1kHz",
+    "group": "Signal",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "1.414",
+      "freq": "1k"
+    }
+  },
+  {
+    "id": "vs-clock-1k",
+    "model": "vsource",
+    "name": "1kHz 5V clock",
+    "group": "Signal",
+    "params": {
+      "wave": "2",
+      "dc": "0",
+      "level": "5",
+      "rise": "10n",
+      "fall": "10n",
+      "width": "500u",
+      "period": "1m"
+    }
+  },
+  {
+    "id": "vs-clock-1hz",
+    "model": "vsource",
+    "name": "1Hz 5V square",
+    "group": "Signal",
+    "params": {
+      "wave": "2",
+      "dc": "0",
+      "level": "5",
+      "rise": "1u",
+      "fall": "1u",
+      "width": "500m",
+      "period": "1"
+    }
+  },
+  {
+    "id": "vs-pwm-25",
+    "model": "vsource",
+    "name": "PWM 1kHz 25%",
+    "group": "Signal",
+    "params": {
+      "wave": "2",
+      "dc": "0",
+      "level": "5",
+      "rise": "10n",
+      "fall": "10n",
+      "width": "250u",
+      "period": "1m"
+    }
+  },
+  {
+    "id": "is-1m",
+    "model": "isource",
+    "name": "1mA",
+    "group": "DC",
+    "params": {
+      "wave": "0",
+      "dc": "1m"
+    }
+  },
+  {
+    "id": "is-20m",
+    "model": "isource",
+    "name": "20mA LED drive",
+    "group": "DC",
+    "params": {
+      "wave": "0",
+      "dc": "20m"
+    }
+  },
+  {
+    "id": "is-loop",
+    "model": "isource",
+    "name": "4-20mA loop 12mA",
+    "group": "DC",
+    "params": {
+      "wave": "0",
+      "dc": "12m"
+    }
+  },
+  {
+    "id": "is-sine-1k",
+    "model": "isource",
+    "name": "1mA 1kHz sine",
+    "group": "Signal",
+    "params": {
+      "wave": "1",
+      "dc": "0",
+      "ampl": "1m",
+      "freq": "1k"
+    }
+  },
+  {
+    "id": "bat-18650",
+    "model": "battery",
+    "name": "18650 Li-ion",
+    "group": "Battery",
+    "params": {
+      "chem": "0",
+      "cells": "1",
+      "soc": "80",
+      "r": "40m",
+      "ah": "2.6",
+      "crate": "3"
+    }
+  },
+  {
+    "id": "bat-lipo-2s",
+    "model": "battery",
+    "name": "LiPo 2S 7.4V",
+    "group": "Battery",
+    "params": {
+      "chem": "0",
+      "cells": "2",
+      "soc": "80",
+      "r": "30m",
+      "ah": "1.5",
+      "crate": "20"
+    }
+  },
+  {
+    "id": "bat-aa-nimh",
+    "model": "battery",
+    "name": "AA NiMH",
+    "group": "Battery",
+    "params": {
+      "chem": "1",
+      "cells": "1",
+      "soc": "80",
+      "r": "30m",
+      "ah": "2",
+      "crate": "2"
+    }
+  },
+  {
+    "id": "bat-aa-alk",
+    "model": "battery",
+    "name": "AA alkaline",
+    "group": "Battery",
+    "params": {
+      "chem": "2",
+      "cells": "1",
+      "soc": "80",
+      "r": "0.15",
+      "ah": "2.5",
+      "crate": "0.5"
+    }
+  },
+  {
+    "id": "bat-9v",
+    "model": "battery",
+    "name": "9V alkaline",
+    "group": "Battery",
+    "params": {
+      "chem": "2",
+      "cells": "6",
+      "soc": "80",
+      "r": "1.5",
+      "ah": "0.5",
+      "crate": "0.2"
+    }
+  },
+  {
+    "id": "bat-12v-sla",
+    "model": "battery",
+    "name": "12V 7Ah SLA",
+    "group": "Battery",
+    "params": {
+      "chem": "3",
+      "cells": "6",
+      "soc": "80",
+      "r": "25m",
+      "ah": "7",
+      "crate": "3"
+    }
+  },
+  {
+    "id": "bat-26650-lfp",
+    "model": "battery",
+    "name": "26650 LiFePO4",
+    "group": "Battery",
+    "params": {
+      "chem": "4",
+      "cells": "1",
+      "soc": "80",
+      "r": "20m",
+      "ah": "3.3",
+      "crate": "3"
+    }
+  },
+  {
+    "id": "bat-12v-lfp",
+    "model": "battery",
+    "name": "12V LiFePO4 pack",
+    "group": "Battery",
+    "params": {
+      "chem": "4",
+      "cells": "4",
+      "soc": "80",
+      "r": "40m",
+      "ah": "6",
+      "crate": "1"
+    }
+  },
+  {
+    "id": "bat-aa-nicd",
+    "model": "battery",
+    "name": "AA NiCd",
+    "group": "Battery",
+    "params": {
+      "chem": "5",
+      "cells": "1",
+      "soc": "80",
+      "r": "20m",
+      "ah": "0.8",
+      "crate": "5"
+    }
+  },
+  {
+    "id": "pv-cell",
+    "model": "solar_cell",
+    "name": "Si cell 0.5W",
+    "group": "Solar",
+    "params": {
+      "sun": "1000",
+      "voc": "0.6",
+      "isc": "1",
+      "cells": "1"
+    }
+  },
+  {
+    "id": "pv-5v",
+    "model": "solar_cell",
+    "name": "5V 1W panel",
+    "group": "Solar",
+    "params": {
+      "sun": "1000",
+      "voc": "6",
+      "isc": "0.2",
+      "cells": "10"
+    }
+  },
+  {
+    "id": "pv-12v",
+    "model": "solar_cell",
+    "name": "12V 10W panel",
+    "group": "Solar",
+    "params": {
+      "sun": "1000",
+      "voc": "21.6",
+      "isc": "0.6",
+      "cells": "36"
+    }
+  },
+  {
+    "id": "bat-cr2032",
+    "model": "battery",
+    "name": "CR2032 coin",
+    "group": "Battery",
+    "params": {
+      "chem": "6",
+      "cells": "1",
+      "soc": "100",
+      "r": "15",
+      "ah": "0.22",
+      "crate": "0.1"
+    }
+  },
+  {
+    "id": "bat-cr2025",
+    "model": "battery",
+    "name": "CR2025 coin",
+    "group": "Battery",
+    "params": {
+      "chem": "6",
+      "cells": "1",
+      "soc": "100",
+      "r": "20",
+      "ah": "0.16",
+      "crate": "0.1"
+    }
+  }
+]

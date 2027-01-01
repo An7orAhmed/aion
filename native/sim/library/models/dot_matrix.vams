@@ -1,0 +1,21 @@
+`include "disciplines.vams"
+
+(* kit_symbol="dot_matrix", kit_category="displays", kit_prefix="DS", kit_native="max7219", kit_native_pins=4, kit_native_outputs=64 *)
+module dot_matrix(din, cs, clk, dout, vcc, gnd);
+  inout din, cs, clk, dout, vcc, gnd;
+  electrical din, cs, clk, dout, vcc, gnd;
+  (* desc="Color", kit_options="red|green|blue|yellow|white", kit_group="main" *) parameter integer color = 0 from [0:4];
+  (* desc="Columns", kit_options="8|16|24|32|40|48|56|64", kit_group="main" *) parameter integer cols = 3 from [0:7];
+  (* desc="Rows", kit_options="8|16|24|32", kit_group="main" *) parameter integer rows = 0 from [0:3];
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 2k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vcc, gnd) <+ V(vcc, gnd) / rsupply;
+    I(din) <+ V(din) / rleak;
+    I(cs) <+ V(cs) / rleak;
+    I(clk) <+ V(clk) / rleak;
+    I(dout) <+ V(dout) / rleak;
+    I(gnd) <+ V(gnd) / rleak;
+    $kit_limit(V(vcc, gnd), 6, "VCC over 6 V");
+  end
+endmodule

@@ -1,0 +1,8 @@
+(* kit_symbol="inverter", kit_category="digital", kit_prefix="U" *)
+module inverter(a, y);
+  input a;
+  output y;
+  (* desc="Type", kit_options="not|buffer", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd y = type == 0 ? ~a : a;
+endmodule

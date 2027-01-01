@@ -1,0 +1,16 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="74138", kit_package="dip" *)
+module ic74138(a, b, c, g2a, g2b, g1, y7, gnd, y6, y5, y4, y3, y2, y1, y0, vcc);
+  input a, b, c, g2a, g2b, g1, vcc, gnd;
+  output y0, y1, y2, y3, y4, y5, y6, y7;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  wire on = g1 & ~g2a & ~g2b;
+  wire [2:0] s = {c, b, a};
+  assign #tpd y0 = ~(on & s == 0);
+  assign #tpd y1 = ~(on & s == 1);
+  assign #tpd y2 = ~(on & s == 2);
+  assign #tpd y3 = ~(on & s == 3);
+  assign #tpd y4 = ~(on & s == 4);
+  assign #tpd y5 = ~(on & s == 5);
+  assign #tpd y6 = ~(on & s == 6);
+  assign #tpd y7 = ~(on & s == 7);
+endmodule

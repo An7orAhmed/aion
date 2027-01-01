@@ -1,0 +1,17 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="7474", kit_package="dip" *)
+module ic7474(clr1, d1, clk1, pre1, q1, qn1, gnd, qn2, q2, pre2, clk2, d2, clr2, vcc);
+  input clr1, d1, clk1, pre1, pre2, clk2, d2, clr2, vcc, gnd;
+  output reg q1 = 0, q2 = 0;
+  output qn1, qn2;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign qn1 = ~q1;
+  assign qn2 = ~q2;
+  always @(posedge clk1 or negedge clr1 or negedge pre1)
+    if (!clr1) q1 <= #tpd 0;
+    else if (!pre1) q1 <= #tpd 1;
+    else q1 <= #tpd d1;
+  always @(posedge clk2 or negedge clr2 or negedge pre2)
+    if (!clr2) q2 <= #tpd 0;
+    else if (!pre2) q2 <= #tpd 1;
+    else q2 <= #tpd d2;
+endmodule

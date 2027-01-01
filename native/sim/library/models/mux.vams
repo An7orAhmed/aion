@@ -1,0 +1,8 @@
+(* kit_symbol="mux", kit_category="digital", kit_prefix="U", kit_tag="MUX" *)
+module mux(d, s, y);
+  input [3:0] d;
+  input [1:0] s;
+  output y;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd y = d[s];
+endmodule

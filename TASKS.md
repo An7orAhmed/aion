@@ -776,3 +776,19 @@
 - [x] Canvas behind the glass sidebar, `tests/sidebar.test.js`
 - [x] Sticky head on AI, Backups and Settings, `tests/sticky-head.test.js`
 - [x] A click on a task selects it, several go to one AI chat, done has its own button with Undo, `tests/task-pick.test.js`
+
+## Circuit simulation
+The engine comes from KitSim. Its source lives in `native/sim` now, change and build it here
+- [x] Source, build and check that the shipped file fits the source, `npm run sim`, `npm run sim:test`
+- [x] Netlist from the schematic, values, presets, clear notes for what is left out, `tests/sim.test.js`
+- [x] Run, pause, scope, voltages on the nets, switches and knobs, `tests/sim-page.test.js`
+- [x] Solver settles regulators at every load, damped fallback in `newton.rs`
+- [x] Model and pins found by name for KiCad and own parts, `guess.js`, double and quad chips too
+- [x] Own choice per part in Properties or `design.js set <sch> <ref> --sim`, saved as `sim` in the schematic
+- [x] `circuit.simulate` tool, runs in its own worker with a time limit, `tests/sim-tool.test.js`
+- [x] Solver takes two Euler steps after a jump, a source on an empty capacitor does not ring
+- [ ] Models for boost and charger chips, they are left out and named
+- [x] Firmware in the chips (HEX, ELF, BIN), serial monitor, logic view, LEDs, LCD, TFT and digits, `tests/sim-chip.test.js`, `tests/sim-chip-page.test.js`
+- [x] Short pulses stay in an endless run, its time tolerance follows the step and not the far end
+- [ ] ESP32 and ESP8266 with Arduino or ESP-IDF firmware, they need the chip ROM. Only bare firmware runs now
+- [ ] Models for ATtiny, RP2040, ESP32-S3 and SSD1306, they are left out and named

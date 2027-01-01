@@ -38,3 +38,9 @@
 - Solder down modules with a hot LDO next to them: run heat for each state (recording, charging, both) with real watts, the sum can pass the limit
 - Charger titles and notes on the sheet do not follow a value change. Search the old number in the schematic script after each change
 - Impedance width comes from `impedance`, equal lengths from `tune`, no outside tool is needed
+- Simulator: `circuit.simulate` starts with every capacitor empty and a source without resistance, so a big current at the first microseconds is the switch on surge, not the normal load. Use `from` to measure after it
+- Simulator: after a jump one Euler step is not enough, the next trapezoidal step rings and a diode can trap the false peak. Two steps fix it
+- Simulator: a pin name like `V_{IN}` or `~{RST}` must be made plain before it is compared
+- Simulator: a part that saturates, like a regulator, can make plain Newton jump between two points. `solve_damped` in `native/sim` settles it, test a new model over a grid of inputs and loads
+- Simulator: an endless run must take its time tolerance from the step, not from the far end time. With a huge end time, microsecond pulses vanish and an LCD stays blank
+- Simulator: test a display with its real pins. A digit has pins b, c and e too, so the segment check comes before the transistor check

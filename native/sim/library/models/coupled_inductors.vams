@@ -1,0 +1,20 @@
+`include "disciplines.vams"
+
+(* kit_symbol="coupled_inductors", kit_category="passive", kit_prefix="K", kit_icon="transformer" *)
+module coupled_inductors(p1, n1, p2, n2);
+  inout p1, n1, p2, n2;
+  electrical p1, n1, p2, n2;
+  (* units="H", desc="Primary inductance", kit_group="main" *) parameter real l1 = 10m from (0:inf);
+  (* units="H", desc="Secondary inductance", kit_group="main" *) parameter real l2 = 10m from (0:inf);
+  (* desc="Coupling", kit_group="main" *) parameter real k = 0.99 from (0:1);
+  (* units="Ohm", desc="Primary resistance", kit_group="advanced" *) parameter real r1 = 0 from [0:inf);
+  (* units="Ohm", desc="Secondary resistance", kit_group="advanced" *) parameter real r2 = 0 from [0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 1 from (0:inf);
+  real m;
+  analog begin
+    m = k * sqrt(l1 * l2);
+    V(p1, n1) <+ r1 * I(p1, n1) + ddt(l1 * I(p1, n1) + m * I(p2, n2));
+    V(p2, n2) <+ r2 * I(p2, n2) + ddt(m * I(p1, n1) + l2 * I(p2, n2));
+    $kit_limit(max(abs(I(p1, n1)), abs(I(p2, n2))), imax, "Current over rating");
+  end
+endmodule

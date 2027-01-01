@@ -1,0 +1,16 @@
+`include "disciplines.vams"
+
+(* kit_symbol="resistor", kit_category="passive", kit_prefix="R", kit_icon="resistor" *)
+module resistor(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="Ohm", desc="Resistance", kit_group="main" *) parameter real r = 1k from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real watt = 0.25 from (0:inf);
+  (* units="1/K", desc="Temp coefficient", kit_group="advanced" *) parameter real tc1 = 0;
+  real reff;
+  analog begin
+    reff = r * (1 + tc1 * ($temperature - 300.15));
+    I(p, n) <+ V(p, n) / reff;
+    $kit_limit(V(p, n) * V(p, n) / reff, watt, "Power over rating");
+  end
+endmodule

@@ -1,0 +1,10 @@
+(* kit_symbol="dlatch", kit_category="digital", kit_prefix="U", kit_tag="LATCH" *)
+module dlatch(d, en, q, qn);
+  input d, en;
+  output reg q = 0;
+  output qn;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign qn = ~q;
+  always @*
+    if (en) q <= #tpd d;
+endmodule

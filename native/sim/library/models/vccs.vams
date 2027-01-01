@@ -1,0 +1,11 @@
+`include "disciplines.vams"
+
+(* kit_symbol="vccs", kit_category="sources", kit_prefix="G", kit_icon="diamond" *)
+module vccs(p, n, cp, cn);
+  inout p, n, cp, cn;
+  electrical p, n, cp, cn;
+  (* units="S", desc="Transconductance", kit_group="main" *) parameter real gm = 1m;
+  analog begin
+    I(n, p) <+ gm * V(cp, cn);
+  end
+endmodule

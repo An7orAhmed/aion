@@ -1,0 +1,36 @@
+`include "disciplines.vams"
+
+(* kit_symbol="comparator", kit_category="analog", kit_prefix="U", kit_icon="comparator" *)
+module comparator(inp, inn, out, vcc, vee);
+  inout inp, inn, out, vcc, vee;
+  electrical inp, inn, out, vcc, vee, q;
+  (* desc="Output", kit_options="push pull|open collector", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="V", desc="Hysteresis", kit_group="main" *) parameter real vhys = 0 from [0:inf);
+  (* units="s", desc="Response time" *) parameter real tpd = 100n from (0:inf);
+  (* units="V", desc="Input offset", kit_group="advanced" *) parameter real vos = 0;
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 10M from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 20 from (0:inf);
+  (* units="A", desc="Output current limit", kit_group="advanced" *) parameter real ilim = 20m from (0:inf);
+  (* units="V", desc="Output swing to rails", kit_group="advanced" *) parameter real vsat = 0.1 from [0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real iq = 0.5m from [0:inf);
+  (* units="V", desc="Supply rating" *) parameter real vsmax = 36 from (0:inf);
+  real s, vt, io, isrc, isnk;
+  analog begin
+    s = 0.5 + 0.5 * tanh((V(inp, inn) + vos + vhys * (V(q) - 0.5)) / 1m);
+    I(inp, inn) <+ V(inp, inn) / rin;
+    I(q) <+ V(q) - s + tpd * ddt(V(q));
+    if (type == 0) begin
+      vt = V(vee) + vsat + V(q) * (V(vcc, vee) - 2 * vsat);
+      io = ilim * tanh((vt - V(out)) / (rout * ilim));
+      isrc = (io + sqrt(io * io + 1e-12)) / 2;
+      isnk = isrc - io;
+      I(vcc, out) <+ isrc;
+      I(out, vee) <+ isnk;
+    end else
+      I(out, vee) <+ (1 - V(q)) * ilim * tanh(V(out, vee) / (rout * ilim)) + 1e-9 * V(out, vee);
+    I(vcc, vee) <+ iq * tanh(V(vcc, vee));
+    if (abs(V(q) - s) > 10m)
+      $bound_step(tpd);
+    $kit_limit(V(vcc, vee), vsmax, "Supply over rating");
+  end
+endmodule

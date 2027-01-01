@@ -1,0 +1,28 @@
+`include "disciplines.vams"
+
+(* kit_symbol="dc_motor", kit_category="motion", kit_prefix="M", kit_icon="motor" *)
+module dc_motor(p, n);
+  inout p, n;
+  electrical p, n, w, th;
+  (* units="V", desc="Rated voltage", kit_group="main" *) parameter real vrated = 6 from (0:inf);
+  (* units="rpm", desc="No load speed", kit_group="main" *) parameter real rpm = 6000 from (0:inf);
+  (* units="Ohm", desc="Armature resistance", kit_group="main" *) parameter real ra = 2 from (0:inf);
+  (* units="%", desc="Load", kit_group="main", kit_live="slider" *) parameter real load = 0 from [0:100];
+  (* units="A", desc="No load current", kit_group="advanced" *) parameter real i0 = 50m from [0:inf);
+  (* units="H", desc="Armature inductance", kit_group="advanced" *) parameter real la = 500u from [0:inf);
+  (* units="kg m2", desc="Rotor inertia", kit_group="advanced" *) parameter real j = 1u from (0:inf);
+  real w0, k, tstall, b, i;
+  analog begin
+    w0 = rpm * `M_TWO_PI / 60;
+    k = max(vrated - ra * i0, 1m) / w0;
+    tstall = k * vrated / ra;
+    b = k * i0 / w0;
+    i = I(p, n);
+    V(p, n) <+ ra * i + la * ddt(i) + k * w0 * V(w);
+    I(w) <+ (j * w0 * ddt(V(w)) + b * w0 * V(w) - k * i) / tstall + $kit_in("load") / 100 * tanh(V(w) / 0.02);
+    I(th) <+ ddt(V(th)) - V(w) * w0 / `M_TWO_PI;
+    $kit_out("rpm", V(w) * rpm);
+    $kit_out("angle", 360 * V(th));
+    $kit_limit(abs(V(p, n)), 1.5 * vrated, "Voltage over rating");
+  end
+endmodule

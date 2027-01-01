@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_symbol="pic12f675", kit_category="mcu", kit_prefix="U", kit_native="pic12f675", kit_native_pins=6 *)
+module pic12f675(gp0, gp1, gp2, gp3, gp4, gp5, vdd, vss);
+  inout gp0, gp1, gp2, gp3, gp4, gp5, vdd, vss;
+  electrical gp0, gp1, gp2, gp3, gp4, gp5, vdd, vss;
+  (* desc="Chip", kit_options="PIC12F675|PIC12F629|PIC12F683", kit_group="main" *) parameter integer chip = 0 from [0:2];
+  (* units="Hz", desc="Oscillator" *) parameter real clock = 4M from (0:inf);
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 5k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vdd, vss) <+ V(vdd, vss) / rsupply;
+    I(vss) <+ V(vss) / rleak;
+    I(gp0) <+ V(gp0) / rleak;
+    I(gp1) <+ V(gp1) / rleak;
+    I(gp2) <+ V(gp2) / rleak;
+    I(gp3) <+ V(gp3) / rleak;
+    I(gp4) <+ V(gp4) / rleak;
+    I(gp5) <+ V(gp5) / rleak;
+    $kit_limit(V(vdd, vss), 6.5, "VDD over 6.5 V");
+  end
+endmodule

@@ -1,0 +1,40 @@
+`include "disciplines.vams"
+
+(* kit_symbol="dspic30f2010", kit_category="mcu", kit_prefix="U", kit_native="dspic30f2010", kit_native_pins=20 *)
+module dspic30f2010(rb0, rb1, rb2, rb3, rb4, rb5, rc13, rc14, rc15, rd0, rd1, re0, re1, re2, re3, re4, re5, re8, rf2, rf3, mclr, vdd, vss, osc1, avdd, avss);
+  inout rb0, rb1, rb2, rb3, rb4, rb5, rc13, rc14, rc15, rd0, rd1, re0, re1, re2, re3, re4, re5, re8, rf2, rf3, mclr, vdd, vss, osc1, avdd, avss;
+  electrical rb0, rb1, rb2, rb3, rb4, rb5, rc13, rc14, rc15, rd0, rd1, re0, re1, re2, re3, re4, re5, re8, rf2, rf3, mclr, vdd, vss, osc1, avdd, avss;
+  (* desc="Chip", kit_options="dsPIC30F2010", kit_group="main" *) parameter integer chip = 0 from [0:0];
+  (* units="Hz", desc="Crystal" *) parameter real clock = 7.3728M from (0:inf);
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 5k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vdd, vss) <+ V(vdd, vss) / rsupply;
+    I(avdd, avss) <+ V(avdd, avss) / rsupply;
+    I(vss) <+ V(vss) / rleak;
+    I(avss) <+ V(avss) / rleak;
+    I(rb0) <+ V(rb0) / rleak;
+    I(rb1) <+ V(rb1) / rleak;
+    I(rb2) <+ V(rb2) / rleak;
+    I(rb3) <+ V(rb3) / rleak;
+    I(rb4) <+ V(rb4) / rleak;
+    I(rb5) <+ V(rb5) / rleak;
+    I(rc13) <+ V(rc13) / rleak;
+    I(rc14) <+ V(rc14) / rleak;
+    I(rc15) <+ V(rc15) / rleak;
+    I(rd0) <+ V(rd0) / rleak;
+    I(rd1) <+ V(rd1) / rleak;
+    I(re0) <+ V(re0) / rleak;
+    I(re1) <+ V(re1) / rleak;
+    I(re2) <+ V(re2) / rleak;
+    I(re3) <+ V(re3) / rleak;
+    I(re4) <+ V(re4) / rleak;
+    I(re5) <+ V(re5) / rleak;
+    I(re8) <+ V(re8) / rleak;
+    I(rf2) <+ V(rf2) / rleak;
+    I(rf3) <+ V(rf3) / rleak;
+    I(mclr) <+ V(mclr) / rleak;
+    I(osc1) <+ V(osc1) / rleak;
+    $kit_limit(V(vdd, vss), 5.5, "VDD over 5.5 V");
+  end
+endmodule

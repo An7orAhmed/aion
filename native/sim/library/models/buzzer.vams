@@ -1,0 +1,21 @@
+`include "disciplines.vams"
+
+(* kit_symbol="buzzer", kit_category="electromech", kit_prefix="BZ", kit_icon="buzzer" *)
+module buzzer(p, n);
+  inout p, n;
+  electrical p, n;
+  (* units="V", desc="Rated voltage", kit_group="main" *) parameter real vrated = 5 from (0:inf);
+  (* units="A", desc="Rated current", kit_group="main" *) parameter real irated = 30m from (0:inf);
+  (* units="Hz", desc="Tone", kit_group="main" *) parameter real tone = 2.3k from (20:20k);
+  (* units="V", desc="Min voltage", kit_group="advanced" *) parameter real vmin = 3 from (0:inf);
+  (* units="V", desc="Max voltage", kit_group="advanced" *) parameter real vmax = 8 from (0:inf);
+  real v, level;
+  analog begin
+    v = V(p, n);
+    I(p, n) <+ v * irated / vrated;
+    level = min(max((v - vmin) / max(vrated - vmin, 1m), 0), 1);
+    $kit_out("sound", level);
+    $kit_limit(v, vmax, "Voltage over rating");
+    $kit_limit(-v, 0.5, "Reverse polarity");
+  end
+endmodule

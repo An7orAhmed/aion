@@ -33,6 +33,8 @@ import { diffSheets } from '../shared/diffsheet.js'
 import { landsOn } from '../shared/overlap.js'
 import { netLengths } from '../shared/lengths.js'
 import { classEditor } from './classeditor.js'
+import { createSim, loadLibrary } from './sim.js'
+import { mountSimFields } from './simpart.js'
 import { CHECK_COUNT, openCheckDialog, savedChecks } from './checkdialog.js'
 import { SILK, layerLabel, layerMiniIcon, openLayerMenu } from './layermenu.js'
 import { askDelete, askDuplicate, askRename, defaultBase, diffHead, diffList, loadVersionDesign, loadVersions, switchVersion, versionButton } from './versions.js'
@@ -104,7 +106,7 @@ const HELP = [
   ['Mouse', [['Drag on empty', 'Box select (→ inside, ← touching)'], ['Shift / ⌘ + drag', 'Add to / remove from selection'], ['Click wire/track', 'Select segment, also under a part'], ['Double-click wire', 'Select connected wire'], ['Double-click track', 'Start a track with its width'], ['Drag selection', 'Move, wires follow'], ['Drag track segment', 'Slides at 45°, Alt moves it free (PCB)'], ['Alt while dropping', 'Place on other copper (PCB)'], ['Middle drag · Space+drag', 'Pan'], ['Wheel · pinch', 'Zoom · Shift/Alt+wheel pans']]],
   ['Edit', [['M / G', 'Move / Drag with wires'], ['R', 'Rotate'], ['X / Y', 'Mirror (SCH)'], ['E', 'Properties'], ['U', 'Select connected (again: through pads)'], ['I', 'Select whole net'], ['`', 'Highlight net'], ['⌘C ⌘X ⌘V ⌘D', 'Copy, cut, paste, duplicate'], ['⌘A', 'Select all'], ['Arrows', 'Nudge (Shift: half grid)'], ['Del', 'Delete'], ['Esc', 'Cancel, then select tool, then clear']]],
   ['Tools', [['V A N D', 'Select, add part, text, measure'], ['W L', 'Wire, label (SCH)'], ['T X Z', 'Track, via, copper zone (PCB)'], ['P', 'Pad, hold the button for a custom size (PCB)'], ['Drag zone or board edge', 'Move, dots reshape, right click for settings'], ['Alt + drag board corner', 'Move one corner freely'], ['Space or /', 'Flip bend while routing'], ['Backspace', 'Undo last vertex'], ['V while routing', 'Drop via and switch layer (PCB)'], ['F · PgUp/PgDn', 'Switch layer (PCB)'], ['PgUp/PgDn', 'Previous, next sheet (SCH)'], ['W / Shift+W', 'Track width (PCB)'], ['Hold width or grid', 'Type a size: 40th, 1mm'], ['Q', 'mm or thou'], ['C', 'Curved, 45°, mixed tracks (PCB)'], ['B', 'Flip footprint (PCB)']]],
-  ['Checks', [['K', 'Run ERC or DRC'], ['Shift+K · hold DRC', 'Choose the checks (PCB)'], ['[ ]', 'Previous, next issue']]],
+  ['Checks', [['K', 'Run ERC or DRC'], ['Shift+K · hold DRC', 'Choose the checks (PCB)'], ['[ ]', 'Previous, next issue'], ['S', 'Simulate (SCH)']]],
   ['View', [['0 · Home', 'Fit'], ['= / - · F1 / F2', 'Zoom in / out'], ['?', 'This help']]]
 ]
 
@@ -390,6 +392,7 @@ function createView(host, project, file) {
       ${kind === 'pcb' ? `<button class="btn sm" data-do="pour" title="Toggle full board pour">${icon('pcbPour')}<span class="cv-blbl">Pour</span></button><button class="btn sm" data-do="autoroute" title="Auto-route within the design rules (Shift: re-route all)">${icon('pcbAutoRoute')}<span class="cv-blbl">Route</span></button>` : ''}
       <button class="btn sm icon" data-do="clean" title="Tidy up" aria-haspopup="menu">${icon('broom')}</button>
       <button class="btn sm cv-check" data-do="check" title="${CHECK_NAMES[kind][1]} (K)"${kind === 'pcb' ? ' aria-haspopup="dialog"' : ''}>${icon('check')}${CHECK_NAMES[kind][0]}</button>
+      ${kind === 'sch' ? `<button class="btn sm" data-do="simulate" title="Simulate (S)" aria-pressed="false">${icon('wave')}<span class="cv-blbl">Simulate</span></button>` : ''}
       <span class="cv-grow"></span>
       ${kind === 'sch' ? `<button class="btn sm" data-do="sync" title="Sync schematic to PCB">${icon('syncPcb')}<span class="cv-blbl">Update PCB</span></button>` : ''}
       <button class="btn sm" data-do="compare" title="Compare with a version">${icon('compare')}<span class="cv-blbl">Compare</span></button>
@@ -411,6 +414,7 @@ function createView(host, project, file) {
       <svg class="cv-svg ${kind}" tabindex="0"></svg>
       <aside class="cv-checks" aria-label="${CHECK_NAMES[kind][1]}" hidden></aside>
     </div>
+    ${kind === 'sch' ? '<section class="cv-sim" aria-label="Simulation" hidden></section>' : ''}
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
   </div>`
   const svg = $('svg.cv-svg', host)
@@ -496,6 +500,7 @@ function createView(host, project, file) {
     cachedMarks = null
     view.focus = null
     view.stale = true
+    sim?.changed()
   }
   const getDiff = d => {
     const live = drag?.moved || view.float
@@ -525,6 +530,29 @@ function createView(host, project, file) {
     if (!drag?.moved && !view.float) { cachedSnets = res; cachedSnetsDesign = d }
     return res
   }
+
+  const sim = kind === 'sch' ? createSim({
+    panel: $('.cv-sim', host),
+    svg,
+    project,
+    getDesign: () => view.design,
+    getNets: () => getSchNets(view.design),
+    onState: state => {
+      const button = $('[data-do="simulate"]', host)
+      button.classList.toggle('primary', state !== 'off')
+      button.setAttribute('aria-pressed', String(state !== 'off'))
+    },
+    onIssue: ids => {
+      const parts = view.design.parts.filter(({ id }) => ids.includes(id))
+      if (!parts.length) return
+      select(parts.map(({ id }) => id))
+      panTo(parts[0].x, parts[0].y)
+    },
+    onFix: ids => {
+      select(ids)
+      editPart(ids.length > 1)
+    }
+  }) : null
 
   const activeSheet = () => {
     const { sheets } = view.design
@@ -978,6 +1006,7 @@ function createView(host, project, file) {
     if (view.checks && !view.focus && !isMoving()) for (const { level, spots } of issueMarks()) for (const [x, y] of spots) out.push(`<circle class="cv-spot ${level}" cx="${round(x)}" cy="${round(y)}" r="${kind === 'sch' ? 1.2 : 0.7}"/>`)
     if (view.focus) for (const [x, y, r] of view.focus.spots) out.push(`<circle class="cv-ring ${view.focus.level} ${view.focus.fresh ? 'pulse' : ''}" cx="${round(x)}" cy="${round(y)}" r="${round(r)}"/>`)
     svg.innerHTML = out.join('')
+    sim?.repaint()
     svg.classList.toggle('focusing', Boolean(view.focus))
     svg.classList.toggle('netting', Boolean(activeNet) && !view.focus)
     svg.classList.toggle('t-select', view.tool === 'select' && !view.pending && !view.float)
@@ -1613,7 +1642,7 @@ function createView(host, project, file) {
     $('#cvq', m).focus()
   }
 
-  function editPart() {
+  function editPart(isForAll = false) {
     const part = view.design.parts.find(item => view.selected.has(item.id))
     if (!part) return
     if (kind === 'pcb' && isPad(part)) return askPad(part)
@@ -1621,8 +1650,10 @@ function createView(host, project, file) {
       <div class="field"><label>Ref</label><input class="input mono" id="cvref" value="${esc(part.ref)}" data-nodraft></div>
       <div class="field"><label>Value</label><input class="input mono" id="cvval" value="${esc(part.value)}" data-nodraft></div>
       <div class="field"><label>Footprint</label><input class="input mono" id="cvfp" value="${esc(part.footprint || '')}" list="cvfps" data-nodraft><datalist id="cvfps"></datalist></div>
-      ${kind === 'pcb' ? `<div class="field"><label for="cvmodel">3D model</label><div class="row" style="gap:6px"><select class="input mono" id="cvmodel" style="flex:1"><option value="">Auto</option></select><input type="file" id="cvwrl" accept=".wrl" hidden><button type="button" class="btn" id="cvwrlpick">${icon('in')}WRL</button></div></div>` : ''}`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
+      ${kind === 'pcb' ? `<div class="field"><label for="cvmodel">3D model</label><div class="row" style="gap:6px"><select class="input mono" id="cvmodel" style="flex:1"><option value="">Auto</option></select><input type="file" id="cvwrl" accept=".wrl" hidden><button type="button" class="btn" id="cvwrlpick">${icon('in')}WRL</button></div></div>` : '<div class="cv-simfields"></div>'}`, `<button class="btn primary" id="ok">${icon('check')}</button>`)
     const modelPick = $('#cvmodel', m)
+    const same = kind === 'sch' ? view.design.parts.filter(other => other.part === part.part && other.value === part.value) : []
+    const simFields = kind === 'sch' ? mountSimFields($('.cv-simfields', m), { part, same, pinsOf: item => pinsOf(view.design, item), load: loadLibrary, listFirmware: () => api(`/api/circuit/firmware?project=${encodeURIComponent(project)}`), isForAll: isForAll === true }) : null
     const listModels = async picked => {
       const names = await api('/api/circuit/models').catch(() => [])
       const known = picked && !names.includes(picked) ? [picked, ...names] : names
@@ -1643,8 +1674,11 @@ function createView(host, project, file) {
     }, 250))
     $('#ok', m).addEventListener('click', () => {
       const values = { ref: $('#cvref', m).value.trim() || part.ref, value: $('#cvval', m).value, footprint: $('#cvfp', m).value.trim() }
+      const problem = simFields?.problem()
+      if (problem) return toast(problem, 'bad')
       change(() => {
         setPartDetails(part, values)
+        simFields?.save()
         if (modelPick?.value) part.model = modelPick.value
         else delete part.model
       })
@@ -2016,6 +2050,7 @@ function createView(host, project, file) {
   }, { mine: false })
 
   const actions = {
+    simulate: () => sim.open(),
     trackStyle: cycleStyle,
     rotate,
     mirror,
@@ -2720,6 +2755,7 @@ function createView(host, project, file) {
     if (key === 'pageup' || key === 'pagedown') return stepSheet(key === 'pageup' ? -1 : 1)
     if (key === 'w' && kind === 'pcb') return setWidth(stepValue(TRACK_WIDTHS[unit], view.trackWidth, event.shiftKey ? -1 : 1))
     if (key === 'q') return toggleUnit()
+    if (key === 's' && sim) return actions.simulate()
     if (key === 'k') return event.shiftKey && kind === 'pcb' ? askChecks() : runCheck()
     if (key === '[' || key === ']') return view.checks ? stepIssue(key === ']' ? 1 : -1) : false
     const tool = KEYS[key]
@@ -2739,6 +2775,7 @@ function createView(host, project, file) {
   view.render = render
   view.change = change
   view.stopJob = stopJob
+  view.closeSim = () => sim?.close()
   return view
 }
 
@@ -2781,11 +2818,15 @@ addEventListener('hashchange', () => {
   if (location.hash.startsWith('#/design/')) return
   setTaskbarStatus([])
   closeCase()
+  views.forEach(view => view.closeSim())
 })
 
 pages.design = async main => {
   clearInterval(poll)
-  views.forEach(view => view.stopJob())
+  views.forEach(view => {
+    view.stopJob()
+    view.closeSim()
+  })
   setTaskbarStatus([])
   if (viewer3d) { viewer3d.destroy(); viewer3d = null }
   closeCase()

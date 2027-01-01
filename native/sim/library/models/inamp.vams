@@ -1,0 +1,35 @@
+`include "disciplines.vams"
+
+(* kit_symbol="inamp", kit_category="analog", kit_prefix="U", kit_icon="opamp" *)
+module inamp(inp, inn, out, ref, vcc, vee);
+  inout inp, inn, out, ref, vcc, vee;
+  electrical inp, inn, out, ref, vcc, vee, q;
+  (* units="Ohm", desc="Gain resistor", kit_group="main" *) parameter real rg = 5.49k from (0:inf);
+  (* units="Ohm", desc="Gain constant", kit_group="advanced" *) parameter real rk = 49.4k from (0:inf);
+  (* units="Hz", desc="Gain bandwidth", kit_group="advanced" *) parameter real gbw = 1M from (0:inf);
+  (* units="V", desc="Input offset", kit_group="advanced" *) parameter real vos = 0;
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 10G from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 10 from (0:inf);
+  (* units="A", desc="Output current limit", kit_group="advanced" *) parameter real ilim = 20m from (0:inf);
+  (* units="V", desc="Output swing to rails", kit_group="advanced" *) parameter real vsat = 0.1 from [0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real iq = 1m from [0:inf);
+  (* units="V", desc="Supply rating" *) parameter real vsmax = 36 from (0:inf);
+  real gain, ideal, hi, lo, clamped, io, isrc, isnk;
+  analog begin
+    gain = 1 + rk / rg;
+    I(inp, ref) <+ V(inp, ref) / rin;
+    I(inn, ref) <+ V(inn, ref) / rin;
+    ideal = V(ref) + gain * (V(inp, inn) + vos);
+    hi = V(vcc) - vsat;
+    lo = V(vee) + vsat;
+    clamped = ideal - (max(ideal - hi, 0) + 20m * ln(1 + exp(-abs(ideal - hi) / 20m))) + (max(lo - ideal, 0) + 20m * ln(1 + exp(-abs(lo - ideal) / 20m)));
+    I(q) <+ V(q) - clamped + gain / (6.283185 * gbw) * ddt(V(q));
+    io = ilim * tanh((V(q) - V(out)) / (rout * ilim));
+    isrc = (io + sqrt(io * io + 1e-12)) / 2;
+    isnk = isrc - io;
+    I(vcc, out) <+ isrc;
+    I(out, vee) <+ isnk;
+    I(vcc, vee) <+ iq * tanh(V(vcc, vee));
+    $kit_limit(V(vcc, vee), vsmax, "Supply over rating");
+  end
+endmodule

@@ -1,0 +1,22 @@
+`include "disciplines.vams"
+
+(* kit_category="sensors", kit_prefix="U", kit_tag="DET", kit_outputs="out" *)
+module sensor_switch(vcc, gnd, out);
+  inout vcc, gnd, out;
+  electrical vcc, gnd, out, s;
+  (* desc="Detected", kit_options="no|yes", kit_group="main", kit_live="toggle" *) parameter integer detected = 0 from [0:1];
+  (* desc="Senses", kit_options="motion|reed|tilt|flame|sound|touch|vibration", kit_group="main" *) parameter integer kind = 0 from [0:6];
+  (* desc="Output", kit_options="active high|active low", kit_group="main" *) parameter integer polarity = 0 from [0:1];
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 100 from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 1m from [0:inf);
+  (* units="s", desc="Response time", kit_group="advanced" *) parameter real tau = 100u from (0:inf);
+  real vs, level;
+  analog begin
+    vs = V(vcc, gnd);
+    level = polarity == 1 ? 1 - $kit_in("detected") : $kit_in("detected");
+    I(s) <+ tau * ddt(V(s)) + V(s) - level;
+    I(vcc, gnd) <+ vs * isupply / 5;
+    I(out, gnd) <+ (V(out, gnd) - vs * V(s)) / rout;
+    $kit_out("state", $kit_in("detected"));
+  end
+endmodule

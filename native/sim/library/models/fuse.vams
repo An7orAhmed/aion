@@ -1,0 +1,25 @@
+`include "disciplines.vams"
+
+(* kit_symbol="fuse", kit_category="passive", kit_prefix="F", kit_icon="fuse" *)
+module fuse(p, n);
+  inout p, n;
+  electrical p, n, heat, blown;
+  (* units="A", desc="Rated current", kit_group="main" *) parameter real rating = 1 from (0:inf);
+  (* units="A2s", desc="Melting I2t", kit_group="main" *) parameter real i2t = 1 from (0:inf);
+  (* units="Ohm", desc="Cold resistance", kit_group="advanced" *) parameter real r = 50m from (0:inf);
+  (* desc="Resettable (PTC)", kit_options="no|yes", kit_group="advanced" *) parameter integer reset = 0 from [0:1];
+  real itrip, tau, x, melt, hold, open, g;
+  analog begin
+    itrip = 1.4 * rating;
+    tau = i2t / (itrip * itrip);
+    x = I(p, n) / itrip;
+    I(heat) <+ tau * ddt(V(heat)) + V(heat) - x * x;
+    melt = 0.5 + 0.5 * tanh((V(heat) - 1) / 0.02);
+    hold = reset ? 0 : 0.5 + 0.5 * tanh((V(blown) - 0.5) / 0.05);
+    I(blown) <+ 1u * ddt(V(blown)) + V(blown) - (1 - (1 - melt) * (1 - hold));
+    open = min(max(V(blown), 0), 1);
+    g = (1 - open) / r + open * 1n;
+    V(p, n) <+ I(p, n) / g;
+    $kit_limit(open, 0.5, "Fuse blown");
+  end
+endmodule

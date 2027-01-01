@@ -1,0 +1,50 @@
+`include "disciplines.vams"
+
+(* kit_symbol="dspic30f4013", kit_category="mcu", kit_prefix="U", kit_native="dspic30f4013", kit_native_pins=30 *)
+module dspic30f4013(ra11, rb0, rb1, rb2, rb3, rb4, rb5, rb6, rb7, rb8, rb9, rb10, rb11, rb12, rc13, rc14, rc15, rd0, rd1, rd2, rd3, rd8, rd9, rf0, rf1, rf2, rf3, rf4, rf5, rf6, mclr, vdd, vss, osc1, avdd, avss);
+  inout ra11, rb0, rb1, rb2, rb3, rb4, rb5, rb6, rb7, rb8, rb9, rb10, rb11, rb12, rc13, rc14, rc15, rd0, rd1, rd2, rd3, rd8, rd9, rf0, rf1, rf2, rf3, rf4, rf5, rf6, mclr, vdd, vss, osc1, avdd, avss;
+  electrical ra11, rb0, rb1, rb2, rb3, rb4, rb5, rb6, rb7, rb8, rb9, rb10, rb11, rb12, rc13, rc14, rc15, rd0, rd1, rd2, rd3, rd8, rd9, rf0, rf1, rf2, rf3, rf4, rf5, rf6, mclr, vdd, vss, osc1, avdd, avss;
+  (* desc="Chip", kit_options="dsPIC30F4013|dsPIC30F3014", kit_group="main" *) parameter integer chip = 0 from [0:1];
+  (* units="Hz", desc="Crystal" *) parameter real clock = 7.3728M from (0:inf);
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 5k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vdd, vss) <+ V(vdd, vss) / rsupply;
+    I(avdd, avss) <+ V(avdd, avss) / rsupply;
+    I(vss) <+ V(vss) / rleak;
+    I(avss) <+ V(avss) / rleak;
+    I(ra11) <+ V(ra11) / rleak;
+    I(rb0) <+ V(rb0) / rleak;
+    I(rb1) <+ V(rb1) / rleak;
+    I(rb2) <+ V(rb2) / rleak;
+    I(rb3) <+ V(rb3) / rleak;
+    I(rb4) <+ V(rb4) / rleak;
+    I(rb5) <+ V(rb5) / rleak;
+    I(rb6) <+ V(rb6) / rleak;
+    I(rb7) <+ V(rb7) / rleak;
+    I(rb8) <+ V(rb8) / rleak;
+    I(rb9) <+ V(rb9) / rleak;
+    I(rb10) <+ V(rb10) / rleak;
+    I(rb11) <+ V(rb11) / rleak;
+    I(rb12) <+ V(rb12) / rleak;
+    I(rc13) <+ V(rc13) / rleak;
+    I(rc14) <+ V(rc14) / rleak;
+    I(rc15) <+ V(rc15) / rleak;
+    I(rd0) <+ V(rd0) / rleak;
+    I(rd1) <+ V(rd1) / rleak;
+    I(rd2) <+ V(rd2) / rleak;
+    I(rd3) <+ V(rd3) / rleak;
+    I(rd8) <+ V(rd8) / rleak;
+    I(rd9) <+ V(rd9) / rleak;
+    I(rf0) <+ V(rf0) / rleak;
+    I(rf1) <+ V(rf1) / rleak;
+    I(rf2) <+ V(rf2) / rleak;
+    I(rf3) <+ V(rf3) / rleak;
+    I(rf4) <+ V(rf4) / rleak;
+    I(rf5) <+ V(rf5) / rleak;
+    I(rf6) <+ V(rf6) / rleak;
+    I(mclr) <+ V(mclr) / rleak;
+    I(osc1) <+ V(osc1) / rleak;
+    $kit_limit(V(vdd, vss), 5.5, "VDD over 5.5 V");
+  end
+endmodule

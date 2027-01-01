@@ -1,0 +1,25 @@
+`include "disciplines.vams"
+
+(* kit_symbol="solar_cell", kit_category="sources", kit_prefix="PV", kit_icon="sun" *)
+module solar_cell(p, n);
+  inout p, n;
+  electrical p, n, d;
+  (* units="W/m2", desc="Irradiance", kit_group="main" *) parameter real sun = 1000 from [0:inf);
+  (* units="%", desc="Light", kit_group="main", kit_live="slider" *) parameter real light = 100 from [0:100];
+  (* units="V", desc="Open circuit voltage", kit_group="main" *) parameter real voc = 0.6 from (0:inf);
+  (* units="A", desc="Short circuit current", kit_group="main" *) parameter real isc = 0.5 from (0:inf);
+  (* desc="Cells in series", kit_group="advanced" *) parameter integer cells = 1 from [1:inf);
+  (* desc="Ideality", kit_group="advanced" *) parameter real nf = 1.3 from (0:inf);
+  (* units="Ohm", desc="Series resistance", kit_group="advanced" *) parameter real rs = 10m from (0:inf);
+  (* units="Ohm", desc="Shunt resistance", kit_group="advanced" *) parameter real rsh = 1k from (0:inf);
+  real vte, is, vcrit, vd;
+  analog begin
+    vte = nf * $vt * cells;
+    is = isc / (exp(voc / vte) - 1);
+    vcrit = vte * ln(vte / (`M_SQRT2 * is));
+    vd = $limit(V(d, n), "pnjlim", vte, vcrit);
+    I(n, d) <+ isc * sun / 1000 * $kit_in("light") / 100;
+    I(d, n) <+ is * (limexp(vd / vte) - 1) + V(d, n) / rsh;
+    I(d, p) <+ V(d, p) / rs;
+  end
+endmodule

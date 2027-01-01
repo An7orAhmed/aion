@@ -1,0 +1,15 @@
+`include "disciplines.vams"
+
+(* kit_symbol="rgb_led", kit_category="semiconductors", kit_prefix="D", kit_icon="rgb_led" *)
+module rgb_led(r, g, b, k);
+  inout r, g, b, k;
+  electrical r, g, b, k;
+  (* units="V", desc="Red forward voltage", kit_group="main" *) parameter real vfr = 2 from (0:inf);
+  (* units="V", desc="Green forward voltage", kit_group="main" *) parameter real vfg = 3 from (0:inf);
+  (* units="V", desc="Blue forward voltage", kit_group="main" *) parameter real vfb = 3.1 from (0:inf);
+  (* units="A", desc="Test current" *) parameter real ifwd = 20m from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 30m from (0:inf);
+  led #(.color(0), .vf(vfr), .ifwd(ifwd), .imax(imax)) dr (r, k);
+  led #(.color(1), .vf(vfg), .ifwd(ifwd), .imax(imax)) dg (g, k);
+  led #(.color(2), .vf(vfb), .ifwd(ifwd), .imax(imax)) db (b, k);
+endmodule

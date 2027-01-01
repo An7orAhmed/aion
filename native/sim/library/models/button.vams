@@ -1,0 +1,18 @@
+`include "disciplines.vams"
+
+(* kit_symbol="button", kit_category="electromech", kit_prefix="SW", kit_icon="button" *)
+module button(p, n);
+  inout p, n;
+  electrical p, n;
+  (* desc="Pressed", kit_options="no|yes", kit_group="main", kit_live="momentary" *) parameter integer pressed = 0 from [0:1];
+  (* desc="Contact", kit_options="no|nc", kit_group="main" *) parameter integer contact = 0 from [0:1];
+  (* units="Ohm", desc="On resistance", kit_group="advanced" *) parameter real ron = 50m from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 1G from (0:inf);
+  (* units="A", desc="Current rating", kit_group="advanced" *) parameter real rating = 0.05 from (0:inf);
+  real g;
+  analog begin
+    g = pressed != contact ? 1 / ron : 1 / roff;
+    I(p, n) <+ g * V(p, n);
+    $kit_limit(abs(g * V(p, n)), rating, "Current over rating");
+  end
+endmodule

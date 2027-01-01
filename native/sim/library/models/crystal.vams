@@ -1,0 +1,23 @@
+`include "disciplines.vams"
+
+(* kit_symbol="crystal", kit_category="passive", kit_prefix="Y", kit_icon="crystal" *)
+module crystal(p, n);
+  inout p, n;
+  electrical p, n, a, b;
+  (* units="Hz", desc="Series resonance", kit_group="main" *) parameter real freq = 4M from (0:inf);
+  (* desc="Quality factor", kit_group="main" *) parameter real q = 50k from (0:inf);
+  (* units="F", desc="Motional capacitance", kit_group="advanced" *) parameter real cm = 15f from (0:inf);
+  (* units="F", desc="Shunt capacitance", kit_group="advanced" *) parameter real c0 = 4p from [0:inf);
+  real w, lm, rm;
+  analog begin
+    w = `M_TWO_PI * freq;
+    lm = 1 / (w * w * cm);
+    rm = w * lm / q;
+    V(p, a) <+ ddt(lm * I(p, a));
+    I(a, b) <+ V(a, b) / rm;
+    I(b, n) <+ ddt(cm * V(b, n));
+    I(p, n) <+ ddt(c0 * V(p, n));
+    if (abs(V(p, n)) > 1m || abs(I(p, a)) > 1n)
+      $bound_step(0.05 / freq);
+  end
+endmodule

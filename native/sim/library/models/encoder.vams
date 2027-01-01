@@ -1,0 +1,13 @@
+(* kit_symbol="encoder", kit_category="digital", kit_prefix="U", kit_tag="ENC" *)
+module encoder(d, y, v);
+  input [3:0] d;
+  output reg [1:0] y;
+  output v;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd v = |d;
+  always @*
+    if (d[3]) y <= #tpd 3;
+    else if (d[2]) y <= #tpd 2;
+    else if (d[1]) y <= #tpd 1;
+    else y <= #tpd 0;
+endmodule

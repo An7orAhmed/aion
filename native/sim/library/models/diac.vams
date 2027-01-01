@@ -1,0 +1,31 @@
+`include "disciplines.vams"
+
+(* kit_symbol="diac", kit_category="semiconductors", kit_prefix="D", kit_icon="diode" *)
+module diac(p, n);
+  inout p, n;
+  electrical p, n, state;
+  (* units="V", desc="Breakover voltage", kit_group="main" *) parameter real vbo = 32 from (0:inf);
+  (* units="V", desc="Snapback", kit_group="advanced" *) parameter real dv = 6 from [0:inf);
+  (* units="A", desc="Holding current", kit_group="advanced" *) parameter real ih = 1m from (0:inf);
+  (* units="Ohm", desc="On state resistance", kit_group="advanced" *) parameter real ron = 10 from (0:inf);
+  (* units="s", desc="Turn on time", kit_group="advanced" *) parameter real ton = 1u from (0:inf);
+  (* units="A", desc="Peak current rating" *) parameter real ipmax = 2 from (0:inf);
+  real v, von, fwd, rev, ion, brk, hold, target, closed, current;
+  analog begin
+    v = V(p, n);
+    von = max(vbo - dv, 0);
+    fwd = max(v - von, 0) + 0.2 * ln(1 + exp(-abs(v - von) / 0.2));
+    rev = max(-v - von, 0) + 0.2 * ln(1 + exp(-abs(v + von) / 0.2));
+    ion = (fwd + rev) / ron;
+    brk = 0.5 + 0.5 * tanh((abs(v) - vbo + dv * V(state)) / 0.2);
+    closed = min(max((V(state) - 0.3) / 0.4, 0), 1);
+    hold = (0.5 + 0.5 * tanh((closed * ion - ih) / (0.1 * ih))) * (0.5 + 0.5 * tanh((V(state) - 0.2) / 0.03));
+    target = 1 - (1 - brk) * (1 - hold);
+    I(state) <+ ton * ddt(V(state)) + V(state) - target;
+    current = closed * (fwd - rev) / ron;
+    I(p, n) <+ current + 10n * v;
+    if (abs(V(state) - target) > 10m)
+      $bound_step(ton);
+    $kit_limit(abs(current), ipmax, "Current over rating");
+  end
+endmodule

@@ -1,0 +1,21 @@
+`include "disciplines.vams"
+
+(* kit_category="sensors", kit_prefix="U", kit_tag="SENS", kit_outputs="out" *)
+module sensor_analog(vcc, gnd, out);
+  inout vcc, gnd, out;
+  electrical vcc, gnd, out, s;
+  (* units="%", desc="Reading", kit_group="main", kit_live="slider", kit_scale="-40 125 degC|0 1000 lx|30 130 dB|0 10k ppm|30 110 kPa|0 100 %RH|0 100 %|2 400 cm" *) parameter real value = 50 from [0:100];
+  (* desc="Senses", kit_options="temperature|light|sound|gas|pressure|humidity|moisture|distance", kit_group="main" *) parameter integer kind = 0 from [0:7];
+  (* units="%", desc="Output at min", kit_group="advanced" *) parameter real low = 10 from [0:100];
+  (* units="%", desc="Output at max", kit_group="advanced" *) parameter real high = 90 from [0:100];
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 100 from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 2m from [0:inf);
+  (* units="s", desc="Response time", kit_group="advanced" *) parameter real tau = 1m from (0:inf);
+  real vs;
+  analog begin
+    vs = V(vcc, gnd);
+    I(s) <+ tau * ddt(V(s)) + V(s) - $kit_in("value") / 100;
+    I(vcc, gnd) <+ vs * isupply / 5;
+    I(out, gnd) <+ (V(out, gnd) - vs * (low + (high - low) * V(s)) / 100) / rout;
+  end
+endmodule

@@ -1,0 +1,37 @@
+`include "disciplines.vams"
+
+(* kit_symbol="esp8266", kit_category="mcu", kit_prefix="U", kit_native="esp8266", kit_native_pins=11 *)
+module esp8266(d0, d1, d2, d3, d4, d5, d6, d7, d8, rx, tx, a0, vin, v3, gnd, en);
+  inout d0, d1, d2, d3, d4, d5, d6, d7, d8, rx, tx, a0, vin, v3, gnd, en;
+  electrical d0, d1, d2, d3, d4, d5, d6, d7, d8, rx, tx, a0, vin, v3, gnd, en;
+  (* desc="Chip", kit_options="NodeMCU v2|Wemos D1 mini", kit_group="main" *) parameter integer chip = 0 from [0:1];
+  (* desc="CPU clock", kit_options="80 MHz|160 MHz", kit_group="main" *) parameter integer clock = 0 from [0:1];
+  (* units="V", desc="Regulator output", kit_group="advanced" *) parameter real vreg = 3.3 from (0:inf);
+  (* units="Ohm", desc="Regulator resistance", kit_group="advanced" *) parameter real rreg = 0.5 from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 80m from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  real on, out;
+  analog begin
+    on = min(1, max(0, V(vin, gnd) - 4));
+    out = min(vreg, max(0, V(vin, gnd) - 1.1));
+    I(v3, gnd) <+ (V(v3, gnd) - out) / (rreg + 1M * (1 - on));
+    I(v3, gnd) <+ V(v3, gnd) * isupply / vreg;
+    I(vin, gnd) <+ V(vin, gnd) / rleak;
+    I(gnd) <+ V(gnd) / rleak;
+    I(en, gnd) <+ V(en, gnd) / rleak;
+    I(d0) <+ V(d0) / rleak;
+    I(d1) <+ V(d1) / rleak;
+    I(d2) <+ V(d2) / rleak;
+    I(d3) <+ V(d3) / rleak;
+    I(d4) <+ V(d4) / rleak;
+    I(d5) <+ V(d5) / rleak;
+    I(d6) <+ V(d6) / rleak;
+    I(d7) <+ V(d7) / rleak;
+    I(d8) <+ V(d8) / rleak;
+    I(rx) <+ V(rx) / rleak;
+    I(tx) <+ V(tx) / rleak;
+    I(a0) <+ V(a0) / rleak;
+    $kit_limit(V(v3, gnd), 3.6, "3V3 over 3.6 V");
+    $kit_limit(V(vin, gnd), 12, "VIN over 12 V");
+  end
+endmodule

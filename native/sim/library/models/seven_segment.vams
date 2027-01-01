@@ -1,0 +1,63 @@
+`include "disciplines.vams"
+
+(* kit_symbol="seven_segment", kit_category="displays", kit_prefix="DS" *)
+module seven_segment(a, b, c, d, e, f, g, dp, com);
+  inout a, b, c, d, e, f, g, dp, com;
+  electrical a, b, c, d, e, f, g, dp, com;
+  (* desc="Type", kit_options="common cathode|common anode", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* desc="Color", kit_options="red|green|blue|yellow|white", kit_group="main" *) parameter integer color = 0 from [0:4];
+  (* desc="Digits", kit_options="1|2|3|4|5|6|7|8", kit_group="main" *) parameter integer digits = 0 from [0:7];
+  (* units="V", desc="Forward voltage", kit_group="main" *) parameter real vf = 2 from (0:inf);
+  (* units="A", desc="Test current" *) parameter real ifwd = 10m from (0:inf);
+  (* desc="Emission coefficient", kit_group="advanced" *) parameter real n = 2 from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 30m from (0:inf);
+  real s, vte, is, vcrit, peak, vs_a, js_a, vs_b, js_b, vs_c, js_c, vs_d, js_d, vs_e, js_e, vs_f, js_f, vs_g, js_g, vs_dp, js_dp;
+  analog begin
+    s = 1 - 2 * type;
+    vte = n * $vt;
+    is = ifwd / (exp(vf / vte) - 1);
+    vcrit = vte * ln(vte / (`M_SQRT2 * is));
+    peak = 0;
+    vs_a = $limit(s * V(a, com), "pnjlim", vte, vcrit);
+    js_a = is * (limexp(vs_a / vte) - 1) + $simparam("gmin", 1e-12) * vs_a;
+    I(a, com) <+ s * js_a;
+    $kit_out("glow_a", min(1, max(0, js_a / ifwd)));
+    peak = max(peak, js_a);
+    vs_b = $limit(s * V(b, com), "pnjlim", vte, vcrit);
+    js_b = is * (limexp(vs_b / vte) - 1) + $simparam("gmin", 1e-12) * vs_b;
+    I(b, com) <+ s * js_b;
+    $kit_out("glow_b", min(1, max(0, js_b / ifwd)));
+    peak = max(peak, js_b);
+    vs_c = $limit(s * V(c, com), "pnjlim", vte, vcrit);
+    js_c = is * (limexp(vs_c / vte) - 1) + $simparam("gmin", 1e-12) * vs_c;
+    I(c, com) <+ s * js_c;
+    $kit_out("glow_c", min(1, max(0, js_c / ifwd)));
+    peak = max(peak, js_c);
+    vs_d = $limit(s * V(d, com), "pnjlim", vte, vcrit);
+    js_d = is * (limexp(vs_d / vte) - 1) + $simparam("gmin", 1e-12) * vs_d;
+    I(d, com) <+ s * js_d;
+    $kit_out("glow_d", min(1, max(0, js_d / ifwd)));
+    peak = max(peak, js_d);
+    vs_e = $limit(s * V(e, com), "pnjlim", vte, vcrit);
+    js_e = is * (limexp(vs_e / vte) - 1) + $simparam("gmin", 1e-12) * vs_e;
+    I(e, com) <+ s * js_e;
+    $kit_out("glow_e", min(1, max(0, js_e / ifwd)));
+    peak = max(peak, js_e);
+    vs_f = $limit(s * V(f, com), "pnjlim", vte, vcrit);
+    js_f = is * (limexp(vs_f / vte) - 1) + $simparam("gmin", 1e-12) * vs_f;
+    I(f, com) <+ s * js_f;
+    $kit_out("glow_f", min(1, max(0, js_f / ifwd)));
+    peak = max(peak, js_f);
+    vs_g = $limit(s * V(g, com), "pnjlim", vte, vcrit);
+    js_g = is * (limexp(vs_g / vte) - 1) + $simparam("gmin", 1e-12) * vs_g;
+    I(g, com) <+ s * js_g;
+    $kit_out("glow_g", min(1, max(0, js_g / ifwd)));
+    peak = max(peak, js_g);
+    vs_dp = $limit(s * V(dp, com), "pnjlim", vte, vcrit);
+    js_dp = is * (limexp(vs_dp / vte) - 1) + $simparam("gmin", 1e-12) * vs_dp;
+    I(dp, com) <+ s * js_dp;
+    $kit_out("glow_dp", min(1, max(0, js_dp / ifwd)));
+    peak = max(peak, js_dp);
+    $kit_limit(peak, imax, "Segment current over rating");
+  end
+endmodule

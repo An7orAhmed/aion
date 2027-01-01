@@ -1,0 +1,322 @@
+[
+  {
+    "id": "74hc00",
+    "model": "ic7400",
+    "name": "74HC00",
+    "group": "Quad NAND",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct00",
+    "model": "ic7400",
+    "name": "74HCT00",
+    "group": "Quad NAND",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls00",
+    "model": "ic7400",
+    "name": "74LS00",
+    "group": "Quad NAND",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc02",
+    "model": "ic7402",
+    "name": "74HC02",
+    "group": "Quad NOR",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct02",
+    "model": "ic7402",
+    "name": "74HCT02",
+    "group": "Quad NOR",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls02",
+    "model": "ic7402",
+    "name": "74LS02",
+    "group": "Quad NOR",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc04",
+    "model": "ic7404",
+    "name": "74HC04",
+    "group": "Hex inverter",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct04",
+    "model": "ic7404",
+    "name": "74HCT04",
+    "group": "Hex inverter",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls04",
+    "model": "ic7404",
+    "name": "74LS04",
+    "group": "Hex inverter",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc08",
+    "model": "ic7408",
+    "name": "74HC08",
+    "group": "Quad AND",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct08",
+    "model": "ic7408",
+    "name": "74HCT08",
+    "group": "Quad AND",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls08",
+    "model": "ic7408",
+    "name": "74LS08",
+    "group": "Quad AND",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc32",
+    "model": "ic7432",
+    "name": "74HC32",
+    "group": "Quad OR",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct32",
+    "model": "ic7432",
+    "name": "74HCT32",
+    "group": "Quad OR",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls32",
+    "model": "ic7432",
+    "name": "74LS32",
+    "group": "Quad OR",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc74",
+    "model": "ic7474",
+    "name": "74HC74",
+    "group": "Dual D flip flop",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct74",
+    "model": "ic7474",
+    "name": "74HCT74",
+    "group": "Dual D flip flop",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls74",
+    "model": "ic7474",
+    "name": "74LS74",
+    "group": "Dual D flip flop",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc86",
+    "model": "ic7486",
+    "name": "74HC86",
+    "group": "Quad XOR",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct86",
+    "model": "ic7486",
+    "name": "74HCT86",
+    "group": "Quad XOR",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls86",
+    "model": "ic7486",
+    "name": "74LS86",
+    "group": "Quad XOR",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc138",
+    "model": "ic74138",
+    "name": "74HC138",
+    "group": "3 to 8 decoder",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct138",
+    "model": "ic74138",
+    "name": "74HCT138",
+    "group": "3 to 8 decoder",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls138",
+    "model": "ic74138",
+    "name": "74LS138",
+    "group": "3 to 8 decoder",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "74hc161",
+    "model": "ic74161",
+    "name": "74HC161",
+    "group": "4 bit counter",
+    "params": {
+      "family": "0",
+      "tpd": "9n"
+    }
+  },
+  {
+    "id": "74hct161",
+    "model": "ic74161",
+    "name": "74HCT161",
+    "group": "4 bit counter",
+    "params": {
+      "family": "1",
+      "tpd": "10n"
+    }
+  },
+  {
+    "id": "74ls161",
+    "model": "ic74161",
+    "name": "74LS161",
+    "group": "4 bit counter",
+    "params": {
+      "family": "3",
+      "tpd": "15n"
+    }
+  },
+  {
+    "id": "cd4001",
+    "model": "ic4001",
+    "name": "CD4001",
+    "group": "Quad NOR",
+    "params": {
+      "family": "0",
+      "tpd": "60n"
+    }
+  },
+  {
+    "id": "cd4011",
+    "model": "ic4011",
+    "name": "CD4011",
+    "group": "Quad NAND",
+    "params": {
+      "family": "0",
+      "tpd": "60n"
+    }
+  },
+  {
+    "id": "cd4013",
+    "model": "ic4013",
+    "name": "CD4013",
+    "group": "Dual D flip flop",
+    "params": {
+      "family": "0",
+      "tpd": "60n"
+    }
+  },
+  {
+    "id": "cd4069",
+    "model": "ic4069",
+    "name": "CD4069",
+    "group": "Hex inverter",
+    "params": {
+      "family": "0",
+      "tpd": "60n"
+    }
+  },
+  {
+    "id": "cd4070",
+    "model": "ic4070",
+    "name": "CD4070",
+    "group": "Quad XOR",
+    "params": {
+      "family": "0",
+      "tpd": "60n"
+    }
+  }
+]

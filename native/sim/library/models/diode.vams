@@ -1,0 +1,40 @@
+`include "disciplines.vams"
+
+(* kit_symbol="diode", kit_category="semiconductors", kit_prefix="D", kit_icon="diode" *)
+module diode(a, c);
+  inout a, c;
+  electrical a, c;
+  (* units="A", desc="Saturation current", kit_group="main" *) parameter real is = 1e-14 from (0:inf);
+  (* desc="Emission coefficient" *) parameter real n = 1 from (0:inf);
+  (* units="F", desc="Zero bias capacitance", kit_group="advanced" *) parameter real cjo = 0 from [0:inf);
+  (* units="V", desc="Junction potential", kit_group="advanced" *) parameter real vj = 1 from (0:inf);
+  (* desc="Grading coefficient", kit_group="advanced" *) parameter real m = 0.5 from (0:1);
+  (* units="s", desc="Transit time", kit_group="advanced" *) parameter real tt = 0 from [0:inf);
+  (* desc="Depletion cap coefficient", kit_group="advanced" *) parameter real fc = 0.5 from (0:1);
+  (* units="V", desc="Breakdown voltage, 0 off", kit_group="main" *) parameter real bv = 0 from [0:inf);
+  (* units="A", desc="Breakdown knee current", kit_group="advanced" *) parameter real ibv = 1m from (0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 1 from (0:inf);
+  real vte, vcrit, vb, vd, vr, id, qd, fcv, f1, f2, f3;
+  analog begin
+    vte = n * $vt;
+    vcrit = vte * ln(vte / (`M_SQRT2 * is));
+    vd = $limit(V(a, c), "pnjlim", vte, vcrit);
+    vb = 1e9;
+    if (bv > 0)
+      vb = bv;
+    vr = $limit(-V(a, c) - vb, "pnjlim", vte, vcrit);
+    id = is * (limexp(vd / vte) - 1) + $simparam("gmin", 1e-12) * vd;
+    id = id - ibv * limexp(vr / vte);
+    fcv = fc * vj;
+    if (vd < fcv)
+      qd = cjo * vj / (1 - m) * (1 - pow(1 - vd / vj, 1 - m));
+    else begin
+      f1 = vj / (1 - m) * (1 - pow(1 - fc, 1 - m));
+      f2 = pow(1 - fc, 1 + m);
+      f3 = 1 - fc * (1 + m);
+      qd = cjo * (f1 + (f3 * (vd - fcv) + m / (2 * vj) * (vd * vd - fcv * fcv)) / f2);
+    end
+    I(a, c) <+ id + ddt(qd + tt * id);
+    $kit_limit(id, imax, "Current over rating");
+  end
+endmodule

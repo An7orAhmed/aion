@@ -1,0 +1,24 @@
+`include "disciplines.vams"
+
+(* kit_symbol="thermistor", kit_category="passive", kit_prefix="RT", kit_icon="thermometer" *)
+module thermistor(p, n);
+  inout p, n;
+  electrical p, n, rise;
+  (* desc="Type", kit_options="ntc|ptc", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="Ohm", desc="Resistance at 25 °C", kit_group="main" *) parameter real r25 = 10k from (0:inf);
+  (* units="K", desc="Beta", kit_group="main" *) parameter real beta = 3950 from (0:inf);
+  (* units="°C", desc="Ambient", kit_group="main" *) parameter real tamb = 25 from (-273.15:inf);
+  (* units="W/K", desc="Dissipation constant", kit_group="advanced" *) parameter real kd = 2m from (0:inf);
+  (* units="s", desc="Thermal time constant", kit_group="advanced" *) parameter real tau = 10 from [0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 0.5 from (0:inf);
+  real tk, x, rt, pw;
+  analog begin
+    tk = tamb + 273.15 + V(rise);
+    x = beta * (1 / tk - 1 / 298.15);
+    rt = r25 * limexp(type ? -x : x);
+    pw = V(p, n) * V(p, n) / rt;
+    I(p, n) <+ V(p, n) / rt;
+    I(rise) <+ kd * (tau * ddt(V(rise)) + V(rise)) - pw;
+    $kit_limit(pw, pmax, "Power over rating");
+  end
+endmodule

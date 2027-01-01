@@ -1,0 +1,53 @@
+`include "disciplines.vams"
+
+(* kit_category="digital", kit_prefix="U", kit_tag="ADC", kit_outputs="d0|d1|d2|d3" *)
+module adc(vin, vref, clk, d0, d1, d2, d3);
+  inout vin, vref, clk, d0, d1, d2, d3;
+  electrical vin, vref, clk, d0, d1, d2, d3, h, q0, q1, q2, q3;
+  (* desc="Sampling", kit_options="track on clk high|continuous", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="V", desc="Output high", kit_group="main" *) parameter real voh = 5 from (0:inf);
+  (* units="s", desc="Conversion time", kit_group="main" *) parameter real tconv = 1u from (0:inf);
+  (* units="s", desc="Track time constant", kit_group="advanced" *) parameter real ttrack = 10n from (0:inf);
+  (* units="V", desc="Clock threshold", kit_group="advanced" *) parameter real vth = 2.5;
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 50 from (0:inf);
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 1M from (0:inf);
+  real track, x, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, b0, b1, b2, b3;
+  analog begin
+    track = type == 1 ? 1 : 0.5 + 0.5 * tanh((V(clk) - vth) / 20m);
+    I(h) <+ ttrack * ddt(V(h)) + (track + 1n) * (V(h) - V(vin));
+    x = 16 * V(h) / max(V(vref), 1m);
+    t1 = 0.5 + 0.5 * tanh((x - 1) / 0.02);
+    t2 = 0.5 + 0.5 * tanh((x - 2) / 0.02);
+    t3 = 0.5 + 0.5 * tanh((x - 3) / 0.02);
+    t4 = 0.5 + 0.5 * tanh((x - 4) / 0.02);
+    t5 = 0.5 + 0.5 * tanh((x - 5) / 0.02);
+    t6 = 0.5 + 0.5 * tanh((x - 6) / 0.02);
+    t7 = 0.5 + 0.5 * tanh((x - 7) / 0.02);
+    t8 = 0.5 + 0.5 * tanh((x - 8) / 0.02);
+    t9 = 0.5 + 0.5 * tanh((x - 9) / 0.02);
+    t10 = 0.5 + 0.5 * tanh((x - 10) / 0.02);
+    t11 = 0.5 + 0.5 * tanh((x - 11) / 0.02);
+    t12 = 0.5 + 0.5 * tanh((x - 12) / 0.02);
+    t13 = 0.5 + 0.5 * tanh((x - 13) / 0.02);
+    t14 = 0.5 + 0.5 * tanh((x - 14) / 0.02);
+    t15 = 0.5 + 0.5 * tanh((x - 15) / 0.02);
+    b0 = t1 - t2 + t3 - t4 + t5 - t6 + t7 - t8 + t9 - t10 + t11 - t12 + t13 - t14 + t15;
+    b1 = t2 - t4 + t6 - t8 + t10 - t12 + t14;
+    b2 = t4 - t8 + t12;
+    b3 = t8;
+    I(q0) <+ V(q0) - b0 + tconv * ddt(V(q0));
+    I(q1) <+ V(q1) - b1 + tconv * ddt(V(q1));
+    I(q2) <+ V(q2) - b2 + tconv * ddt(V(q2));
+    I(q3) <+ V(q3) - b3 + tconv * ddt(V(q3));
+    I(d0) <+ (V(d0) - voh * V(q0)) / rout;
+    I(d1) <+ (V(d1) - voh * V(q1)) / rout;
+    I(d2) <+ (V(d2) - voh * V(q2)) / rout;
+    I(d3) <+ (V(d3) - voh * V(q3)) / rout;
+    I(vin) <+ V(vin) / rin;
+    I(vref) <+ V(vref) / rin;
+    I(clk) <+ V(clk) / rin;
+    if (abs(V(q0) - b0) > 10m || abs(V(q1) - b1) > 10m || abs(V(q2) - b2) > 10m || abs(V(q3) - b3) > 10m)
+      $bound_step(tconv);
+    $kit_out("code", b0 + 2 * b1 + 4 * b2 + 8 * b3);
+  end
+endmodule

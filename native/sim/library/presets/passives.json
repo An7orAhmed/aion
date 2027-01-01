@@ -1,0 +1,631 @@
+[
+  {
+    "id": "res-100",
+    "model": "resistor",
+    "name": "100Ω ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "100",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-220",
+    "model": "resistor",
+    "name": "220Ω ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "220",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-330",
+    "model": "resistor",
+    "name": "330Ω ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "330",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-470",
+    "model": "resistor",
+    "name": "470Ω ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "470",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-1k",
+    "model": "resistor",
+    "name": "1kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "1k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-2k2",
+    "model": "resistor",
+    "name": "2.2kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "2.2k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-4k7",
+    "model": "resistor",
+    "name": "4.7kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "4.7k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-10k",
+    "model": "resistor",
+    "name": "10kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "10k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-47k",
+    "model": "resistor",
+    "name": "47kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "47k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-100k",
+    "model": "resistor",
+    "name": "100kΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "100k",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-1m",
+    "model": "resistor",
+    "name": "1MΩ ¼W",
+    "group": "Carbon film",
+    "params": {
+      "r": "1M",
+      "watt": "0.25"
+    }
+  },
+  {
+    "id": "res-mf-10k",
+    "model": "resistor",
+    "name": "10kΩ metal film",
+    "group": "Metal film",
+    "params": {
+      "r": "10k",
+      "watt": "0.6",
+      "tc1": "50u"
+    }
+  },
+  {
+    "id": "res-1w-10",
+    "model": "resistor",
+    "name": "10Ω 1W",
+    "group": "Power",
+    "params": {
+      "r": "10",
+      "watt": "1"
+    }
+  },
+  {
+    "id": "res-5w-1",
+    "model": "resistor",
+    "name": "1Ω 5W wirewound",
+    "group": "Power",
+    "params": {
+      "r": "1",
+      "watt": "5"
+    }
+  },
+  {
+    "id": "res-shunt-0r1",
+    "model": "resistor",
+    "name": "0.1Ω 2W shunt",
+    "group": "Power",
+    "params": {
+      "r": "0.1",
+      "watt": "2"
+    }
+  },
+  {
+    "id": "cap-c0g-100p",
+    "model": "capacitor",
+    "name": "100pF C0G",
+    "group": "Ceramic",
+    "params": {
+      "c": "100p",
+      "vmax": "50"
+    }
+  },
+  {
+    "id": "cap-x7r-1n",
+    "model": "capacitor",
+    "name": "1nF X7R",
+    "group": "Ceramic",
+    "params": {
+      "c": "1n",
+      "vmax": "50"
+    }
+  },
+  {
+    "id": "cap-x7r-10n",
+    "model": "capacitor",
+    "name": "10nF X7R",
+    "group": "Ceramic",
+    "params": {
+      "c": "10n",
+      "vmax": "50"
+    }
+  },
+  {
+    "id": "cap-x7r-100n",
+    "model": "capacitor",
+    "name": "100nF X7R",
+    "group": "Ceramic",
+    "params": {
+      "c": "100n",
+      "vmax": "50"
+    }
+  },
+  {
+    "id": "cap-x7r-1u",
+    "model": "capacitor",
+    "name": "1µF X7R",
+    "group": "Ceramic",
+    "params": {
+      "c": "1u",
+      "vmax": "25"
+    }
+  },
+  {
+    "id": "cap-film-470n",
+    "model": "capacitor",
+    "name": "470nF film",
+    "group": "Film",
+    "params": {
+      "c": "470n",
+      "vmax": "100"
+    }
+  },
+  {
+    "id": "cap-el-10u",
+    "model": "capacitor",
+    "name": "10µF 25V",
+    "group": "Electrolytic",
+    "params": {
+      "c": "10u",
+      "vmax": "25"
+    }
+  },
+  {
+    "id": "cap-el-47u",
+    "model": "capacitor",
+    "name": "47µF 25V",
+    "group": "Electrolytic",
+    "params": {
+      "c": "47u",
+      "vmax": "25"
+    }
+  },
+  {
+    "id": "cap-el-100u",
+    "model": "capacitor",
+    "name": "100µF 25V",
+    "group": "Electrolytic",
+    "params": {
+      "c": "100u",
+      "vmax": "25"
+    }
+  },
+  {
+    "id": "cap-el-470u",
+    "model": "capacitor",
+    "name": "470µF 16V",
+    "group": "Electrolytic",
+    "params": {
+      "c": "470u",
+      "vmax": "16"
+    }
+  },
+  {
+    "id": "cap-el-1000u",
+    "model": "capacitor",
+    "name": "1000µF 16V",
+    "group": "Electrolytic",
+    "params": {
+      "c": "1000u",
+      "vmax": "16"
+    }
+  },
+  {
+    "id": "cap-ta-10u",
+    "model": "capacitor",
+    "name": "10µF 16V tantalum",
+    "group": "Tantalum",
+    "params": {
+      "c": "10u",
+      "vmax": "16"
+    }
+  },
+  {
+    "id": "ind-10u",
+    "model": "inductor",
+    "name": "10µH 2A",
+    "group": "Power",
+    "params": {
+      "l": "10u",
+      "imax": "2"
+    }
+  },
+  {
+    "id": "ind-22u",
+    "model": "inductor",
+    "name": "22µH 1.5A",
+    "group": "Power",
+    "params": {
+      "l": "22u",
+      "imax": "1.5"
+    }
+  },
+  {
+    "id": "ind-100u",
+    "model": "inductor",
+    "name": "100µH 0.5A",
+    "group": "Power",
+    "params": {
+      "l": "100u",
+      "imax": "0.5"
+    }
+  },
+  {
+    "id": "ind-1m",
+    "model": "inductor",
+    "name": "1mH 200mA",
+    "group": "Axial",
+    "params": {
+      "l": "1m",
+      "imax": "0.2"
+    }
+  },
+  {
+    "id": "ind-10m",
+    "model": "inductor",
+    "name": "10mH 100mA",
+    "group": "Axial",
+    "params": {
+      "l": "10m",
+      "imax": "0.1"
+    }
+  },
+  {
+    "id": "xtal-32k",
+    "model": "crystal",
+    "name": "32.768 kHz",
+    "group": "Crystal",
+    "params": {
+      "freq": "32.768k",
+      "q": "50k",
+      "cm": "3f",
+      "c0": "1.5p"
+    }
+  },
+  {
+    "id": "xtal-4m",
+    "model": "crystal",
+    "name": "4 MHz HC49",
+    "group": "Crystal",
+    "params": {
+      "freq": "4M",
+      "q": "50k",
+      "cm": "15f",
+      "c0": "4p"
+    }
+  },
+  {
+    "id": "xtal-8m",
+    "model": "crystal",
+    "name": "8 MHz HC49",
+    "group": "Crystal",
+    "params": {
+      "freq": "8M",
+      "q": "60k",
+      "cm": "18f",
+      "c0": "5p"
+    }
+  },
+  {
+    "id": "xtal-16m",
+    "model": "crystal",
+    "name": "16 MHz HC49",
+    "group": "Crystal",
+    "params": {
+      "freq": "16M",
+      "q": "80k",
+      "cm": "20f",
+      "c0": "5p"
+    }
+  },
+  {
+    "id": "xfmr-1-1",
+    "model": "coupled_inductors",
+    "name": "1:1 isolation",
+    "group": "Transformer",
+    "params": {
+      "l1": "10m",
+      "l2": "10m",
+      "k": "0.99",
+      "r1": "0.5",
+      "r2": "0.5",
+      "imax": "1"
+    }
+  },
+  {
+    "id": "xfmr-10-1",
+    "model": "coupled_inductors",
+    "name": "10:1 step down",
+    "group": "Transformer",
+    "params": {
+      "l1": "1",
+      "l2": "10m",
+      "k": "0.995",
+      "r1": "20",
+      "r2": "0.2",
+      "imax": "0.5"
+    }
+  },
+  {
+    "id": "xfmr-1-10",
+    "model": "coupled_inductors",
+    "name": "1:10 step up",
+    "group": "Transformer",
+    "params": {
+      "l1": "10m",
+      "l2": "1",
+      "k": "0.995",
+      "r1": "0.2",
+      "r2": "20",
+      "imax": "0.5"
+    }
+  },
+  {
+    "id": "fuse-500m",
+    "model": "fuse",
+    "name": "500 mA fast",
+    "group": "Fuse",
+    "params": {
+      "rating": "0.5",
+      "i2t": "0.1",
+      "r": "0.3",
+      "reset": "0"
+    }
+  },
+  {
+    "id": "fuse-1a",
+    "model": "fuse",
+    "name": "1 A fast",
+    "group": "Fuse",
+    "params": {
+      "rating": "1",
+      "i2t": "0.5",
+      "r": "0.1",
+      "reset": "0"
+    }
+  },
+  {
+    "id": "fuse-2a",
+    "model": "fuse",
+    "name": "2 A fast",
+    "group": "Fuse",
+    "params": {
+      "rating": "2",
+      "i2t": "2",
+      "r": "40m",
+      "reset": "0"
+    }
+  },
+  {
+    "id": "fuse-5a",
+    "model": "fuse",
+    "name": "5 A slow",
+    "group": "Fuse",
+    "params": {
+      "rating": "5",
+      "i2t": "60",
+      "r": "15m",
+      "reset": "0"
+    }
+  },
+  {
+    "id": "polyfuse-500m",
+    "model": "fuse",
+    "name": "500 mA PTC",
+    "group": "Fuse",
+    "params": {
+      "rating": "0.5",
+      "i2t": "0.5",
+      "r": "0.5",
+      "reset": "1"
+    }
+  },
+  {
+    "id": "tco-73c",
+    "model": "thermal_fuse",
+    "name": "73°C thermal cutoff",
+    "group": "Fuse",
+    "params": {
+      "topen": "73",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "tco-102c",
+    "model": "thermal_fuse",
+    "name": "102°C thermal cutoff",
+    "group": "Fuse",
+    "params": {
+      "topen": "102",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "tco-115c",
+    "model": "thermal_fuse",
+    "name": "115°C thermal cutoff",
+    "group": "Fuse",
+    "params": {
+      "topen": "115",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "tco-142c",
+    "model": "thermal_fuse",
+    "name": "142°C thermal cutoff",
+    "group": "Fuse",
+    "params": {
+      "topen": "142",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "tco-192c",
+    "model": "thermal_fuse",
+    "name": "192°C thermal cutoff",
+    "group": "Fuse",
+    "params": {
+      "topen": "192",
+      "rating": "10"
+    }
+  },
+  {
+    "id": "ntc-10k",
+    "model": "thermistor",
+    "name": "NTC 10k B3950",
+    "group": "Thermistor",
+    "params": {
+      "type": "0",
+      "r25": "10k",
+      "beta": "3950",
+      "tamb": "25",
+      "kd": "2m",
+      "tau": "10",
+      "pmax": "0.5"
+    }
+  },
+  {
+    "id": "ntc-100k",
+    "model": "thermistor",
+    "name": "NTC 100k B3950",
+    "group": "Thermistor",
+    "params": {
+      "type": "0",
+      "r25": "100k",
+      "beta": "3950",
+      "tamb": "25",
+      "kd": "2m",
+      "tau": "10",
+      "pmax": "0.5"
+    }
+  },
+  {
+    "id": "ntc-5d9",
+    "model": "thermistor",
+    "name": "5D-9 inrush",
+    "group": "Thermistor",
+    "params": {
+      "type": "0",
+      "r25": "5",
+      "beta": "2800",
+      "tamb": "25",
+      "kd": "12m",
+      "tau": "40",
+      "pmax": "2"
+    }
+  },
+  {
+    "id": "ptc-1k",
+    "model": "thermistor",
+    "name": "PTC 1k",
+    "group": "Thermistor",
+    "params": {
+      "type": "1",
+      "r25": "1k",
+      "beta": "4000",
+      "tamb": "25",
+      "kd": "3m",
+      "tau": "15",
+      "pmax": "0.5"
+    }
+  },
+  {
+    "id": "mov-07d201",
+    "model": "varistor",
+    "name": "07D201K",
+    "group": "Varistor",
+    "params": {
+      "vn": "200",
+      "alpha": "30",
+      "c": "250p",
+      "pmax": "0.25"
+    }
+  },
+  {
+    "id": "mov-10d471",
+    "model": "varistor",
+    "name": "10D471K",
+    "group": "Varistor",
+    "params": {
+      "vn": "470",
+      "alpha": "30",
+      "c": "250p",
+      "pmax": "0.4"
+    }
+  },
+  {
+    "id": "mov-14d391",
+    "model": "varistor",
+    "name": "14D391K",
+    "group": "Varistor",
+    "params": {
+      "vn": "390",
+      "alpha": "35",
+      "c": "600p",
+      "pmax": "0.6"
+    }
+  },
+  {
+    "id": "mov-14d561",
+    "model": "varistor",
+    "name": "14D561K",
+    "group": "Varistor",
+    "params": {
+      "vn": "560",
+      "alpha": "35",
+      "c": "450p",
+      "pmax": "0.6"
+    }
+  }
+]

@@ -1,0 +1,22 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="74595", kit_package="dip" *)
+module ic74595(qb, qc, qd, qe, qf, qg, qh, gnd, qhs, srclr, srclk, rclk, oe, ser, qa, vcc);
+  input gnd, srclr, srclk, rclk, oe, ser, vcc;
+  output qa, qb, qc, qd, qe, qf, qg, qh, qhs;
+  (* units="s", desc="Delay" *) parameter real tpd = 15n from [0:inf);
+  reg [7:0] s = 0;
+  reg [7:0] q = 0;
+  assign qa = oe ? 1'bz : q[0];
+  assign qb = oe ? 1'bz : q[1];
+  assign qc = oe ? 1'bz : q[2];
+  assign qd = oe ? 1'bz : q[3];
+  assign qe = oe ? 1'bz : q[4];
+  assign qf = oe ? 1'bz : q[5];
+  assign qg = oe ? 1'bz : q[6];
+  assign qh = oe ? 1'bz : q[7];
+  assign qhs = s[7];
+  always @(posedge srclk or negedge srclr)
+    if (!srclr) s <= #tpd 0;
+    else s <= #tpd {s[6:0], ser};
+  always @(posedge rclk)
+    q <= #tpd s;
+endmodule

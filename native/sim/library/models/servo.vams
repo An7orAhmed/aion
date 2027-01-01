@@ -1,0 +1,36 @@
+`include "disciplines.vams"
+
+(* kit_symbol="servo", kit_category="motion", kit_prefix="M", kit_icon="servo" *)
+module servo(vcc, gnd, sig);
+  inout vcc, gnd, sig;
+  electrical vcc, gnd, sig, f1, f2, f3, a;
+  (* units="s", desc="Pulse at 0 deg", kit_group="main" *) parameter real tmin = 1m from (0:inf);
+  (* units="s", desc="Pulse at full range", kit_group="main" *) parameter real tmax = 2m from (0:inf);
+  (* units="deg", desc="Range", kit_group="main" *) parameter real range = 180 from (0:360];
+  (* units="s", desc="Frame period", kit_group="advanced" *) parameter real period = 20m from (0:inf);
+  (* units="s", desc="Time per 60 deg", kit_group="advanced" *) parameter real speed = 100m from (0:inf);
+  (* units="V", desc="Rated voltage", kit_group="advanced" *) parameter real vrated = 5 from (0:inf);
+  (* units="A", desc="Idle current", kit_group="advanced" *) parameter real iidle = 5m from [0:inf);
+  (* units="A", desc="Running current", kit_group="advanced" *) parameter real irun = 200m from [0:inf);
+  (* units="V", desc="Input threshold", kit_group="advanced" *) parameter real vth = 1.5 from (0:inf);
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 100k from (0:inf);
+  real tau, high, width, target, rate, power, moving, vs;
+  analog begin
+    tau = 2 * period;
+    vs = V(vcc, gnd);
+    high = 0.5 + 0.5 * tanh((V(sig, gnd) - vth) / 0.1);
+    I(f1) <+ tau * ddt(V(f1)) + V(f1) - high;
+    I(f2) <+ tau * ddt(V(f2)) + V(f2) - V(f1);
+    I(f3) <+ tau * ddt(V(f3)) + V(f3) - V(f2);
+    width = V(f3) * period;
+    target = range * min(max((width - tmin) / (tmax - tmin), 0), 1);
+    power = min(max(vs / (0.8 * vrated), 0), 1);
+    rate = 60 / speed;
+    moving = tanh((target - V(a)) / 2);
+    I(a) <+ (ddt(V(a)) - rate * power * moving) / rate;
+    I(vcc, gnd) <+ vs / vrated * (iidle + irun * abs(moving));
+    I(sig, gnd) <+ V(sig, gnd) / rin;
+    $kit_out("angle", V(a));
+    $kit_limit(vs, 1.5 * vrated, "Voltage over rating");
+  end
+endmodule

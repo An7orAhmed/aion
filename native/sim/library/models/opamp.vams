@@ -1,0 +1,38 @@
+`include "disciplines.vams"
+
+(* kit_symbol="opamp", kit_category="analog", kit_prefix="U", kit_icon="opamp" *)
+module opamp(inp, inn, out, vcc, vee);
+  inout inp, inn, out, vcc, vee;
+  electrical inp, inn, out, vcc, vee, p;
+  (* desc="Open loop gain", kit_group="main" *) parameter real a0 = 100k from (0:inf);
+  (* units="Hz", desc="Gain bandwidth", kit_group="main" *) parameter real gbw = 1M from (0:inf);
+  (* units="V/s", desc="Slew rate" *) parameter real sr = 500k from (0:inf);
+  (* units="V", desc="Input offset", kit_group="advanced" *) parameter real vos = 0;
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 10M from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 50 from (0:inf);
+  (* units="A", desc="Output current limit", kit_group="advanced" *) parameter real ilim = 25m from (0:inf);
+  (* units="V", desc="Output swing to rails", kit_group="advanced" *) parameter real vsat = 0.1 from [0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real iq = 1m from [0:inf);
+  (* units="V", desc="Supply rating" *) parameter real vsmax = 36 from (0:inf);
+  real rp, gm, cp, imax, lo, hi, e, over, under, io, isrc, isnk;
+  analog begin
+    rp = 1M;
+    gm = a0 / rp;
+    cp = a0 / (`M_TWO_PI * gbw * rp);
+    imax = cp * sr;
+    lo = V(vee) + vsat;
+    hi = V(vcc) - vsat;
+    e = 1m;
+    over = (V(p) - hi + sqrt((V(p) - hi) * (V(p) - hi) + e * e)) / 2;
+    under = (lo - V(p) + sqrt((lo - V(p)) * (lo - V(p)) + e * e)) / 2;
+    I(inp, inn) <+ V(inp, inn) / rin;
+    I(p) <+ V(p) / rp + cp * ddt(V(p)) - imax * tanh(gm * (V(inp, inn) + vos) / imax) + over - under;
+    io = ilim * tanh((V(p) - V(out)) / (rout * ilim));
+    isrc = (io + sqrt(io * io + 1e-12)) / 2;
+    isnk = isrc - io;
+    I(vcc, out) <+ isrc;
+    I(out, vee) <+ isnk;
+    I(vcc, vee) <+ iq * tanh(V(vcc, vee));
+    $kit_limit(V(vcc, vee), vsmax, "Supply over rating");
+  end
+endmodule

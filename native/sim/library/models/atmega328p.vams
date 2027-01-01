@@ -1,0 +1,41 @@
+`include "disciplines.vams"
+
+(* kit_symbol="atmega328p", kit_category="mcu", kit_prefix="U", kit_native="avr", kit_native_pins=20 *)
+module atmega328p(pd0, pd1, pd2, pd3, pd4, pd5, pd6, pd7, pb0, pb1, pb2, pb3, pb4, pb5, pc0, pc1, pc2, pc3, pc4, pc5, pb6, pb7, pc6, vcc, gnd, avcc, aref, agnd);
+  inout pd0, pd1, pd2, pd3, pd4, pd5, pd6, pd7, pb0, pb1, pb2, pb3, pb4, pb5, pc0, pc1, pc2, pc3, pc4, pc5, pb6, pb7, pc6, vcc, gnd, avcc, aref, agnd;
+  electrical pd0, pd1, pd2, pd3, pd4, pd5, pd6, pd7, pb0, pb1, pb2, pb3, pb4, pb5, pc0, pc1, pc2, pc3, pc4, pc5, pb6, pb7, pc6, vcc, gnd, avcc, aref, agnd;
+  (* desc="Chip", kit_options="ATmega328P|ATmega168|ATmega88|ATmega48", kit_group="main" *) parameter integer chip = 0 from [0:3];
+  (* units="Ohm", desc="Supply load", kit_group="advanced" *) parameter real rsupply = 5k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(vcc, gnd) <+ V(vcc, gnd) / rsupply;
+    I(avcc, agnd) <+ V(avcc, agnd) / rleak;
+    I(gnd) <+ V(gnd) / rleak;
+    I(agnd) <+ V(agnd) / rleak;
+    I(pd0) <+ V(pd0) / rleak;
+    I(pd1) <+ V(pd1) / rleak;
+    I(pd2) <+ V(pd2) / rleak;
+    I(pd3) <+ V(pd3) / rleak;
+    I(pd4) <+ V(pd4) / rleak;
+    I(pd5) <+ V(pd5) / rleak;
+    I(pd6) <+ V(pd6) / rleak;
+    I(pd7) <+ V(pd7) / rleak;
+    I(pb0) <+ V(pb0) / rleak;
+    I(pb1) <+ V(pb1) / rleak;
+    I(pb2) <+ V(pb2) / rleak;
+    I(pb3) <+ V(pb3) / rleak;
+    I(pb4) <+ V(pb4) / rleak;
+    I(pb5) <+ V(pb5) / rleak;
+    I(pc0) <+ V(pc0) / rleak;
+    I(pc1) <+ V(pc1) / rleak;
+    I(pc2) <+ V(pc2) / rleak;
+    I(pc3) <+ V(pc3) / rleak;
+    I(pc4) <+ V(pc4) / rleak;
+    I(pc5) <+ V(pc5) / rleak;
+    I(pb6) <+ V(pb6) / rleak;
+    I(pb7) <+ V(pb7) / rleak;
+    I(pc6) <+ V(pc6) / rleak;
+    I(aref) <+ V(aref) / rleak;
+    $kit_limit(V(vcc, gnd), 6, "VCC over 6 V");
+  end
+endmodule

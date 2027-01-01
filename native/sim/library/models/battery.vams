@@ -1,0 +1,29 @@
+`include "disciplines.vams"
+
+(* kit_symbol="battery", kit_category="sources", kit_prefix="B", kit_icon="battery" *)
+module battery(p, n);
+  inout p, n;
+  electrical p, n;
+  (* desc="Chemistry", kit_options="liion|nimh|alkaline|lead|lifepo4|nicd|coin", kit_group="main" *) parameter integer chem = 0 from [0:6];
+  (* desc="Cells in series", kit_group="main" *) parameter integer cells = 1 from [1:inf);
+  (* units="%", desc="Charge", kit_group="main" *) parameter real soc = 80 from [0:100];
+  (* units="Ohm", desc="Internal resistance", kit_group="main" *) parameter real r = 0.1 from (0:inf);
+  (* units="Ah", desc="Capacity", kit_group="advanced" *) parameter real ah = 2 from (0:inf);
+  (* desc="Max C rate", kit_group="advanced" *) parameter real crate = 2 from (0:inf);
+  real s, empty, nominal, full, bend, cell;
+  analog begin
+    s = soc / 100;
+    case (chem)
+      0: begin empty = 3.0; nominal = 3.7; full = 4.2; bend = 3; end
+      1: begin empty = 1.0; nominal = 1.2; full = 1.4; bend = 3; end
+      2: begin empty = 0.9; nominal = 1.3; full = 1.6; bend = 3; end
+      3: begin empty = 1.75; nominal = 2.0; full = 2.15; bend = 3; end
+      4: begin empty = 2.5; nominal = 3.2; full = 3.65; bend = 20; end
+      5: begin empty = 1.0; nominal = 1.2; full = 1.35; bend = 6; end
+      default: begin empty = 2.0; nominal = 2.9; full = 3.2; bend = 10; end
+    endcase
+    cell = empty + (nominal - empty) * (1 - exp(-s / 0.1)) + (full - nominal) * pow(s, bend);
+    V(p, n) <+ cells * cell + r * I(p, n);
+    $kit_limit(abs(I(p, n)), crate * ah, "Current over rating");
+  end
+endmodule

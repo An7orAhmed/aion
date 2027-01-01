@@ -1,0 +1,11 @@
+(* kit_symbol="tff", kit_category="digital", kit_prefix="U", kit_tag="T" *)
+module tff(t, clk, rst, q, qn);
+  input t, clk, rst;
+  output reg q = 0;
+  output qn;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign qn = ~q;
+  always @(posedge clk or posedge rst)
+    if (rst) q <= #tpd 0;
+    else if (t) q <= #tpd ~q;
+endmodule

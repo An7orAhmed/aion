@@ -10,6 +10,8 @@
     "ear:check": "node native/desktop/ear-check.mjs",
     "emulator:check": "node apps/emulator/check.mjs",
     "native": "cargo build --release --manifest-path native/Cargo.toml -p aion-render",
+    "sim": "node native/sim/build.mjs",
+    "sim:test": "cargo test --release --manifest-path native/sim/engine/Cargo.toml",
     "start": "node server.js",
     "test": "node --test --test-concurrency=4 tests/",
     "check": "node bin/check.js"

@@ -1,0 +1,24 @@
+`include "disciplines.vams"
+
+(* kit_symbol="tft_phone28", kit_category="displays", kit_prefix="TFT", kit_native="phone28", kit_native_pins=5 *)
+module tft_phone28(cs, sda2, sck, sda, rst, leda, vcc, gnd);
+  inout cs, sda2, sck, sda, rst, leda, vcc, gnd;
+  electrical cs, sda2, sck, sda, rst, leda, vcc, gnd;
+  (* desc="Mount", kit_options="Portrait|Landscape", kit_group="main" *) parameter integer mount = 1 from [0:1];
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 10m from [0:inf);
+  (* units="Ohm", desc="Backlight", kit_group="advanced" *) parameter real rled = 220 from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * isupply / 3.3;
+    I(leda, gnd) <+ max(0, V(leda, gnd) - 2.6) / rled;
+    I(cs, gnd) <+ V(cs, gnd) / rleak;
+    I(sda2, gnd) <+ V(sda2, gnd) / rleak;
+    I(sck, gnd) <+ V(sck, gnd) / rleak;
+    I(sda, gnd) <+ V(sda, gnd) / rleak;
+    I(rst, gnd) <+ V(rst, gnd) / rleak;
+    $kit_out("light", min(1, max(0, (V(vcc, gnd) - 2.4) * 2)) * min(1, max(0, (V(leda, gnd) - 2.6) / 0.5)));
+    $kit_limit(V(vcc, gnd), 3.6, "VCC over 3.6 V");
+    $kit_limit(V(leda, gnd), 3.6, "LEDA over 3.6 V");
+  end
+endmodule

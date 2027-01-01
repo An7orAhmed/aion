@@ -1,0 +1,28 @@
+`include "disciplines.vams"
+
+(* kit_symbol="thermal_fuse", kit_category="passive", kit_prefix="TF", kit_icon="fuse" *)
+module thermal_fuse(p, n);
+  inout p, n;
+  electrical p, n, heat, blown;
+  (* units="C", desc="Cutoff temperature", kit_group="main" *) parameter real topen = 102 from (-50:400);
+  (* units="C", desc="Ambient temperature", kit_group="main" *) parameter real tamb = 25 from (-50:400);
+  (* units="A", desc="Rated current", kit_group="advanced" *) parameter real rating = 10 from (0:inf);
+  (* units="Ohm", desc="Resistance", kit_group="advanced" *) parameter real r = 5m from (0:inf);
+  (* units="K/W", desc="Thermal resistance", kit_group="advanced" *) parameter real rth = 50 from (0:inf);
+  (* units="s", desc="Thermal time constant", kit_group="advanced" *) parameter real tau = 2 from (0:inf);
+  real body, melt, hold, open, g, current;
+  analog begin
+    body = tamb + V(heat);
+    melt = 0.5 + 0.5 * tanh((body - topen) / 0.5);
+    hold = 0.5 + 0.5 * tanh((V(blown) - 0.5) / 0.05);
+    I(blown) <+ 1u * ddt(V(blown)) + V(blown) - (1 - (1 - melt) * (1 - hold));
+    open = min(max(V(blown), 0), 1);
+    g = (1 - open) / r + open * 1n;
+    current = g * V(p, n);
+    I(p, n) <+ current;
+    I(heat) <+ tau * ddt(V(heat)) + V(heat) - rth * r * current * current;
+    $kit_out("temp", body);
+    $kit_limit(open, 0.5, "Thermal fuse open");
+    $kit_limit(abs(current), rating, "Current over rating");
+  end
+endmodule

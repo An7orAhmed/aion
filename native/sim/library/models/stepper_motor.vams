@@ -1,0 +1,31 @@
+`include "disciplines.vams"
+
+(* kit_symbol="stepper_motor", kit_category="motion", kit_prefix="M", kit_icon="stepper" *)
+module stepper_motor(a1, a2, b1, b2);
+  inout a1, a2, b1, b2;
+  electrical a1, a2, b1, b2, w, e;
+  (* desc="Steps per turn", kit_group="main" *) parameter integer steps = 200 from [4:inf);
+  (* units="V", desc="Rated voltage", kit_group="main" *) parameter real vrated = 5 from (0:inf);
+  (* units="Ohm", desc="Coil resistance", kit_group="main" *) parameter real rcoil = 10 from (0:inf);
+  (* units="N m", desc="Holding torque", kit_group="main" *) parameter real hold = 0.3 from (0:inf);
+  (* units="H", desc="Coil inductance", kit_group="advanced" *) parameter real lcoil = 5m from [0:inf);
+  (* units="kg m2", desc="Rotor inertia", kit_group="advanced" *) parameter real j = 5u from (0:inf);
+  (* units="N m s", desc="Damping", kit_group="advanced" *) parameter real damping = 5m from [0:inf);
+  real poles, km, wref, ia, ib, wm, sine, cosine;
+  analog begin
+    poles = steps / 4;
+    km = hold * rcoil / vrated;
+    wref = `M_TWO_PI;
+    ia = I(a1, a2);
+    ib = I(b1, b2);
+    wm = wref * V(w);
+    sine = sin(V(e));
+    cosine = cos(V(e));
+    V(a1, a2) <+ rcoil * ia + lcoil * ddt(ia) - km * wm * sine;
+    V(b1, b2) <+ rcoil * ib + lcoil * ddt(ib) + km * wm * cosine;
+    I(w) <+ (j * wref * ddt(V(w)) + damping * wm - km * (ib * cosine - ia * sine)) / hold;
+    I(e) <+ (ddt(V(e)) - poles * wm) / (poles * wref);
+    $kit_out("angle", V(e) / poles * 180 / `M_PI);
+    $kit_limit(max(abs(V(a1, a2)), abs(V(b1, b2))), 1.5 * vrated, "Coil over voltage");
+  end
+endmodule

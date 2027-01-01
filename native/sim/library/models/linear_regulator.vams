@@ -1,0 +1,28 @@
+`include "disciplines.vams"
+
+(* kit_symbol="linear_regulator", kit_category="analog", kit_prefix="U", kit_icon="linear_regulator" *)
+module linear_regulator(in, out, gnd);
+  inout in, out, gnd;
+  electrical in, out, gnd;
+  (* units="V", desc="Output voltage (out to gnd/adj)", kit_group="main" *) parameter real vout = 5 from (0:inf);
+  (* units="V", desc="Dropout voltage", kit_group="main" *) parameter real vdrop = 2 from [0:inf);
+  (* units="A", desc="Current limit" *) parameter real ilim = 1 from (0:inf);
+  (* units="A", desc="Ground pin current", kit_group="advanced" *) parameter real iq = 5m from [0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 50m from (0:inf);
+  (* units="V", desc="Input rating" *) parameter real vinmax = 35 from (0:inf);
+  (* units="W", desc="Power rating" *) parameter real pmax = 1.5 from (0:inf);
+  real headroom, err, e, target, ideal, ipass;
+  analog begin
+    headroom = V(in, gnd) - vdrop;
+    err = vout - headroom;
+    e = 10m;
+    target = (vout + headroom - sqrt(err * err + e * e)) / 2;
+    ideal = (target - V(out, gnd)) / rout;
+    ipass = ilim * tanh((ideal + sqrt(ideal * ideal + 1e-6)) / (2 * ilim));
+    I(in, out) <+ ipass;
+    I(in, gnd) <+ iq * tanh(V(in, gnd) / 0.5);
+    I(out, gnd) <+ V(out, gnd) / 1M;
+    $kit_limit(V(in, gnd), vinmax, "Input over rating");
+    $kit_limit(ipass * V(in, out), pmax, "Power over rating");
+  end
+endmodule

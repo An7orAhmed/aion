@@ -1,0 +1,19 @@
+(* kit_symbol="alu", kit_category="digital", kit_prefix="U", kit_tag="ALU" *)
+module alu(a, b, op, y, c, z);
+  input [3:0] a, b;
+  input [1:0] op;
+  output [3:0] y;
+  output c, z;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  reg [4:0] r;
+  always @*
+    case (op)
+      0: r = a + b;
+      1: r = a - b;
+      2: r = a & b;
+      default: r = a | b;
+    endcase
+  assign #tpd y = r[3:0];
+  assign #tpd c = r[4];
+  assign #tpd z = r[3:0] == 0;
+endmodule

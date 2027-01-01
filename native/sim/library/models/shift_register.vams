@@ -1,0 +1,9 @@
+(* kit_symbol="shift_register", kit_category="digital", kit_prefix="U", kit_tag="SRG4" *)
+module shift_register(d, clk, rst, q);
+  input d, clk, rst;
+  output reg [3:0] q = 0;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  always @(posedge clk or posedge rst)
+    if (rst) q <= #tpd 0;
+    else q <= #tpd {q[2:0], d};
+endmodule

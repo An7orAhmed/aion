@@ -1,0 +1,17 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="4013", kit_package="dip" *)
+module ic4013(q1, qn1, clk1, rst1, d1, set1, gnd, set2, d2, rst2, clk2, qn2, q2, vcc);
+  input clk1, rst1, d1, set1, set2, d2, rst2, clk2, vcc, gnd;
+  output reg q1 = 0, q2 = 0;
+  output qn1, qn2;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign qn1 = ~q1;
+  assign qn2 = ~q2;
+  always @(posedge clk1 or posedge rst1 or posedge set1)
+    if (rst1) q1 <= #tpd 0;
+    else if (set1) q1 <= #tpd 1;
+    else q1 <= #tpd d1;
+  always @(posedge clk2 or posedge rst2 or posedge set2)
+    if (rst2) q2 <= #tpd 0;
+    else if (set2) q2 <= #tpd 1;
+    else q2 <= #tpd d2;
+endmodule

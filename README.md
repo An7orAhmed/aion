@@ -43,7 +43,7 @@
 - **Schedule**: reminders, any tool again and again, a note when a watched site goes down
 
 **Build things**
-- **Circuit designer**: schematic, PCB, routing, checks, Gerber, BOM and KiCad export
+- **Circuit designer**: schematic with live simulation, also with your firmware in the chip, PCB, routing, checks, Gerber, BOM and KiCad export
 - **Enclosure designer**: a 3D printable case around the board, 3MF and STL
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr and Arduino. Build, flash and a serial monitor
 - **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift and Android
@@ -128,7 +128,8 @@ The app runs AION live from the cloned folder, its place is in `~/.aion/source`.
 | --- | --- |
 | `apps/*/ui` | Reload, `Cmd + R` |
 | `core`, `apps/*/server` | Settings, Restart AION |
-| `native` | `npm run app` |
+| `native/app`, `native/render`, `native/desktop` | `npm run app` |
+| `native/sim` | `npm run sim`, then `Cmd + R` |
 
 | Command | Does |
 | --- | --- |
@@ -138,6 +139,10 @@ The app runs AION live from the cloned folder, its place is in `~/.aion/source`.
 | `npm run desktop:check` | AION Bot in the real Safari, Chrome and Calculator, on its own test page |
 | `npm run ear:check` | Hey AION with made voices, the real speech engine and voice check |
 | `npm run native` | only the page drawer and the Mac helper |
+| `npm run sim` | the circuit simulator, builds only when its source changed |
+| `npm run sim:test` | the tests of the simulator engine |
+
+The simulator needs Rust once: `rustup target add wasm32-unknown-unknown` and `cargo install wasm-bindgen-cli --version 0.2.130`. The built file is in git, so only who changes it needs this.
 
 ## Without the app
 
@@ -155,7 +160,8 @@ Data lives in `~/.aion`: chats, logs, backups, trash, layouts and settings. Chat
 
 ```
 core/            kernel: loader, http, files, jobs
-native/          Mac app: app (Tauri 2 window), render (WebKit page drawer)
+native/          Mac app: app (Tauri 2 window), render (WebKit page drawer),
+                 sim (circuit simulator, Rust to WebAssembly)
 apps/<id>/       one folder per app, drop one in to add it
   app.json       name, what it does, nav, entry files
   server/ ui/ shared/ agents/ library/

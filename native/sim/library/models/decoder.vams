@@ -1,0 +1,8 @@
+(* kit_symbol="decoder", kit_category="digital", kit_prefix="U", kit_tag="DEC" *)
+module decoder(a, en, y);
+  input [1:0] a;
+  input en;
+  output [3:0] y;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  assign #tpd y = en ? 4'b1 << a : 4'b0;
+endmodule

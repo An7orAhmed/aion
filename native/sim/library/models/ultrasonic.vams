@@ -1,0 +1,16 @@
+`include "disciplines.vams"
+
+(* kit_symbol="ultrasonic", kit_category="sensors", kit_prefix="U", kit_native="hcsr04", kit_native_pins=2 *)
+module ultrasonic(trig, echo, vcc, gnd);
+  inout trig, echo, vcc, gnd;
+  electrical trig, echo, vcc, gnd;
+  (* units="%", desc="Distance", kit_group="main", kit_live="slider", kit_scale="0 400 cm" *) parameter real value = 12.5 from [0:100];
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 15m from [0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * isupply / 5;
+    I(trig, gnd) <+ V(trig, gnd) / rleak;
+    I(echo, gnd) <+ V(echo, gnd) / rleak;
+  end
+endmodule

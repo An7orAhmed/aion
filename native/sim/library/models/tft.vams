@@ -1,0 +1,24 @@
+`include "disciplines.vams"
+
+(* kit_symbol="tft", kit_category="displays", kit_prefix="TFT", kit_native="tft", kit_native_pins=5 *)
+module tft(cs, dc, mosi, sck, rst, bl, vcc, gnd);
+  inout cs, dc, mosi, sck, rst, bl, vcc, gnd;
+  electrical cs, dc, mosi, sck, rst, bl, vcc, gnd;
+  (* desc="Driver", kit_options="ILI9341|ST7735|ST7789|ILI9488|ILI9163", kit_group="main" *) parameter integer driver = 0 from [0:4];
+  (* desc="Size", kit_options="128x128|128x160|80x160|135x240|240x240|240x320|320x480", kit_group="main" *) parameter integer size = 5 from [0:6];
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real isupply = 40m from [0:inf);
+  (* units="Ohm", desc="Backlight pull up", kit_group="advanced" *) parameter real rpull = 10k from (0:inf);
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * isupply / 3.3;
+    I(vcc, bl) <+ V(vcc, bl) / rpull;
+    I(cs, gnd) <+ V(cs, gnd) / rleak;
+    I(dc, gnd) <+ V(dc, gnd) / rleak;
+    I(mosi, gnd) <+ V(mosi, gnd) / rleak;
+    I(sck, gnd) <+ V(sck, gnd) / rleak;
+    I(rst, gnd) <+ V(rst, gnd) / rleak;
+    $kit_out("light", min(1, max(0, (V(vcc, gnd) - 2.4) * 2)) * min(1, max(0, (V(bl, gnd) - 0.8) / 1.5)));
+    $kit_limit(V(vcc, gnd), 5.5, "VCC over 5.5 V");
+  end
+endmodule

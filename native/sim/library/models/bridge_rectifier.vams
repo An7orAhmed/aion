@@ -1,0 +1,17 @@
+`include "disciplines.vams"
+
+(* kit_symbol="bridge_rectifier", kit_category="semiconductors", kit_prefix="BR", kit_icon="bridge_rectifier" *)
+module bridge_rectifier(ac1, ac2, pos, neg);
+  inout ac1, ac2, pos, neg;
+  electrical ac1, ac2, pos, neg;
+  (* units="A", desc="Saturation current", kit_group="main" *) parameter real is = 10n from (0:inf);
+  (* desc="Emission coefficient" *) parameter real nd = 1.9 from (0:inf);
+  (* units="F", desc="Zero bias capacitance", kit_group="advanced" *) parameter real cjo = 0 from [0:inf);
+  (* units="s", desc="Transit time", kit_group="advanced" *) parameter real tt = 0 from [0:inf);
+  (* units="V", desc="Reverse rating, 0 off", kit_group="main" *) parameter real bv = 1000 from [0:inf);
+  (* units="A", desc="Current rating" *) parameter real imax = 1 from (0:inf);
+  diode #(.is(is), .n(nd), .cjo(cjo), .tt(tt), .bv(bv), .imax(imax)) d1 (ac1, pos);
+  diode #(.is(is), .n(nd), .cjo(cjo), .tt(tt), .bv(bv), .imax(imax)) d2 (ac2, pos);
+  diode #(.is(is), .n(nd), .cjo(cjo), .tt(tt), .bv(bv), .imax(imax)) d3 (neg, ac1);
+  diode #(.is(is), .n(nd), .cjo(cjo), .tt(tt), .bv(bv), .imax(imax)) d4 (neg, ac2);
+endmodule

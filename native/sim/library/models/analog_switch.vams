@@ -1,0 +1,20 @@
+`include "disciplines.vams"
+
+(* kit_category="digital", kit_prefix="SW", kit_tag="SW", kit_outputs="b" *)
+module analog_switch(a, b, ctl);
+  inout a, b, ctl;
+  electrical a, b, ctl;
+  (* desc="Contact", kit_options="normally open|normally closed", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="Ohm", desc="On resistance", kit_group="main" *) parameter real ron = 100 from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 1G from (0:inf);
+  (* units="V", desc="Control threshold", kit_group="advanced" *) parameter real vth = 2.5;
+  (* units="Ohm", desc="Control input resistance", kit_group="advanced" *) parameter real rin = 100M from (0:inf);
+  real s, on;
+  analog begin
+    s = 0.5 + 0.5 * tanh((V(ctl) - vth) / 20m);
+    on = type == 0 ? s : 1 - s;
+    I(a, b) <+ V(a, b) * (1 / roff + on * (1 / ron - 1 / roff));
+    I(ctl) <+ V(ctl) / rin;
+    $kit_out("on", on);
+  end
+endmodule

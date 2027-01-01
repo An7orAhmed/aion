@@ -1,0 +1,16 @@
+`include "disciplines.vams"
+
+(* kit_symbol="memory", kit_category="modules", kit_prefix="U", kit_native="eeprom", kit_native_pins=2 *)
+module memory(sda, scl, vcc, gnd);
+  inout sda, scl, vcc, gnd;
+  electrical sda, scl, vcc, gnd;
+  (* desc="Chip", kit_options="24C02|24C32|24C64|24C256", kit_group="main" *) parameter integer size = 3 from [0:3];
+  (* desc="Address pins", kit_group="main" *) parameter integer a = 0 from [0:7];
+  (* units="Ohm", desc="Pin leakage", kit_group="advanced" *) parameter real rleak = 10M from (0:inf);
+  analog begin
+    I(gnd) <+ V(gnd) * 1k;
+    I(vcc, gnd) <+ V(vcc, gnd) * 1m / 5;
+    I(sda, gnd) <+ V(sda, gnd) / rleak;
+    I(scl, gnd) <+ V(scl, gnd) / rleak;
+  end
+endmodule

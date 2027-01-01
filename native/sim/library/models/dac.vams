@@ -1,0 +1,32 @@
+`include "disciplines.vams"
+
+(* kit_category="digital", kit_prefix="U", kit_tag="DAC", kit_outputs="out" *)
+module dac(d0, d1, d2, d3, vref, out);
+  inout d0, d1, d2, d3, vref, out;
+  electrical d0, d1, d2, d3, vref, out, q;
+  (* desc="Input", kit_options="parallel|pwm on d0", kit_group="main" *) parameter integer type = 0 from [0:1];
+  (* units="V", desc="Logic threshold", kit_group="advanced" *) parameter real vth = 2.5;
+  (* units="s", desc="Settling time", kit_group="main" *) parameter real tset = 1u from (0:inf);
+  (* units="s", desc="PWM filter time", kit_group="main" *) parameter real tpwm = 1m from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 10 from (0:inf);
+  (* units="Ohm", desc="Input resistance", kit_group="advanced" *) parameter real rin = 1M from (0:inf);
+  real b0, b1, b2, b3, code, target;
+  analog begin
+    b0 = 0.5 + 0.5 * tanh((V(d0) - vth) / 20m);
+    b1 = 0.5 + 0.5 * tanh((V(d1) - vth) / 20m);
+    b2 = 0.5 + 0.5 * tanh((V(d2) - vth) / 20m);
+    b3 = 0.5 + 0.5 * tanh((V(d3) - vth) / 20m);
+    code = type == 0 ? (b0 + 2 * b1 + 4 * b2 + 8 * b3) / 16 : b0;
+    target = code * V(vref);
+    I(q) <+ V(q) - target + (type == 0 ? tset : tpwm) * ddt(V(q));
+    I(out) <+ (V(out) - V(q)) / rout;
+    I(d0) <+ V(d0) / rin;
+    I(d1) <+ V(d1) / rin;
+    I(d2) <+ V(d2) / rin;
+    I(d3) <+ V(d3) / rin;
+    I(vref) <+ V(vref) / rin;
+    if (type == 0 && abs(V(q) - target) > 1m)
+      $bound_step(tset);
+    $kit_out("code", code * 16);
+  end
+endmodule

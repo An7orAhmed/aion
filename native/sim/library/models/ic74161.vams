@@ -1,0 +1,16 @@
+(* kit_category="ics", kit_prefix="U", kit_tag="74161", kit_package="dip" *)
+module ic74161(clr, clk, a, b, c, d, enp, gnd, load, ent, qd, qc, qb, qa, rco, vcc);
+  input clr, clk, a, b, c, d, enp, load, ent, vcc, gnd;
+  output qa, qb, qc, qd, rco;
+  (* units="s", desc="Delay" *) parameter real tpd = 10n from [0:inf);
+  reg [3:0] q = 0;
+  assign qa = q[0];
+  assign qb = q[1];
+  assign qc = q[2];
+  assign qd = q[3];
+  assign rco = ent & (&q);
+  always @(posedge clk or negedge clr)
+    if (!clr) q <= #tpd 0;
+    else if (!load) q <= #tpd {d, c, b, a};
+    else if (enp & ent) q <= #tpd q + 1;
+endmodule

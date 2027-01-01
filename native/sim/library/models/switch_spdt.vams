@@ -1,0 +1,19 @@
+`include "disciplines.vams"
+
+(* kit_symbol="switch_spdt", kit_category="electromech", kit_prefix="S", kit_icon="switch_spdt" *)
+module switch_spdt(c, a, b);
+  inout c, a, b;
+  electrical c, a, b;
+  (* desc="Throw", kit_options="a|b", kit_group="main", kit_live="toggle" *) parameter integer to = 0 from [0:1];
+  (* units="Ohm", desc="On resistance", kit_group="advanced" *) parameter real ron = 10m from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 1G from (0:inf);
+  (* units="A", desc="Current rating", kit_group="advanced" *) parameter real rating = 3 from (0:inf);
+  real ga, gb;
+  analog begin
+    ga = to == 0 ? 1 / ron : 1 / roff;
+    gb = to == 1 ? 1 / ron : 1 / roff;
+    I(c, a) <+ ga * V(c, a);
+    I(c, b) <+ gb * V(c, b);
+    $kit_limit(abs(ga * V(c, a)) + abs(gb * V(c, b)), rating, "Current over rating");
+  end
+endmodule

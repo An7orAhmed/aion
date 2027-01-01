@@ -10,6 +10,9 @@ import { startJob } from '../../../core/jobs.js'
 import { knownProjects, pinProject } from '../../projects/server/workspace.js'
 import { broadcast } from '../../../core/ws.js'
 import { checkDesign, validateDesign } from './checker.js'
+import { listFirmware, loadFirmware } from './firmware.js'
+import { loadEngine, readFirmwareFlags, readOptions, simulateDesign } from './simulate.js'
+import { firmwareChips } from '../shared/sim/netlist.js'
 import { DESIGN_FILE, listDesigns, readDesign, writeDesign, fillDefs, syncFiles, emptyDesign } from './files.js'
 import { KICAD_REPOS, cloneDir, clearIndex, getPart } from './library.js'
 import { importParts } from './import.js'
@@ -85,6 +88,31 @@ export async function validateBoardFile(project, file, temps, checks) {
   return validateDesign(design, checks ? { checks: checks.split(',') } : {}).catch(error => {
     throw httpError(400, error.message)
   })
+}
+
+export const firmwareList = async project => listFirmware(await projectDir(project))
+
+export async function firmwareText(project, file, model) {
+  const { models } = loadEngine()
+  if (!Object.hasOwn(models, model || '') || models[model].attrs.kit_category !== 'mcu') throw httpError(400, 'Pick the chip first')
+  return { hex: await loadFirmware(await projectDir(project), file, model) }
+}
+
+async function firmwareOf(dir, design, given) {
+  const { models, presets } = loadEngine()
+  const chips = firmwareChips(design, models, presets)
+  const unknown = Object.keys(given).find(ref => !chips.some(chip => chip.ref === ref))
+  if (unknown) throw httpError(400, `${unknown} is no chip that runs firmware, there are: ${chips.map(({ ref }) => ref).join(', ') || 'none'}`)
+  const texts = await Promise.all(chips.map(async ({ ref, firmware, model }) => [ref, given[ref] || firmware ? await loadFirmware(dir, given[ref] || firmware, model) : '']))
+  return Object.fromEntries(texts.filter(([, text]) => text))
+}
+
+export async function simulateFile({ project, file, firmware, ...settings }) {
+  if (!file?.endsWith('.ahsch')) throw httpError(400, 'Pick a schematic, .ahsch')
+  const options = readOptions(settings)
+  const full = await designPath(project, file)
+  const design = await fillDefs((await readDesign(full)).design)
+  return simulateDesign(design, { ...options, firmware: await firmwareOf(path.dirname(full), design, readFirmwareFlags(firmware)) })
 }
 
 export async function versionList(project) {

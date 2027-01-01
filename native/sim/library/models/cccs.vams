@@ -1,0 +1,12 @@
+`include "disciplines.vams"
+
+(* kit_symbol="cccs", kit_category="sources", kit_prefix="F", kit_icon="diamond" *)
+module cccs(p, n, cp, cn);
+  inout p, n, cp, cn;
+  electrical p, n, cp, cn;
+  (* desc="Current gain", kit_group="main" *) parameter real gain = 1;
+  analog begin
+    V(cp, cn) <+ 0;
+    I(n, p) <+ gain * I(cp, cn);
+  end
+endmodule

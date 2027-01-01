@@ -1,0 +1,37 @@
+`include "disciplines.vams"
+
+(* kit_category="semiconductors", kit_prefix="U", kit_tag="TLP250", kit_outputs="vo" *)
+module tlp250(a, k, vcc, gnd, vo);
+  inout a, k, vcc, gnd, vo;
+  electrical a, k, vcc, gnd, vo, q;
+  (* units="A", desc="LED trigger current", kit_group="main" *) parameter real ifth = 3m from (0:inf);
+  (* units="V", desc="LED forward voltage", kit_group="main" *) parameter real vf = 1.6 from (0:inf);
+  (* units="A", desc="LED test current", kit_group="advanced" *) parameter real ifwd = 10m from (0:inf);
+  (* units="s", desc="Propagation delay", kit_group="advanced" *) parameter real tpd = 200n from (0:inf);
+  (* units="Ohm", desc="Output resistance", kit_group="advanced" *) parameter real rout = 10 from (0:inf);
+  (* units="A", desc="Peak output current", kit_group="advanced" *) parameter real ilim = 1.5 from (0:inf);
+  (* units="A", desc="Supply current", kit_group="advanced" *) parameter real iq = 11m from (0:inf);
+  (* units="V", desc="Supply rating", kit_group="advanced" *) parameter real vccmax = 35 from (0:inf);
+  (* units="A", desc="LED current rating", kit_group="advanced" *) parameter real imax = 20m from (0:inf);
+  real vte, is, vcrit, vd, id, s, vt, io, isrc, isnk;
+  analog begin
+    vte = 2 * $vt;
+    is = ifwd / (exp(vf / vte) - 1);
+    vcrit = vte * ln(vte / (`M_SQRT2 * is));
+    vd = $limit(V(a, k), "pnjlim", vte, vcrit);
+    id = is * (limexp(vd / vte) - 1) + $simparam("gmin", 1e-12) * vd;
+    I(a, k) <+ id;
+    s = 0.5 + 0.5 * tanh((id - ifth) / (0.1 * ifth));
+    I(q) <+ V(q) - s + tpd * ddt(V(q));
+    vt = V(gnd) + min(max(V(q), 0), 1) * V(vcc, gnd);
+    io = ilim * tanh((vt - V(vo)) / (rout * ilim));
+    isrc = (io + sqrt(io * io + 1e-12)) / 2;
+    isnk = isrc - io;
+    I(vcc, vo) <+ isrc;
+    I(vo, gnd) <+ isnk;
+    I(vcc, gnd) <+ iq * tanh(V(vcc, gnd));
+    $kit_out("led", min(max(V(q), 0), 1));
+    $kit_limit(V(vcc, gnd), vccmax, "Supply over rating");
+    $kit_limit(id, imax, "LED current over rating");
+  end
+endmodule

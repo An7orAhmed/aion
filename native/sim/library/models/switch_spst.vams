@@ -1,0 +1,17 @@
+`include "disciplines.vams"
+
+(* kit_symbol="switch_spst", kit_category="electromech", kit_prefix="S", kit_icon="switch_spst" *)
+module switch_spst(p, n);
+  inout p, n;
+  electrical p, n;
+  (* desc="State", kit_options="open|closed", kit_group="main", kit_live="toggle" *) parameter integer on = 0 from [0:1];
+  (* units="Ohm", desc="On resistance", kit_group="advanced" *) parameter real ron = 10m from (0:inf);
+  (* units="Ohm", desc="Off resistance", kit_group="advanced" *) parameter real roff = 1G from (0:inf);
+  (* units="A", desc="Current rating", kit_group="advanced" *) parameter real rating = 3 from (0:inf);
+  real g;
+  analog begin
+    g = on == 1 ? 1 / ron : 1 / roff;
+    I(p, n) <+ g * V(p, n);
+    $kit_limit(abs(g * V(p, n)), rating, "Current over rating");
+  end
+endmodule
