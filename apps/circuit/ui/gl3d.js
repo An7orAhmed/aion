@@ -65,6 +65,33 @@ const LINE_FS = `${HEAD}${CLIP}
     color = vec4(uInk.rgb * uInk.a, uInk.a);
   }`
 
+const LIVE_VS = `${HEAD}
+  layout(location=0) in vec3 aPos;
+  layout(location=1) in vec4 aColor;
+  layout(location=2) in vec3 aFlow;
+  uniform mat4 uVp;
+  out vec4 vColor;
+  out vec3 vFlow;
+  void main() {
+    vColor = aColor;
+    vFlow = aFlow;
+    gl_Position = uVp * vec4(aPos, 1.0);
+    gl_Position.z -= 0.0002 * gl_Position.w;
+  }`
+
+const LIVE_FS = `${HEAD}
+  in vec4 vColor;
+  in vec3 vFlow;
+  uniform float uGap;
+  out vec4 color;
+  void main() {
+    float away = abs(fract((vFlow.x - vFlow.y) / uGap) - 0.5);
+    float soft = max(fwidth(vFlow.x) / uGap, 0.001);
+    float dot = vFlow.z * (1.0 - smoothstep(0.17 - soft, 0.17 + soft, away));
+    color = vec4(mix(vColor.rgb, vec3(1.0), dot * 0.9), max(vColor.a, dot * 0.95 * step(0.02, vColor.a)));
+    color.rgb *= color.a;
+  }`
+
 const FLOOR_VS = `${HEAD}
   uniform mat4 uVp;
   uniform vec3 uCenter;
@@ -132,6 +159,8 @@ const SOLID_FS = `${HEAD}${LIGHTING}${CLIP}
   uniform vec4 uCap;
   uniform float uAlpha;
   uniform float uFill;
+  uniform float uTinted;
+  uniform sampler2D uTints;
   out vec4 color;
   void main() {
     clip(vPos);
@@ -143,6 +172,10 @@ const SOLID_FS = `${HEAD}${LIGHTING}${CLIP}
     vec3 shaded = shade(vColor, vSurface.x, vSurface.y, vNormal, vPos);
     vec3 facing = uView * normalize(vNormal);
     shaded += (1.0 - shaded) * vColor * uFill * max(dot(gl_FrontFacing ? facing : -facing, vec3(0.62, -0.1, 0.77)), 0.0);
+    if (uTinted > 0.5 && vId >= 0.0) {
+      vec4 own = texelFetch(uTints, ivec2(int(vId + 0.5), 0), 0);
+      shaded = mix(shaded, own.rgb * (0.55 + 0.45 * max(dot(gl_FrontFacing ? facing : -facing, vec3(0.3, 0.4, 0.87)), 0.0)), own.a);
+    }
     float tint = vId < 0.0 ? 0.0 : abs(vId - uPicked) < 0.5 ? 0.5 : abs(vId - uHover) < 0.5 ? 0.24 : 0.0;
     color = vec4(mix(shaded, uAccent, tint), 1.0) * uAlpha;
   }`
@@ -170,6 +203,9 @@ const FACE_FS = `${HEAD}${LIGHTING}${CLIP}
   uniform sampler2D uColor;
   uniform sampler2D uSurface;
   uniform vec2 uTexel;
+  uniform float uDim;
+  uniform float uMapped;
+  uniform sampler2D uMap;
   out vec4 color;
   void main() {
     clip(vPos);
@@ -179,6 +215,8 @@ const FACE_FS = `${HEAD}${LIGHTING}${CLIP}
     float dy = texture(uSurface, vUv + vec2(0.0, uTexel.y)).g - texture(uSurface, vUv - vec2(0.0, uTexel.y)).g;
     vec3 normal = normalize(vec3(-dx * 0.9, dy * 0.9, vSide));
     color = vec4(shade(texture(uColor, vUv).rgb, surface.r, mix(0.34, 0.24, surface.r), normal, vPos), 1.0);
+    color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.3, 0.59, 0.11)) * 0.35 + 0.04), uDim);
+    if (uMapped > 0.5) color.rgb = mix(color.rgb, texture(uMap, vUv).rgb, 0.88);
   }`
 
 const LABEL_VS = `${HEAD}
@@ -268,7 +306,7 @@ function program(gl, vertex, fragment) {
 }
 
 export function createRenderer(gl) {
-  const programs = { solid: program(gl, SOLID_VS, SOLID_FS), face: program(gl, FACE_VS, FACE_FS), label: program(gl, LABEL_VS, LABEL_FS), depth: program(gl, DEPTH_VS, DEPTH_FS), line: program(gl, LINE_VS, LINE_FS), floor: program(gl, FLOOR_VS, FLOOR_FS) }
+  const programs = { solid: program(gl, SOLID_VS, SOLID_FS), face: program(gl, FACE_VS, FACE_FS), label: program(gl, LABEL_VS, LABEL_FS), depth: program(gl, DEPTH_VS, DEPTH_FS), line: program(gl, LINE_VS, LINE_FS), floor: program(gl, FLOOR_VS, FLOOR_FS), live: program(gl, LIVE_VS, LIVE_FS) }
   const nothing = gl.createVertexArray()
   const meshes = {}
   const textures = {}
@@ -290,12 +328,12 @@ export function createRenderer(gl) {
   gl.readBuffer(gl.NONE)
   gl.bindFramebuffer(gl.FRAMEBUFFER, null)
 
-  const setMesh = (name, data, sizes) => {
+  const setMesh = (name, data, sizes, usage = gl.STATIC_DRAW) => {
     const mesh = meshes[name] ||= { array: gl.createVertexArray(), buffer: gl.createBuffer() }
     const stride = sizes.reduce((sum, size) => sum + size, 0)
     gl.bindVertexArray(mesh.array)
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, data instanceof Float32Array ? data : new Float32Array(data), usage)
     let offset = 0
     sizes.forEach((size, index) => {
       gl.enableVertexAttribArray(index)
@@ -319,6 +357,15 @@ export function createRenderer(gl) {
     texels[name] = [1 / image.width, 1 / image.height]
   }
 
+  const setColors = (name, colors, width, filter) => {
+    const texture = textures[name] ||= gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, texture)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, colors.length / 4 / width, 0, gl.RGBA, gl.UNSIGNED_BYTE, colors)
+    for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, filter)
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
+  }
+
   const drawMesh = (name, first = 0, count = meshes[name]?.count, mode = gl.TRIANGLES) => {
     if (!count) return
     gl.bindVertexArray(meshes[name].array)
@@ -331,7 +378,7 @@ export function createRenderer(gl) {
     gl.uniform1i(location, unitIndex)
   }
 
-  const render = ({ camera, radius, showParts, hover, picked, accent, bodies = [], showBoard = true, boardOffset = [0, 0, 0], clip = [0, 0, 0, 1], cap = [0, 0, 0], fill = 0, floor = null }) => {
+  const render = ({ camera, radius, showParts, hover, picked, accent, bodies = [], showBoard = true, boardOffset = [0, 0, 0], clip = [0, 0, 0, 1], cap = [0, 0, 0], fill = 0, floor = null, live = null }) => {
     const { right, up, back, eye, distance, tangent, aspect } = camera
     const light = unit([0, 1, 2].map(k => right[k] * -0.5 + up[k] * 0.62 + back[k] * 0.72))
     const lightRight = unit(cross(up, light))
@@ -371,6 +418,18 @@ export function createRenderer(gl) {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
 
+    const drawLive = name => {
+      if (!live || !meshes[name]?.count) return
+      gl.enable(gl.BLEND)
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      gl.depthMask(false)
+      gl.useProgram(programs.live.id)
+      gl.uniformMatrix4fv(programs.live.at('uVp'), false, vp)
+      gl.uniform1f(programs.live.at('uGap'), live.gap)
+      drawMesh(name)
+      gl.depthMask(true)
+      gl.disable(gl.BLEND)
+    }
     const use = shader => {
       gl.useProgram(shader.id)
       gl.uniformMatrix4fv(shader.at('uVp'), false, vp)
@@ -384,16 +443,23 @@ export function createRenderer(gl) {
     }
 
     use(programs.face)
+    gl.uniform1f(programs.face.at('uDim'), live ? live.dim : 0)
     const half = (meshes.faces?.count || 0) / 2
     for (const [index, side] of ['F', 'B'].entries()) {
       if (!showBoard || !textures[`color${side}`]) continue
+      const map = live?.isMapped && textures[`map${side}`]
+      gl.uniform1f(programs.face.at('uMapped'), map ? 1 : 0)
+      bind(3, map || null, programs.face.at('uMap'))
       bind(1, textures[`color${side}`], programs.face.at('uColor'))
       bind(2, textures[`surface${side}`], programs.face.at('uSurface'))
       gl.uniform2fv(programs.face.at('uTexel'), texels[`surface${side}`])
       drawMesh('faces', index * half, half)
     }
+    drawLive('live')
 
     use(programs.solid)
+    gl.uniform1f(programs.solid.at('uTinted'), live && textures.tints ? 1 : 0)
+    bind(3, textures.tints || null, programs.solid.at('uTints'))
     gl.uniform1f(programs.solid.at('uHover'), hover)
     gl.uniform1f(programs.solid.at('uPicked'), picked)
     gl.uniform3fv(programs.solid.at('uAccent'), accent)
@@ -407,6 +473,7 @@ export function createRenderer(gl) {
         drawLabels(vp, clip, boardOffset)
       }
     }
+    drawLive('plane')
     if (!bodies.length) return
     gl.useProgram(programs.solid.id)
     gl.uniform1f(programs.solid.at('uFill'), fill)
@@ -496,6 +563,9 @@ export function createRenderer(gl) {
       }
     },
     setParts: data => setMesh('parts', data, [3, 3, 3, 2, 1]),
+    setLive: (name, data) => setMesh(name, data, [3, 4, 3], gl.DYNAMIC_DRAW),
+    setTints: colors => setColors('tints', colors, colors.length / 4, gl.NEAREST),
+    setFaceMap: (side, colors, width) => setColors(`map${side}`, colors, width, gl.LINEAR),
     setLabels: (data, atlas) => {
       setMesh('labels', data, [3, 2])
       setTexture('atlas', atlas)

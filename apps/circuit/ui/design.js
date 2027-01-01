@@ -16,6 +16,7 @@ import { canSlide, dragKeys } from '../shared/slide.js'
 import { handCount, issueRank, markHand, newProblems, releaseHand } from '../shared/hand.js'
 import { locateIssue } from '../shared/locate.js'
 import { startTask } from './background.js'
+import { createRun } from './simrun.js'
 import { createPcb3DView } from './view3d.js'
 import { createCaseView } from '../../enclosure/ui/view.js'
 import { setPartDetails } from '../shared/bom.js'
@@ -2824,6 +2825,7 @@ function createView(host, project, file) {
   view.change = change
   view.stopJob = stopJob
   view.closeSim = () => sim?.close()
+  view.sim = sim
   return view
 }
 
@@ -2867,7 +2869,22 @@ addEventListener('hashchange', () => {
   setTaskbarStatus([])
   closeCase()
   views.forEach(view => view.closeSim())
+  viewer3d?.closeSim()
 })
+
+function boardRuns(project, file, sheet) {
+  let design = null
+  const run = sheet?.run || createRun({ project, getDesign: () => design })
+  return {
+    isOwn: () => !sheet,
+    async run() {
+      if (sheet) {
+        if (!sheet.isOpen()) sheet.open()
+      } else design = normalize((await api(query(project, file))).design)
+      return run
+    }
+  }
+}
 
 pages.design = async main => {
   clearInterval(poll)
@@ -2916,8 +2933,10 @@ pages.design = async main => {
   const shownCase = caseView
   if (location.hash.startsWith('#/design/')) setTaskbarStatus([...views, ...(caseView ? [caseView] : [])].map(view => view.statusEl))
   const current = views
-  const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d'), board: `${project}/${pcb}` }) : null
+  const sheetSim = views.find(view => view.sim)?.sim
+  const board3d = panes.includes('3d') ? createPcb3DView(hosts[panes.indexOf('3d')], { lead: paneTag('3d'), board: `${project}/${pcb}`, runs: sch ? boardRuns(project, sch, sheetSim) : null }) : null
   viewer3d = board3d
+  if (board3d) sheetSim?.run.on({ state: state => state === 'starting' && board3d.follow(sheetSim.run) })
   const isOpen = () => current === views && location.hash.startsWith('#/design/')
   let stamp = ''
   const load3d = async () => {

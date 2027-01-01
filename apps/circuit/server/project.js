@@ -107,12 +107,14 @@ async function firmwareOf(dir, design, given) {
   return Object.fromEntries(texts.filter(([, text]) => text))
 }
 
-export async function simulateFile({ project, file, firmware, ...settings }) {
+export async function simulateFile({ project, file, firmware, board, ...settings }) {
   if (!file?.endsWith('.ahsch')) throw httpError(400, 'Pick a schematic, .ahsch')
+  if (board && !board.endsWith('.ahpcb')) throw httpError(400, 'Pick a board, .ahpcb')
   const options = readOptions(settings)
   const full = await designPath(project, file)
   const design = await fillDefs((await readDesign(full)).design)
-  return simulateDesign(design, { ...options, firmware: await firmwareOf(path.dirname(full), design, readFirmwareFlags(firmware)) })
+  const pcb = board ? await fillDefs((await readDesign(await designPath(project, board))).design) : null
+  return simulateDesign(design, { ...options, firmware: await firmwareOf(path.dirname(full), design, readFirmwareFlags(firmware)) }, undefined, pcb)
 }
 
 export async function versionList(project) {

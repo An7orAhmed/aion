@@ -2,7 +2,7 @@ import { icon } from '../../shell/ui/icons.js'
 import { $, api, debounce, esc } from '../../shell/ui/core.js'
 import { setPartDetails } from '../shared/bom.js'
 import { pinsOf } from '../shared/core.js'
-import { loadLibrary } from './sim.js'
+import { loadLibrary } from './simrun.js'
 import { mountSimFields } from './simpart.js'
 
 const DETAILS = { ref: '#cvref', value: '#cvval', footprint: '#cvfp' }

@@ -43,7 +43,7 @@
 - **Schedule**: reminders, any tool again and again, a note when a watched site goes down
 
 **Build things**
-- **Circuit designer**: schematic with live simulation, also with your firmware in the chip, PCB, routing, checks, Gerber, BOM and KiCad export
+- **Circuit designer**: schematic with live simulation, also with your firmware in the chip, the same run live on the 3D board (voltage, current, heat, magnetic field, harmonics), PCB, routing, checks, Gerber, BOM and KiCad export
 - **Enclosure designer**: a 3D printable case around the board, 3MF and STL
 - **Firmware**: PlatformIO, ESP-IDF, Zephyr and Arduino. Build, flash and a serial monitor
 - **Templates**: React, Next.js, Expo, Flutter, FastAPI, Python, Swift and Android

@@ -167,6 +167,11 @@ export function boardHeat({ pcb, pads, pours, stackup, sources, environment, cel
     power, out, ambient,
     max: ambient + rise[hottest],
     at: [outline.x + (cell % cols + 0.5) * dx, outline.y + (Math.floor(cell / cols) + 0.5) * dy],
+    grid: { x: outline.x, y: outline.y, cols, rows, dx, dy, inside },
+    face: name => {
+      const first = stackup.layers.findIndex(layer => layer.name === name) * flat
+      return Float32Array.from(rise.subarray(first, first + flat), value => ambient + value)
+    },
     under: ref => ambient + (spots.get(ref) || []).reduce((sum, [at, part]) => sum + rise[at] * part, 0),
     onLayer: (name, [x, y]) => {
       const cell = grid.cellAt(x, y)

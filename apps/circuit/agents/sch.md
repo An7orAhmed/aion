@@ -1,4 +1,5 @@
 SCHEMATIC
+A part that is not in the library: `rules new` first
 
 Look, a reader must follow the circuit without asking
 - One page tells one story: title over each block, equal gaps between blocks, blocks on shared rows and columns

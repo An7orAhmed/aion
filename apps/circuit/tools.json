@@ -94,6 +94,14 @@
       "send": {
         "type": "text",
         "does": "Serial text for a chip, sent at half of the run, like U1=hello"
+      },
+      "board": {
+        "type": "text",
+        "does": "Board file name, .ahpcb. Also gives the heat of board and parts, the copper loss and the problems of the real tracks"
+      },
+      "air": {
+        "type": "number",
+        "does": "Air temperature in °C for the board. Usual: the hottest of its environment"
       }
     },
     "example": {
@@ -102,7 +110,7 @@
       "span": "10m",
       "feed": "VIN=12"
     },
-    "words": "spice transient voltage current waveform scope schematic run test circuit ripple firmware mcu serial lcd led display arduino avr stm32 pic dspic esp32 logic"
+    "words": "spice transient voltage current waveform scope schematic run test circuit ripple firmware mcu serial lcd led display arduino avr stm32 pic dspic esp32 logic board heat temperature track drop physics 3d"
   },
   "parts": {
     "kind": "sense",

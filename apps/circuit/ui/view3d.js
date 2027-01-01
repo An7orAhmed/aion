@@ -6,6 +6,7 @@ import { BOARD_THICKNESS } from '../shared/mesh3d.js'
 import { MASKS, boardFrame, buildBoard, drawFace, faceColors, surfaceColors } from '../shared/board3d.js'
 import { buildParts, modelNames, partKey, visibleParts } from '../shared/parts3d.js'
 import { createRenderer, cross, dot, packLabels, unit } from './gl3d.js'
+import { createBoardSim } from './boardsim.js'
 import { icon } from '../../shell/ui/icons.js'
 import { run, saveAs } from '../../shell/ui/core.js'
 
@@ -20,6 +21,8 @@ const PRESETS = {
 const KEYS = { 1: 'iso', 2: 'top', 3: 'bottom', 4: 'side' }
 const MOVE_MS = 380
 const SPIN_SPEED = 0.0005
+const DIMMED = 0.8
+const CONTROL_ICONS = { momentary: 'pointer', toggle: 'power' }
 const hiddenByBoard = new Map()
 
 const escapeHtml = text => String(text ?? '').replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char])
@@ -42,7 +45,7 @@ function rayBox(origin, direction, { min, max }) {
   return enter <= leave ? enter : Infinity
 }
 
-export function createPcb3DView(host, { lead = '', board = '' } = {}) {
+export function createPcb3DView(host, { lead = '', board = '', runs = null } = {}) {
   if (!hiddenByBoard.has(board)) hiddenByBoard.set(board, new Set())
   const hidden = hiddenByBoard.get(board)
   const saved = localStorage.getItem('pcb-3d-mask')
@@ -56,6 +59,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
       <div class="cv-seg" role="group" aria-label="Camera views">${Object.entries(PRESETS).map(([key, { label }], index) => `<button class="btn sm ${key === state.preset ? 'on' : ''}" data-cam="${key}" title="${label} (${index + 1})" aria-pressed="${key === state.preset}">${label}</button>`).join('')}</div>
       <button class="btn sm icon" data-tool="fit" title="Fit (F)" aria-label="Fit">${icon('expand')}</button>
       <span class="cv-sep"></span>
+      ${runs ? `<button class="btn sm" data-tool="simulate" title="Simulate (S)" aria-label="Simulate" aria-pressed="false">${icon('play')}<span class="cv-blbl">Simulate</span></button>` : ''}
       <button class="btn sm primary" data-tool="parts" title="Components (C)" aria-pressed="true">Components</button>
       <button class="btn sm" data-tool="list" title="Show or hide parts (L)" aria-label="Show or hide parts" aria-expanded="false">${icon('list')}<span data-3d-count></span></button>
       <button class="btn sm icon" data-tool="spin" title="Spin (R)" aria-label="Spin" aria-pressed="false">${icon('rotateCw')}</button>
@@ -65,6 +69,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
       <span class="cv-grow"></span>
       <span class="mono small muted" data-3d-info></span>
     </div>
+    <section class="cv-sim cv-boardsim" aria-label="Board simulation" hidden></section>
     <div class="cv-3d-body"><div class="cv-3d-stage"><canvas class="cv-3d-canvas" tabindex="0" role="img" aria-label="3D board"></canvas><div class="cv-3d-tip" hidden></div></div>
       <aside class="cv-3d-parts" aria-label="Parts" hidden>
         <div class="cv-3d-find"><input class="input" type="search" placeholder="Find part" aria-label="Find parts" autocomplete="off" data-nodraft>
@@ -95,6 +100,8 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   let frameId = 0
   let move = null
   let lastTick = 0
+  let live = null
+  let heldControl = null
 
   const aspect = () => canvas.width / Math.max(1, canvas.height)
 
@@ -117,7 +124,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     if (!renderer) return drawFlat()
     if (gl.isContextLost()) return
     angleEl.textContent = `${Math.round(((pose.yaw * 180 / Math.PI) % 360 + 540) % 360 - 180)}° / ${Math.round(pose.pitch * 180 / Math.PI)}°`
-    renderer.render({ camera: cameraOf(), radius: scene.radius, showParts: state.showParts, hover: state.hover, picked: state.picked, accent })
+    renderer.render({ camera: cameraOf(), radius: scene.radius, showParts: state.showParts, hover: state.hover, picked: state.picked, accent, live: live && { gap: live.gap, dim: DIMMED, isMapped: Boolean(live.maps) } })
   }
 
   const tick = now => {
@@ -129,14 +136,16 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
       Object.assign(pose, { yaw: mix('yaw'), pitch: mix('pitch'), distance: mix('distance'), target: move.from.target.map((value, k) => value + (move.to.target[k] - value) * ease) })
       if (t === 1) move = null
     } else if (state.spinning) pose.yaw += Math.min(50, now - lastTick) * SPIN_SPEED
+    if (isFlowing() && live.copper.move(Math.min(50, now - lastTick) / 1000)) renderer.setLive('live', live.copper.data)
     lastTick = now
     draw()
-    if (move || state.spinning) schedule()
+    if (move || state.spinning || isFlowing()) schedule()
   }
 
+  const isFlowing = () => Boolean(live?.isMoving) && !calm.matches
   const schedule = () => {
     if (frameId) return
-    if (!move && !state.spinning) lastTick = 0
+    if (!move && !state.spinning && !isFlowing()) lastTick = 0
     frameId = requestAnimationFrame(tick)
   }
 
@@ -319,7 +328,39 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     tip.hidden = !box
     if (!box) return
     const { ref, value, footprint } = box.part
-    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small>${box.index === state.picked ? `<button type="button" class="btn sm icon" title="Hide (H)" aria-label="Hide ${escapeHtml(ref)}">${icon('eyeOff')}</button>` : ''}`
+    const controls = box.index === state.picked ? sim?.controlsOf(ref) || [] : []
+    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small><span class="mono" data-3d-live></span>${controls.map(controlHtml).join('')}${box.index === state.picked ? `<button type="button" class="btn sm icon" title="Hide (H)" aria-label="Hide ${escapeHtml(ref)}">${icon('eyeOff')}</button>` : ''}`
+    showLive()
+  }
+
+  const controlHtml = ({ index, kind, label, value }) => kind === 'slider'
+    ? `<input type="range" min="0" max="100" value="${Math.round(value)}" data-control="${index}" aria-label="${escapeHtml(label)}">`
+    : `<button type="button" class="btn sm icon ${value ? 'on' : ''}" data-control="${index}" data-kind="${kind}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-pressed="${Boolean(value)}">${icon(CONTROL_ICONS[kind])}</button>`
+  const showLive = () => {
+    const box = boxOf(state.hover >= 0 ? state.hover : state.picked)
+    const element = tip.querySelector('[data-3d-live]')
+    if (!element) return
+    element.textContent = box ? sim?.valuesOf(box.part.ref) || '' : ''
+    if (box) for (const { index, kind, value } of sim?.controlsOf(box.part.ref) || []) {
+      const control = tip.querySelector(`[data-control="${index}"]`)
+      if (!control) continue
+      if (kind === 'slider') {
+        if (document.activeElement !== control) control.value = value
+      } else {
+        control.classList.toggle('on', Boolean(value))
+        control.setAttribute('aria-pressed', String(Boolean(value)))
+      }
+    }
+  }
+  const holdControl = control => {
+    letGoControl()
+    heldControl = control
+    sim.setLive(control.index, 1)
+  }
+  const letGoControl = () => {
+    if (!heldControl) return
+    sim.setLive(heldControl.index, 0)
+    heldControl = null
   }
 
   const choose = (hover, picked = state.picked) => {
@@ -331,12 +372,26 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     schedule()
   }
 
-  const partAt = event => {
-    if (!state.showParts || !scene.frame) return null
+  const rayOf = event => {
     const rect = canvas.getBoundingClientRect()
     const [x, y] = [((event.clientX - rect.left) / rect.width * 2 - 1) * TANGENT * aspect(), (1 - (event.clientY - rect.top) / rect.height * 2) * TANGENT]
     const { right, up, back, eye } = cameraOf()
-    const ray = unit([0, 1, 2].map(k => right[k] * x + up[k] * y - back[k])).map(value => value || 1e-9)
+    return { eye, ray: unit([0, 1, 2].map(k => right[k] * x + up[k] * y - back[k])).map(value => value || 1e-9), x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+  const boardPointAt = event => {
+    if (!scene.frame) return null
+    const { eye, ray, x, y } = rayOf(event)
+    const side = Math.sign(-ray[2])
+    const depth = (side * BOARD_THICKNESS / 2 - eye[2]) / ray[2]
+    const { frame } = scene
+    const at = [eye[0] + ray[0] * depth + frame.x + frame.w / 2, frame.y + frame.h / 2 - eye[1] - ray[1] * depth]
+    const isInside = depth > 0 && at[0] >= frame.x && at[0] <= frame.x + frame.w && at[1] >= frame.y && at[1] <= frame.y + frame.h
+    return isInside ? { at, side, x, y } : null
+  }
+
+  const partAt = event => {
+    if (!state.showParts || !scene.frame) return null
+    const { eye, ray } = rayOf(event)
     let best = { depth: rayBox(eye, ray, boardBox()) + 0.05, box: null }
     for (const box of scene.shown) {
       const [min, max] = box.part.side === 'B' ? [box.min, [...box.max.slice(0, 2), -BOARD_THICKNESS / 2]] : [[...box.min.slice(0, 2), BOARD_THICKNESS / 2], box.max]
@@ -364,6 +419,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
   }
 
   const pointers = new Map()
+  let heldPointer = null
   let drag = null
 
   const startDrag = event => {
@@ -383,14 +439,24 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
 
   canvas.addEventListener('pointerdown', event => {
     canvas.setPointerCapture(event.pointerId)
-    if (!pointers.size) drag = null
+    if (!pointers.size) {
+      drag = null
+      const control = event.button === 0 && sim?.isOpen() && sim.controlsOf(partAt(event)?.part.ref)[0]
+      if (control?.kind === 'momentary') {
+        heldPointer = event.pointerId
+        return holdControl(control)
+      }
+    }
     pointers.set(event.pointerId, [event.clientX, event.clientY])
     move = null
     startDrag(event)
   })
   canvas.addEventListener('pointermove', event => {
     if (!pointers.has(event.pointerId)) {
-      if (event.pointerType === 'mouse') choose(partAt(event)?.index ?? -1)
+      if (event.pointerType !== 'mouse' || heldPointer !== null) return
+      const index = partAt(event)?.index ?? -1
+      choose(index)
+      sim?.hover(index < 0 ? boardPointAt(event) : null)
       return
     }
     pointers.set(event.pointerId, [event.clientX, event.clientY])
@@ -418,17 +484,29 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     schedule()
   })
   const release = event => {
+    if (event.pointerId === heldPointer) {
+      heldPointer = null
+      return letGoControl()
+    }
     if (!pointers.delete(event.pointerId)) return
     if (pointers.size) return startDrag(event)
     if (!drag.moved && event.type === 'pointerup' && event.button === 0) {
-      const index = partAt(event)?.index ?? -1
+      const box = partAt(event)
+      const index = box?.index ?? -1
+      const control = box && sim?.isOpen() && sim.controlsOf(box.part.ref).find(({ kind }) => kind === 'toggle')
+      if (control) sim.setLive(control.index, control.value ? 0 : 1)
+      if (event.pointerType !== 'mouse') sim?.hover(box ? null : boardPointAt(event))
       choose(event.pointerType === 'mouse' ? index : -1, index === state.picked ? -1 : index)
     }
     drag = null
   }
   canvas.addEventListener('pointerup', release)
   canvas.addEventListener('pointercancel', release)
-  canvas.addEventListener('pointerleave', () => { if (!pointers.size) choose(-1) })
+  canvas.addEventListener('pointerleave', () => {
+    if (pointers.size) return
+    choose(-1)
+    sim?.hover(null)
+  })
   canvas.addEventListener('contextmenu', event => event.preventDefault())
   canvas.addEventListener('dblclick', event => {
     const box = partAt(event)
@@ -462,7 +540,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     const rect = canvas.getBoundingClientRect()
     zoom(factor, rect.left + rect.width / 2, rect.top + rect.height / 2)
   }
-  const tools = { fit: () => fit(), parts: toggleParts, list: toggleList, spin: () => setSpin(!state.spinning), photo: savePhoto }
+  const tools = { fit: () => fit(), parts: toggleParts, list: toggleList, spin: () => setSpin(!state.spinning), photo: savePhoto, simulate: () => sim?.toggle() }
   const shortcuts = {
     ArrowLeft: () => nudge(-0.12, 0),
     ArrowRight: () => nudge(0.12, 0),
@@ -476,6 +554,7 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     l: tools.list,
     h: event => event.shiftKey ? setVisible(scene.boxes, true) : hidePicked(),
     r: tools.spin,
+    s: tools.simulate,
     Escape: () => choose(-1, -1)
   }
   canvas.addEventListener('keydown', event => {
@@ -487,7 +566,28 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     run(event)
   })
 
-  tip.addEventListener('click', event => { if (event.target.closest('button')) hidePicked() })
+  tip.addEventListener('click', event => {
+    const button = event.target.closest('button')
+    if (!button) return
+    const { control, kind } = button.dataset
+    if (!control) return hidePicked()
+    if (kind === 'toggle') sim.setLive(Number(control), button.classList.contains('on') ? 0 : 1)
+  })
+  tip.addEventListener('input', event => sim.setLive(Number(event.target.dataset.control), Number(event.target.value)))
+  const pressedControl = event => event.target.closest('[data-kind="momentary"]')
+  tip.addEventListener('pointerdown', event => {
+    const button = pressedControl(event)
+    if (!button) return
+    button.setPointerCapture(event.pointerId)
+    holdControl({ index: Number(button.dataset.control) })
+  })
+  for (const name of ['pointerup', 'pointercancel', 'focusout']) tip.addEventListener(name, letGoControl)
+  tip.addEventListener('keydown', event => {
+    const button = pressedControl(event)
+    event.stopPropagation()
+    if (button && !event.repeat && (event.key === ' ' || event.key === 'Enter')) holdControl({ index: Number(button.dataset.control) })
+  })
+  tip.addEventListener('keyup', letGoControl)
   findEl.addEventListener('input', filterRows)
   panel.addEventListener('keydown', event => {
     event.stopPropagation()
@@ -533,8 +633,50 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
     renderer = createRenderer(gl)
     if (!state.design) return
     rebuild()
+    if (live) uploadLive()
+    sim?.repaint()
     schedule()
   })
+
+  const uploadLive = () => {
+    renderer.setLive('live', live.copper.data)
+    if (live.maps) for (const [side, colors] of Object.entries(live.maps.sides)) renderer.setFaceMap(side, colors, live.maps.cols)
+    renderer.setLive('plane', live.plane)
+  }
+  const sim = runs && renderer ? createBoardSim({
+    bar: host.querySelector('.cv-boardsim'),
+    stage,
+    button: tool('simulate'),
+    source: runs,
+    view: {
+      design: () => state.design,
+      boxes: () => scene.boxes,
+      frame: () => scene.frame,
+      toBoard: ([x, y]) => [x - scene.frame.x - scene.frame.w / 2, scene.frame.y + scene.frame.h / 2 - y],
+      setTints: colors => renderer.setTints(colors),
+      setLive(next) {
+        live = next
+        if (live && !gl.isContextLost()) uploadLive()
+        schedule()
+      },
+      refresh() {
+        showLive()
+        schedule()
+      },
+      refreshControls: showTip,
+      placeOf(ref) {
+        const part = state.design?.parts.find(item => item.ref === ref)
+        return part && [part.x, part.y]
+      },
+      lookAt([x, y]) {
+        setSpin(false)
+        setPreset(null)
+        const { frame } = scene
+        goTo({ target: [x - frame.x - frame.w / 2, frame.y + frame.h / 2 - y, BOARD_THICKNESS / 2], distance: Math.max(20, Math.min(pose.distance, scene.radius * 1.4)) })
+      }
+    }
+  }) : null
+  if (runs && !sim) tool('simulate').disabled = true
 
   const resize = () => {
     const density = Math.min(2, devicePixelRatio || 1)
@@ -568,14 +710,19 @@ export function createPcb3DView(host, { lead = '', board = '' } = {}) {
       showTip()
       if (state.preset) fit(PRESETS[state.preset], first)
       schedule()
+      if (!first) sim?.changed()
       loadModels(modelNames(design)).then(loaded => {
         if (!loaded || state.design !== design) return
         rebuildParts()
+        sim?.repaint()
         if (state.preset) fit(PRESETS[state.preset], true)
         schedule()
       })
     },
+    follow: run => sim?.follow(run),
+    closeSim: () => sim?.close(),
     destroy() {
+      sim?.destroy()
       if (frameId) cancelAnimationFrame(frameId)
       frameId = -1
       observer.disconnect()

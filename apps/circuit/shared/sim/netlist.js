@@ -73,6 +73,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
   const live = []
   const sources = []
   const owners = {}
+  const links = {}
   const driven = new Set()
   for (const [net, params] of Object.entries(feeds)) {
     if (!Object.hasOwn(nodes, net)) note('error', `No net ${net} to feed`)
@@ -102,6 +103,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
     if (isMcu && !firmware[part.ref]) report('warn', 'no firmware, its pins stay open', part)
     else if (isMcu && NEEDS_ROM.has(id)) report('info', 'only bare firmware runs, Arduino and ESP-IDF need the chip ROM', part)
     owners[name] = part.id
+    links[name] = Object.fromEntries(model.ports.map(port => [port, [...new Set(map[port].map(({ key }) => key))].filter(key => nodeOf.has(key))]))
     const pinSpots = Object.fromEntries(model.ports.filter(port => map[port].length).map(port => [port, [map[port][0].x, map[port][0].y]]))
     for (const param of liveParams(model)) {
       live.push({ ref: name, id: part.id, model: id, pins: pinSpots, param: param.name, kind: param.attrs.kit_live, label: String(param.attrs.desc || param.name), value: Number(params[param.name] ?? param.default ?? 0) })
@@ -144,7 +146,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
   for (const { level, text, parts } of reports.values()) note(level, `${parts.map(({ ref }) => ref).join(', ')}: ${text}`, parts)
   const rank = { error: 0, warn: 1, info: 2 }
   issues.sort((a, b) => rank[a.level] - rank[b.level])
-  return { netlist: { instances, ...(sources.length && { models: sources }) }, nets: nodes, live, owners, issues }
+  return { netlist: { instances, ...(sources.length && { models: sources }) }, nets: nodes, live, owners, links, rails: [...new Set([...driven, ...supplies.keys()])], issues }
 }
 
 export function spanFor({ instances }) {

@@ -1,4 +1,4 @@
-import { segmentDistance } from './core.js'
+import { pointToPadDistance, segmentDistance, segmentToPadDistance } from './core.js'
 import { tessellateTrack, trackCornerRadius } from './geometry.js'
 
 const TOUCH = 0.02
@@ -16,7 +16,7 @@ function ratioOn([px, py], { from: [ax, ay], to: [bx, by] }) {
   return Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length))
 }
 
-export function netGraph(pcb, net, pads, layers) {
+export function netGraph(pcb, net, pads, layers, { isPhysical = false } = {}) {
   const segments = netSegments(pcb, net)
   const vias = (pcb.vias || []).filter(via => via.net === net)
   const own = pads.filter(pad => pad.net === net)
@@ -46,6 +46,13 @@ export function netGraph(pcb, net, pads, layers) {
       joins.push([layer, [pad.x, pad.y], index, ratio])
     }
   })
+  const isIn = (point, pad) => pointToPadDistance(point, pad) < TOUCH
+  if (isPhysical) for (const pad of own) for (const layer of pad.layers) segments.forEach((segment, index) => {
+    if (segment.layer !== layer || [segment.from, segment.to].some(point => isIn(point, pad)) || segmentToPadDistance(segment.from, segment.to, pad) > segment.width / 2 + TOUCH) return
+    const ratio = ratioOn([pad.x, pad.y], segment)
+    cuts[index].add(ratio)
+    joins.push([layer, [pad.x, pad.y], index, ratio])
+  })
   const pointOn = ({ from, to }, ratio) => ratio === 0 ? from : ratio === 1 ? to : [from[0] + (to[0] - from[0]) * ratio, from[1] + (to[1] - from[1]) * ratio]
   segments.forEach((segment, index) => {
     const stops = [...cuts[index]].sort((a, b) => a - b).map(ratio => pointOn(segment, ratio))
@@ -54,6 +61,15 @@ export function netGraph(pcb, net, pads, layers) {
   for (const [layer, point, index, ratio] of joins) link(nodeAt(layer, point), nodeAt(layer, pointOn(segments[index], ratio)), null)
   for (const { x, y, drill } of vias) layers.slice(1).forEach((layer, index) => link(nodeAt(layers[index], [x, y]), nodeAt(layer, [x, y]), { via: true, gap: index, drill }))
   for (const pad of own) pad.layers.slice(1).forEach((layer, index) => link(nodeAt(pad.layers[index], [pad.x, pad.y]), nodeAt(layer, [pad.x, pad.y]), null))
+  if (isPhysical) vias.forEach((via, index) => vias.slice(index + 1).forEach(other => {
+    if (Math.hypot(via.x - other.x, via.y - other.y) < (via.size + other.size) / 2) for (const layer of layers) link(nodeAt(layer, [via.x, via.y]), nodeAt(layer, [other.x, other.y]), null)
+  }))
+  if (isPhysical) own.forEach((pad, index) => {
+    for (const layer of pad.layers) {
+      for (const via of vias) if (pointToPadDistance([via.x, via.y], pad) < via.size / 2) link(nodeAt(layer, [pad.x, pad.y]), nodeAt(layer, [via.x, via.y]), null)
+      for (const other of own.slice(index + 1)) if (other.layers.includes(layer) && pointToPadDistance([other.x, other.y], pad) < TOUCH) link(nodeAt(layer, [pad.x, pad.y]), nodeAt(layer, [other.x, other.y]), null)
+    }
+  })
   return { nodes, segments, pads: own.map(pad => ({ key: pad.key, node: nodeAt(pad.layers[0], [pad.x, pad.y]) })) }
 }
 

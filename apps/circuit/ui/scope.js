@@ -47,6 +47,11 @@ export function createTrace(stride, limit = MAX_ROWS) {
       return Math.max(0, low - 1)
     },
     at: (index, column) => data[index * stride + column],
+    copy() {
+      const held = createTrace(stride, limit)
+      held.add(data.slice(0, count * stride))
+      return held
+    },
     count: () => count
   }
 }
@@ -68,9 +73,9 @@ export function createScope(canvas, record) {
   let last = null
   let pointer = null
 
-  const draw = ({ traces, span, time, isLogic }) => {
-    last = { traces, span, time, isLogic }
-    const trace = record.trace()
+  const draw = ({ traces, span, time, isLogic, held = null }) => {
+    last = { traces, span, time, isLogic, held }
+    const trace = held || record.trace()
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
     const ratio = devicePixelRatio || 1

@@ -23,6 +23,16 @@ function divider() {
   return design
 }
 
+function dividerBoard() {
+  const pcb = { ...emptyDesign('pcb'), outline: { x: 0, y: 0, w: 50, h: 30 }, nets: { IN: ['J1.1', 'R1.1'], OUT: ['R1.2', 'R2.1'], GND: ['J1.2', 'R2.2'] } }
+  const pad = (num, x) => ({ num, x, y: 0, w: 1, h: 1, shape: 'rect' })
+  const pair = name => ({ kind: 'footprint', name, prefix: 'R', pads: [pad('1', -1), pad('2', 1)], draw: [] })
+  pcb.defs = { 'test:R_0402': pair('R_0402'), 'test:PinHeader_1x02': pair('PinHeader_1x02') }
+  pcb.parts = [['J1', 'test:PinHeader_1x02', 5, 20], ['R1', 'test:R_0402', 20, 10], ['R2', 'test:R_0402', 35, 10]].map(([ref, footprint, x, y], index) => ({ id: `p${index}`, ref, footprint, x, y, rot: 0, side: 'F', value: '' }))
+  pcb.tracks = [['IN', [[4, 20], [4, 10], [19, 10]]], ['OUT', [[21, 10], [34, 10]]], ['GND', [[36, 10], [36, 20], [6, 20]]]].map(([net, points], index) => ({ id: `t${index}`, net, width: 0.5, layer: 'F.Cu', points, radius: 0 }))
+  return pcb
+}
+
 test('the simulate tool measures a schematic, refuses bad input and never writes', { timeout: 90000 }, async () => {
   fs.mkdirSync(inHome('MyWork'), { recursive: true })
   const hub = await startAion()
@@ -41,12 +51,22 @@ test('the simulate tool measures a schematic, refuses bad input and never writes
   assert.equal(good.body.nets.OUT.end, 9)
   assert.equal(good.body.supplyCurrents['feed IN'].end, 0.003)
   assert.equal(good.body.samples.OUT.length, 3)
+  const boardFile = inHome('MyWork/divider/divider.ahpcb')
+  fs.writeFileSync(boardFile, JSON.stringify(dividerBoard()))
+  const boardBefore = fs.readFileSync(boardFile, 'utf8')
+  const hot = (await ask({ feed: 'IN=20', span: '1m', board: 'divider.ahpcb', air: '40' })).body.board
+  assert.equal(hot.ran, true)
+  assert.equal(hot.air, 40)
+  assert.ok(Math.abs(hot.parts.R2.watts - 0.075) < 0.002 && Math.abs(hot.parts.R1.watts - 0.025) < 0.001)
+  assert.ok(hot.parts.R2.board > hot.parts.R1.board && hot.parts.R1.board > 40 && hot.board.max < 90)
+  assert.ok(hot.findings.some(({ text }) => /R2 burns 75 mW, its size takes 63 mW/.test(text)))
   assert.equal((await ask({})).body.issues.some(({ text }) => /No source/.test(text)), true)
 
   const bad = [
     [{ file: '../../secret.ahsch' }, /Invalid design file/], [{ file: 'divider.ahpcb' }, /Pick a schematic/], [{ file: 'none.ahsch' }, /not found/], [{ project: '/etc' }, /Unknown project/],
     [{ span: '1000' }, /span must be/], [{ span: '0' }, /span must be/], [{ span: '<b>' }, /span must be/], [{ from: '-1' }, /from must be/], [{ span: '1m', from: '2m', feed: 'IN=5' }, /from must be before/],
     [{ points: '1e9' }, /points must be/], [{ points: '2.5' }, /points must be/], [{ feed: 'IN' }, /Cannot read/], [{ feed: 'IN=sin(1)' }, /Cannot read/], [{ set: 'SW9=1', feed: 'IN=5' }, /SW9 has no switch/],
+    [{ board: '../../secret.ahpcb', feed: 'IN=5' }, /Invalid design file/], [{ board: 'divider.ahsch', feed: 'IN=5' }, /Pick a board/], [{ board: 'none.ahpcb', feed: 'IN=5' }, /not found/], [{ air: '151' }, /air must be/], [{ air: '-61' }, /air must be/], [{ air: 'hot' }, /air must be/], [{ air: 'NaN' }, /air must be/],
     [{ nets: 'NOPE', feed: 'IN=5' }, /No net NOPE/], [{ nets: 'A,'.repeat(61) }, /At most/], [{ leave: 'x'.repeat(2001) }, /Too much/]
   ]
   for (const [given, wanted] of bad) {
@@ -55,6 +75,7 @@ test('the simulate tool measures a schematic, refuses bad input and never writes
     assert.match(body.error, wanted)
   }
   assert.equal(fs.readFileSync(file, 'utf8'), before)
+  assert.equal(fs.readFileSync(boardFile, 'utf8'), boardBefore)
   assert.equal((await ask({ feed: 'IN=5' }, { headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' } })).status, 403)
 
   const cli = (...args) => run(process.execPath, [new URL('../bin/design.js', import.meta.url).pathname, ...args])

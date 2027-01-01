@@ -44,8 +44,10 @@ export function voltageOf(name) {
   return sign === '-' ? -volts : volts
 }
 
+const RATED = [[/^power/i, 'W'], [/current/i, 'A'], [/voltage/i, 'V']]
+const unitOf = message => RATED.find(([pattern]) => pattern.test(message))?.[1]
 export const warningText = ({ instance, message, value, limit, time }) => instance
-  ? `${instance}: ${message}, ${formatValue(value)} of ${formatValue(limit)} at ${formatValue(time, 's')}`
+  ? `${instance}: ${message}, ${formatValue(value, unitOf(message))} of ${formatValue(limit, unitOf(message))} at ${formatValue(time, 's')}`
   : 'Fast edges, values near them are rough'
 
 const UNITS = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n'], [1e-12, 'p']]

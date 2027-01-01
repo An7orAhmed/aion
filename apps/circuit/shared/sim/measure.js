@@ -12,7 +12,7 @@ const round = value => Math.abs(value) < NOISE ? 0 : Number(value.toPrecision(5)
 
 export const libraryOf = engine => Object.fromEntries(unwrap(engine.libraryInfo()).map(model => [model.name, model]))
 
-function applySettings(built, settings) {
+export function applySettings(built, settings) {
   for (const [ref, value] of Object.entries(settings)) {
     const control = built.live.find(item => item.ref === ref)
     if (!control) throw new Error(`${ref} has no switch or slider, there are: ${built.live.map(item => item.ref).join(', ') || 'none'}`)

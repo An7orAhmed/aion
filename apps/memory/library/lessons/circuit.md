@@ -44,3 +44,9 @@
 - Simulator: a part that saturates, like a regulator, can make plain Newton jump between two points. `solve_damped` in `native/sim` settles it, test a new model over a grid of inputs and loads
 - Simulator: an endless run must take its time tolerance from the step, not from the far end time. With a huge end time, microsecond pulses vanish and an LCD stays blank
 - Simulator: test a display with its real pins. A digit has pins b, c and e too, so the segment check comes before the transistor check
+- Live board: `netGraph` joins copper for the router. For real current use `isPhysical`, else a track through a pad or two overlapping vias look like an open net
+- Live board: iterative solvers crawl on a copper area with thin tracks. A direct solve with a good order took 1 second where the other took 29
+- Live board: capacitors and coils store energy, their volts times amps is no heat. Average over two time windows, so the switch on surge is forgotten
+- Live board: a page test that reads a message with `await` inside the call shows the value from before the wait. Read it again when it fails
+- Sheet: the base style `.cv-svg rect:not(...)` wins over a plain class, draw small marks as `path`
+- New part: `design.js rules new` is the list, `tests/sim-rules.test.js` fails when a model is not classified, a control does not stand on its symbol or pads and pins differ

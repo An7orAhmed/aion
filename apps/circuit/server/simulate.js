@@ -8,6 +8,7 @@ import { parseValue, parseWave } from '../shared/sim/value.js'
 const LIMIT_MS = 20000
 const MEMORY_MB = 512
 const SPAN = { min: 1e-7, max: 100 }
+const AIR = { min: -60, max: 150 }
 const MAX_POINTS = 200
 const MAX_NAMES = 60
 const MAX_TEXT = 2000
@@ -46,11 +47,14 @@ const readPairs = (text, separator, label, read) => Object.fromEntries(splitText
 const SEND_TEXT = 200
 const readText = text => text && text.length <= SEND_TEXT ? text : null
 
-export function readOptions({ span, from, nets, points, set, feed, leave, send }) {
+export function readOptions({ span, from, nets, points, set, feed, leave, send, air }) {
+  const celsius = air === undefined || air === '' ? null : Number(air)
+  if (celsius !== null && !(celsius >= AIR.min && celsius <= AIR.max)) throw httpError(400, `air must be from ${AIR.min} to ${AIR.max} °C`)
   const count = points ? Number(points) : 0
   if (!Number.isInteger(count) || count < 0 || count > MAX_POINTS) throw httpError(400, `points must be from 0 to ${MAX_POINTS}`)
   return {
     points: count,
+    ...(celsius !== null && { celsius }),
     ...(span && { span: readTime(span, 'span', SPAN.min) }),
     ...(from && { from: readTime(from, 'from', 0) }),
     ...(nets && { nets: splitText(nets, ',') }),
@@ -63,8 +67,8 @@ export function readOptions({ span, from, nets, points, set, feed, leave, send }
 
 export const readFirmwareFlags = text => text ? readPairs(text, ';', 'U1=firmware/app.hex', value => value || null) : {}
 
-const runOnce = (design, options, limit) => new Promise((resolve, reject) => {
-  const worker = new Worker(new URL('./sim-run.js', import.meta.url), { workerData: { design, options }, env: {}, resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB } })
+const runOnce = ({ design, board }, options, limit) => new Promise((resolve, reject) => {
+  const worker = new Worker(new URL('./sim-run.js', import.meta.url), { workerData: { design, board, options }, env: {}, resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB } })
   const finish = (settle, value) => {
     clearTimeout(timer)
     worker.terminate()
@@ -76,8 +80,8 @@ const runOnce = (design, options, limit) => new Promise((resolve, reject) => {
   worker.once('exit', () => finish(reject, new Error('Simulator stopped')))
 })
 
-export function simulateDesign(design, options, limit = LIMIT_MS) {
-  const done = queue.then(() => runOnce(design, options, limit))
+export function simulateDesign(design, options, limit = LIMIT_MS, board = null) {
+  const done = queue.then(() => runOnce({ design, board }, options, limit))
   queue = done.catch(() => {})
   return done
 }

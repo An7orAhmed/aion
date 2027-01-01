@@ -6,8 +6,8 @@ const EDGE = 8
 export function createWindows(layer, sheet, specs, onChange) {
   const placed = new Set()
   let top = 0
-  layer.innerHTML = Object.entries(specs).map(([name, { glyph, title, body }]) => `<section class="cv-win" data-win="${name}" role="dialog" aria-label="${esc(title)}" tabindex="-1" hidden>
-      <header class="cv-win-head">${icon(glyph)}<b>${esc(title)}</b><span class="cv-grow"></span><button type="button" class="btn sm icon" data-winclose title="Close" aria-label="Close ${esc(title)}">${icon('x')}</button></header>
+  layer.innerHTML = Object.entries(specs).map(([name, { glyph, title, body, tools = '' }]) => `<section class="cv-win" data-win="${name}" role="dialog" aria-label="${esc(title)}" tabindex="-1" hidden>
+      <header class="cv-win-head">${icon(glyph)}<b>${esc(title)}</b><span class="cv-grow"></span>${tools}<button type="button" class="btn sm icon" data-winclose title="Close" aria-label="Close ${esc(title)}">${icon('x')}</button></header>
       <div class="cv-win-body">${body}</div></section>`).join('')
   const windows = Object.fromEntries([...layer.children].map(element => [element.dataset.win, element]))
 

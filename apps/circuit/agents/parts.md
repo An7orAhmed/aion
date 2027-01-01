@@ -6,6 +6,7 @@ Choosing
 - Prefer a kicad: footprint over a new one
 
 New part with `mkpart`
+- `rules new` is the list for a part that also works in the simulation and on the live 3D board. Follow all of it
 - Symbol: `{ kind: "symbol", prefix: "U", footprint, desc, pins: [{ num, name, x, y, type }], draw }`. Pins on the 1.27mm grid, inputs left, outputs right, supply top, ground bottom. type is input, output, power_in, power_out, passive or no_connect, the check uses it
 - Footprint: `{ kind: "footprint", desc, pads: [{ num, x, y, w, h, shape, drill }], draw }`. Origin in the middle, pad 1 is rect. Drill is lead plus 0.2 to 0.3mm, ring 0.3mm or more
 - draw is the real body outline seen from above, the 3D size comes from it. draw shapes: `{ t: "rect", x, y, w, h }`, `{ t: "circle", x, y, r }`, `{ t: "line", pts }`

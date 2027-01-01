@@ -15,6 +15,7 @@ const commands = {
   pause: runner.pause,
   stop: runner.stop,
   speed: runner.setSpeed,
+  step: runner.step,
   send: ({ device, text }) => runner.send(device, text),
   param: ({ device, param, value }) => runner.setParam(device, param, value)
 }

@@ -93,7 +93,12 @@ export function createSheetControls(svg, { isFree, onLive }) {
       }).join('')
       controls.forEach((control, index) => control && paint(index))
     },
-    show() {
+    show(index, value) {
+      if (index !== undefined) {
+        if (values[index] === value) return
+        values[index] = value
+        return paint(index)
+      }
       if (group.parentNode !== svg) svg.append(group)
     },
     hide() {
