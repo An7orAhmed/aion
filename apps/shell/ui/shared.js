@@ -13,7 +13,7 @@ import {
 
 export const MODE_LABELS = { off: 'Off', lite: 'Lite', full: 'Full', ultra: 'Ultra', 'wenyan-lite': '文 Lite', wenyan: '文', 'wenyan-ultra': '文 Ultra' }
 export const AGENT_SERIES = { claude: '--series-1', codex: '--series-2', antigravity: '--series-3' }
-export const state = { agents: [], ui: {}, businessEnabled: true, apps: [], settings: {} }
+export const state = { agents: [], ui: {}, businessEnabled: true, personalEnabled: true, apps: [], settings: {} }
 export const handlers = {}
 export const openers = {}
 export const pageOptions = {}

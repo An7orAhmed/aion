@@ -1,7 +1,7 @@
 import { $, $$, api, closeLayer, confirmBox, empty, esc, modal, run, safeHref, toast } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
 import { md } from '../../shell/ui/md.js'
-import { bindSearch, currentPage, match, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
+import { bindSearch, currentPage, match, nav, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { greeting } from '../../ai-agents/shared/companion.js'
@@ -44,7 +44,7 @@ let kind = 'cvs'
 let skillFilter = 'all'
 let jobFilter = 'all'
 
-pageOptions.personal = { layout: () => 'personal-page', onChange: topic => topic === 'personal' && load().catch(() => {}) }
+pageOptions.personal = { layout: () => 'personal-page', onChange: topic => topic === 'personal' && state.personalEnabled && load().catch(() => {}) }
 
 const upper = text => text[0].toUpperCase() + text.slice(1)
 const send = (path, body, method = 'POST') => run(api(`/api/personal/${path}`, { method, body }))
@@ -298,6 +298,10 @@ async function load() {
 }
 
 pages.personal = async (main, wanted) => {
+  if (!state.personalEnabled) {
+    main.innerHTML = `${top('Personal')}${empty('person', 'Personal is off')}<div class="me-off"><button class="btn primary" data-act="meTurnOn">${icon('power')}Turn on</button></div>`
+    return
+  }
   ensureCvStyle()
   const next = Object.hasOwn(KINDS, wanted || '') ? wanted : 'cvs'
   if (next !== kind) state.ui.q = ''
@@ -611,6 +615,12 @@ on('meJobPaper', el => {
   const { item } = itemOf(el)
   if (el.dataset.paper === 'cv') openCvPreview(item.cv)
   else openLetterPreview(item.letter)
+})
+on('meTurnOn', async () => {
+  const saved = await run(api('/api/settings', { method: 'PUT', body: { personalEnabled: true } }), 'Personal page enabled').catch(() => null)
+  if (!saved) return
+  state.personalEnabled = true
+  nav.route()
 })
 on('meAnalyze', el => busy(el, async () => {
   const out = await send('analyze', { apply: true })

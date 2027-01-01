@@ -511,6 +511,7 @@ New tool app: `app.json` with `host`, `tools.json`, `server/index.js`, a test, t
 | 🧩 Fields | `apps/personal/shared/fields.js` is the one list of kinds and fields. Forms, checks and tools follow it |
 | 💾 Data | `~/.aion/personal/personal.json`, PDFs and files in `Files/Personal` of the output folder |
 | 📄 PDF | A CV by `papers.cv`, a letter by `documents.write` |
+| 🔘 Switch | `personalEnabled` in Settings, General. Off hides the page, its tools and the Home menu item and stops the automatic updates. Data stays |
 | 🎯 Jobs | `server/jobs.js`: status with its days, Prepare starts one agent that checks the company and calls `personal.pack`. The CV and letter of a job are its own and freeze when it is applied. The interview guide is `Interview <company>.md` in `Files/Personal` |
 | 🔄 Portfolio | `server/portfolio.js`: own public GitHub repos on Home go into projects, CVs, draft letters and websites. Edits of the user win, a deleted one stays away, a repo that turns private is hidden. A private project only by the Home menu |
 | 🔎 Repos | `server/repo.js`: git, README and GitHub without a key. When its limit is reached, a git request tells public or not |

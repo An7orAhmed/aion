@@ -82,18 +82,22 @@ const ago2 = ms => {
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`
 }
 
+const PAGE_SWITCHES = {
+  businessEnabled: { name: 'Business', icon: 'store', act: 'bizPageToggle' },
+  personalEnabled: { name: 'Personal', icon: 'person', act: 'personalPageToggle' }
+}
+
 async function loadGeneral() {
   const el = $('#genset')
   const [s, cfg] = await Promise.all([api('/api/service').catch(() => null), api('/api/settings').catch(() => null)])
   if (!el?.isConnected || !s) return
-  const bizOn = cfg ? cfg.businessEnabled !== false : state.businessEnabled !== false
-  state.businessEnabled = bizOn
+  if (cfg) for (const key of Object.keys(PAGE_SWITCHES)) state[key] = cfg[key] !== false
   const fact = (ic, value, label) => `<div class="st-tile">${icon(ic)}<b>${value}</b><span>${label}</span></div>`
   el.innerHTML = `${head('pulse', 'Service', `<span class="chip ${s.managed ? 'ok' : 'warn'}">${icon(s.managed ? 'check' : 'alert')}${s.managed ? 'Background' : 'Manual'}</span>`)}
     <div class="st-tiles set-facts">${fact('clock', ago2(Date.now() - s.startedAt), 'Uptime')}${fact('globe', s.port, 'Port')}${fact('cpu', s.pid, 'Process')}${fact('code', esc(s.node.replace(/^v/, '')), 'Node')}</div>
     ${row('refresh', 'Restart AION', `<button class="btn sm danger" data-act="svcRestart" ${s.managed ? '' : 'disabled title="Only for the app or the background service"'}>${icon('power')}Restart</button>`)}`
   $('#pageset').innerHTML = `${head('grid', 'Pages')}
-    ${row('store', 'Business', toggle(bizOn, 'Business page', 'data-act="bizPageToggle"'))}`
+    ${Object.entries(PAGE_SWITCHES).map(([key, { name, icon: mark, act }]) => row(mark, name, toggle(state[key], `${name} page`, `data-act="${act}"`))).join('')}`
 }
 
 const OUTPUT_PARTS = [['film', 'Videos'], ['volume', 'Voices'], ['folder', 'Projects'], ['file', 'Files'], ['notebook', 'Notes'], ['laptop', 'Presenter'], ['clock', 'Temp']]
@@ -199,11 +203,11 @@ document.addEventListener('change', ({ target }) => {
   if (target.matches('[data-dictation-language]')) run(api('/api/settings', { method: 'PUT', body: { dictationLanguage: target.value } }), 'Saved').catch(() => loadFeature('dictation'))
 })
 
-on('bizPageToggle', async () => {
-  const next = !state.businessEnabled
-  const saved = await run(api('/api/settings', { method: 'PUT', body: { businessEnabled: next } }), next ? 'Business page enabled' : 'Business page hidden').catch(() => null)
+for (const [key, { name, act }] of Object.entries(PAGE_SWITCHES)) on(act, async () => {
+  const next = !state[key]
+  const saved = await run(api('/api/settings', { method: 'PUT', body: { [key]: next } }), `${name} page ${next ? 'enabled' : 'hidden'}`).catch(() => null)
   if (!saved) return
-  state.businessEnabled = saved.businessEnabled !== false
+  state[key] = saved[key] !== false
   renderSide('settings')
   loadGeneral()
 })

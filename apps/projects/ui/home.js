@@ -564,6 +564,7 @@ export function openHomePanel(path, tab) {
 }
 
 async function loadPortfolio() {
+  if (!state.personalEnabled) return
   portfolio = (await api('/api/personal/sources')).projects
   const { added } = await api('/api/personal/sync', { method: 'POST', body: {} })
   if (!added) return
@@ -777,6 +778,7 @@ function projectMenu(p) {
 }
 
 function portfolioItem(p, at) {
+  if (!state.personalEnabled) return ''
   const entry = portfolio.find(({ path }) => path === p.path)
   return entry?.shown ? item('person', 'Remove from portfolio', 'homePortfolio', `${at} data-id="${esc(entry.id)}"`) : item('person', 'Add to portfolio', 'homePortfolio', at)
 }

@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS = {
   ai: { agent: 'claude', providerId: '', model: '', effort: '', commitModel: '' },
   businessAi: { agent: '', providerId: '', model: '', effort: '' },
   businessEnabled: true,
+  personalEnabled: true,
   studioEnabled: false,
   dictationEnabled: false,
   dictationLanguage: 'auto',
@@ -85,10 +86,11 @@ export async function setSettings(body) {
   const ai = aiSettings(body?.ai, current.ai)
   const businessAi = businessAiSettings(body?.businessAi, current.businessAi)
   const businessEnabled = body?.businessEnabled !== undefined ? Boolean(body.businessEnabled) : current.businessEnabled
+  const personalEnabled = Boolean(body?.personalEnabled ?? current.personalEnabled)
   const checkRuns = Boolean(body?.checkRuns ?? current.checkRuns)
   const budgetStop = Boolean(body?.budgetStop ?? current.budgetStop)
   const dictationLanguage = LANGUAGES.includes(body?.dictationLanguage) ? body.dictationLanguage : current.dictationLanguage
-  const next = { ...current, dictationLanguage, budgets, liveMinutes, maxParallel, checkRuns, budgetStop, cacheEngine, ai, businessAi, businessEnabled }
+  const next = { ...current, dictationLanguage, budgets, liveMinutes, maxParallel, checkRuns, budgetStop, cacheEngine, ai, businessAi, businessEnabled, personalEnabled }
   return save(next)
 }
 

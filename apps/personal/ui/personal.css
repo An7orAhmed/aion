@@ -125,6 +125,7 @@
 .me-stat .i { width: 13px; height: 13px; color: var(--accent); }
 .me-stat b { font-size: 13px; font-weight: 700; color: var(--text); }
 
+.me-off { display: flex; justify-content: center; }
 .me-list { padding-bottom: 28px; }
 .me-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .me-cv-grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }

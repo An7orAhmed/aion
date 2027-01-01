@@ -289,6 +289,27 @@ test('a job is added, marked and read with real clicks', { skip: NO_BROWSER, tim
   if (process.env.SHOT) fs.writeFileSync(process.env.SHOT, await page.shot())
 })
 
+test('the page turns off and on in Settings, its tools follow and the data stays', { skip: NO_BROWSER, timeout: 120000 }, async t => {
+  const { aion, page, tool, has, click } = await openPage(t)
+  const isGone = selector => until(() => page.run(`return !document.querySelector(${JSON.stringify(selector)})`), `${selector} to go`)
+  await tool('save', { kind: 'skills', item: { name: 'Soldering' } })
+  await page.go(`${aion.url}/#/settings/general`)
+  await has('#nav-personal')
+  await click('[data-act=personalPageToggle]')
+  await isGone('#nav-personal')
+  await has('#nav-business')
+  await assert.rejects(tool('look', {}), /switched off/)
+  assert.ok(!(await (await fetch(`${aion.url}/api/tools`)).json()).some(({ id }) => id.startsWith('personal.')))
+  await page.run('location.hash = "#/personal/skills"; setTimeout(() => location.reload(), 50)')
+  await until(() => page.run('return performance.getEntriesByType("navigation")[0]?.type === "reload"'), 'the reload')
+  await has('.empty', 'Personal is off')
+  await isGone('#nav-personal')
+  await click('[data-act=meTurnOn]')
+  await has('#nav-personal')
+  await has('.me-skill', 'Soldering')
+  assert.equal((await tool('look', { kind: 'skills' })).skills.length, 1)
+})
+
 const AGENT = `#!/usr/bin/env node
 const fs = require('node:fs')
 const say = line => console.log(JSON.stringify(line))

@@ -39,7 +39,8 @@ const unsub = onBroadcast(message => {
   if (seenDone.size > 200) seenDone.delete(seenDone.values().next().value)
   if (Date.now() - lastAuto < AUTO_GAP_MS) return
   clearTimeout(autoTimer)
-  autoTimer = setTimeout(() => {
+  autoTimer = setTimeout(async () => {
+    if (!(await getSettings()).personalEnabled) return
     lastAuto = Date.now()
     personal.analyze({ apply: true }).catch(error => console.error(`Personal analyze: ${error.message}`))
   }, AUTO_WAIT_MS)

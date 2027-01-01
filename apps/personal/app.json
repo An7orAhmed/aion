@@ -1,6 +1,7 @@
 {
   "name": "Personal",
   "does": "the user's own page: profile, CVs, cover letters, job applications with interview guides, experience, skills, projects and websites in one place",
+  "when": "personalEnabled",
   "load": "demand",
   "api": [
     "/api/personal"
@@ -16,7 +17,8 @@
       "id": "personal",
       "label": "Personal",
       "icon": "person",
-      "order": 21
+      "order": 21,
+      "when": "personalEnabled"
     }
   ],
   "styles": [

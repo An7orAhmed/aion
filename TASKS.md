@@ -754,6 +754,7 @@
 - [x] Public repos of Home in projects, CVs, draft letters and websites, private ones by the Home menu, `tests/portfolio.test.js`
 - [x] Thumbnails, profile photo, live preview and publish of a website from its source
 - [x] One row of tabs in the head. Jobs with apply day, status, company check, own CV, letter and interview guide
+- [x] Page on and off in Settings, its tools and automatic updates follow
 - [ ] Prepare one real job with a real agent and read the result
 - [ ] Publish once to a real Vercel project and a real server
 - [ ] Publish a post from the page
