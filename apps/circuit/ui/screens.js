@@ -1,5 +1,5 @@
 import { $, esc } from '../../shell/ui/core.js'
-import { colorOf, isPowered, isScreen, lcdSize, textOf } from '../shared/sim/displays.js'
+import { colorOf, isPowered, lcdSize, textOf } from '../shared/sim/displays.js'
 
 export const LIGHTS = { red: '#ff4d4d', green: '#4ade80', blue: '#5b9dff', yellow: '#facc15', white: '#f5f7ff', ir: '#9f5bff', uv: '#a78bfa', black: '#d7e3c4' }
 const SEGMENTS = {
@@ -42,11 +42,9 @@ const faceOf = device => {
 export function createScreens(host) {
   let cards = []
   return {
-    setup(devices) {
-      const shown = devices.filter(isScreen)
+    setup(shown) {
       host.innerHTML = shown.map(device => `<figure class="cv-screen" data-screen="${esc(device.name)}"><div>${faceOf(device)}</div><figcaption class="mono">${esc(device.name)}</figcaption></figure>`).join('')
       cards = shown.map((device, index) => ({ device, card: host.children[index] }))
-      return shown.length
     },
     update(row, native, screens) {
       for (const { device, card } of cards) {

@@ -265,3 +265,25 @@ fn a_source_that_charges_a_capacitor_at_once_does_not_ring() {
   assert!(peak <= 5.0, "out rises to {peak} V from a 5 V source");
   near(*rectified.nodes["out"].last().unwrap(), 4.83, 0.05);
 }
+
+#[test]
+fn a_source_that_jumps_with_a_voltage_is_solved_to_its_end() {
+  for (formula, want) in [
+    ("(V(a) > 2) ? 5 : 1", 5.0),
+    ("(V(a) < 2) ? 5 : 1", 1.0),
+    ("floor(V(a) + 0.5)", 3.0),
+  ] {
+    let source = format!("`include \"disciplines.vams\"\nmodule jump(p, a);\n inout p, a;\n electrical p, a;\n analog begin\n V(p) <+ {formula};\n end\nendmodule");
+    let netlist: Netlist = serde_json::from_value(serde_json::json!({
+      "models": [source],
+      "instances": [
+        { "name": "V1", "model": "vsource", "nodes": ["a", "0"], "params": { "wave": 0, "dc": 3 } },
+        { "name": "B1", "model": "jump", "nodes": ["o", "a"], "params": {} },
+        { "name": "R1", "model": "resistor", "nodes": ["o", "0"], "params": { "r": 1000 } }
+      ]
+    }))
+    .unwrap();
+    let result = solve_op(Circuit::build(&netlist, &library(), 300.15).unwrap(), &OpOptions::default()).unwrap();
+    near(result.nodes["o"], want, 1e-6);
+  }
+}

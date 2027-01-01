@@ -7,13 +7,14 @@ import { IS_MAC, IS_WIN } from '../../../core/platform.js'
 import basicFootprints from '../library/footprints/basic.js'
 import kitsimFootprints from '../library/footprints/kitsim.js'
 import basicSymbols from '../library/symbols/basic.js'
+import blockSymbols from '../library/symbols/blocks.js'
 import kitsimSymbols from '../library/symbols/kitsim.json' with { type: 'json' }
 import { padDef } from '../shared/pads.js'
 import { symbolsIn, symbolDef, footprintDef } from './kicad.js'
 
 const named = (source, ...lists) => Object.fromEntries(lists.flat().map(part => [`${source}:${part.name}`, part]))
 const BASIC = named('basic', basicSymbols, basicFootprints)
-const KITSIM = named('kitsim', kitsimSymbols, kitsimFootprints)
+const KITSIM = named('kitsim', kitsimSymbols, blockSymbols, kitsimFootprints)
 const UNSORTED_DIR = path.join(LIBRARY_DIR, 'custom')
 const CUSTOM_DIRS = { symbol: SYMBOLS_DIR, footprint: FOOTPRINTS_DIR }
 const OWN_DIRS = [SYMBOLS_DIR, FOOTPRINTS_DIR, UNSORTED_DIR]

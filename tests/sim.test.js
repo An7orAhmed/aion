@@ -98,11 +98,11 @@ test('nothing is guessed in silence: bad values, unknown parts, double refs and 
 
 test('every KitSim and basic symbol has a model or a known reason', () => {
   const open = [...kitsim.map(({ name }) => `kitsim:${name}`), ...basic.map(({ name }) => `basic:${name}`)].filter(id => !ruleOf(id, models))
-  assert.deepEqual(open.sort(), ['basic:Conn_1x2', 'basic:Conn_1x3', 'basic:Conn_1x4', 'basic:Conn_1x6', 'basic:Conn_1x8', 'kitsim:BSource'])
+  assert.deepEqual(open.sort(), ['basic:Conn_1x2', 'basic:Conn_1x3', 'basic:Conn_1x4', 'basic:Conn_1x6', 'basic:Conn_1x8'])
   for (const symbol of [...kitsim.map(item => [`kitsim:${item.name}`, item]), ...basic.map(item => [`basic:${item.name}`, item])]) {
     const rule = ruleOf(symbol[0], models)
     if (!rule?.model) continue
-    const value = { vsource: '5', isource: '1m', battery: '3.7V', linear_regulator: '5V' }[rule.model] ?? '10'
+    const value = { bsource: 'V(a)', vsource: '5', isource: '1m', battery: '3.7V', linear_regulator: '5V' }[rule.model] ?? '10'
     const nets = Object.fromEntries(symbol[1].pins.map(({ name }, index) => [name, `N${index}`]))
     const built = build([source(), [symbol[0], 'X1', value, nets, symbol[1]], ['kitsim:PowerRail', 'PWR9', '12V', { P: 'RAIL' }]])
     assert.ok(built.netlist.instances.some(({ name }) => name === 'X1'), `${symbol[0]}: ${JSON.stringify(built.issues)}`)

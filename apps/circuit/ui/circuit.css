@@ -120,7 +120,7 @@
 .cv-sim-bar .btn.on { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: var(--accent-soft); }
 .cv-sim-bar [data-winopen] { gap: 5px; }
 .cv-sim-bar [data-winopen].on { color: var(--accent); }
-.cv-sim-bar .btn svg.i, .cv-sim-issue svg.i, .cv-sim-live svg.i { width: 14px; height: 14px; }
+.cv-sim-bar .btn svg.i, .cv-sim-issue svg.i { width: 14px; height: 14px; }
 .cv-sim-bar .btn .spin { width: 14px; height: 14px; }
 .cv-sim-span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .cv-sim-span svg.i { width: 14px; height: 14px; }
@@ -140,10 +140,6 @@
 .cv-simnote { margin-top: 2px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .cv-simnote.bad { color: var(--bad); }
 .cv-simsame { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; cursor: pointer; }
-.cv-sim-live { flex: none; display: flex; flex-wrap: wrap; gap: 6px; max-height: 66px; padding: 0 8px 6px; overflow-y: auto; }
-.cv-sim-live .btn { height: 26px; border-radius: 7px; }
-.cv-sim-knob { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-.cv-sim-knob input { width: 96px; accent-color: var(--accent); }
 .cv-sim-nets { flex: none; width: 168px; padding: 4px; overflow-y: auto; border-right: 1px solid var(--line); }
 .cv-sim-net { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 7px; width: 100%; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
 .cv-sim-net:hover { background: var(--hover); }
@@ -172,6 +168,21 @@
 .cv-lcd { width: calc(var(--columns) * 1ch + 24px); height: calc(var(--rows) * 1.35em + 20px); margin: 0; padding: 10px 12px; box-sizing: border-box; overflow: hidden; border-radius: 6px; font: 600 18px/1.35 var(--mono); white-space: pre; color: #10240a; background: color-mix(in srgb, #b7e34a calc(var(--light, 0) * 100%), #55662f); }
 .cv-digit { height: 120px; padding: 8px; border-radius: 6px; background: #0b0d11; }
 .cv-digit path { fill: none; stroke: #2a2f38; stroke-width: 7; stroke-linecap: round; }
+.cv-faces { position: absolute; z-index: 1; overflow: hidden; pointer-events: none; }
+.cv-faces[hidden], .cv-faces .cv-screen[hidden] { display: none; }
+.cv-faces .cv-screen { position: absolute; top: 0; left: 0; display: block; width: max-content; transform-origin: 0 0; }
+.cv-faces .cv-screen figcaption { display: none; }
+.cv-faces .cv-screen canvas { max-width: none; max-height: none; }
+.cv-svg .cv-sim-part { cursor: pointer; }
+.cv-svg .cv-sim-part.slide { cursor: grab; }
+.cv-svg .cv-sim-part rect { pointer-events: all; fill: var(--accent); fill-opacity: 0; stroke: var(--accent); stroke-width: .15; stroke-opacity: .35; stroke-dasharray: .6 .5; }
+.cv-svg .cv-sim-part:hover rect { fill-opacity: .1; stroke-opacity: .8; }
+.cv-svg .cv-sim-part.on rect { fill-opacity: .2; stroke-opacity: 1; stroke-dasharray: none; }
+.cv-svg .cv-sim-part path { fill: none; stroke: var(--accent); stroke-width: .5; stroke-linecap: round; pointer-events: none; }
+.cv-svg .cv-sim-part circle { fill: var(--panel); stroke: var(--accent); stroke-width: .3; pointer-events: none; }
+.cv-svg .cv-sim-part.slide circle, .cv-svg .cv-sim-part.on circle { fill: var(--accent); }
+.cv-svg .cv-sim-part:not(:hover, .held) text { display: none; }
+.cv-svg .cv-sim-part text { fill: var(--accent); stroke: var(--panel); stroke-width: .4; paint-order: stroke; font-weight: 600; pointer-events: none; }
 .cv-svg .cv-sim-volts circle { pointer-events: none; filter: blur(.5px); }
 .cv-svg .cv-sim-volts .cv-sim-state { fill: var(--text); pointer-events: none; }
 @container (max-width: 620px) {

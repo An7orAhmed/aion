@@ -1,3 +1,4 @@
+import { readFormula } from './formula.js'
 import { chipRule, isChip } from './mcu.js'
 import { parseValue, parseWave, voltageOf } from './value.js'
 
@@ -16,6 +17,12 @@ const SINGLE_WIRE = new Set(['p', 'n'])
 const passive = (model, param, scale = 1) => ({ model, main: param, scale })
 export const typed = (model, type, fallback, powerFallback) => ({ model, fixed: { type }, fallback, powerFallback })
 
+const LCD_PINS = { v0: ['vo', 'v0', 'vee', 'contrast'], e: ['e', 'en'], bla: ['a', 'led+', 'bl+', 'anode'], blk: ['k', 'led-', 'bl-', 'cathode'], vss: ['vss', 'gnd'], vdd: ['vdd', 'vcc'] }
+export const TFT_PINS = { dc: ['dc', 'a0', 'rs'], mosi: ['mosi', 'sda', 'sdi', 'din'], sck: ['sck', 'scl', 'clk', 'sclk'], rst: ['rst', 'res', 'reset'], bl: ['bl', 'blk', 'led', 'bla'], vcc: ['vcc', 'vdd', 'vci'], gnd: ['gnd', 'vss'] }
+export const lcd = (lines, cols) => ({ model: 'lcd_char', fixed: { lines, cols }, aliases: LCD_PINS, needs: ['rs', 'e', 'vss', 'vdd'] })
+export const tft = (driver, size) => ({ model: 'tft', fixed: { driver, size }, hasSize: true, aliases: TFT_PINS, needs: ['cs', 'dc', 'mosi', 'sck', 'vcc', 'gnd'] })
+export const bus = model => ({ model, aliases: { vcc: ['vcc', 'vdd', 'v+', 'vs'], gnd: ['gnd', 'vss'] } })
+
 export const KITSIM = {
   PushButton: { model: 'button' }, Transformer: { model: 'coupled_inductors' }, LogicGate: { model: 'gate' }, CurrentSource: { model: 'isource', isWave: true },
   VoltageSource: { model: 'vsource', isWave: true }, LDR: { model: 'photoresistor' }, Rheostat: passive('variable_resistor', 'r'), VoltageRef: { model: 'voltage_reference', fallback: 'TL431' },
@@ -33,6 +40,24 @@ for (const [name, model] of Object.entries({
   RotaryEncoder: 'rotary_encoder', SampleHold: 'sample_hold', SolarCell: 'solar_cell', Solenoid: 'solenoid', SSR: 'ssr', StepperMotor: 'stepper_motor', SwitchSPDT: 'switch_spdt',
   SwitchSPST: 'switch_spst', ThermalFuse: 'thermal_fuse', TLP250: 'tlp250', TRIAC: 'triac', TunnelDiode: 'tunnel_diode', UJT: 'ujt', Varistor: 'varistor', VCO: 'vco', Servo: 'servo', Ultrasonic: 'ultrasonic', EEPROM: 'memory', RTC: 'rtc', I2CSensor: 'sensor_i2c'
 })) KITSIM[name] = { model }
+
+const SEGMENT_PORTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp']
+const digitsRule = count => ({ model: 'seven_segment', units: Array.from({ length: count }, (_, digit) => ({ ...Object.fromEntries(SEGMENT_PORTS.map((port, index) => [port, String(index + 1)])), com: String(SEGMENT_PORTS.length + 1 + digit) })) })
+for (const count of [2, 3, 4, 6, 8]) KITSIM[`SevenSegment${count}`] = digitsRule(count)
+const glcd = controller => ({ model: 'glcd', fixed: { controller }, aliases: LCD_PINS, needs: ['rs', 'e', 'vss', 'vdd'] })
+Object.assign(KITSIM, {
+  LCD1602: lcd(1, 0), LCD2004: lcd(2, 1), GLCD12864: glcd(0), GLCD12864_ST7920: glcd(1), TFT_ILI9341: tft(0, 5), TFT_ST7735: tft(1, 1), TFT_ST7789: tft(2, 4),
+  TFT28_Phone: { model: 'tft_phone28' }, HUB75: { model: 'hub75' }, DotMatrix: { model: 'dot_matrix' }, LEDMatrix8x8: { model: 'led_matrix' }, SevenSegment: { model: 'seven_segment' },
+  BSource: { model: 'bsource', isFormula: true }
+})
+for (const [type, name] of ['And', 'Nand', 'Or', 'Nor', 'Xor', 'Xnor'].entries()) KITSIM[`${name}Gate`] = { model: 'gate', fixed: { type } }
+KITSIM.Buffer = { model: 'inverter', fixed: { type: 1 } }
+for (const [name, model] of Object.entries({
+  DFlipFlop: 'dff', JKFlipFlop: 'jkff', TFlipFlop: 'tff', DLatch: 'dlatch', Counter4: 'counter', ShiftRegister4: 'shift_register', Mux4: 'mux', Decoder2to4: 'decoder', Encoder4to2: 'encoder',
+  ALU4: 'alu', ADC4: 'adc', DAC4: 'dac', AnalogSwitch: 'analog_switch', PWMAverage: 'pwm_average', Sziklai: 'sziklai'
+})) KITSIM[name] = { model }
+for (const number of ['00', '02', '04', '08', '32', '74', '86', '138', '161', '595']) KITSIM[`74HC${number}`] = { model: `ic74${number}`, byNumber: true }
+for (const number of ['4001', '4011', '4013', '4069', '4070']) KITSIM[`CD${number}`] = { model: `ic${number}`, byNumber: true }
 
 export const BASIC = {
   R: KITSIM.Resistor, C: KITSIM.Capacitor, L: KITSIM.Inductor, D: KITSIM.Diode, LED: KITSIM.LED, SW: KITSIM.PushButton, XTAL: KITSIM.Crystal, OPAMP: KITSIM.OpAmp, REG: KITSIM.LinearRegulator,
@@ -150,6 +175,10 @@ export function paramsOf(rule, part, symbolName, presets) {
   const needs = wanted => ({ error: isBlank ? `needs a value, like ${wanted}` : `cannot read "${value}", write it like ${wanted}` })
   const preset = rule.isBattery && voltageOf(name) !== null ? null : findPreset(presets, rule.model, name, fixed.type)
 
+  if (rule.isFormula) {
+    const formula = readFormula(isBlank ? '' : value)
+    return formula.error ? formula : { params: {}, formula }
+  }
   if (rule.isWave) {
     const wave = parseWave(value)
     if (wave) return { params: wave }

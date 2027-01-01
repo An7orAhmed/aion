@@ -86,5 +86,5 @@ export function resolvePart(part, pins, models, presets) {
   }
   const map = pinMap(rule, entry, pins)
   for (const [port, num] of Object.entries(own.pins || {})) map[port] = pins.filter(pin => String(pin.num) === String(num))
-  return { kind: 'model', isFeed: Boolean(rule.isFeed), notes: found.notes || [], units: [{ name: named, model, map, params, loose: rule.needs ? entry.ports.filter(port => !rule.needs.includes(port)) : [] }] }
+  return { kind: 'model', isFeed: Boolean(rule.isFeed), notes: found.notes || [], units: [{ name: named, model, map, params, ...(model === 'bsource' && { formula: found.formula }), loose: rule.needs ? entry.ports.filter(port => !rule.needs.includes(port)) : [] }] }
 }

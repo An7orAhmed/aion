@@ -1,14 +1,16 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, api, esc, toast } from '../../shell/ui/core.js'
 import { pinsOf } from '../shared/core.js'
-import { lineDistance, lineLength } from '../shared/edit.js'
-import { isLight, layoutOf, unpackScreens, colorOf as lightOf } from '../shared/sim/displays.js'
+import { lineDistance, lineLength, partBox } from '../shared/edit.js'
+import { isLight, isScreen, layoutOf, unpackScreens, colorOf as lightOf } from '../shared/sim/displays.js'
+import { isPlug } from '../shared/sim/guess.js'
 import { GROUND, SPANS, buildNetlist, firmwareChips, spanFor } from '../shared/sim/netlist.js'
 import { formatValue, warningText } from '../shared/sim/value.js'
 import { createMonitor } from './monitor.js'
 import { createRecord, createScope } from './scope.js'
 import { LIGHTS, createScreens } from './screens.js'
 import { LEVEL_ICONS, createLog } from './simlog.js'
+import { createSheetControls, createSheetFaces } from './simsheet.js'
 import { createWindows } from './simwindow.js'
 
 const SWEEP_SECONDS = 4
@@ -75,10 +77,12 @@ function middleOf(points) {
 
 function netSpots(design, nets) {
   const best = new Map()
+  const boxes = design.parts.map(part => partBox(design, part))
+  const isOnTop = ({ x, y }) => boxes.some(([x1, y1, x2]) => x > x1 + 1 && x < x2 - 1 && Math.abs(y - y1) < 0.1)
   for (const label of design.labels) {
     if (!nets[label.name] || nets[label.name] === GROUND) continue
     const room = Math.min(...design.labels.filter(other => other !== label).map(other => Math.hypot(other.x - label.x, other.y - label.y)))
-    if (!best.has(label.name) || room > best.get(label.name).room) best.set(label.name, { room, spot: [label.x, label.y + 1.9] })
+    if (!best.has(label.name) || room > best.get(label.name).room) best.set(label.name, { room, spot: [label.x, label.y + (isOnTop(label) ? -2.3 : 1.9)] })
   }
   return new Map([...best].map(([net, { spot }]) => [net, spot]))
 }
@@ -97,7 +101,7 @@ export const loadLibrary = () => libraryLoad ||= (async () => {
   throw error
 })
 
-export function createSim({ panel, layer, logEl, svg, project, getDesign, getNets, onState, onIssue, onFix }) {
+export function createSim({ panel, layer, facesEl, logEl, svg, project, getDesign, getNets, isFree, onState, onIssue, onFix }) {
   let link = null
   let state = 'off'
   let built = null
@@ -134,8 +138,7 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
       <span class="cv-grow"></span>
       <button type="button" class="btn sm" data-sim="log" title="Log" aria-label="Log"></button>
       <button type="button" class="btn sm icon" data-sim="close" title="Close" aria-label="Close">${icon('x')}</button>
-    </div>
-    <div class="cv-sim-live" hidden></div>`
+    </div>`
   const record = createRecord()
   const windows = createWindows(layer, svg, WINDOWS, name => {
     const button = $(`[data-winopen="${name}"]`, panel)
@@ -147,7 +150,9 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
     const body = windows.body(name)
     return { name, netsEl: $('.cv-sim-nets', body), scope: createScope($('canvas', body), record) }
   })
-  const faces = createScreens($('.cv-screens', layer))
+  const controls = createSheetControls(svg, { isFree, onLive: (index, value) => setLive(index, value) })
+  const sheetFaces = createSheetFaces(facesEl, svg, getDesign)
+  const plugFaces = createScreens($('.cv-screens', layer))
   const monitor = createMonitor($('.cv-serial', layer), (device, text) => {
     if (state !== 'running' && state !== 'paused') return toast('Run it first', 'warn')
     link.call('send', { device, text }).catch(error => toast(error.message, 'bad'))
@@ -161,7 +166,6 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
     },
     onClose: () => setLogOpen(false)
   })
-  const liveEl = $('.cv-sim-live', panel)
   const timeEl = $('[data-sim-time]', panel)
   const spanEl = $('[data-sim="span"]', panel)
   const playEl = $('[data-sim="play"]', panel)
@@ -209,14 +213,6 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
     const html = shownNets().map(net => `<button type="button" class="cv-sim-net ${watched.includes(net) ? 'on' : ''}" data-net="${esc(net)}" aria-pressed="${watched.includes(net)}" title="${esc(net)}"><i style="background:${colorOf(net) || 'transparent'}"></i><span>${esc(net)}</span><b class="mono"></b></button>`).join('')
     for (const { netsEl } of plots) netsEl.innerHTML = html
   }
-  const showLive = () => {
-    liveEl.hidden = !built?.live.length
-    liveEl.innerHTML = (built?.live || []).map(({ ref, param, kind, label }, index) => {
-      const value = values[`${ref} ${param}`]
-      if (kind === 'slider') return `<label class="cv-sim-knob"><span>${esc(ref)}</span><input type="range" min="0" max="100" step="0.5" value="${value}" data-live="${index}" aria-label="${esc(`${ref} ${label}`)}"></label>`
-      return `<button type="button" class="btn sm ${value ? 'primary' : ''}" data-live="${index}" aria-pressed="${Boolean(value)}" title="${esc(label)}">${icon(value ? 'check' : 'x')}${esc(ref)}</button>`
-    }).join('')
-  }
   const lightsOf = () => {
     const parts = new Map(getDesign().parts.map(part => [part.id, part]))
     return devices.flatMap(device => {
@@ -236,11 +232,17 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
   }
   const paintLabels = () => {
     $('.cv-sim-volts', svg)?.remove()
-    if (!row || state === 'off' || state === 'starting') return
+    if (!row || state === 'off' || state === 'starting') {
+      controls.hide()
+      return sheetFaces.hide()
+    }
+    if (state === 'running' || state === 'paused') controls.show()
+    else controls.hide()
+    const above = $('.cv-sim-parts', svg)
     const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
     group.setAttribute('class', 'cv-sim-volts')
     group.innerHTML = lightsOf() + [...spots].map(([net, [x, y]]) => `<text data-simnet="${esc(net)}" x="${x}" y="${y}" font-size="1.5"${colorOf(net) ? ` style="fill:${colorOf(net)}"` : ''}>${formatValue(voltsOf(net), 'V')}</text>`).join('')
-    svg.append(group)
+    svg.insertBefore(group, above)
   }
   const gather = rows => {
     for (let at = 0; at < rows.length; at += stride) {
@@ -262,7 +264,10 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
     timeEl.textContent = row ? formatValue(time, 's', 4) : ''
     settle()
     paintLabels()
-    if (windows.isOpen('screen') && row) faces.update(means, native, screens)
+    if (row) {
+      sheetFaces.update(means, native, screens)
+      if (windows.isOpen('screen')) plugFaces.update(means, native, screens)
+    }
     for (const { name, netsEl, scope } of plots) {
       if (!windows.isOpen(name)) continue
       const isLogic = name === 'logic'
@@ -347,7 +352,11 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
   const showDevices = names => {
     const hadScreen = hasScreen
     monitor.setup(names)
-    hasScreen = faces.setup(devices) > 0
+    const plugs = new Set(getDesign().parts.filter(isPlug).map(({ id }) => id))
+    const [onSheet, onPlug] = [false, true].map(isWanted => devices.filter(device => isScreen(device) && plugs.has(built.owners[device.name]) === isWanted))
+    sheetFaces.setup(onSheet, built.owners)
+    plugFaces.setup(onPlug)
+    hasScreen = onPlug.length > 0
     $('[data-winopen="screen"]', panel).hidden = !hasScreen
     if (!hasScreen) windows.close('screen')
     else if (!hadScreen) windows.open('screen')
@@ -377,16 +386,19 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
       built = buildNetlist(getDesign(), models, presets, { firmware })
       built.issues.unshift(...problems)
       const isBroken = built.issues.some(({ level }) => level === 'error')
-      for (const { ref, param, value } of built.live) values[`${ref} ${param}`] ??= value
+      for (const { ref, param, kind, value } of built.live) {
+        const key = `${ref} ${param}`
+        values[key] = kind === 'momentary' ? value : values[key] ?? value
+      }
       watched = pickNets(shownNets())
       placeSpots()
       say([...built.issues].sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)))
       showNets()
-      showLive()
+      controls.setup(getDesign(), built.live, built.live.map(({ ref, param }) => values[`${ref} ${param}`]))
       if (isBroken) return halt('failed')
       span = pickedSpan || spanFor(built.netlist)
       spanEl.value = String(span)
-      const netlist = { instances: built.netlist.instances.map(item => {
+      const netlist = { ...built.netlist, instances: built.netlist.instances.map(item => {
         const own = built.live.filter(({ ref }) => ref === item.name).map(({ param }) => [param, values[`${item.name} ${param}`]])
         return own.length ? { ...item, params: { ...item.params, ...Object.fromEntries(own) } } : item
       }) }
@@ -439,12 +451,6 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
   panel.addEventListener('click', event => {
     const name = event.target.closest('[data-winopen]')?.dataset.winopen
     if (name) return windows.toggle(name)
-    const live = event.target.closest('button[data-live]')
-    if (live) {
-      const { ref, param } = built.live[live.dataset.live]
-      setLive(Number(live.dataset.live), values[`${ref} ${param}`] ? 0 : 1)
-      return showLive()
-    }
     const action = event.target.closest('button[data-sim]')?.dataset.sim
     if (action === 'play') toggle()
     if (action === 'again') start()
@@ -455,7 +461,6 @@ export function createSim({ panel, layer, logEl, svg, project, getDesign, getNet
     const net = event.target.closest('[data-net]')
     if (net) watch(net.dataset.net)
   })
-  panel.addEventListener('input', event => event.target.matches('input[data-live]') && setLive(Number(event.target.dataset.live), Number(event.target.value)))
   spanEl.addEventListener('change', () => {
     pickedSpan = Number(spanEl.value)
     start()

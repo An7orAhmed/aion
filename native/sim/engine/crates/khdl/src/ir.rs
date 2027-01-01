@@ -219,6 +219,23 @@ impl Graph {
     self.varying[id as usize]
   }
 
+  pub fn is_arithmetic(&self, roots: impl Iterator<Item = NodeId>) -> bool {
+    let mut stack: Vec<NodeId> = roots.collect();
+    let mut seen = vec![false; self.ops.len()];
+    while let Some(id) = stack.pop() {
+      if !self.is_varying(id) || std::mem::replace(&mut seen[id as usize], true) {
+        continue;
+      }
+      match self.op(id) {
+        Op::Const(_) | Op::Input(_) => {}
+        Op::Unary(Fn1::Neg, a) => stack.push(a),
+        Op::Binary(Fn2::Add | Fn2::Sub | Fn2::Mul | Fn2::Div, a, b) => stack.extend([a, b]),
+        _ => return false,
+      }
+    }
+    true
+  }
+
   pub fn value_of(&self, id: NodeId) -> Option<f64> {
     match self.op(id) {
       Op::Const(bits) => Some(f64::from_bits(bits)),

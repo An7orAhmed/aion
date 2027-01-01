@@ -20,6 +20,7 @@ async function openBoard(name, design, firmware) {
   await go(`${hub.url}/#/design/${encodeURIComponent(`~/MyWork/${name}`)}`)
   await until(() => run('return Boolean(document.querySelector(".cv-svg [data-id]"))'), 'the sheet')
   return {
+    idOf: ref => design.parts.find(part => part.ref === ref).id,
     file, run, resize: browser.resize,
     click: selector => run(`document.querySelector(${JSON.stringify(selector)}).click()`),
     text: selector => run(`return document.querySelector(${JSON.stringify(selector)})?.textContent`),
@@ -80,17 +81,19 @@ test('firmware set in Properties runs: the LED glows, serial talks both ways, lo
   await until(async () => /U1: No firmware at echo.hex/.test(await text('.cv-sim-issue.cv-sim-error')), 'the missing file')
 })
 
-test('an LCD and its text open by themselves', { skip: NO_BROWSER, timeout: 90000 }, async () => {
+test('an LCD shows its text on its own symbol, and moves with the sheet', { skip: NO_BROWSER, timeout: 90000 }, async () => {
   const page = await openBoard('lcd', chipBoard('lcd', { firmware: 'main.hex' }), 'lcd_hello.hex')
   await page.click('[data-do="simulate"]')
   await until(async () => /^Hello, KitSim!  \nUp \d+ s/.test(await page.text('.cv-lcd')), 'the text', 25)
-  assert.equal(await isShown(page, '.cv-screens'), true)
-  assert.equal(await isShown(page, '.cv-sim-scope'), false)
-  await page.shoot('lcd')
-  await page.click('[data-win="screen"] [data-winclose]')
   assert.equal(await isShown(page, '.cv-screens'), false)
-  await page.click('[data-winopen="screen"]')
-  assert.equal(await isShown(page, '.cv-screens'), true)
+  assert.equal(await isShown(page, '[data-winopen="screen"]'), false)
+  const inside = () => page.run(`const [face, part] = ['.cv-faces .cv-lcd', '.cv-svg [data-id="${page.idOf('LCD1')}"] .cv-hit'].map(selector => document.querySelector(selector).getBoundingClientRect()); return face.width > 20 && face.left >= part.left && face.right <= part.right + 1 && face.top >= part.top && face.bottom <= part.bottom`)
+  assert.equal(await inside(), true)
+  const before = await page.run('return document.querySelector(".cv-lcd").getBoundingClientRect().width')
+  await page.run('const svg = document.querySelector(".cv-svg"); const [x, y, w, h] = svg.getAttribute("viewBox").split(" ").map(Number); svg.setAttribute("viewBox", [x + 20, y, w / 1.5, h / 1.5].join(" "))')
+  await until(async () => await page.run('return document.querySelector(".cv-lcd").getBoundingClientRect().width') > before * 1.3, 'the bigger display')
+  assert.equal(await inside(), true)
+  await page.shoot('lcd')
   if (!process.env.AION_SHOT) return
   await page.resize(390, 844)
   await page.shoot('lcd-phone')
@@ -106,4 +109,18 @@ test('a color display is drawn in its own colors and a digit lights only its dri
   assert.deepEqual(colors, ['255,0,0,255', '0,0,255,255', '0,0,0,255'])
   const lit = await page.run('return Array.from(document.querySelectorAll("[data-screen=DS1] path")).filter(el => el.style.stroke).map(el => el.dataset.seg).join("")')
   assert.equal(lit, 'bc')
+})
+
+test('a display on a header keeps its window, the sheet stays free', { skip: NO_BROWSER, timeout: 90000 }, async () => {
+  const design = chipBoard('lcd', { firmware: 'main.hex' })
+  const plug = design.parts.find(({ ref }) => ref === 'LCD1')
+  const pins = Object.fromEntries(['vss', 'vdd', 'v0', 'rs', 'rw', 'e', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'bla', 'blk'].map((port, index) => [port, String(index + 1)]))
+  Object.assign(plug, { ref: 'J5', sim: { model: 'lcd_char', params: {}, pins } })
+  const page = await openBoard('header', design, 'lcd_hello.hex')
+  await page.click('[data-do="simulate"]')
+  await until(async () => /^Hello, KitSim!/.test(await page.text('.cv-screens .cv-lcd')), 'the text', 25)
+  assert.equal(await isShown(page, '.cv-screens'), true)
+  assert.equal(await page.run('return document.querySelectorAll(".cv-faces .cv-screen").length'), 0)
+  await page.click('[data-win="screen"] [data-winclose]')
+  assert.equal(await isShown(page, '.cv-screens'), false)
 })

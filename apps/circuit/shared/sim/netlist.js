@@ -1,5 +1,6 @@
 import { pinsOf, schematicNets } from '../core.js'
 import { isGround } from '../netclass.js'
+import { formulaModel } from './formula.js'
 import { resolvePart } from './resolve.js'
 import { parseValue, voltageOf } from './value.js'
 
@@ -70,6 +71,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
 
   const instances = []
   const live = []
+  const sources = []
   const owners = {}
   const driven = new Set()
   for (const [net, params] of Object.entries(feeds)) {
@@ -80,7 +82,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
       driven.add(net)
     }
   }
-  const addUnit = ({ part, isFeed, isMcu, notes }, { name, model: id, map, params, loose = [] }) => {
+  const addUnit = ({ part, isFeed, isMcu, notes }, { name, model: id, map, params, formula, loose = [] }) => {
     const model = models[id]
     if (id === 'mosfet' && !map.b.length) map.b = map.s
     const isSupplied = model.ports.includes('vcc') && model.ports.includes('vee')
@@ -94,12 +96,15 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
     }
     if (isSupplied && !map.vcc.length) notes.push(`supply from ${rails.vcc}`)
     if (fed) driven.add(fed)
-    instances.push({ name, model: id, nodes: spots, params, ...(isMcu && firmware[part.ref] && { firmware: firmware[part.ref] }) })
+    const own = formula && `formula_${sources.length + 1}`
+    if (own) sources.push(formulaModel(own, formula))
+    instances.push({ name, model: own || id, nodes: spots, params, ...(isMcu && firmware[part.ref] && { firmware: firmware[part.ref] }) })
     if (isMcu && !firmware[part.ref]) report('warn', 'no firmware, its pins stay open', part)
     else if (isMcu && NEEDS_ROM.has(id)) report('info', 'only bare firmware runs, Arduino and ESP-IDF need the chip ROM', part)
     owners[name] = part.id
+    const pinSpots = Object.fromEntries(model.ports.filter(port => map[port].length).map(port => [port, [map[port][0].x, map[port][0].y]]))
     for (const param of liveParams(model)) {
-      live.push({ ref: name, id: part.id, param: param.name, kind: param.attrs.kit_live, label: String(param.attrs.desc || param.name), value: Number(params[param.name] ?? param.default ?? 0) })
+      live.push({ ref: name, id: part.id, model: id, pins: pinSpots, param: param.name, kind: param.attrs.kit_live, label: String(param.attrs.desc || param.name), value: Number(params[param.name] ?? param.default ?? 0) })
     }
   }
   const isPlaced = ({ part, pins }) => refs.get(part.ref).length === 1 && pins.some(({ key }) => nodeOf.has(key))
@@ -139,7 +144,7 @@ export function buildNetlist(design, models, presets, { feeds = {}, skip = [], f
   for (const { level, text, parts } of reports.values()) note(level, `${parts.map(({ ref }) => ref).join(', ')}: ${text}`, parts)
   const rank = { error: 0, warn: 1, info: 2 }
   issues.sort((a, b) => rank[a.level] - rank[b.level])
-  return { netlist: { instances }, nets: nodes, live, owners, issues }
+  return { netlist: { instances, ...(sources.length && { models: sources }) }, nets: nodes, live, owners, issues }
 }
 
 export function spanFor({ instances }) {

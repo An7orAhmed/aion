@@ -424,7 +424,10 @@ impl<'d> Elaborator<'d> {
     let linear = self.limits.is_empty()
       && jacobian_nodes
         .iter()
-        .all(|&(_, _, node)| !self.graph.is_varying(node));
+        .all(|&(_, _, node)| !self.graph.is_varying(node))
+      && self
+        .graph
+        .is_arithmetic(residual_nodes.iter().map(|&(_, node)| node));
 
     let mut roots: Vec<NodeId> = residual_nodes.iter().map(|&(_, node)| node).collect();
     roots.extend(jacobian_nodes.iter().map(|&(_, _, node)| node));

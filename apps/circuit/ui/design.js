@@ -419,7 +419,7 @@ function createView(host, project, file) {
         <section class="cv-checks" aria-label="${CHECK_NAMES[kind][1]}" hidden></section>
         ${kind === 'sch' ? '<section class="cv-log" aria-label="Simulation log" hidden></section>' : ''}
       </aside>
-      ${kind === 'sch' ? '<div class="cv-wins" hidden></div>' : ''}
+      ${kind === 'sch' ? '<div class="cv-faces" aria-label="Displays" hidden></div><div class="cv-wins" hidden></div>' : ''}
     </div>
     ${kind === 'sch' ? '<div class="cv-sheets" role="toolbar" aria-label="Sheets"></div>' : ''}
   </div>`
@@ -540,11 +540,13 @@ function createView(host, project, file) {
   const sim = kind === 'sch' ? createSim({
     panel: $('.cv-sim', host),
     layer: $('.cv-wins', host),
+    facesEl: $('.cv-faces', host),
     logEl: $('.cv-log', host),
     svg,
     project,
     getDesign: () => view.design,
     getNets: () => getSchNets(view.design),
+    isFree: () => view.tool === 'select' && !view.pending && !view.float && !view.spacePan,
     onState: state => {
       const button = $('[data-do="simulate"]', host)
       button.classList.toggle('primary', state !== 'off')

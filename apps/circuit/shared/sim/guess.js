@@ -1,9 +1,10 @@
 import { chipRule, isChip } from './mcu.js'
-import { BASIC, KITSIM, findPreset, plain, ruleOf } from './models.js'
+import { BASIC, KITSIM, TFT_PINS, bus, findPreset, lcd, plain, ruleOf, tft } from './models.js'
 
 const MARK = /\b(mounting ?)?hole\b|heat ?sink|test ?(pad|point)|fiducial|\blogo\b|antenna/i
 const USB_VOLTS = 5
 const CONNECTOR = /^(J|P|CN|CON|X)\d/i
+export const isPlug = ({ ref, part }) => CONNECTOR.test(ref) || /^kicad:Connector/i.test(part)
 const PNP = /\bpnp\b|^(ss?8550|s9012|s9015|a1015|a733|bc327|bc807|tip32|tip42|tip127)/i
 const P_CHANNEL = /\bp-?(mos|ch|fet)|^(irf9|irf4905|ao3401|ao3407|ao3415|si2301|dmg2305|fdn340|ao4407)/i
 const SWITCHER_PINS = new Set(['sw', 'lx', 'l', 'fb', 'bst', 'boot'])
@@ -15,12 +16,7 @@ const QUAD_OPAMP = amps(KITSIM.OpAmp, [...pair, { inp: '10', inn: '9', out: '8' 
 const QUAD_COMPARATOR = amps(KITSIM.Comparator, [{ inp: '5', inn: '4', out: '2' }, { inp: '7', inn: '6', out: '1' }, { inp: '9', inn: '8', out: '14' }, { inp: '11', inn: '10', out: '13' }], { vcc: '3', vee: '12' }, 14)
 const twin = (...units) => ({ model: 'diode', fallback: 'BAT54', units, size: 3 })
 
-const LCD_PINS = { v0: ['vo', 'v0', 'vee', 'contrast'], e: ['e', 'en'], bla: ['a', 'led+', 'bl+', 'anode'], blk: ['k', 'led-', 'bl-', 'cathode'], vss: ['vss', 'gnd'], vdd: ['vdd', 'vcc'] }
-const TFT_PINS = { dc: ['dc', 'a0', 'rs'], mosi: ['mosi', 'sda', 'sdi', 'din'], sck: ['sck', 'scl', 'clk', 'sclk'], rst: ['rst', 'res', 'reset'], bl: ['bl', 'blk', 'led', 'bla'], vcc: ['vcc', 'vdd', 'vci'], gnd: ['gnd', 'vss'] }
-const lcd = (lines, cols) => ({ model: 'lcd_char', fixed: { lines, cols }, aliases: LCD_PINS, needs: ['rs', 'e', 'vss', 'vdd'] })
 const TFT_SIZES = [[128, 128], [128, 160], [80, 160], [135, 240], [240, 240], [240, 320], [320, 480]]
-const tft = (driver, size) => ({ model: 'tft', fixed: { driver, size }, hasSize: true, aliases: TFT_PINS, needs: ['cs', 'dc', 'mosi', 'sck', 'vcc', 'gnd'] })
-const bus = model => ({ model, aliases: { vcc: ['vcc', 'vdd', 'v+', 'vs'], gnd: ['gnd', 'vss'] } })
 
 const SCREENS = [
   [/(lcd|wc|rc|hd44780|character).*(2004|20x4)/i, lcd(2, 1)], [/(lcd|wc|rc|hd44780|character).*(1604|16x4)/i, lcd(2, 0)], [/\b(lcd|wc|rc)[ -]?\w*?(1602|16x2)|hd44780/i, lcd(1, 0)],
@@ -75,7 +71,7 @@ export function autoRule(part, pins, models, presets) {
   if (isChip(text(part.value))) return chipRule(text(part.value), models)
   const screen = SCREENS.find(([pattern, { model, needs = [] }]) => pattern.test(name) && models[model] && (!needs.length || pins.length >= needs.length))?.[1]
   if (screen && !CONNECTOR.test(part.ref)) return screen.hasSize ? withSize(screen, name) : screen
-  const isConnector = CONNECTOR.test(part.ref) || /^kicad:Connector/i.test(part.part)
+  const isConnector = isPlug(part)
   if (MARK.test(name) || (pins.length < 2 && !/^#?(PWR|GND|VCC)/i.test(part.ref))) return { isMark: true }
   if (isConnector) return names.includes('vbus') && names.includes('gnd') ? { model: 'vsource', isFeed: true, volts: USB_VOLTS, aliases: { p: ['vbus'], n: ['gnd'] } } : { isOpen: true }
   const named = NAMED.find(([pattern, { size }]) => pattern.test(name) && (!size || pins.length === size))?.[1]
