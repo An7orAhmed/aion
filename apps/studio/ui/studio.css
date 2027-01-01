@@ -13,12 +13,13 @@
 .studio-chip { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 13px; border-radius: 8px; background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 500; }
 .studio-chip:hover { background: var(--hover); }
 .studio-chip.on { background: var(--text); color: var(--bg); }
+.studio-chip small { opacity: .6; font-size: 12px; font-variant-numeric: tabular-nums; }
+.studio-chip small:empty { display: none; }
 .studio-chip svg.i { width: 15px; height: 15px; }
-.work-group + .work-group { margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
-.work-group > h2 { margin: 0 0 16px; font-size: 18px; font-weight: 650; }
-.work-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 32px 16px; }
-.work-group[data-group="tall"] .work-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 12px; }
-.work-group[data-group="tall"] .work-face { aspect-ratio: 9 / 16; }
+.works { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 32px 16px; }
+.works > .empty { grid-column: 1 / -1; }
+.works.tall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 12px; }
+.works.tall .work-face { aspect-ratio: 9 / 16; }
 .work { position: relative; min-width: 0; }
 .work-badges { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
 .work-badges > * { pointer-events: auto; }
@@ -89,7 +90,7 @@
 .work-line:hover { background: var(--hover); }
 .work-line.on { background: var(--accent-soft); color: var(--text); }
 .work-line time { flex: none; min-width: 36px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.beside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.beside { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .beside .work { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 10px; }
 .beside .work-face { border-radius: 8px; }
 .beside .work-face > svg.i { width: 28px; height: 28px; }
@@ -108,7 +109,7 @@
   .watch-acts .btn { padding: 0 12px; }
 }
 @media (min-width: 901px) {
-  .work-group[data-group="tall"] .work-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 16px; }
+  .works.tall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 28px 16px; }
 }
 @media (max-width: 900px) {
   .studio-page .top .search { flex: none; margin: 0; }

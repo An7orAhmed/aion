@@ -13,42 +13,72 @@ import { bindMeta, bindScript, watchHtml } from './watch.js'
 import { refreshShares } from '../../share/ui/index.js'
 
 const VOICES = '~voices'
-const KINDS = [['all', 'All'], ['video', 'Videos'], ['audio', 'Audio']]
-const SECTIONS = [
-  ['full', 'Full videos', work => work.video && !work.isTall],
+const TABS = [
+  ['full', 'Videos', work => work.video && !work.isTall],
   ['tall', 'Shorts & Reels', work => work.video && work.isTall],
   ['audio', 'Audio', work => !work.video]
 ]
+const PAGE_SIZE = 24
+const LOAD_AHEAD = '800px'
 const FOLDER_APP = /Mac/.test(navigator.platform) ? 'Finder' : 'folder'
 let works = []
-let kind = 'all'
+let kind = 'full'
+let shownCount = PAGE_SIZE
+let leftList = null
 let openName = null
 
 pageOptions.studio = { layout: () => 'studio-page' }
 
 const headHtml = (options = {}) => top('Studio', { ...options, actions: `<button class="btn primary" data-act="workNew">${icon('plus')}New</button>` })
-const isKind = (work, wanted) => wanted === 'all' || (work.video ? 'video' : 'audio') === wanted
+const inTab = (work, id) => TABS.find(([tab]) => tab === id)[2](work)
+const isFound = work => match(state.ui.q, workTitle(work), titleOf(work.name), work.name)
 
 function chipsHtml(isVoices) {
-  const isMixed = ['video', 'audio'].every(id => works.some(work => isKind(work, id)))
-  const shown = isMixed ? KINDS : KINDS.slice(0, 1)
-  const chip = ([id, label]) => `<a class="studio-chip ${!isVoices && id === kind ? 'on' : ''}" href="#/studio" data-act="workKind" data-kind="${id}">${label}</a>`
+  const filled = TABS.filter(([id]) => works.some(work => inTab(work, id)))
+  const shown = filled.length ? filled : TABS.slice(0, 1)
+  const chip = ([id, label]) => `<a class="studio-chip ${!isVoices && id === kind ? 'on' : ''}" href="#/studio" data-act="workKind" data-kind="${id}">${esc(label)}<small></small></a>`
   return `<nav class="studio-chips">${shown.map(chip).join('')}<a class="studio-chip ${isVoices ? 'on' : ''}" href="#/studio/${VOICES}">${icon('mic')}Voices</a></nav>`
 }
 
-function sectionsHtml(list) {
-  return SECTIONS.map(([id, label, belongs]) => {
-    const own = list.filter(belongs)
-    return own.length ? `<section class="work-group" data-group="${id}"><h2>${esc(label)}</h2><div class="work-grid">${own.map(work => cardHtml(work, id === 'tall')).join('')}</div></section>` : ''
-  }).join('')
+function drawCounts() {
+  for (const chip of $$('.studio-chip[data-kind]')) $('small', chip).textContent = works.filter(work => inTab(work, chip.dataset.kind) && isFound(work)).length || ''
+}
+
+const listed = () => works.filter(work => work.name !== openName && (openName || inTab(work, kind)) && isFound(work))
+const cardsHtml = list => list.map(work => cardHtml(work, !openName && kind === 'tall')).join('')
+
+const nearEnd = new IntersectionObserver(entries => {
+  if (entries.some(({ isIntersecting }) => isIntersecting)) drawMore()
+}, { root: $('#main'), rootMargin: LOAD_AHEAD })
+
+function watchEnd(host, list) {
+  nearEnd.disconnect()
+  if (list.length > shownCount) nearEnd.observe(host.lastElementChild)
+  showLengths(host)
+}
+
+function drawMore() {
+  const host = $('#main .works')
+  if (!host) return nearEnd.disconnect()
+  const list = listed()
+  host.insertAdjacentHTML('beforeend', cardsHtml(list.slice(shownCount, shownCount + PAGE_SIZE)))
+  shownCount += PAGE_SIZE
+  watchEnd(host, list)
 }
 
 function drawWorks() {
   const host = $('#main .works')
   if (!host) return
-  const list = works.filter(work => work.name !== openName && (openName || isKind(work, kind)) && match(state.ui.q, workTitle(work), titleOf(work.name), work.name))
-  host.innerHTML = list.length ? openName ? list.map(work => cardHtml(work)).join('') : sectionsHtml(list) : openName && !state.ui.q ? '' : empty(works.length ? 'search' : 'film', works.length ? 'Nothing found' : 'No videos yet')
-  showLengths(host)
+  const list = listed()
+  host.classList.toggle('tall', !openName && kind === 'tall')
+  host.innerHTML = list.length ? cardsHtml(list.slice(0, shownCount)) : openName && !state.ui.q ? '' : empty(works.length ? 'search' : 'film', works.length ? 'Nothing found' : 'No videos yet')
+  drawCounts()
+  watchEnd(host, list)
+}
+
+function drawFromStart() {
+  shownCount = PAGE_SIZE
+  drawWorks()
 }
 
 pages.studio = async (main, name) => {
@@ -56,8 +86,9 @@ pages.studio = async (main, name) => {
     main.innerHTML = `${top('Studio')}${empty('film', 'Studio is off')}<div class="row" style="justify-content:center"><a class="btn" href="#/settings/general">${icon('settings')}Settings</a></div>`
     return
   }
+  if (!openName && $('.works', main)) leftList = { kind, shownCount, top: main.scrollTop }
   works = await readWorks()
-  if (!works.some(work => isKind(work, kind))) kind = 'all'
+  if (!works.some(work => inTab(work, kind))) kind = TABS.find(([id]) => works.some(work => inTab(work, id)))?.[0] || 'full'
   if (name === VOICES) {
     openName = null
     return voicesPage(main, headHtml() + chipsHtml(true))
@@ -70,9 +101,11 @@ pages.studio = async (main, name) => {
   host.addEventListener('contextmenu', openCardMenu)
   bindPreviews(host)
   bindDragOut(open ? main : host)
-  bindSearch(drawWorks)
+  bindSearch(drawFromStart)
+  const back = isOther && !open && leftList?.kind === kind ? leftList : null
+  if (isOther) shownCount = back?.shownCount || PAGE_SIZE
   drawWorks()
-  if (isOther) main.scrollTop = 0
+  if (isOther) main.scrollTop = back?.top || 0
   if (!open) return
   if (open.video) refreshShares()
   await Promise.all([bindMeta(open, main, copyThumbnail), bindScript(open, main)])
@@ -187,5 +220,6 @@ on('workKind', ({ dataset }) => {
     return
   }
   for (const chip of $$('.studio-chip[data-kind]')) chip.classList.toggle('on', chip.dataset.kind === kind)
-  drawWorks()
+  drawFromStart()
+  $('#main').scrollTop = 0
 })
