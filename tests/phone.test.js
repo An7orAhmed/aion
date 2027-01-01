@@ -164,6 +164,7 @@ test('AION on a phone in the page', { skip: NO_BROWSER, timeout: 60000 }, async 
     assert.deepEqual([run.title, run.permission, run.project.endsWith('Work/garden')], ['Water it', 'auto', true])
   })
   await t.test('fits a small screen', async () => {
+    if (process.env.AION_SHOTS) fs.writeFileSync(`${process.env.AION_SHOTS}/mobile.png`, await page.shot())
     assert.equal(await page.run('return document.documentElement.scrollWidth <= 360'), true)
   })
   await t.test('the reply box sits on the keyboard without a gap', async () => {

@@ -1,4 +1,4 @@
-.main.ai-page { display: flex; flex-direction: column; gap: 12px; padding: 18px 24px 84px; container: ai / inline-size; }
+.main.ai-page { display: flex; flex-direction: column; gap: 12px; --page-x: 24px; padding-bottom: 84px; container: ai / inline-size; }
 .ai-page > * { flex: none; min-width: 0; }
 .ai-page > .top { margin-bottom: 2px; }
 .ai-page .card { padding: 12px 14px; }
@@ -94,11 +94,16 @@ a.ai-cell:hover { background: var(--hover); }
 .ai-dot:hover { background: var(--hover); }
 
 .ai-page .ai-history { padding: 4px 8px 8px; }
-.ai-history .ai-group { top: 0; }
+.ai-history .ai-group { top: var(--head-h); }
 .ai-session { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 190px) 92px 62px 64px; }
 .ai-session b { font-weight: 550; }
 .ai-session .num { text-align: right; color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+.ai-page > .top .search { flex: 0 1 260px; min-width: 120px; }
+.ai-page > .top .search input { width: 100%; }
+@container ai (max-width: 1180px) {
+  .ai-tabs .tab:not(.on) span { display: none; }
+}
 @container ai (max-width: 1040px) {
   .ai-grid > .w3, .ai-grid > .w4 { grid-column: span 6; }
   .ai-grid > .w8, .ai-grid > .wide { grid-column: span 12; }
@@ -117,4 +122,7 @@ a.ai-cell:hover { background: var(--hover); }
   .ai-session .model, .ai-session .cost { display: none; }
   .ai-scroll { max-height: 340px; }
 }
-@media (max-width: 900px) { .main.ai-page { padding: 14px 14px 84px; } }
+@media (max-width: 900px) {
+  .main.ai-page { --page-x: 14px; }
+  .ai-history .ai-group { position: static; }
+}

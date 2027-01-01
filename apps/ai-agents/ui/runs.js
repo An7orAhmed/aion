@@ -3,6 +3,7 @@ import { $, $$, esc, api, fmt, usd, ago, shortPath, toast, run, modal, drawer, c
 import { on, state, agentName, dot } from '../../shell/ui/shared.js'
 import { subscribe, getRunMeta, ACTIVE, markRead } from '../../shell/ui/live.js'
 import { linkPaths, md } from '../../shell/ui/md.js'
+import { promptBox, sendButton } from '../../shell/ui/promptbox.js'
 import { askPrompt } from '../../shell/ui/editor.js'
 import { micButton, wasDictated } from '../../dictation/ui/index.js'
 import { attachButton, attachList, bindAttach, filesHtml } from './attach.js'
@@ -430,16 +431,18 @@ function bindAsks(root) {
   })
 }
 
-function replyHtml(r) {
+function replyHtml(r, opts) {
   const active = ACTIVE.has(r.status)
   const open = active || r.sessionId || r.cleared
   return `<form class="run-reply" data-id="${r.id}">
     ${cacheWarnHtml(r)}
-    ${attachList()}
-    ${attachButton()}
-    <textarea rows="1" placeholder="${replyHint(r)}" ${open ? '' : 'disabled'}></textarea>
-    <button type="button" class="btn danger icon stop-btn" data-act="runStop" data-id="${r.id}" title="Stop"${active ? '' : ' hidden'}>${icon('stop')}</button>
-    <button class="btn primary icon send-btn" ${canReply(r) ? '' : 'disabled'} title="Send">${icon('send')}</button>
+    ${promptBox({
+      above: attachList(),
+      field: `<textarea rows="2" placeholder="${replyHint(r)}" ${open ? '' : 'disabled'}></textarea>`,
+      tools: attachButton(),
+      options: opts?.compact ? '' : cfgHtml(r),
+      actions: `<button type="button" class="btn danger sm icon stop-btn" data-act="runStop" data-id="${r.id}" title="Stop" aria-label="Stop"${active ? '' : ' hidden'}>${icon('stop')}</button>${sendButton({ attrs: canReply(r) ? '' : 'disabled' })}`
+    })}
   </form>`
 }
 
@@ -458,7 +461,7 @@ function cfgHtml(r) {
 }
 
 function panelHtml(r, opts) {
-  return `<div class="run-panel${ACTIVE.has(r.status) ? ' is-running' : ''}" data-run="${r.id}">${headHtml(r, opts)}<div class="run-bar">${opts?.compact ? '' : cfgHtml(r)}${usageStripHtml(r)}</div><div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r)}</div>`
+  return `<div class="run-panel${ACTIVE.has(r.status) ? ' is-running' : ''}" data-run="${r.id}">${headHtml(r, opts)}<div class="run-bar">${usageStripHtml(r)}</div><div class="run-stream" data-stream="${r.id}">${streamHtml(r.id, r.agent)}</div>${asksBox(r)}${replyHtml(r, opts)}</div>`
 }
 
 const scrollDown = el => {
@@ -482,14 +485,15 @@ function bindReply(root) {
         form.requestSubmit()
       }
     })
-    ta.addEventListener('input', () => {
-      ta.style.height = 'auto'
-      ta.style.height = `${Math.min(160, ta.scrollHeight + 2)}px`
+    form.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.target.matches('input[data-cfg]')) return
+      e.preventDefault()
+      e.target.blur()
     })
     form.addEventListener('submit', async e => {
       e.preventDefault()
       const text = ta.value.trim()
-      const btn = $('.send-btn', form)
+      const btn = $('.prompt-send', form)
       if ((!text && !files.count()) || btn.disabled) return
       if (files.busy()) return toast('Still uploading', 'bad')
       btn.disabled = true
@@ -497,7 +501,6 @@ function bindReply(root) {
       if (!out) return (btn.disabled = !canReply(getRunMeta(form.dataset.id) || {}))
       files.clear()
       ta.value = ''
-      ta.style.height = 'auto'
     })
   })
 }
@@ -518,7 +521,7 @@ function refreshPanel(id) {
     $('.cache-warn', form).innerHTML = cacheWarn(cacheOf(r), id)
     const stopBtn = $('.stop-btn', form)
     if (stopBtn) stopBtn.hidden = !ACTIVE.has(r.status)
-    $('.send-btn', form).disabled = !canReply(r)
+    $('.prompt-send', form).disabled = !canReply(r)
     const asks = $('.run-asks', panel)
     if (asks.dataset.key !== asksKey(r)) asks.outerHTML = asksBox(r)
     const cfg = $('.run-cfg', panel)
@@ -692,12 +695,11 @@ on('msgEdit', el => {
   if (bodyEl) bodyEl.hidden = true
   const box = document.createElement('form')
   box.className = 'msg-edit-box'
-  box.innerHTML = `<textarea class="input msg-edit-ta" rows="3"></textarea>
-    <div class="msg-edit-bar">
-      ${micButton()}
-      <button type="button" class="btn sm" data-edit-cancel>Cancel</button>
-      <button type="submit" class="btn sm primary">${icon('send')}Resend</button>
-    </div>`
+  box.innerHTML = promptBox({
+    field: '<textarea class="msg-edit-ta" rows="3"></textarea>',
+    tools: micButton(),
+    actions: `<button type="button" class="btn sm" data-edit-cancel>Cancel</button>${sendButton({ label: 'Resend', title: 'Resend (⌘ Enter)', attrs: 'type="submit"' })}`
+  })
   const ta = $('textarea', box)
   ta.value = entry.text
   const closeEdit = () => {
@@ -771,7 +773,12 @@ export async function openNewRun(prefill = {}) {
     : ''
   const m = modal('New run', `
     <div class="field"><label>${icon('folder')} Project</label><input class="input mono" id="rproject" list="rprojects" value="${esc(startProject)}" placeholder="Auto pick"><datalist id="rprojects">${projects.filter(p => p.exists !== false).map(p => `<option value="${esc(p.path)}">${esc(p.name)}</option>`).join('')}</datalist><div class="chips" id="rpick" role="group" aria-label="Which project?" hidden></div></div>
-    <div class="field"><label class="row" style="gap:6px">${icon('msg')} Prompt<span class="sp" style="flex:1"></span>${attachButton()}</label><textarea id="rprompt" rows="6" placeholder="${esc(prefill.placeholder || 'What should the agent do?')}">${esc(prefill.prompt || '')}</textarea>${attachList()}${wrapHint}</div>
+    <div class="field"><label for="rprompt">${icon('msg')} Prompt</label>${promptBox({
+      above: attachList(),
+      field: `<textarea id="rprompt" rows="5" placeholder="${esc(prefill.placeholder || 'What should the agent do?')}">${esc(prefill.prompt || '')}</textarea>`,
+      tools: attachButton(),
+      isRoomy: true
+    })}${wrapHint}</div>
     <div class="field"><label>${icon('bot')} Agents</label><div id="rrows">${rows.map(r => agentRow(o, r)).join('')}</div>
       <button type="button" class="btn sm" id="radd" style="width:fit-content;margin-top:6px">${icon('plus')}Add agent</button></div>
     <div class="row" style="gap:16px;flex-wrap:wrap">

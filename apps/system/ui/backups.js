@@ -76,7 +76,7 @@ pages.backups = async main => {
   const tab = tabOf()
   const view = VIEWS[tab]
   const tabs = `<div class="tabs">${TABS.map(([id, glyph, label]) => `<button class="tab ${id === tab ? 'on' : ''}" data-act="backupTab" data-tab="${id}">${icon(glyph)}${label}</button>`).join('')}</div>`
-  main.innerHTML = top('Backups', { search: view.search }) + `<div class="bk-bar">${tabs}<div class="chips" id="bkinfo"></div></div><div id="bk">${loading()}</div>`
+  main.innerHTML = top('Backups', { search: view.search, isSticky: true }) + `<div class="bk-bar">${tabs}<div class="chips" id="bkinfo"></div></div><div id="bk">${loading()}</div>`
   const box = $('#bk', main)
   const list = await api(view.url).catch(error => ({ error: error.message }))
   if (!box.isConnected) return

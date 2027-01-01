@@ -1,5 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, api, ago, run, modal, closeLayer, confirmBox, toast } from '../../shell/ui/core.js'
+import { promptBox, sendButton } from '../../shell/ui/promptbox.js'
 import { on } from '../../shell/ui/shared.js'
 import { micButton, wasDictated } from '../../dictation/ui/index.js'
 import { md } from '../../shell/ui/md.js'
@@ -295,11 +296,11 @@ function paintAiChat(el) {
       <div class="biz-chat-modes">
         ${MODES.map(m => `<button type="button" class="chip ${st.mode === m.id ? 'on' : ''}" data-act="bizChatMode" data-mode="${m.id}">${icon(m.icon)}<span>${esc(m.label)}</span></button>`).join('')}
       </div>
-      <form id="bizchat-form" class="biz-chat-input-row">
-        <textarea id="bizchat-input" class="input biz-chat-ta" rows="2" placeholder="${esc(modeObj.placeholder)}" ${st.busy ? 'disabled' : ''}>${esc(st.draft || '')}</textarea>
-        ${st.busy ? '' : micButton()}
-        <button type="submit" class="btn primary biz-chat-send" ${st.busy ? 'disabled' : ''} title="Send message">${icon('send')}</button>
-      </form>
+      <form id="bizchat-form">${promptBox({
+        field: `<textarea id="bizchat-input" rows="2" placeholder="${esc(modeObj.placeholder)}" ${st.busy ? 'disabled' : ''}>${esc(st.draft || '')}</textarea>`,
+        tools: st.busy ? '' : micButton(),
+        actions: sendButton({ attrs: st.busy ? 'disabled' : '' })
+      })}</form>
     </div>
   </div>`
 

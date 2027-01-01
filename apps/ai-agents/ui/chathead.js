@@ -1,5 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, esc, api, run, toast } from '../../shell/ui/core.js'
+import { promptBox, sendButton } from '../../shell/ui/promptbox.js'
 import { currentPage, dot, navPage, on, state } from '../../shell/ui/shared.js'
 import { subscribe, allRuns, getRunMeta, getSystem } from '../../shell/ui/live.js'
 import { CHAT_OPENED, openNewRun, openRunDrawer } from './runs.js'
@@ -143,17 +144,12 @@ function panelHtml() {
     <div class="ch-recent"></div>
     <div class="ch-status" hidden></div>
     <form class="ch-form">
-      ${attachList()}
-      <div class="ch-box">
-        <textarea rows="2" placeholder="Ask or give a task">${esc(draft)}</textarea>
-        <div class="ch-bar">
-          <div class="ch-tools">${attachButton()}</div>
-          <select class="ch-target" title="Where to work" aria-label="Where to work">${targetOptions()}</select>
-          <span class="sp"></span>
-          <button type="button" class="btn sm icon ch-runai" data-ch="runai" title="Choose agent, model and options" aria-label="Run AI">${icon('sliders')}</button>
-          <button class="btn primary sm icon ch-send" title="Send (Enter)" aria-label="Send">${icon('send')}</button>
-        </div>
-      </div>
+      ${promptBox({
+        above: attachList(),
+        field: `<textarea rows="2" placeholder="Ask or give a task">${esc(draft)}</textarea>`,
+        tools: `${attachButton()}<select class="ch-target" title="Where to work" aria-label="Where to work">${targetOptions()}</select>`,
+        actions: `<button type="button" class="btn sm icon ch-runai" data-ch="runai" title="Choose agent, model and options" aria-label="Run AI">${icon('sliders')}</button>${sendButton()}`
+      })}
     </form>
   </div>`
 }

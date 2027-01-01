@@ -768,3 +768,6 @@
 - [x] All AI pages share one compact layout, skills are grouped, history by day
 - [x] Bubble with ideas that fit the place, closes when a chat opens, `tests/suggest.test.js`, `tests/chathead.test.js`
 - [x] Floating or full height sidebar, `tests/sidebar.test.js`
+- [x] One prompt box for every chat, `tests/promptbox.test.js`
+- [x] Canvas behind the glass sidebar, `tests/sidebar.test.js`
+- [x] Sticky head on AI, Backups and Settings, `tests/sticky-head.test.js`

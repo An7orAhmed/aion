@@ -131,24 +131,30 @@ export function createCanvas(viewport, world, { onMove, onDrag, onDragEnd, onTap
   viewport.addEventListener('pointerup', end)
   viewport.addEventListener('pointercancel', end)
 
+  function openArea() {
+    const { left, top, width, height } = viewport.getBoundingClientRect()
+    const covered = parseFloat(getComputedStyle(viewport).paddingLeft) || 0
+    return { left, top, width: width - covered, height, middle: covered + (width - covered) / 2 }
+  }
+
   function fit(box, pad = 80) {
-    const r = viewport.getBoundingClientRect()
+    const r = openArea()
     if (!box || !r.width) return
     const k = Math.min(MAX, Math.max(MIN, Math.min((r.width - pad * 2) / Math.max(1, box.w), (r.height - pad * 2) / Math.max(1, box.h))))
     view.k = Math.min(k, 1.1)
-    view.x = r.width / 2 - (box.x + box.w / 2) * view.k
+    view.x = r.middle - (box.x + box.w / 2) * view.k
     view.y = r.height / 2 - (box.y + box.h / 2) * view.k
     apply()
   }
 
   function focus(x, y, k = Math.max(view.k, 0.9), at = 0.5) {
-    const r = viewport.getBoundingClientRect()
-    animateTo({ k, x: r.width / 2 - x * k, y: r.height * at - y * k })
+    const r = openArea()
+    animateTo({ k, x: r.middle - x * k, y: r.height * at - y * k })
   }
 
   const zoomBy = factor => {
-    const r = viewport.getBoundingClientRect()
-    animateTo(zoomGoal(r.left + r.width / 2, r.top + r.height / 2, factor), 250)
+    const r = openArea()
+    animateTo(zoomGoal(r.left + r.middle, r.top + r.height / 2, factor), 250)
   }
 
   new ResizeObserver(() => {

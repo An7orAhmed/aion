@@ -80,7 +80,7 @@
   .eng-row > :nth-child(4), .eng-row > :nth-child(5), .eng-row > :nth-child(6) { display: none; }
 }
 .set-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; align-items: start; max-width: 1100px; margin: 0 auto; }
-.set-nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.set-nav { position: sticky; top: calc(var(--head-h) + 14px); display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
 .set-link { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
 .set-link .col { gap: 1px; }
 .set-link b { font-size: 13.5px; font-weight: 550; }

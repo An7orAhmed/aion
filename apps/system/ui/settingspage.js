@@ -345,7 +345,7 @@ const BODIES = {
 }
 
 function render(main) {
-  main.innerHTML = top('Settings') + `
+  main.innerHTML = top('Settings', { isSticky: true }) + `
     <div class="set-layout">
       <nav class="set-nav" aria-label="Settings">${SECTIONS.map(({ id, icon: glyph, label, hint }) => `<a class="set-link ${id === section ? 'on' : ''}" ${id === section ? 'aria-current="page"' : ''} href="#/settings/${id}"><span class="set-ic">${icon(glyph)}</span><span class="col"><b>${label}</b><span class="small muted">${hint}</span></span></a>`).join('')}</nav>
       <div class="set-main set-${section}">${BODIES[section](prefs())}</div>

@@ -1,5 +1,6 @@
 import { icon } from '../../shell/ui/icons.js'
 import { $, $$, esc, api, debounce, bytes, ago, usd, run, toast, confirmBox, modal, closeLayer, loading, empty } from '../../shell/ui/core.js'
+import { promptBox, sendButton } from '../../shell/ui/promptbox.js'
 import { on, handlers, openFile, state, dot, agentName, wrapBtn, bindWrap } from '../../shell/ui/shared.js'
 import { subscribe, allProcs, allRuns, getSystem, allExternal, ACTIVE, markRead, isRead } from '../../shell/ui/live.js'
 import { badgeHtml, paintBadge } from '../../shell/ui/navbadge.js'
@@ -489,24 +490,20 @@ async function aiTab(p, body) {
   const provider = providers.find(x => x.id === saved.providerId) || providers.find(x => !x.local) || providers[0]
   const models = provider?.models || []
   const permission = opts?.permissions[agent]?.includes(saved.permission) ? saved.permission : 'auto'
-  body.innerHTML = `<form id="ppai" class="col" style="gap:8px">
-      <textarea class="pp-prompt" rows="5" placeholder="What should the agent do in ${esc(p.name)}?">${esc(state.ui.ppDraft?.[p.path] || '')}</textarea>
-      ${attachList()}
-      <div class="pp-aiopts">
-        <select name="agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
+  body.innerHTML = `<form id="ppai">${promptBox({
+      above: attachList(),
+      field: `<textarea class="pp-prompt" rows="4" placeholder="What should the agent do in ${esc(p.name)}?">${esc(state.ui.ppDraft?.[p.path] || '')}</textarea>`,
+      tools: attachButton(),
+      options: `<select name="agent" title="Agent">${['claude', 'codex', 'antigravity'].map(a => `<option value="${a}" ${a === agent ? 'selected' : ''}>${esc(agentName(a))}</option>`).join('')}</select>
         ${providers.length > 1 ? `<select name="providerId" title="Provider">${providers.map(x => `<option value="${esc(x.id)}" ${x.id === provider?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
         ${modelSelect(models, saved.model || '', opts?.defaults[agent] ? `Default (${opts.defaults[agent]})` : 'Default model', 'name="model"', agent)}
         <select name="permission" title="Permission">${(opts?.permissions[agent] || ['auto']).map(x => `<option value="${x}" ${x === permission ? 'selected' : ''}>${esc(PERM_LABELS[agent][x])}</option>`).join('')}</select>
-        <label class="pp-think" title="Think level">${icon('sparkles')}${effortSelect(opts, agent, saved.effort || '', 'name="effort"')}</label>
-      </div>
-      <div class="row" style="gap:8px">
-        <label class="small row" style="gap:6px"><input type="checkbox" name="worktree">${icon('branch')}Worktree</label>
-        <span class="sp" style="flex:1"></span>
-        ${attachButton()}
-        <button type="button" class="btn sm" data-act="ppMore">${icon('settings')}More</button>
-        <button class="btn sm primary" id="ppaistart">${icon('play')}Start</button>
-      </div>
-    </form>
+        <label title="Think level">${icon('sparkles')}${effortSelect(opts, agent, saved.effort || '', 'name="effort"')}</label>`,
+      actions: `<label class="prompt-check" title="Work in an own worktree"><input type="checkbox" name="worktree">${icon('branch')}Worktree</label>
+        <button type="button" class="btn sm icon" data-act="ppMore" title="More options" aria-label="More options">${icon('sliders')}</button>
+        ${sendButton({ label: 'Start', title: 'Start (⌘ Enter)', attrs: 'id="ppaistart"' })}`,
+      isRoomy: true
+    })}</form>
     <div class="pp-section"><div class="pp-title">Runs</div><div id="pprunlist">${projectRunsHtml(p)}</div></div>
     <div class="pp-section" id="ppsessions"></div>`
   api(`/api/sessions?project=${encodeURIComponent(p.path)}`).then(sessions => {
@@ -549,7 +546,7 @@ async function aiTab(p, body) {
     const body = { project: p.path, prompt: ta.value, spoken: wasDictated(ta.value), attachments: files.paths(), worktree: form.worktree.checked, agents: [choice()] }
     const label = start.innerHTML
     start.disabled = true
-    start.innerHTML = `<span class="spin sm"></span>Starting`
+    start.innerHTML = '<span class="spin sm"></span>'
     const out = await run(api('/api/runs', { method: 'POST', body }), 'Agent started').catch(() => null)
     if (!out) {
       start.disabled = false

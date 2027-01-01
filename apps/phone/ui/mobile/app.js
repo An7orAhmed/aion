@@ -63,7 +63,7 @@ const world = () => ({ now: Date.now(), runs: state.chats, projects: state.proje
 const newsHtml = () => newsOf(world()).filter(item => item.act).slice(0, 3).map(({ icon: glyph, text, act }) => `<button class="news" ${act.type === 'run' ? `data-open="${esc(act.id)}"` : `data-project="${esc(act.id)}"`}>${icon(glyph)}<span>${esc(text)}</span></button>`).join('')
 
 const tabsHtml = () => `<nav>${[['chat', 'msg', 'Chat'], ['projects', 'folder', 'Projects']].map(([id, glyph, label]) => `<button data-tab="${id}" class="${state.tab === id ? 'on' : ''}" ${state.tab === id ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</button>`).join('')}</nav>`
-const composerHtml = hint => `<form class="composer"><textarea rows="1" placeholder="${esc(hint)}" aria-label="Message" enterkeyhint="send"></textarea><button class="send" aria-label="Send">${icon('send')}</button></form>`
+const composerHtml = (hint, tools = '') => `<form class="composer"><div class="prompt-box${tools ? ' tall' : ''}"><textarea rows="1" placeholder="${esc(hint)}" aria-label="Message" enterkeyhint="send"></textarea>${tools}<button class="send" aria-label="Send">${icon('send')}</button></div></form>`
 
 function homeHtml() {
   return `<section class="page chat"><div class="scroll">
@@ -71,8 +71,7 @@ function homeHtml() {
       <div id="chats"></div>
     </div>
     <div id="pick"></div>
-    <button class="target" data-target id="target"></button>
-    ${composerHtml('Ask or give a task')}</section>${tabsHtml()}`
+    ${composerHtml('Ask or give a task', '<button type="button" class="target" data-target id="target"></button>')}</section>${tabsHtml()}`
 }
 const threadHtml = () => `<section class="page chat"><header><button data-back aria-label="Back">${icon('left')}</button><span class="grow"><b id="title"></b><small id="place"></small></span><button id="stop" data-stop hidden>${icon('stop')}Stop</button></header>
     <div class="scroll" id="thread"></div><div id="asks"></div>${composerHtml('Reply')}</section>${tabsHtml()}`

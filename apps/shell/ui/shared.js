@@ -71,16 +71,16 @@ export function renderSide(page) {
   checkNavBadges(visiblePages)
 }
 
-export function top(title, { search, actions = '', back = '', lead = '' } = {}) {
+export function top(title, { search, actions = '', back = '', lead = '', isSticky = false } = {}) {
   const aiTab = aiTabOf(currentPage())
   if (aiTab) {
     try {
       localStorage.setItem('hub.aitab', aiTab)
     } catch {}
   }
-  return `<div class="top ${aiTab ? 'ai-top' : ''}">
+  return `<div class="top ${aiTab || isSticky ? 'is-sticky' : ''}">
     ${back ? `<a class="btn icon" href="${back}" title="Back">${icon('left')}</a>` : ''}
-    ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `${lead}<h1>${esc(title)}</h1>`}
+    ${aiTab ? `<h1>AI</h1><div class="tabs ai-tabs">${AI_TABS.map(([id, ic, label]) => `<a class="tab ${id === aiTab ? 'on' : ''}" href="#/${id}" title="${label}" aria-label="${label}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>` : `${lead}<h1>${esc(title)}</h1>`}
     <div class="sp"></div>
     ${search ? `<div class="search">${icon('search')}<input id="q" placeholder="${esc(search)}" value="${esc(state.ui.q || '')}"></div>` : ''}
     <div class="top-end">

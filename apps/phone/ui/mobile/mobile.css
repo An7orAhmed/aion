@@ -51,11 +51,14 @@ h1 { margin: 0; font-size: 21px; font-weight: 600; text-align: center; }
 .dot.live { background: var(--good); animation: glow 1.4s ease-in-out infinite; }
 .dot.ask { background: var(--warn); }
 .dot.bad { background: var(--bad); }
-.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px 10px; }
-.composer textarea { resize: none; max-height: 140px; border-radius: 22px; }
-.send { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.composer { padding: 8px 12px 10px; }
+.prompt-box { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 4px 8px; padding: 6px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); transition: border-color .15s ease, box-shadow .15s ease; }
+.prompt-box:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.prompt-box textarea { flex: 1; min-width: 0; resize: none; max-height: 140px; border: 0; background: none; padding: 9px 8px; outline: none; }
+.prompt-box.tall textarea { flex-basis: 100%; }
+.send { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--accent); color: #fff; }
 .busy { opacity: .6; }
-.target { align-self: flex-start; display: flex; align-items: center; gap: 6px; margin: 4px 12px 0; padding: 6px 12px; min-height: 36px; border: 1px solid var(--line); border-radius: 18px; font-size: 13.5px; color: var(--muted); }
+.target { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; min-height: 44px; border-radius: 13px; font-size: 13.5px; color: var(--muted); }
 .target svg { width: 15px; height: 15px; }
 #pick:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; }
 #pick button { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); }
