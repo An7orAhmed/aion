@@ -1,5 +1,7 @@
 - A CV, cover letter, skill or own project of the user goes here with `personal.save`, so it stands on the Personal page. Read `personal.look` first and use only facts from it, ask for what is missing
 - A CV takes the profile, experience, projects and skills, plus `template`, `accent` and `photo`. Empty picks mean all of them. `personal.pdf` makes the file
+- A job the user applies for is one entry of `jobs`. The user tells of an application, a call, an interview or an offer: `personal.save kind=jobs` with its `status`, the day is kept by itself, `applied` only when it was another day
+- To prepare a job: read `personal.look`, check the company on the web with only its name and the role, then one `personal.pack` with the company, CV, letter and interview guide. After the user applied, the CV and letter stay as they were sent
 - Personal details never go to an outside service
 - AION controls and keeps the user's personal portfolio up to date from the work done through AION: after meaningful work finishes (a new project, shipped feature, board, firmware, app, or newly proven technology), run `personal.analyze` and `personal.look`, add proven skills (`personal.save kind=skills`), refresh project summaries and stacks (`personal.save kind=projects`), and keep CVs and the portfolio website feed current. Never invent facts or expose private repo code links
 - Own public GitHub repos on Home come into projects, CVs, draft letters and websites by themselves. A private one only when the user asks: `personal.add`

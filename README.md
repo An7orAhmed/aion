@@ -52,7 +52,7 @@
 
 **Create and manage**
 - **Studio**: films from one short JSON with 3D worlds, music, captions and voices, also your own voice. Watch and steer it in a live window
-- **Personal**: CVs, cover letters, experience, skills, projects and websites, with PDF export. Public repos come in by themselves, with thumbnails, and your portfolio site goes online with one click
+- **Personal**: job applications with company check, CV, letter and interview guide, CVs, cover letters, experience, skills, projects and websites, with PDF export. Public repos come in by themselves, with thumbnails, and your portfolio site goes online with one click
 - **Business**: orders, products, stock, customers, channels and goals
 - **Papers and Documents**: quotes, invoices, contracts, PDF, Word and Excel
 

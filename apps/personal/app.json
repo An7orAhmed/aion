@@ -1,6 +1,6 @@
 {
   "name": "Personal",
-  "does": "the user's own page: profile, CVs, cover letters, experience, skills, projects and websites in one place",
+  "does": "the user's own page: profile, CVs, cover letters, job applications with interview guides, experience, skills, projects and websites in one place",
   "load": "demand",
   "api": [
     "/api/personal"

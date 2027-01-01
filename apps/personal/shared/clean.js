@@ -13,6 +13,7 @@ const isDay = text => DATE.test(text) && !Number.isNaN(Date.parse(text)) && new 
 const READERS = {
   text: short,
   folder: short,
+  pick: short,
   long: value => String(value ?? '').replace(/\r\n?/g, '\n').trim().slice(0, LONG),
   tags: value => listOf(value, /[,\n]/),
   lines: value => listOf(value, /\n/),

@@ -3,6 +3,7 @@ import { DATA_DIR } from '../../../core/files.js'
 import { callHost } from '../../../core/host.js'
 import { callRoute, readBytes } from '../../../core/http.js'
 import { placeOf } from '../../../core/output.js'
+import { getSettings } from '../../../core/settings.js'
 import { broadcast, onBroadcast } from '../../../core/ws.js'
 import { createPersonal } from './personal.js'
 
@@ -18,6 +19,11 @@ const personal = createPersonal({
   route: callRoute,
   homeProjects: async () => (await callRoute('GET', '/api/workspace')).projects.map(({ path: place, name, types }) => ({ path: place, name, types })),
   homeRuns: async () => await callRoute('GET', '/api/runs').catch(() => []),
+  startRun: async ({ prompt, title }) => {
+    const { ai: { agent, providerId, model, effort } } = await getSettings()
+    const [run] = await callRoute('POST', '/api/runs', { body: { project: placeOf('chats'), prompt, title, agent, providerId, model, effort, permission: 'auto', source: { kind: 'personal', label: 'Personal', page: 'personal' } } })
+    return run
+  },
   tell: () => broadcast({ type: 'changed', topic: 'personal', at: Date.now() })
 })
 
@@ -26,6 +32,7 @@ let lastAuto = 0
 const seenDone = new Set()
 
 const unsub = onBroadcast(message => {
+  if (message?.type === 'run.update' && message.run) personal.onRun(message.run)
   if (message?.type !== 'run.update' || message.run?.status !== 'done' || !message.run?.id) return
   if (seenDone.has(message.run.id)) return
   seenDone.add(message.run.id)
@@ -44,6 +51,9 @@ export function routes(route) {
   route('POST', '/api/personal/items', ({ body }) => personal.save(body))
   route('DELETE', '/api/personal/items', ({ body }) => personal.remove(body))
   route('POST', '/api/personal/pdf', ({ body }) => personal.pdf(body))
+  route('POST', '/api/personal/prepare', ({ body }) => personal.prepare({ id: body.id }), { person: true })
+  route('POST', '/api/personal/pack', ({ body }) => personal.pack(body))
+  route('GET', '/api/personal/notes', ({ query }) => personal.notes({ id: query.get('id') }))
   route('POST', '/api/personal/check', ({ body }) => personal.check(body))
   route('GET', '/api/personal/sources', () => personal.sources())
   route('POST', '/api/personal/sync', ({ body }) => personal.sync({ force: body.force === true }))

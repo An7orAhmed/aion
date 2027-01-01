@@ -24,11 +24,12 @@ function refresh(entry, facts) {
 
 function spread(data, id, now) {
   for (const cv of data.cvs || []) {
+    if (cv.job) continue
     if (cv.projects?.length && cv.projects.length < PICKS_MAX && !cv.projects.includes(id)) cv.projects.push(id)
     cv.changed = now
   }
   for (const letter of data.letters || []) {
-    if (letter.status !== 'draft' || (letter.projects ??= []).includes(id) || !hasRoom(letter.projects)) continue
+    if (letter.job || letter.status !== 'draft' || (letter.projects ??= []).includes(id) || !hasRoom(letter.projects)) continue
     letter.projects.push(id)
     letter.changed = now
   }

@@ -15,6 +15,9 @@ export const PROFILE = [
   field('about', 'About', 'long')
 ]
 
+export const JOB_NAMES = { saved: 'Saved', applied: 'Applied', call: 'Got call', interview: 'Interviewed', offer: 'Offered', accepted: 'Accepted', rejected: 'Rejected' }
+export const JOB_STAGES = Object.keys(JOB_NAMES)
+
 export const KINDS = {
   cvs: {
     label: 'CVs', one: 'CV', icon: 'file',
@@ -40,6 +43,22 @@ export const KINDS = {
       field('link', 'Job link', 'link'),
       field('text', 'Letter', 'long', { rows: 12 }),
       field('projects', 'Projects under the letter', 'picks', { from: 'projects', isExact: true })
+    ]
+  },
+  jobs: {
+    label: 'Jobs', one: 'Job', icon: 'target',
+    fields: [
+      field('company', 'Company', 'text', need),
+      field('role', 'Role'),
+      field('site', 'Company website', 'link', { hint: 'https://example.com' }),
+      field('link', 'Job link', 'link'),
+      field('status', 'Status', 'choice', { options: JOB_STAGES, names: JOB_NAMES }),
+      field('applied', 'Apply day', 'date'),
+      field('duties', 'Job description', 'long', { rows: 9, hint: 'Responsibilities and requirements' }),
+      field('about', 'About the company', 'long', { isLater: true }),
+      field('cv', 'CV', 'pick', { from: 'cvs', isLater: true }),
+      field('letter', 'Cover letter', 'pick', { from: 'letters', isLater: true }),
+      field('note', 'Note', 'long')
     ]
   },
   work: {
@@ -89,4 +108,4 @@ export const KINDS = {
 
 export const FILE_KINDS = ['cvs', 'letters']
 export const FILE_TYPES = ['.pdf', '.docx', '.doc', '.odt', '.txt', '.md']
-export const nameOf = (kind, item) => kind === 'letters' ? [item.company, item.role].filter(Boolean).join(', ') : kind === 'work' ? [item.role, item.place].filter(Boolean).join(', ') : item.name || ''
+export const nameOf = (kind, item) => ['letters', 'jobs'].includes(kind) ? [item.company, item.role].filter(Boolean).join(', ') : kind === 'work' ? [item.role, item.place].filter(Boolean).join(', ') : item.name || ''

@@ -10,6 +10,7 @@ import { letterText } from '../shared/letter.js'
 import { bestPicks, shownProjects } from '../shared/picks.js'
 import { analyzeWork, skillKey } from './analyze.js'
 import { cvOf } from './cv.js'
+import { LETTER_STATUS, createJobs, stageOf } from './jobs.js'
 import { createPictures, stampOf } from './pictures.js'
 import { createPortfolio } from './portfolio.js'
 import * as github from './repo.js'
@@ -39,7 +40,7 @@ function find(data, kind, id) {
 
 const newId = () => crypto.randomBytes(6).toString('hex')
 
-export function createPersonal({ file, folder, call, route, draw, repo = github, homeProjects = async () => [], homeRuns = async () => [], tell = () => {}, now = Date.now }) {
+export function createPersonal({ file, folder, call, route, draw, repo = github, homeProjects = async () => [], homeRuns = async () => [], startRun, tell = () => {}, now = Date.now }) {
   const store = createStore(file, { profile: {} })
   const change = async work => {
     const result = await store.change(work)
@@ -56,6 +57,7 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     projects: async () => (await store.load()).projects,
     call, route, pictures, tell
   })
+  const jobs = createJobs({ store, change, find, place, checked, folder, runs: homeRuns, startRun, makePdf: input => pdf(input), tell, now })
   let following = null
   let isAgain = false
   let hasOldPdfs = false
@@ -86,7 +88,8 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
   async function renewPdfs() {
     const data = await store.load()
     const letters = (data.letters || []).filter(({ status }) => status === 'draft')
-    for (const [kind, list] of [['cvs', data.cvs || []], ['letters', letters]]) {
+    const sentCvs = new Set((data.jobs || []).filter(({ status }) => status !== 'saved').map(({ cv }) => cv))
+    for (const [kind, list] of [['cvs', (data.cvs || []).filter(({ id }) => !sentCvs.has(id))], ['letters', letters]]) {
       for (const { id, pdf: made, pdfAt, changed } of list) if (made && changed > pdfAt) await pdf({ kind, id })
     }
   }
@@ -187,6 +190,7 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
   async function look({ kind } = {}) {
     const data = await store.load()
     const all = { profile: data.profile || {}, ...Object.fromEntries(Object.keys(KINDS).map(key => [key, data[key] || []])) }
+    if (!kind || kind === 'jobs') all.jobs = await jobs.withRuns(all.jobs)
     if (!kind) return { ...all, ...(data.analysis && { analysis: data.analysis }), now: sites.state() }
     if (!fieldsOf(kind)) throw httpError(400, 'Unknown kind')
     return { [kind]: all[kind] }
@@ -197,8 +201,15 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     if (kind === 'sites' && item?.source) item = { ...item, source: await checkSource(item.source) }
     const saved = await change(data => {
       if (kind === 'profile') return (data.profile = { ...checked(kind, item, data.profile), ...(data.profile?.photo && { photo: data.profile.photo }) })
-      if (item?.id) return Object.assign(find(data, kind, item.id), checked(kind, item, find(data, kind, item.id)), { changed: now() })
-      const made = checked(kind, item)
+      const before = item?.id ? find(data, kind, item.id) : null
+      const made = checked(kind, item, before || undefined)
+      if (kind === 'jobs') {
+        if (made.cv) find(data, 'cvs', made.cv)
+        const letter = made.letter && find(data, 'letters', made.letter)
+        Object.assign(made, stageOf(made, before || {}, now()))
+        if (letter && (made.status !== (before?.status || 'saved') || made.applied !== (before?.applied || ''))) Object.assign(letter, { status: LETTER_STATUS[made.status], date: made.applied })
+      }
+      if (before) return Object.assign(before, made, { changed: now() })
       if (kind === 'skills') data.skippedSkills = (data.skippedSkills || []).filter(key => key !== skillKey(made.name))
       if (kind === 'letters' && !Object.hasOwn(item, 'projects')) made.projects = bestPicks(data.projects)
       return place(data, kind, made)
@@ -217,6 +228,7 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
       if (item.source && kind === 'projects') data.skipped = [...new Set([...(data.skipped || []), item.source, item.code?.toLowerCase()].filter(Boolean))]
       if (kind === 'skills') data.skippedSkills = [...new Set([...(data.skippedSkills || []), skillKey(item.name)].filter(Boolean))]
       for (const user of FILE_KINDS) for (const { key } of KINDS[user].fields.filter(({ from }) => from === kind)) for (const paper of listIn(data, user)) paper[key] = (paper[key] || []).filter(pick => pick !== id)
+      for (const { key } of KINDS.jobs.fields.filter(({ type, from }) => type === 'pick' && from === kind)) for (const job of listIn(data, 'jobs')) if (job[key] === id) job[key] = ''
       return { removed: id }
     })
     if (kind === 'sites') await sites.close({ id })
@@ -274,5 +286,5 @@ export function createPersonal({ file, folder, call, route, draw, repo = github,
     return update('sites', id, { seen: { up, status, ms, problem, days: certificate?.['days left'], at: now() }, ...(isDrawn ? { picture: { at: now() } } : {}) })
   }
 
-  return { look, save, remove, pdf, attach, check, sync, analyze, add, show, paint, picture, setPhoto, dropPhoto, sources: portfolio.sources, open: sites.open, close: sites.close, publish: sites.publish, stop: sites.stopAll, settled: () => following }
+  return { look, save, remove, pack: jobs.pack, prepare: jobs.prepare, notes: jobs.notes, onRun: jobs.onRun, pdf, attach, check, sync, analyze, add, show, paint, picture, setPhoto, dropPhoto, sources: portfolio.sources, open: sites.open, close: sites.close, publish: sites.publish, stop: sites.stopAll, settled: () => following }
 }

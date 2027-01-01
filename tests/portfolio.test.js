@@ -260,7 +260,7 @@ test('Home menu, thumbnail and guarded publish work in the real app', { skip: NO
     }
     document.querySelector('.me-face').click()`)
   await until(() => page.run('return document.querySelector(".me-face img")?.naturalWidth === 640'), 'the photo')
-  await click('.me-tabs a', 'Websites')
+  await click('.me-stats a', 'Websites')
   await click('[data-act=meLive]')
   await has('.me-card .chip', 'Live preview')
   await has('.me-card [data-act=meWire]', 'Connect projects')

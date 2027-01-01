@@ -1,12 +1,13 @@
 import { $, $$, api, closeLayer, confirmBox, empty, esc, modal, run, safeHref, toast } from '../../shell/ui/core.js'
 import { icon } from '../../shell/ui/icons.js'
+import { md } from '../../shell/ui/md.js'
 import { bindSearch, currentPage, match, on, pageOptions, pages, state, top } from '../../shell/ui/shared.js'
 import { openPopMenu } from '../../shell/ui/popmenu.js'
 import { openNewRun } from '../../ai-agents/ui/runs.js'
 import { greeting } from '../../ai-agents/shared/companion.js'
 import { CV_ACCENTS, CV_PHOTO_MODES, CV_SHEET_CSS, CV_TEMPLATES, pickAccent, pickTemplate, renderCvMarkup } from '../../papers/shared/cv-templates.js'
 import { cvOf } from '../shared/cv.js'
-import { FILE_KINDS, FILE_TYPES, KINDS, PROFILE, nameOf } from '../shared/fields.js'
+import { FILE_TYPES, JOB_NAMES, JOB_STAGES, KINDS, PROFILE, nameOf } from '../shared/fields.js'
 import { letterPlain } from '../shared/letter.js'
 import { bestPicks, shownProjects } from '../shared/picks.js'
 import { bareLink, newestFirst, timeOf } from '../shared/time.js'
@@ -15,6 +16,7 @@ const FACTS = 'Read my facts with personal.look first and never invent one.'
 const ASKS = {
   cvs: `${FACTS} Make a CV for this job, pick the entries that fit, save it with personal.save and make the PDF.\n\nJob: `,
   letters: `${FACTS} Write a cover letter for this job and save it as a draft with personal.save.\n\nJob: `,
+  jobs: `Read my jobs with personal.look kind=jobs and tell me which one needs a follow up, and what to prepare next.`,
   work: `Add my experience and education with personal.save from this:\n\n`,
   skills: `${FACTS} Suggest skills that my experience and projects show. Save only the ones I agree to.`,
   projects: `${FACTS} Read the code of my projects and write a better name and about for each with personal.save. Keep every claim true to the code.`,
@@ -22,7 +24,7 @@ const ASKS = {
 }
 const TONES = { live: 'ok', offer: 'ok', interview: 'on', building: 'on', sent: 'on' }
 const WORK_TONES = { job: 'on', education: 'ok', certificate: 'warn' }
-const STAT_TABS = ['cvs', 'projects', 'skills', 'work', 'sites']
+const JOB_TONES = { applied: 'on', call: 'on', interview: 'on', offer: 'ok', accepted: 'ok', rejected: 'bad' }
 const SKILL_GROUPS = [
   [/embedded|hardware|firmware|mcu|pcb|iot/i, 'cpu', 'var(--series-2)'],
   [/protocol|network|comm|radio|wireless/i, 'wifi', 'var(--series-3)'],
@@ -40,6 +42,7 @@ const wirePrompt = ({ id }) => `This is my portfolio website. AION keeps my proj
 let data = null
 let kind = 'cvs'
 let skillFilter = 'all'
+let jobFilter = 'all'
 
 pageOptions.personal = { layout: () => 'personal-page', onChange: topic => topic === 'personal' && load().catch(() => {}) }
 
@@ -175,6 +178,40 @@ function skillsView(items) {
   return `${bar}<div class="me-skill-groups">${cards}</div>`
 }
 
+const dayText = day => new Date(`${day}T12:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+function prepChip({ prep, run: runId, readyAt }) {
+  if (!prep) return ''
+  const open = (inner, tone = '') => `<button class="chip me-prep ${tone}" data-act="runOpen" data-id="${esc(runId)}" title="${esc(prep.error || 'Open chat')}">${inner}</button>`
+  if (prep.isActive) return open('<span class="spin sm"></span>Preparing', 'on')
+  return readyAt ? '' : open(`${icon('alert')}${prep.status === 'stopped' ? 'Stopped' : 'Not ready'}`, 'warn')
+}
+
+function jobCard(item) {
+  const isBusy = Boolean(item.prep?.isActive)
+  const days = [['applied', item.applied], ...Object.entries(item.days || {})].filter(([, day]) => day)
+  const paper = (key, act, ic, label) => item[key] ? `<button class="btn sm" data-act="${act}" data-paper="${key}">${icon(ic)}${label}</button>` : ''
+  const papers = `${paper('cv', 'meJobPaper', 'file', 'CV')}${paper('letter', 'meJobPaper', 'msg', 'Letter')}${paper('guide', 'meGuide', 'book', 'Interview')}`
+  return {
+    cls: `me-job-card ${item.status === 'rejected' ? 'off' : ''}`,
+    title: item.company,
+    sub: item.role,
+    chips: prepChip(item),
+    body: `<select class="me-stage ${JOB_TONES[item.status] || ''}" data-job-status aria-label="Status of ${esc(nameOf('jobs', item))}">${JOB_STAGES.map(stage => `<option value="${stage}" ${stage === item.status ? 'selected' : ''}>${JOB_NAMES[stage]}</option>`).join('')}</select>
+      ${days.length ? `<ol class="me-days">${days.map(([stage, day]) => `<li class="${JOB_TONES[stage] || ''}"><span>${JOB_NAMES[stage]}</span><b>${esc(dayText(day))}</b></li>`).join('')}</ol>` : ''}
+      ${textOf(item.about)}${item.note ? `<div class="me-letter-snippet">${textOf(item.note)}</div>` : ''}${papers ? `<div class="me-papers">${papers}</div>` : ''}`,
+    tools: `<button class="btn sm ${item.readyAt ? '' : 'primary'}" data-act="mePrepare" ${isBusy ? 'disabled' : ''}>${icon('sparkles')}${item.readyAt ? 'Prepare again' : 'Prepare'}</button>${linkTool(item.link, 'external', 'Open job')}${linkTool(item.site, 'globe', 'Company website')}`
+  }
+}
+
+function jobsView(items) {
+  const counts = Object.groupBy(items, ({ status }) => status)
+  const active = counts[jobFilter] ? jobFilter : 'all'
+  const pills = [['all', 'All', items.length], ...JOB_STAGES.filter(stage => counts[stage]).map(stage => [stage, JOB_NAMES[stage], counts[stage].length])]
+  const shown = (active === 'all' ? items : counts[active]).toSorted((a, b) => (a.status === 'rejected') - (b.status === 'rejected') || b.changed - a.changed)
+  return `<div class="me-skill-bar"><div class="me-skill-filters" role="group" aria-label="Filter jobs by status">${pills.map(([key, label, total]) => `<button type="button" class="me-filter-pill ${active === key ? 'on' : ''}" data-act="meJobFilter" data-stage="${key}"><span>${label}</span><small>${total}</small></button>`).join('')}</div></div>${grid('jobs', shown, jobCard, 'me-cv-grid')}`
+}
+
 const VIEWS = {
   cvs: items => grid('cvs', items, item => {
     const count = key => item[key].length || data[key].length
@@ -194,6 +231,7 @@ const VIEWS = {
     body: `<div class="me-letter-snippet">${textOf(item.text)}</div>`,
     tools: `${paperTools(item)}${item.text ? tool('meCopy', 'copy', 'Copy text') : ''}${linkTool(item.link, 'external', 'Open job')}`
   })),
+  jobs: jobsView,
   work: items => `<div class="me-line">${items.toSorted(newestFirst).map(item => `<div class="me-node" data-group="${esc(item.group)}">${card('work', item, {
     title: item.role,
     sub: item.place,
@@ -220,7 +258,7 @@ function headHtml() {
   const links = PROFILE.filter(({ type, key }) => type === 'link' && safeHref(profile[key])).map(({ key, label }) => `<a class="chip me-chip-${key}" href="${esc(safeHref(profile[key]))}" target="_blank" rel="noopener noreferrer">${icon(key === 'github' ? 'code' : key === 'linkedin' ? 'users' : 'globe')}${label}</a>`)
   const facts = [['email', 'send'], ['phone', 'phone'], ['city', 'target']].filter(([key]) => profile[key]).map(([key, ic]) => `<button class="chip me-chip-${key}" data-act="copyText" data-text="${esc(profile[key])}" title="Copy">${icon(ic)}${esc(profile[key])}</button>`)
   const letters = (profile.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(word => [...word][0].toUpperCase()).join('')
-  const stats = STAT_TABS.map(id => `<a class="me-stat ${id === kind ? 'on' : ''}" href="#/personal/${id}">${icon(KINDS[id].icon)}<b>${data[id].length}</b><span>${esc(KINDS[id].label)}</span></a>`).join('')
+  const stats = Object.entries(KINDS).map(([id, { label, icon: ic }]) => `<a class="me-stat ${id === kind ? 'on' : ''}" href="#/personal/${id}" ${id === kind ? 'aria-current="page"' : ''}>${icon(ic)}<b>${data[id].length}</b><span>${esc(label)}</span></a>`).join('')
   return `<div class="me-hero-top">
       <button class="me-face" data-act="mePhoto" title="${profile.photo ? 'Change photo' : 'Add photo'}" aria-label="${profile.photo ? 'Change photo' : 'Add photo'}">${profile.photo ? `<img src="${profilePhotoUrl()}" alt="">` : letters ? esc(letters) : icon('person')}<span>${icon('camera')}</span></button>
       <div class="me-who">
@@ -233,14 +271,13 @@ function headHtml() {
         <button class="btn sm" data-act="meEdit" data-kind="profile">${icon('pencil')}Edit</button>
       </div>
     </div>
-    <div class="me-stats">${stats}</div>`
+    <nav class="me-stats" aria-label="Personal">${stats}</nav>`
 }
 
 function draw() {
   const host = $('#main .me-list')
   if (!host) return
   $('#main .me-head').innerHTML = headHtml()
-  $('#main .me-tabs').innerHTML = Object.entries(KINDS).map(([id, { label, icon: ic }]) => `<a class="tab ${id === kind ? 'on' : ''}" href="#/personal/${id}">${icon(ic)}<span>${label}</span>${data[id].length ? `<small>${data[id].length}</small>` : ''}</a>`).join('')
   const items = data[kind].filter(item => match(state.ui.q, ...Object.values(item).filter(value => typeof value !== 'object' || Array.isArray(value))))
   host.innerHTML = items.length ? VIEWS[kind](items) : empty(data[kind].length ? 'search' : KINDS[kind].icon, data[kind].length ? 'Nothing found' : `No ${KINDS[kind].label === 'CVs' ? 'CVs' : KINDS[kind].label.toLowerCase()} yet`)
   fitCvMinis(host)
@@ -268,18 +305,25 @@ pages.personal = async (main, wanted) => {
   data = await api('/api/personal')
   if (currentPage() !== 'personal') return
   main.innerHTML = `${top('Personal', { search: 'Search', actions: `<button class="btn" data-act="meAnalyze" title="Analyze your AION projects and runs to update your portfolio">${icon('pulse')}<span class="hide-sm">Sync work</span></button><button class="btn" data-act="meAsk" title="Ask AI">${icon('sparkles')}<span class="hide-sm">Ask AI</span></button><button class="btn primary" data-act="meAdd">${icon('plus')}${KINDS[kind].one}</button>` })}
-    <header class="card me-head"></header><nav class="tabs me-tabs"></nav><div class="me-list"></div>`
+    <header class="card me-head"></header><div class="me-list"></div>`
   bindSearch(draw)
   draw()
   if (['projects', 'sites'].includes(kind)) api('/api/personal/sync', { method: 'POST', body: {} }).catch(error => toast(error.message, 'bad'))
-  $('.me-tabs .on', main)?.scrollIntoView({ block: 'nearest', inline: 'center' })
-  main.addEventListener('keydown', event => {
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('.me-cv-stage')) {
-      event.preventDefault()
-      event.target.click()
-    }
-  })
 }
+
+document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.matches?.('.me-cv-stage')) {
+    event.preventDefault()
+    event.target.click()
+  }
+})
+
+document.addEventListener('change', event => {
+  const select = event.target.closest?.('[data-job-status]')
+  if (!select) return
+  const { id } = itemOf(select)
+  busy(select, () => send('items', { kind: 'jobs', item: { id, status: select.value } }))
+})
 
 window.addEventListener('resize', () => {
   if (currentPage() === 'personal') fitCvMinis($('#main .me-list') || document)
@@ -445,11 +489,26 @@ function openLetterPreview(letterId) {
   }
 }
 
+async function prepareJob(id) {
+  await api('/api/personal/prepare', { method: 'POST', body: { id } })
+  toast('AI checks the company and writes your papers')
+  await load()
+}
+
+async function openGuide(id) {
+  const { file, text } = await run(api(`/api/personal/notes?${new URLSearchParams({ id })}`))
+  const item = data.jobs.find(entry => entry.id === id)
+  const box = modal(nameOf('jobs', item), `<div class="msg md me-guide">${md(text)}</div>`, `<button class="btn" id="me-guide-copy">${icon('copy')}Copy</button><button class="btn primary" data-act="open" data-path="${esc(file)}">${icon('pencil')}Edit</button>`)
+  box.classList.add('me-modal', 'me-pv-modal')
+  $('#me-guide-copy', box).onclick = () => run(navigator.clipboard.writeText(text), 'Copied').catch(() => {})
+}
+
 const INPUTS = {
   long: ({ key, rows = 4, hint = '' }, value) => `<textarea name="${key}" rows="${rows}" placeholder="${esc(hint)}">${esc(value)}</textarea>`,
   lines: ({ key, hint = '' }, value) => `<textarea name="${key}" rows="4" placeholder="${esc(hint)}">${esc((value || []).join('\n'))}</textarea>`,
   tags: ({ key, hint = '' }, value) => `<input class="input" name="${key}" placeholder="${esc(hint)}" value="${esc((value || []).join(', '))}">`,
-  choice: ({ key, options }, value) => `<select name="${key}">${options.map(option => `<option value="${option}" ${option === value ? 'selected' : ''}>${upper(option)}</option>`).join('')}</select>`,
+  pick: ({ key, from }, value) => `<select name="${key}"><option value="">None</option>${data[from].map(item => `<option value="${esc(item.id)}" ${item.id === value ? 'selected' : ''}>${esc(nameOf(from, item))}</option>`).join('')}</select>`,
+  choice: ({ key, options, names = {} }, value) => `<select name="${key}">${options.map(option => `<option value="${option}" ${option === value ? 'selected' : ''}>${esc(names[option] || upper(option))}</option>`).join('')}</select>`,
   level: ({ key }, value) => `<input type="range" name="${key}" min="1" max="5" step="1" value="${Number(value) || 3}">`,
   date: ({ key }, value) => `<input class="input" type="date" name="${key}" value="${esc(value)}">`,
   picks: ({ key, from }, value) => data[from].length ? `<div class="me-picks">${data[from].map(item => `<label class="chip"><input type="checkbox" name="${key}" value="${esc(item.id)}" ${value?.includes(item.id) ? 'checked' : ''}><span>${esc(nameOf(from, item))}</span></label>`).join('')}</div>` : `<span class="small muted">None yet</span>`
@@ -459,25 +518,28 @@ const plainInput = ({ key, hint = '' }, value) => `<input class="input" name="${
 const fieldHtml = (field, value) => `<${field.type === 'picks' ? 'div' : 'label'} data-field="${field.key}" class="field me-field ${['long', 'lines', 'picks'].includes(field.type) ? 'wide' : ''}"><span>${field.label}${field.type === 'picks' && !field.isExact ? ' <small class="muted">All when none is picked</small>' : ''}</span>${(INPUTS[field.type] || plainInput)(field, value)}</${field.type === 'picks' ? 'div' : 'label'}>`
 
 function openForm(from, item = {}) {
-  const fields = from === 'profile' ? PROFILE : KINDS[from].fields
-  const box = modal(from === 'profile' ? 'Profile' : `${item.id ? 'Edit' : 'New'} ${KINDS[from].one}`, `<div class="me-form">${fields.map(field => fieldHtml(field, item[field.key])).join('')}</div><div class="me-problem" role="alert"></div>`, `<button class="btn primary">${icon('check')}Save</button>`)
+  const fields = (from === 'profile' ? PROFILE : KINDS[from].fields).filter(({ isLater }) => !isLater || item.id)
+  const canPrepare = from === 'jobs' && !item.id
+  const box = modal(from === 'profile' ? 'Profile' : `${item.id ? 'Edit' : 'New'} ${KINDS[from].one}`, `<div class="me-form">${fields.map(field => fieldHtml(field, item[field.key])).join('')}</div><div class="me-problem" role="alert"></div>`, `${canPrepare ? `<button class="btn" id="me-save-prepare">${icon('sparkles')}Save and prepare</button>` : ''}<button class="btn primary">${icon('check')}Save</button>`)
   box.classList.add('me-modal')
   const button = $('.btn.primary', box)
-  const save = async () => {
+  const save = async ({ andPrepare = false } = {}) => {
     if (button.disabled) return
     button.disabled = true
     const values = Object.fromEntries(fields.map(({ key, type }) => [key, type === 'picks' ? $$(`[name="${key}"]:checked`, box).map(({ value }) => value) : $(`[name="${key}"]`, box).value]))
     try {
-      await api('/api/personal/items', { method: 'POST', body: { kind: from, item: { ...values, ...(item.id && { id: item.id }) } } })
+      const saved = await api('/api/personal/items', { method: 'POST', body: { kind: from, item: { ...values, ...(item.id && { id: item.id }) } } })
       if (box.isConnected) closeLayer()
       await load()
+      if (andPrepare) await prepareJob(saved.id)
     } catch (error) {
       if (!box.isConnected) return toast(error.message, 'bad')
       $('.me-problem', box).textContent = error.message
       button.disabled = false
     }
   }
-  button.onclick = save
+  button.onclick = () => save()
+  if (canPrepare) $('#me-save-prepare', box).onclick = () => save({ andPrepare: true })
   box.addEventListener('keydown', event => {
     if (event.key === 'Enter' && !event.isComposing && (event.target.matches('input:not([type=checkbox])') || event.metaKey || event.ctrlKey)) save()
   })
@@ -538,6 +600,17 @@ on('meAddSkill', el => openForm('skills', { group: el.dataset.group || '' }))
 on('meSkillFilter', el => {
   skillFilter = el.dataset.level || 'all'
   draw()
+})
+on('meJobFilter', el => {
+  jobFilter = el.dataset.stage
+  draw()
+})
+on('mePrepare', el => busy(el, () => run(prepareJob(itemOf(el).id))))
+on('meGuide', el => openGuide(itemOf(el).id).catch(() => {}))
+on('meJobPaper', el => {
+  const { item } = itemOf(el)
+  if (el.dataset.paper === 'cv') openCvPreview(item.cv)
+  else openLetterPreview(item.letter)
 })
 on('meAnalyze', el => busy(el, async () => {
   const out = await send('analyze', { apply: true })

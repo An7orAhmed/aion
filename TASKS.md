@@ -753,6 +753,8 @@
 - [x] Profile, CVs, cover letters, experience, skills, projects, websites and posts under Business, `tests/personal.test.js`
 - [x] Public repos of Home in projects, CVs, draft letters and websites, private ones by the Home menu, `tests/portfolio.test.js`
 - [x] Thumbnails, profile photo, live preview and publish of a website from its source
+- [x] One row of tabs in the head. Jobs with apply day, status, company check, own CV, letter and interview guide
+- [ ] Prepare one real job with a real agent and read the result
 - [ ] Publish once to a real Vercel project and a real server
 - [ ] Publish a post from the page
 
