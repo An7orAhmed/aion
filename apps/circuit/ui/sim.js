@@ -83,8 +83,6 @@ export function createSim({ panel, layer, facesEl, logEl, svg, project, getDesig
       <button type="button" class="btn sm icon" data-sim="again" title="Start again" aria-label="Start again">${icon('refresh')}</button>
       <label class="cv-sim-span" title="Simulated time per second">${icon('gauge')}<select class="input mono" data-sim="speed" aria-label="Speed">${speedOptions()}</select></label>
       <label class="cv-sim-span" title="Time across the scope">${icon('clock')}<select class="input mono" data-sim="span" aria-label="Time across the scope">${SPANS.map(value => `<option value="${value}">${formatValue(value, 's')}</option>`).join('')}</select></label>
-      <span class="mono small muted" data-sim-time></span>
-      <span class="mono small muted" data-sim-pace></span>
       <span class="cv-sep"></span>
       <button type="button" class="btn sm icon" data-view="pins" title="Pin states" aria-label="Pin states">${icon('circle')}</button>
       <button type="button" class="btn sm icon" data-view="flow" title="Current flow" aria-label="Current flow">${icon('flow')}</button>
@@ -92,9 +90,12 @@ export function createSim({ panel, layer, facesEl, logEl, svg, project, getDesig
       <label class="cv-sim-span" title="Wire color">${icon('wire')}<select class="input" data-sim="wires" aria-label="Wire color">${Object.entries(WIRES).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
       <span class="cv-sep"></span>
       ${Object.entries(WINDOWS).map(([name, { glyph, title }]) => `<button type="button" class="btn sm" data-winopen="${name}" title="${title}" aria-label="${title}" aria-pressed="false">${icon(glyph)}<span class="cv-blbl">${title}</span></button>`).join('')}
-      <span class="cv-grow"></span>
-      <button type="button" class="btn sm" data-sim="log" title="Log" aria-label="Log"></button>
-      <button type="button" class="btn sm icon" data-sim="close" title="Close" aria-label="Close">${icon('x')}</button>
+      <span class="cv-sim-end">
+        <button type="button" class="btn sm" data-sim="log" title="Log" aria-label="Log"></button>
+        <span class="cv-sim-read mono small muted" data-sim-time></span>
+        <span class="cv-sim-read mono small muted" data-sim-pace></span>
+        <button type="button" class="btn sm icon" data-sim="close" title="Close" aria-label="Close">${icon('x')}</button>
+      </span>
     </div>`
   const windows = createWindows(layer, svg, WINDOWS, name => {
     const button = $(`[data-winopen="${name}"]`, panel)
@@ -378,10 +379,9 @@ export function createSim({ panel, layer, facesEl, logEl, svg, project, getDesig
     if (action === 'step') run.step()
     if (action === 'again') run.start()
     if (action === 'close') close()
-    const shown = event.target.closest('[data-view]')?.dataset.view
-    if (!shown) return
-    setView(shown, !view[shown])
     if (action === 'log') setLogOpen(!isLogOpen)
+    const shown = event.target.closest('[data-view]')?.dataset.view
+    if (shown) setView(shown, !view[shown])
   })
   layer.addEventListener('click', event => {
     const plot = event.target.closest('[data-plot]')?.dataset.plot

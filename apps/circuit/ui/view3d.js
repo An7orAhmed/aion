@@ -329,7 +329,7 @@ export function createPcb3DView(host, { lead = '', board = '', runs = null } = {
     if (!box) return
     const { ref, value, footprint } = box.part
     const controls = box.index === state.picked ? sim?.controlsOf(ref) || [] : []
-    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small><span class="mono" data-3d-live></span>${controls.map(controlHtml).join('')}${box.index === state.picked ? `<button type="button" class="btn sm icon" title="Hide (H)" aria-label="Hide ${escapeHtml(ref)}">${icon('eyeOff')}</button>` : ''}`
+    tip.innerHTML = `<b>${escapeHtml(ref)}</b><span>${escapeHtml(value)}</span><small class="mono">${escapeHtml(String(footprint || '').split(':').pop())}</small>${controls.map(controlHtml).join('')}${box.index === state.picked ? `<button type="button" class="btn sm icon" title="Hide (H)" aria-label="Hide ${escapeHtml(ref)}">${icon('eyeOff')}</button>` : ''}<span class="mono" data-3d-live></span>`
     showLive()
   }
 

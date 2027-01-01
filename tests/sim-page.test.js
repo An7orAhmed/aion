@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import test, { after } from 'node:test'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { addPart, emptyDesign, pinsOf } from '../apps/circuit/shared/core.js'
+import { stillBar } from './still-bar.js'
 import basic from '../apps/circuit/library/symbols/basic.js'
 
 const open = []
@@ -98,6 +99,16 @@ test('a schematic runs in the page: values on the nets, a switch, the scope, a c
   await shoot('run')
   await click('[data-sim="play"]')
   assert.equal(await state(), 'paused')
+  assert.deepEqual(await run(stillBar('.cv-sim:not(.cv-boardsim) .cv-sim-bar')), { moved: [], count: 2, isLast: true })
+  const isLogShown = () => run('return !document.querySelector(".cv-side .cv-log").hidden')
+  const wasLogShown = await isLogShown()
+  await click('[data-sim="log"]')
+  assert.equal(await isLogShown(), !wasLogShown)
+  await click('[data-sim="log"]')
+  await click('[data-sim="play"]')
+  await until(async () => await state() === 'running', 'the run after the bar check')
+  await new Promise(resolve => setTimeout(resolve, 300))
+  await click('[data-sim="play"]')
   const held = await run('return document.querySelector("[data-sim-time]").textContent')
   await new Promise(resolve => setTimeout(resolve, 300))
   assert.equal(await run('return document.querySelector("[data-sim-time]").textContent'), held)

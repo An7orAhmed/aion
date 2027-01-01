@@ -799,6 +799,7 @@ The engine comes from KitSim. Its source lives in `native/sim` now, change and b
 - [x] LED matrix up to 80x40 and 1 to 8 digits; graphic LCD, MAX7219 and HUB75 tested with firmware, `tests/sim-blocks.test.js`, `tests/sim-display-page.test.js`
 - [x] Pin states, wire colors, moving current, step, speed up to the limit of the computer, hold and zoom, `tests/sim-flow.test.js`, `tests/sim-flow-page.test.js`
 - [x] Live 3D board: voltage, current, drop, resistance, heat, magnetic field, harmonics, air, problems, controls on the parts, `tests/board-physics.test.js`, `tests/sim-board-page.test.js`
+- [x] Live values stand at the right end with a fixed width, the bars do not move, `tests/still-bar.js`
 - [x] `board` and `air` in `circuit.simulate`, `tests/sim-tool.test.js`
 - [x] Rules for new parts in `agents/new-parts.md`, held by `tests/sim-rules.test.js`
 - [ ] Resistance inside capacitors and coils, field of coils and cores, warm up over time

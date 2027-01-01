@@ -84,15 +84,17 @@ export function createBoardSim({ bar, stage, button, source, view }) {
       <button type="button" class="btn sm icon" data-board="step" title="Step" aria-label="Step">${icon('stepForward')}</button>
       <button type="button" class="btn sm icon" data-board="again" title="Start again" aria-label="Start again">${icon('refresh')}</button>
       <label class="cv-sim-span" title="Simulated time per second">${icon('gauge')}<select class="input mono" data-board="speed" aria-label="Speed">${speedOptions()}</select></label>
-      <span class="mono small muted" data-board-time></span>
       <span class="cv-sep"></span>
       ${Object.entries(LAYERS).map(([name, { glyph, label }]) => `<button type="button" class="btn sm" data-layer="${name}" title="${label}" aria-label="${label}">${icon(glyph)}<span class="cv-blbl">${label}</span></button>`).join('')}
       <span class="cv-sep"></span>
       <button type="button" class="btn sm icon on" data-board="flow" title="Current flow" aria-label="Current flow" aria-pressed="true">${icon('flow')}</button>
       <label class="cv-sim-span" title="Air temperature">${icon('thermometer')}<input class="input mono" data-board="celsius" type="number" min="-60" max="150" step="5" aria-label="Air temperature in °C"></label>
       <select class="input cv-board-air" data-board="air" title="Air" aria-label="Air">${Object.entries(AIR).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select>
-      <span class="cv-grow"></span>
-      <button type="button" class="btn sm icon" data-board="close" title="Close" aria-label="Close">${icon('x')}</button>
+      <span class="cv-sim-end">
+        <span class="cv-sim-read mono small muted" data-board-time></span>
+        <span class="cv-sim-read mono small muted" data-board-pace></span>
+        <button type="button" class="btn sm icon" data-board="close" title="Close" aria-label="Close">${icon('x')}</button>
+      </span>
     </div>`
   const report = document.createElement('section')
   report.className = 'cv-phys'
@@ -113,6 +115,8 @@ export function createBoardSim({ bar, stage, button, source, view }) {
   const control = name => bar.querySelector(`[data-board="${name}"]`) || legend.querySelector(`[data-board="${name}"]`)
   const [factsEl, listEl] = report.children
   const barsEl = $('.cv-phys-bars', legend)
+  const timeEl = $('[data-board-time]', bar)
+  const paceEl = $('[data-board-pace]', bar)
 
   const scaleOf = (name, found) => {
     peaks[name] = Math.max(found, (peaks[name] || 0) * PEAK_FADE)
@@ -211,7 +215,6 @@ export function createBoardSim({ bar, stage, button, source, view }) {
     }
     if (state.layer === 'field' && live.field) {
       const { cols, rows, values } = live.field
-      window.dbg = [cols, rows, values.length, values[800], [...values].filter(Number.isNaN).length, highest(values)]
       high = scaleOf('field', highest(values))
       plane = gridMesh({ cols, rows, x, y, dx: w / cols, dy: h / rows }, { values, z: BOARD_THICKNESS / 2 + state.height, shareOf: value => share(value, high), alpha: level => 0.15 + 0.6 * Math.min(1, level) }, view.toBoard)
     }
@@ -431,7 +434,8 @@ export function createBoardSim({ bar, stage, button, source, view }) {
       },
       frame({ rows }) {
         sampler.add(rows)
-        bar.querySelector('[data-board-time]').textContent = [formatValue(run.time, 's', 4), run.pace === null ? '' : `${formatValue(run.pace, 's', 2)}/s`].filter(Boolean).join(' · ')
+        timeEl.textContent = formatValue(run.time, 's', 4)
+        paceEl.textContent = run.pace === null ? '' : `${formatValue(run.pace, 's', 2)}/s`
         work()
       }
     })

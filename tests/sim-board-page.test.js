@@ -5,6 +5,7 @@ import test, { after } from 'node:test'
 import { emptyDesign, normalize } from '../apps/circuit/shared/core.js'
 import { NO_BROWSER, startAion, startBrowser, until } from './browser.js'
 import { draw } from './sim-boards.js'
+import { stillBar } from './still-bar.js'
 
 const open = []
 after(() => Promise.all(open.map(({ stop }) => stop())))
@@ -125,6 +126,7 @@ test('the 3D board shows the running circuit: every layer, its values, controls,
   await until(async () => parseFloat(await text('.cv-phys-facts')) > 85, 'the hot air', 20)
 
   await shoot('controls')
+  assert.deepEqual(await run(stillBar('.cv-boardsim .cv-sim-bar')), { moved: [], count: 2, isLast: true })
   assert.deepEqual(await errors(), [])
   assert.deepEqual(files.map(file => fs.readFileSync(file, 'utf8')), saved)
   await click('.cv-boardsim [data-board="close"]')

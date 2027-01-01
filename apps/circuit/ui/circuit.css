@@ -122,6 +122,9 @@
 .cv-sim-bar [data-winopen].on { color: var(--accent); }
 .cv-sim-bar .btn svg.i, .cv-sim-issue svg.i { width: 14px; height: 14px; }
 .cv-sim-bar .btn .spin { width: 14px; height: 14px; }
+.cv-sim-end { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.cv-sim-end [data-sim="log"] { min-width: 52px; }
+.cv-sim-read { flex: none; width: 8ch; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .cv-sim-span { display: flex; align-items: center; gap: 4px; color: var(--muted); }
 .cv-sim-span svg.i { width: 14px; height: 14px; }
 .cv-sim-span .input { width: auto; height: 26px; padding: 0 6px; font-size: 12px; border-radius: 7px; }
@@ -146,7 +149,7 @@
 .cv-sim-net.on { color: var(--text); background: color-mix(in srgb, var(--hover) 60%, transparent); }
 .cv-sim-net i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
 .cv-sim-net span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cv-sim-net b { font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-sim-net b { font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 8ch; text-align: right; }
 .cv-sim-issue:focus-visible, .cv-sim-net:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cv-sim-scope { flex: 1; min-width: 0; width: 0; height: 100%; font-family: var(--mono); background: color-mix(in srgb, var(--bg) 60%, var(--panel)); }
 .cv-sim[data-state="stale"] ~ .cv-body .cv-sim-scope { opacity: .4; }
@@ -219,6 +222,9 @@ button.cv-phys-item:hover { background: var(--hover); }
 .cv-phys-bars { display: block; width: 100%; height: 120px; margin-bottom: 8px; }
 .cv-phys-scale { height: 8px; border-radius: 4px; }
 .cv-phys-marks { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; white-space: nowrap; color: var(--text-2); font-size: 11px; }
+.cv-phys-marks span { flex: 1; }
+.cv-phys-marks span:nth-child(2) { text-align: center; }
+.cv-phys-marks span:nth-child(3) { text-align: right; }
 .cv-3d-tip input[type="range"] { width: 90px; pointer-events: auto; }
 .cv-3d-tip .btn.on { background: var(--accent-soft); color: var(--accent); }
 @container (max-width: 1040px) {
@@ -228,6 +234,7 @@ button.cv-phys-item:hover { background: var(--hover); }
 @container (max-width: 620px) {
   .cv-sim-bar .cv-blbl, .cv-sim-bar [data-sim-time] { display: none; }
   .cv-sim-nets { width: 124px; }
+  .cv-sim-net b { min-width: 0; }
   .cv-phys { max-height: 42%; }
   .cv-phys-marks span:nth-child(2) { display: none; }
   .cv-side { position: absolute; z-index: 4; inset: auto 0 0 40px; width: auto; max-height: 48%; border-top: 1px solid var(--line); }
