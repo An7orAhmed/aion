@@ -264,7 +264,8 @@ const openPage = async t => {
 test('a job is added, marked and read with real clicks', { skip: NO_BROWSER, timeout: 120000 }, async t => {
   const { aion, page, tool, has, click, fill, save } = await openPage(t)
   await page.go(`${aion.url}/#/personal`)
-  await has('.me-stats a.on', 'CVs')
+  await has('.me-stats a.on', 'Jobs')
+  assert.match(await page.run('return document.querySelector(".me-stats a").textContent'), /Jobs/)
   assert.equal(await page.run('return document.querySelectorAll(".tabs, .me-tabs").length'), 0)
   await tool('save', { kind: 'profile', item: { name: 'Test Person' } })
   await click('.me-stats a', 'Jobs')
@@ -399,7 +400,7 @@ test('the page works with real clicks', { skip: NO_BROWSER, timeout: 120000 }, a
   assert.equal(await page.run('return [...document.querySelectorAll(".me-stats a")].some(item => item.textContent.includes("Posts"))'), false)
   await assert.rejects(tool('save', { kind: 'posts', item: { text: 'First post' } }))
   await page.run('location.hash = "#/personal/posts"')
-  await has('.me-stats a.on', 'CVs')
+  await has('.me-stats a.on', 'Jobs')
 
   await tool('save', { kind: 'letters', item: { company: 'Birch', role: 'Engineer', status: 'draft', text: 'Hello' } })
   await click('.me-stats a', 'Cover letters')

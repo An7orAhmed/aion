@@ -40,7 +40,7 @@ const PHOTO_SIDE = 640
 const wirePrompt = ({ id }) => `This is my portfolio website. AION keeps my projects in aion-portfolio/projects.json with their pictures, inside public or static when the site has one. Make the projects part of the site read that file and show every project with picture, name, about, stack and links, in the design the site has now. Escape the texts. Never edit files in aion-portfolio. Check the result in the browser, do not publish. The website id on the Personal page is ${id}.`
 
 let data = null
-let kind = 'cvs'
+let kind = 'jobs'
 let skillFilter = 'all'
 let jobFilter = 'all'
 
@@ -303,7 +303,7 @@ pages.personal = async (main, wanted) => {
     return
   }
   ensureCvStyle()
-  const next = Object.hasOwn(KINDS, wanted || '') ? wanted : 'cvs'
+  const next = Object.hasOwn(KINDS, wanted || '') ? wanted : 'jobs'
   if (next !== kind) state.ui.q = ''
   kind = next
   data = await api('/api/personal')
