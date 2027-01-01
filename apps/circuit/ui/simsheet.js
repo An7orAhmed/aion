@@ -1,11 +1,13 @@
 import { esc } from '../../shell/ui/core.js'
 import { lcdSize } from '../shared/sim/displays.js'
 import { controlOf, handleOf, placeFace, slideValue, strokesOf } from '../shared/sim/sheet.js'
+import { tilesAcross } from '../shared/sim/models.js'
 import { createScreens } from './screens.js'
 
 const MIN_PRESS = 120
-const FACE_WIDTH = { seven_segment: 11, led_matrix: 18, dot_matrix: 40, glcd: 40, hub75: 50 }
+const FACE_WIDTH = { seven_segment: 11, led_matrix: 18, glcd: 40, hub75: 50 }
 const TFT_LONG = 42
+const DOTS_PER_MM = 4
 const fixed = value => Number(value.toFixed(3))
 const pathOf = lines => lines.map(points => `M${points.map(point => point.map(fixed).join(' ')).join('L')}`).join('')
 
@@ -103,6 +105,7 @@ export function createSheetControls(svg, { isFree, onLive }) {
 
 const widthOf = (device, [width, height]) => {
   if (device.model === 'lcd_char') return lcdSize(device)[1] * 2.4
+  if (device.model === 'dot_matrix') return width / DOTS_PER_MM
   return FACE_WIDTH[device.model] || TFT_LONG * width / Math.max(width, height)
 }
 
@@ -136,12 +139,12 @@ export function createSheetFaces(host, svg, getDesign) {
       })
       for (const { index } of cards) host.children[index].hidden = !part
       if (!part || cards.some(({ scale, size }) => !scale || !size[1])) continue
-      const spot = placeFace(design, part, [cards.reduce((sum, { size, scale }) => sum + size[0] * scale, 0), Math.max(...cards.map(({ size, scale }) => size[1] * scale))])
-      let { x } = spot
-      for (const { index, size, scale } of cards) {
-        places[index] = { x, y: spot.y, scale: spot.scale * scale, size: size.join() }
-        x += size[0] * scale * spot.scale
-      }
+      const across = Math.min(cards.length, tilesAcross(part))
+      const [width, height] = cards[0].size.map(side => side * cards[0].scale)
+      const spot = placeFace(design, part, [width * across, height * Math.ceil(cards.length / across)])
+      cards.forEach(({ index, size, scale }, at) => {
+        places[index] = { x: spot.x + at % across * width * spot.scale, y: spot.y + Math.floor(at / across) * height * spot.scale, scale: spot.scale * scale, size: size.join() }
+      })
     }
     move()
   }

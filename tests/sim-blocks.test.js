@@ -7,6 +7,7 @@ import kicadFootprints from '../apps/circuit/library/footprints/kitsim.js'
 import basicFootprints from '../apps/circuit/library/footprints/basic.js'
 import { addPart, emptyDesign, pinsOf } from '../apps/circuit/shared/core.js'
 import { readFormula } from '../apps/circuit/shared/sim/formula.js'
+import { layoutOf } from '../apps/circuit/shared/sim/displays.js'
 import { isChip } from '../apps/circuit/shared/sim/mcu.js'
 import { buildNetlist } from '../apps/circuit/shared/sim/netlist.js'
 import { resolvePart } from '../apps/circuit/shared/sim/resolve.js'
@@ -93,4 +94,22 @@ test('a 4 digit display is four digits that share their segments', () => {
   assert.equal(new Set(shown.map(({ nodes }) => nodes[1])).size, 1)
   assert.equal(new Set(shown.map(({ nodes }) => nodes[8])).size, 4)
   assert.equal(new Set(shown.map(({ name }) => built.owners[name])).size, 1)
+})
+
+const lit = (name, nets) => {
+  const built = buildNetlist(draw([rail('ON', 5), [`kitsim:${name}`, 'DS1', '', 150, 100, nets], ['basic:R', 'R1', '220', 20, 20, { 1: 'ON', 2: 'ROW' }]], known), models, presets)
+  assert.deepEqual(built.issues, [])
+  const wide = Number(/Matrix(\d+)x/.exec(name)[1]) / 8
+  const { instances } = built.netlist
+  const layout = unwrap(engine.tranStart(JSON.stringify(built.netlist), JSON.stringify({ tstop: 1e-3, tstep: 1e-4, uic: false })))
+  const devices = layoutOf(layout, instances, models).filter(({ model }) => model === 'led_matrix')
+  const row = engine.tranAdvance(0, 0, true)
+  engine.tranStop()
+  return { count: devices.length, spots: devices.flatMap(({ outputs }, tile) => Object.entries(outputs).filter(([output, column]) => output.startsWith('glow_') && row[column] > 0.2).map(([output]) => [tile % wide * 8 + Number(output[6]), Math.floor(tile / wide) * 8 + Number(output[5])])) }
+}
+
+test('a big LED matrix lights the crossing of its row and column, up to the last corner', () => {
+  assert.deepEqual(lit('LEDMatrix16x8', { R3: 'ROW', C12: 'GND' }), { count: 2, spots: [[11, 2]] })
+  assert.deepEqual(lit('LEDMatrix32x16', { R16: 'ROW', C1: 'GND' }), { count: 8, spots: [[0, 15]] })
+  assert.deepEqual(lit('LEDMatrix80x40', { R40: 'ROW', C80: 'GND' }), { count: 50, spots: [[79, 39]] })
 })

@@ -43,7 +43,18 @@ for (const [name, model] of Object.entries({
 
 const SEGMENT_PORTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'dp']
 const digitsRule = count => ({ model: 'seven_segment', units: Array.from({ length: count }, (_, digit) => ({ ...Object.fromEntries(SEGMENT_PORTS.map((port, index) => [port, String(index + 1)])), com: String(SEGMENT_PORTS.length + 1 + digit) })) })
-for (const count of [2, 3, 4, 6, 8]) KITSIM[`SevenSegment${count}`] = digitsRule(count)
+export const MAX_DIGITS = 8
+for (let count = 2; count <= MAX_DIGITS; count++) KITSIM[`SevenSegment${count}`] = digitsRule(count)
+const TILE = 8
+export const MATRIX_SIZES = [[16, 8], [24, 8], [32, 8], [64, 8], [80, 8], [16, 16], [32, 16], [64, 16], [32, 32], [64, 32], [80, 40]]
+const MATRIX = /^kitsim:LEDMatrix(\d+)x(\d+)$/
+function matrixRule(columns, rows) {
+  const ports = (letter, first) => Array.from({ length: TILE }, (_, index) => [`${letter}${index + 1}`, String(first + index + 1)])
+  const units = Array.from({ length: rows / TILE }, (_, down) => Array.from({ length: columns / TILE }, (_, across) => Object.fromEntries([...ports('r', down * TILE), ...ports('c', rows + across * TILE)])))
+  return { model: 'led_matrix', units: units.flat() }
+}
+for (const [columns, rows] of MATRIX_SIZES) KITSIM[`LEDMatrix${columns}x${rows}`] = matrixRule(columns, rows)
+export const tilesAcross = ({ part }) => Number(MATRIX.exec(part)?.[1] || Infinity) / TILE
 const glcd = controller => ({ model: 'glcd', fixed: { controller }, aliases: LCD_PINS, needs: ['rs', 'e', 'vss', 'vdd'] })
 Object.assign(KITSIM, {
   LCD1602: lcd(1, 0), LCD2004: lcd(2, 1), GLCD12864: glcd(0), GLCD12864_ST7920: glcd(1), TFT_ILI9341: tft(0, 5), TFT_ST7735: tft(1, 1), TFT_ST7789: tft(2, 4),

@@ -7,6 +7,7 @@ const SEGMENTS = {
 }
 const DARK = 0.25
 const DOT = 5
+const FAINT = 0.02
 
 function paintDots(canvas, width, height, isLit, color) {
   if (canvas.width !== width * DOT || canvas.height !== height * DOT) Object.assign(canvas, { width: width * DOT, height: height * DOT })
@@ -14,7 +15,8 @@ function paintDots(canvas, width, height, isLit, color) {
   context.clearRect(0, 0, canvas.width, canvas.height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const level = isLit(x, y)
+      const found = isLit(x, y)
+      const level = found > FAINT ? found : 0
       context.globalAlpha = level ? 0.35 + 0.65 * level : 0.1
       context.fillStyle = level ? color : '#8899aa'
       context.beginPath()
@@ -59,8 +61,8 @@ export function createScreens(host) {
           const color = LIGHTS[colorOf(device)]
           for (const path of card.querySelectorAll('[data-seg]')) {
             const level = Math.min(1, row[outputs[`glow_${path.dataset.seg}`]] || 0)
-            path.style.stroke = level > 0.02 ? color : ''
-            path.style.opacity = level > 0.02 ? 0.35 + 0.65 * level : ''
+            path.style.stroke = level > FAINT ? color : ''
+            path.style.opacity = level > FAINT ? 0.35 + 0.65 * level : ''
           }
         } else if (model === 'dot_matrix') {
           const lines = textOf(device, native)

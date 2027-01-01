@@ -81,7 +81,7 @@ export function resolvePart(part, pins, models, presets) {
   const params = { ...found.params, ...own.params }
   const entry = models[model]
   if (!own.pins && isUsable(rule, pins)) {
-    const units = rule.units.map((numbers, index) => ({ name: `${named} ${String.fromCharCode(65 + index)}`, model, map: pinMap({ numbers }, entry, pins), params }))
+    const units = rule.units.map((numbers, index) => ({ name: `${named} ${index < 26 ? String.fromCharCode(65 + index) : index + 1}`, model, map: pinMap({ numbers }, entry, pins), params }))
     return { kind: 'model', notes: found.notes || [], units }
   }
   const map = pinMap(rule, entry, pins)

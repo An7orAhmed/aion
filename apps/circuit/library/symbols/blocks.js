@@ -1,3 +1,4 @@
+import { MATRIX_SIZES, MAX_DIGITS } from '../../shared/sim/models.js'
 import { circle, line, rect } from '../draw.js'
 
 const PITCH = 2.54
@@ -31,6 +32,18 @@ const CHARACTER_PINS = 'VSS VDD V0 RS RW E D0 D1 D2 D3 D4 D5 D6 D7 A K'
 const TFT_PINS = 'VCC GND CS RST DC MOSI SCK BL'
 const SEGMENT_PINS = 'A B C D E F G DP'
 const digits = count => display(count === 1 ? 'SevenSegment' : `SevenSegment${count}`, 'DS', `${count} digit 7 segment LED display`, { left: SEGMENT_PINS, right: count === 1 ? 'COM' : Array.from({ length: count }, (_, index) => `COM${index + 1}`).join(' '), width: 15.24 + 10.16 * count })
+
+const numbered = (letter, count) => Array.from({ length: count }, (_, index) => `${letter}${index + 1}`)
+function matrix(columns, rows) {
+  const [width, height] = [(columns + 2) * PITCH, (rows + 2) * PITCH]
+  const [left, top] = [-columns / 2 * PITCH, -rows / 2 * PITCH]
+  const pins = [
+    ...numbered('R', rows).map((label, index) => pinAt(index + 1, label, left - 2 * PITCH, top + index * PITCH)),
+    ...numbered('C', columns).map((label, index) => pinAt(rows + index + 1, label, left + index * PITCH, top + height))
+  ]
+  const draw = [rect(round(left - PITCH), round(top - PITCH), width, height), ...pins.map(({ x, y }, index) => line([x, y], index < rows ? [round(left - PITCH), y] : [x, round(top - PITCH + height)]))]
+  return { kind: 'symbol', name: `LEDMatrix${columns}x${rows}`, prefix: 'DS', category: 'Display', footprint: '', desc: `LED matrix ${columns}x${rows}, rows and columns`, pins, draw }
+}
 
 const curve = ([ax, ay], [cx, cy], [bx, by]) => Array.from({ length: 13 }, (_, step) => {
   const t = step / 12
@@ -74,7 +87,8 @@ export default [
   display('HUB75', 'DS', 'RGB LED panel, HUB75', { left: 'R1 G1 B1 GND R2 G2 B2 E A B C D CLK LAT OE GND VCC', width: 66.04 }),
   display('DotMatrix', 'DS', 'LED dot matrix 32x8, MAX7219', { left: 'VCC GND DIN CS CLK', right: 'DOUT', width: 60.96, height: 17.78 }),
   display('LEDMatrix8x8', 'DS', 'LED matrix 8x8, rows and columns', { left: 'R1 R2 R3 R4 R5 R6 R7 R8', right: 'C1 C2 C3 C4 C5 C6 C7 C8', width: 33.02 }),
-  ...[1, 2, 3, 4, 6, 8].map(digits),
+  ...MATRIX_SIZES.map(size => matrix(...size)),
+  ...Array.from({ length: MAX_DIGITS }, (_, index) => digits(index + 1)),
   gate('AndGate', '2 input AND gate', 'and', false), gate('NandGate', '2 input NAND gate', 'and', true),
   gate('OrGate', '2 input OR gate', 'or', false), gate('NorGate', '2 input NOR gate', 'or', true),
   gate('XorGate', '2 input XOR gate', 'xor', false), gate('XnorGate', '2 input XNOR gate', 'xor', true),
