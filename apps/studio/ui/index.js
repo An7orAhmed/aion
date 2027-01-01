@@ -109,6 +109,7 @@ async function copyThumbnail(work) {
 async function markUploaded(name) {
   const work = works.find(item => item.name === name)
   if (!work) return
+  if (work.isUploaded && !await confirmBox('Remove uploaded mark?', workTitle(work), 'Remove')) return
   const { isUploaded } = await run(api('/api/media/works/uploaded', { method: 'POST', body: { name, isUploaded: !work.isUploaded } }))
   work.isUploaded = isUploaded
   drawFlags(work)

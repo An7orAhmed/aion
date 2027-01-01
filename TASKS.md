@@ -705,7 +705,7 @@
 - [x] Chats without a project run in `Chats` of the output folder and show on the My PC card, calling AION by name no longer picks the project aion, `tests/chats-folder.test.js`
 - [x] Studio window: deleted when the full video is ready, spoken lines as `3 / 12`, countdown while it waits for feedback, `tests/studio-board.test.js`
 - [x] Notification center keeps only what was missed and what waits for an answer, `tests/notices.test.js`
-- [x] Uploaded mark on every video of the Studio page, set by hand, `tests/studio-page.test.js`
+- [x] Uploaded mark on every video of the Studio page, set by hand, taking it off asks first, `tests/studio-page.test.js`
 - [x] Run AI picks the project by the words of the prompt and asks when unsure, an empty project is refused, `tests/chathead.test.js`
 - [x] Films with a big board: data kept once on disk, explode works on `.ahpcb`, draft names far, slow and text only shots, `tests/studio-world.test.js`, `tests/studio-film.test.js`
 - [x] Every chat follows AION first, then the project: rules, memory and skills reach Claude, Codex and Antigravity, `tests/projectrules.test.js`, `tests/codex-rules.test.js`

@@ -17,7 +17,7 @@ const timeHtml = file => {
 
 const flagFace = (isUploaded, labeled) => ({
   html: labeled ? `${icon(isUploaded ? 'check' : 'upload')}<span>${isUploaded ? 'Uploaded' : 'Mark uploaded'}</span>` : icon(isUploaded ? 'check' : 'upload'),
-  title: isUploaded ? 'Uploaded, press to undo' : 'Mark as uploaded'
+  title: isUploaded ? 'Uploaded, press to remove the mark' : 'Mark as uploaded'
 })
 
 export function flagHtml({ name, video, isUploaded = false }, classes = 'work-flag', labeled = false) {
