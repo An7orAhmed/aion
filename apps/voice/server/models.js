@@ -19,15 +19,15 @@ export const MODELS = {
   best: { file: 'ggml-large-v3-turbo-q5_0.bin', hash: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2', size: 574041195 },
   bangla: { file: 'bn.tzf.gz', hash: 'acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791', size: 35834382, from: TINY, needs: ['banglaPauses', 'banglaEngine'] },
   banglaPauses: { file: 'silero_vad.onnx.gz', hash: '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13', size: 1936861, from: TINY },
-  banglaEngine: { file: 'tinyasr-relaxed.wasm', hash: '02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d', size: 881201, from: TINY_ENGINE },
-  banglaOld: { file: 'ggml-bengaliai-whisper-medium-q5_0.bin', hash: '2c64c7f1e2c8f2417ed1fe5b78c7238933c00a2cdc2ef33e7087a95475256605', size: 539257671 }
+  banglaEngine: { file: 'tinyasr-relaxed.wasm', hash: '02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d', size: 881201, from: TINY_ENGINE }
 }
+const REPLACED = ['ggml-bengaliai-whisper-medium-q5_0.bin']
 export const ANY_LANGUAGE = ['best', 'small', 'base', 'tiny']
 
 export const speechFile = name => path.join(MODELS_DIR, MODELS[name].file)
 const withNeeds = name => [name, ...MODELS[name].needs || []]
 export const hasModel = name => withNeeds(name).every(part => exists(speechFile(part)))
-export const banglaModel = () => ['bangla', 'banglaOld'].find(hasModel)
+export const clearOldModels = () => Promise.all(REPLACED.map(file => fsp.rm(path.join(MODELS_DIR, file), { force: true })))
 
 export async function isWhole(name) {
   const sizes = await Promise.all(withNeeds(name).map(async part => (await fsp.stat(speechFile(part))).size === MODELS[part].size))
@@ -69,4 +69,5 @@ export async function fetchModel(name) {
     const { file, hash, from = WHISPER } = MODELS[part]
     await download(from + file, speechFile(part), hash)
   }
+  if (name === 'bangla') await clearOldModels()
 }

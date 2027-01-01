@@ -3,11 +3,20 @@ import { speechFile } from './models.js'
 import { WAIT_MS } from './programs.js'
 
 const RATE = 16000
+const SHORT = 5 * RATE
+const ROOM = RATE / 2
+
+export function withRoom(sound) {
+  if (sound.length >= SHORT) return sound
+  const roomy = new Float32Array(sound.length + ROOM * 2)
+  roomy.set(sound, ROOM)
+  return roomy
+}
 
 export async function hearBangla(sounds, rate) {
   if (rate !== RATE) throw new Error('Bangla needs a recording with 16000 samples a second')
   const files = { engine: speechFile('banglaEngine'), model: speechFile('bangla'), pauses: speechFile('banglaPauses') }
-  const worker = new Worker(new URL('./tiny-worker.js', import.meta.url), { workerData: { files, language: 'bn', sounds } })
+  const worker = new Worker(new URL('./tiny-worker.js', import.meta.url), { workerData: { files, language: 'bn', sounds: sounds.map(withRoom) } })
   let timer
   try {
     return await new Promise((resolve, reject) => {

@@ -1,7 +1,7 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { readWav, writeWav } from '../../../core/wav.js'
-import { banglaModel, hasModel, speechFile } from './models.js'
+import { hasModel, speechFile } from './models.js'
 import { inTemp, runProgram } from './programs.js'
 import { hearBangla } from './tiny.js'
 
@@ -11,6 +11,7 @@ const FRAME_SECONDS = 0.03
 const PAUSE_FRAMES = 10
 const FAINTEST = 0.0003
 const FLAT = 2
+const VOICE_HERTZ = [250, 1000]
 const SURE_ENGLISH = 0.6
 const FOUND = /auto-detected language: ([a-z]+) \(p = ([\d.]+)\)/
 const NEW_LINE = 10
@@ -24,11 +25,25 @@ function loudnessOf(samples, rate) {
   })
 }
 
-const withoutHum = samples => samples.map((value, i) => i ? value - samples[i - 1] : 0)
+function pass(samples, rate, hertz, isHigh) {
+  const turn = 2 * Math.PI * hertz / rate
+  const [cos, width] = [Math.cos(turn), Math.sin(turn) * Math.SQRT1_2]
+  const side = (isHigh ? 1 + cos : 1 - cos) / 2 / (1 + width)
+  const middle = isHigh ? -2 * side : 2 * side
+  const [last, older] = [2 * cos / (1 + width), (width - 1) / (1 + width)]
+  let [x1, x2, y1, y2] = [0, 0, 0, 0]
+  return samples.map(x => {
+    const y = side * (x + x2) + middle * x1 + last * y1 + older * y2
+    ;[x2, x1, y2, y1] = [x1, x, y1, y]
+    return y
+  })
+}
+
+const voiceBand = (samples, rate) => pass(pass(samples, rate, VOICE_HERTZ[0], true), rate, VOICE_HERTZ[1], false)
 
 export function hasSpeech(samples, rate) {
   if (!samples.length) return false
-  const levels = loudnessOf(withoutHum(samples), rate).sort((a, b) => a - b)
+  const levels = loudnessOf(voiceBand(samples, rate), rate).sort((a, b) => a - b)
   const at = share => levels[Math.floor(share * (levels.length - 1))]
   return at(0.95) > FAINTEST && at(0.95) > at(0.1) * FLAT
 }
@@ -100,7 +115,8 @@ export async function hear(sound, { language = 'auto' } = {}) {
     const cuts = cutAtPauses(samples, rate)
     const files = await writeParts(dir, samples, rate, cuts)
     const spoken = language === 'auto' ? await findLanguage(files[0]) : language
-    const model = spoken === 'bn' && banglaModel() || 'best'
+    const model = spoken === 'bn' ? 'bangla' : 'best'
+    if (model === 'bangla' && !hasModel(model)) throw new Error('Bangla is not installed. Press Repair at Speak to AION in Settings')
     const texts = model === 'bangla' ? (await hearBangla(cuts.map(({ from, to }) => samples.slice(from, to)), rate)).map(tidy) : await transcribe(files, model, spoken)
     const parts = cuts.map(({ from, to }, i) => ({ from: from / rate, to: to / rate, text: texts[i] })).filter(({ text }) => text)
     return { language: spoken, model, text: tidy(parts.map(({ text }) => text).join(' ')), parts }

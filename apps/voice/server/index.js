@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { exists, tilde } from '../../../core/files.js'
 import { IS_MAC } from '../../../core/platform.js'
-import { ANY_LANGUAGE, banglaModel, fetchModel, hasModel, speechFile } from './models.js'
+import { ANY_LANGUAGE, fetchModel, hasModel, speechFile } from './models.js'
 import { WAIT_MS, inTemp, runProgram } from './programs.js'
 import { hear } from './speech.js'
 
@@ -53,9 +53,9 @@ async function write({ file, language = 'auto', english = false, model: wanted =
   await needFile(file)
   if (!/^(auto|[a-z]{2,3})$/.test(language)) throw new Error('"language" is auto or two letters like en')
   if (out) isNew(out, ['srt', 'txt'])
-  const isBangla = language === 'bn' && !english && ['any', 'bangla'].includes(wanted) && Boolean(banglaModel())
-  if (wanted === 'bangla' && !isBangla) throw new Error(banglaModel() ? 'The model bangla needs language=bn and no translation' : 'No speech model "bangla" yet. Get it with voice.model, it asks the user')
-  const model = isBangla ? speechFile(banglaModel()) : modelFile(wanted)
+  const isBangla = language === 'bn' && !english && ['any', 'bangla'].includes(wanted) && hasModel('bangla')
+  if (wanted === 'bangla' && !isBangla) throw new Error(hasModel('bangla') ? 'The model bangla needs language=bn and no translation' : 'No speech model "bangla" yet. Get it with voice.model, it asks the user')
+  const model = isBangla ? speechFile('bangla') : modelFile(wanted)
   return inTemp(async dir => {
     const [sound, result] = [path.join(dir, 'sound.wav'), path.join(dir, 'result')]
     await ffmpeg(['-i', file, '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', sound])

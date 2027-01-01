@@ -11,7 +11,8 @@ import { smallTalk } from '../apps/ai-agents/shared/companion.js'
 import { rememberDictated, wasDictated } from '../apps/dictation/shared/dictated.js'
 import { withEnglish } from '../apps/dictation/shared/english.js'
 import { withSpokenNote } from '../apps/dictation/shared/note.js'
-import { MODELS, banglaModel, isWhole, speechFile } from '../apps/voice/server/models.js'
+import { MODELS, clearOldModels, hasModel, isWhole, speechFile } from '../apps/voice/server/models.js'
+import { withRoom } from '../apps/voice/server/tiny.js'
 import { cutAtPauses, decodeLines, hasSpeech, hear, tidy } from '../apps/voice/server/speech.js'
 
 const RATE = 16000
@@ -37,6 +38,26 @@ test('silence, noise and hum are no speech, a quiet voice is', () => {
   for (const [name, value] of Object.entries({ silence: () => 0, noise: () => (Math.random() - 0.5) * 0.1, hum: i => 0.1 * Math.sin(i * 2 * Math.PI * 50 / RATE) })) assert.equal(hasSpeech(make(value), RATE), false, name)
   assert.equal(hasSpeech(sound(3, at => at % 1 < 0.6).map(value => value / 100), RATE), true)
   assert.equal(hasSpeech(new Float32Array(0), RATE), false)
+})
+
+test('a voice in a loud room is speech, the room alone is not', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5
+  const voice = i => i / RATE % 1 < 0.6 ? [150, 300, 450, 600, 900].reduce((sum, pitch) => sum + 0.03 * Math.sin(i * 2 * Math.PI * pitch / RATE), 0) : 0
+  const room = (loudness, more = () => 0) => Float32Array.from({ length: RATE * 3 }, (_, i) => more(i) + loudness * random())
+  for (const loudness of [0.01, 0.05, 0.1]) {
+    assert.equal(hasSpeech(room(loudness, voice), RATE), true, `voice, noise ${loudness}`)
+    assert.equal(hasSpeech(room(loudness), RATE), false, `only noise ${loudness}`)
+  }
+})
+
+test('a short command gets silence around it for the Bangla engine, long speech stays as it is', () => {
+  const short = new Float32Array(RATE).fill(0.5)
+  const roomy = withRoom(short)
+  assert.equal(roomy.length, RATE * 2)
+  assert.deepEqual([roomy[0], roomy[RATE / 2 - 1], roomy[RATE / 2], roomy[RATE * 1.5 - 1], roomy[RATE * 1.5]], [0, 0, 0.5, 0.5, 0])
+  const long = new Float32Array(RATE * 6)
+  assert.equal(withRoom(long), long)
 })
 
 test('cleans what the engine writes', () => {
@@ -68,11 +89,14 @@ test('Bangla goes to its own engine, which reaches nothing outside and fails in 
   fs.writeFileSync(speechFile('bangla'), 'no model')
   await assert.rejects(hear(speech, { language: 'bn' }), /engine failed/)
   fs.rmSync(speechFile('bangla'))
-  assert.equal(banglaModel(), undefined)
-  fs.writeFileSync(speechFile('banglaOld'), '')
-  assert.equal((await hear(speech, { language: 'bn' })).model, 'banglaOld', 'the old model works until the new one is there')
-  fs.rmSync(speechFile('banglaOld'))
-  fs.rmSync(inHome('.local/bin/asked'))
+  assert.equal(hasModel('bangla'), false)
+  await assert.rejects(hear(speech, { language: 'bn' }), /Press Repair/, 'never written by an engine that does not know Bangla')
+  const old = inHome('.aion/libraries/speech/ggml-bengaliai-whisper-medium-q5_0.bin')
+  const own = inHome('.aion/libraries/speech/my-own-model.bin')
+  for (const file of [old, own]) fs.writeFileSync(file, '')
+  await clearOldModels()
+  assert.deepEqual([old, own].map(file => fs.existsSync(file)), [false, true], 'only the replaced model goes')
+  fs.rmSync(own)
   for (const { file, hash, from = '' } of Object.values(MODELS)) assert.ok(/^[0-9a-f]{64}$/.test(hash) && !/main\/$/.test(from), file)
 })
 

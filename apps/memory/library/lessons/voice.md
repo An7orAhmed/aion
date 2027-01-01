@@ -1,6 +1,6 @@
 - voice.write measured 2026-12-30 on 20 real FLEURS clips each: English best 5% word error, Bangla best 84% word error (42% letters). For Bangla always give language=bn and leave model out, it takes the Bangla model. Never call voice.model just to look, it asks the user
 - Bangla speech to text: TinyASR bn (TelegramMessenger on Hugging Face, Apache 2.0, 37 MB with engine), used by voice.write language=bn and by Dictation. Measured 2027-01-01 on 100 FLEURS clips: 13.7% word and 4.4% letter error, the whisper Bangla model before it 17.2% and 6.0%. With noise 16% against 25%. About 6 times faster than real time. Cut at pauses up to 15 s, whole clips lose the end of long sentences (15.6%)
 - TinyASR is not good enough for English or Hey AION: 8% word error against 5% of whisper large turbo, and it wrote nothing for 13 of 66 short commands like "stop" and "new chat", whisper missed none. Test short commands too, not only long clips
-- hasSpeech() throws away real speech in noise: 64 of 100 English clips with noise at 10 dB, and 5 of 100 clean ones
+- Is somebody speaking: compare loud and quiet frames between 250 and 1000 Hz. On 36 real clips with noise at 5 dB the lowest ratio was 4.9, noise alone stayed under 1.5. The first difference used before lost 34 of 36 at 5 dB white noise
+- TinyASR loses words of short sounds: half a second of silence on both sides brought wrong words in 10 short Bangla commands from 13 to 9 of 21. Long clips gain nothing (13.7% and 14.0%)
 - Spoken language: whisper base with -dl takes 0.2 s, call it English only from p 0.6. Large turbo calls Bangla Hindi or Gujarati
-- Is there speech: compare loud and quiet frames of the first difference, not a fixed level. Real clips can peak at 0.001
